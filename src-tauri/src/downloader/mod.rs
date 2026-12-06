@@ -200,7 +200,12 @@ pub struct Downloader {
     cookies: Mutex<HashMap<String, PathBuf>>,
     /// İş kimliği → kaçıncı kendiliğinden yeniden deneme.
     attempts: Mutex<HashMap<String, u8>>,
+    /// Site (YouTube) kısa süreli engel koyduysa bu ana kadar yeni indirme başlatılmaz.
+    cooldown: Mutex<Option<Instant>>,
 }
+
+/// Site engelinde (bot doğrulaması, "çok fazla istek") kaç kez ve ne kadar beklenip yeniden denenir (sn).
+const RATE_WAITS: [u64; 5] = [60, 120, 300, 600, 900];
 
 /// Geçici hatalarda en fazla bu kadar kez kendiliğinden yeniden denenir.
 const AUTO_RETRIES: u8 = 3;
@@ -260,6 +265,49 @@ fn resolve_langs(probe: &Probe, langs: Langs) -> Langs {
             .take(8)
             .collect(),
     }
+}
+
+/// Listeden gelen ve açılamayan videonun yerine YouTube'da aranacak sorgu (`ytsearch1:Şarkı Sanatçı`) ve
+/// dosya adının listedeki başlık olarak kalması için bağlam. Liste dışı işler ve zaten aranmış olanlar için yok.
+fn alternative(db: &Db, id: &str) -> Option<(String, String)> {
+    let (url, title, uploader, playlist): (String, String, Option<String>, Option<String>) = db
+        .conn()
+        .query_row(
+            "SELECT url, title, uploader, playlist FROM downloads WHERE id = ?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .ok()?;
+    playlist?;
+    let q = search_query(&title, uploader.as_deref())?;
+    if !url.starts_with("http") {
+        return None;
+    }
+    let ctx = Context {
+        title: Some(title),
+        ..Default::default()
+    };
+    Some((format!("ytsearch1:{q}"), serde_json::to_string(&ctx).ok()?))
+}
+
+/// Arama sorgusu: başlık, başlıkta yoksa sanatçı ("Sanatçı - Topic" / "VEVO" ekleri atılır).
+fn search_query(title: &str, uploader: Option<&str>) -> Option<String> {
+    let title = title.trim();
+    if title.is_empty() {
+        return None;
+    }
+    let artist = uploader
+        .unwrap_or("")
+        .trim()
+        .trim_end_matches(" - Topic")
+        .trim_end_matches("VEVO")
+        .trim();
+    let q = if artist.is_empty() || title.to_lowercase().contains(&artist.to_lowercase()) {
+        title.to_string()
+    } else {
+        format!("{title} {artist}")
+    };
+    Some(q.chars().take(150).collect())
 }
 
 fn valid_url(url: &str) -> bool {
@@ -589,6 +637,14 @@ impl Downloader {
             .setting_json::<usize>("videos.parallel")
             .unwrap_or(2)
             .clamp(1, 4);
+        if self
+            .cooldown
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_some_and(|t| Instant::now() < t)
+        {
+            return;
+        }
         let mut running = self.running.lock().unwrap_or_else(|e| e.into_inner());
         if running.len() >= max {
             return;
@@ -896,15 +952,42 @@ impl Downloader {
                         *n += 1;
                         *n
                     };
-                    if !ok && attempt <= AUTO_RETRIES && ytdlp::is_transient(stderr) {
-                        // Biraz bekleyip kendiliğinden yeniden dene (5 sn, 10 sn, 20 sn).
+                    let rate = !ok && ytdlp::is_rate_limited(stderr);
+                    let limit = if rate {
+                        RATE_WAITS.len() as u8
+                    } else {
+                        AUTO_RETRIES
+                    };
+                    if !ok && attempt <= limit && (rate || ytdlp::is_transient(stderr)) {
+                        // Biraz bekleyip kendiliğinden yeniden dene: geçici hatada 5/10/20 sn; site engelinde
+                        // dakikalarca (bu sırada başka indirme de başlatılmaz, engel uzamasın).
+                        let wait = if rate {
+                            RATE_WAITS[attempt as usize - 1]
+                        } else {
+                            5 << (attempt - 1)
+                        };
+                        let note = if rate {
+                            format!(
+                                "YouTube kısa süreli engelledi; {} dk sonra yeniden denenecek ({attempt}/{limit})",
+                                wait / 60
+                            )
+                        } else {
+                            format!("Tekrar deneniyor ({attempt}/{limit}): {msg}")
+                        };
+                        if rate {
+                            let until = Instant::now() + Duration::from_secs(wait);
+                            let mut c = self.cooldown.lock().unwrap_or_else(|e| e.into_inner());
+                            if !c.is_some_and(|t| t >= until) {
+                                *c = Some(until);
+                            }
+                        }
                         let _ = db.conn().execute(
                             "UPDATE downloads SET status = 'retrying', error = ?2, progress = ?3 WHERE id = ?1",
-                            params![id, format!("Tekrar deneniyor ({attempt}/{AUTO_RETRIES}): {msg}"), progress],
+                            params![id, note, progress],
                         );
                         let (app2, id2) = (app.clone(), id.to_string());
                         std::thread::spawn(move || {
-                            std::thread::sleep(Duration::from_secs(5 << (attempt - 1)));
+                            std::thread::sleep(Duration::from_secs(wait));
                             let db = app2.state::<Db>();
                             let _ = db.conn().execute(
                                 "UPDATE downloads SET status = 'queued' WHERE id = ?1 AND status = 'retrying'",
@@ -913,6 +996,26 @@ impl Downloader {
                             emit_changed(&app2);
                             app2.state::<Downloader>().pump(&app2);
                         });
+                    } else if let Some((alt, ctx)) =
+                        (!ok && !rate).then(|| alternative(&db, id)).flatten()
+                    {
+                        // Listedeki video açılamadı (kaldırılmış, ülkede engelli, yaş sınırlı…): aynı şarkının
+                        // başka bir yüklemesi aranıp indirilir (kullanıcının elle yaptığı gibi).
+                        self.attempts
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .remove(id);
+                        crate::log!("Listedeki video açılamadı, başka yüklemesi aranıyor: {alt}");
+                        let _ = db.conn().execute(
+                            "UPDATE downloads SET url = ?2, context = ?3, status = 'queued', progress = 0,
+                                error = ?4 WHERE id = ?1",
+                            params![
+                                id,
+                                alt,
+                                ctx,
+                                format!("{msg} · Aynı şarkının başka bir yüklemesi aranıyor")
+                            ],
+                        );
                     } else {
                         self.drop_cookies(id);
                         self.attempts
@@ -1262,6 +1365,15 @@ mod tests {
 
     #[test]
     fn url_validation() {
+        assert_eq!(
+            search_query("Gül Pembe", Some("Barış Manço - Topic")).as_deref(),
+            Some("Gül Pembe Barış Manço")
+        );
+        assert_eq!(
+            search_query("Barış Manço - Gül Pembe", Some("Barış Manço")).as_deref(),
+            Some("Barış Manço - Gül Pembe")
+        );
+        assert_eq!(search_query("  ", Some("x")), None);
         assert!(valid_url("https://www.youtube.com/watch?v=abc"));
         assert!(!valid_url("file:///C:/x"));
         assert!(!valid_url("https://a b"));

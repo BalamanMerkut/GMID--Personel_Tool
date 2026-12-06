@@ -919,6 +919,22 @@ pub fn friendly_error(stderr: &str) -> String {
 }
 
 /// Tekrar denenince düzelme ihtimali olan hata mı (geçici engel, kopan bağlantı)?
+/// Site kısa süreli engel koydu (bot doğrulaması, çok fazla istek): dakikalarca bekleyip yeniden denenir.
+pub fn is_rate_limited(stderr: &str) -> bool {
+    let l = stderr.to_ascii_lowercase();
+    [
+        "sign in to confirm",
+        "not a bot",
+        "429",
+        "too many requests",
+        "rate-limit",
+        "rate limit",
+        "try again later",
+    ]
+    .iter()
+    .any(|k| l.contains(k))
+}
+
 pub fn is_transient(stderr: &str) -> bool {
     let l = stderr.to_ascii_lowercase();
     [
