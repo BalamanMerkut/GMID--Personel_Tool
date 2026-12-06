@@ -216,6 +216,12 @@
 
   // ---- sıra ve kütüphane ----
 
+  const hatalilar = $derived(queue.filter((d) => d.status === "error"));
+  /** İnmeyenlerin hepsi yeniden sıraya (listeden gelip açılamayanlar için başka yüklemesi aranır). */
+  async function hepsiniDene() {
+    for (const d of hatalilar) await api.videos.resume(d.id).catch(() => {});
+  }
+
   async function act(p: Promise<unknown>) {
     try {
       await p;
@@ -428,7 +434,11 @@
     <div class="main">
       {#if queue.length}
         <section class="panel">
-          <h3 class="h2"><Icon name="download" />İndirmeler</h3>
+          <h3 class="h2"><Icon name="download" />İndirmeler
+            {#if hatalilar.length}
+              <button class="btn ghost sm hepsi" onclick={hepsiniDene}><Icon name="refresh" size={14} />Hatalıları tekrar dene ({hatalilar.length})</button>
+            {/if}
+          </h3>
           {#each queue as d (d.id)}
             <div class="job" class:bad={d.status === "error"}>
               <div class="jthumb">{#if thumbSrc(d.thumbnail)}<img src={thumbSrc(d.thumbnail)} alt="" />{/if}</div>
@@ -575,6 +585,7 @@
 
 
 <style>
+  .hepsi { float: right; font-size: 12.5px; display: inline-flex; align-items: center; gap: 5px; }
   .vd { display: flex; flex-direction: column; gap: 16px; max-width: 1500px; margin: 0 auto; }
   .paste { display: flex; flex-direction: column; gap: 14px; border-color: rgba(227, 194, 112, 0.35); }
   .grow { flex-wrap: nowrap; }
