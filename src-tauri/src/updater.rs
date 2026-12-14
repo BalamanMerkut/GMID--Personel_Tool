@@ -17,6 +17,9 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 
 const API: &str = "https://api.github.com/repos/BalamanMerkut/GMID--Personel_Tool/releases/latest";
+/// API sınırına (saatte 60 istek; VPN'de paylaşılan IP) takılınca: sayfa yönlendirmesinden son etiket.
+const PAGE: &str = "https://github.com/BalamanMerkut/GMID--Personel_Tool/releases/latest";
+const DOWNLOAD: &str = "https://github.com/BalamanMerkut/GMID--Personel_Tool/releases/download";
 const ASSET: &str = "GMID-Tool-Kurulum.exe";
 const TAG_PREFIX: &str = "build-";
 
@@ -101,6 +104,34 @@ pub fn parse_release(json: &Value) -> Option<Release> {
     })
 }
 
+/// `…/releases/tag/build-N` yönlendirmesinden sürüm (notlar ve boyut olmadan).
+pub fn release_from_location(loc: &str) -> Option<Release> {
+    let tag = loc.trim_end_matches('/').rsplit('/').next()?;
+    let build: u32 = tag.strip_prefix(TAG_PREFIX)?.parse().ok()?;
+    Some(Release {
+        build,
+        title: format!("Derleme {build}"),
+        notes: String::new(),
+        published: String::new(),
+        size: 0,
+        url: format!("{DOWNLOAD}/{tag}/{ASSET}"),
+        sha_url: Some(format!("{DOWNLOAD}/{tag}/{ASSET}.sha256")),
+    })
+}
+
+fn latest_from_page() -> Result<Release, String> {
+    let r = crate::net::agent_no_redirect(Duration::from_secs(15))
+        .get(PAGE)
+        .call()
+        .map_err(|e| format!("İnternete ulaşılamadı ({e})"))?;
+    let loc = r
+        .headers()
+        .get("location")
+        .and_then(|v| v.to_str().ok())
+        .ok_or_else(|| format!("GitHub {} döndü", r.status()))?;
+    release_from_location(loc).ok_or_else(|| "Yayınlanmış bir sürüm bulunamadı".to_string())
+}
+
 fn agent() -> ureq::Agent {
     crate::net::agent(Duration::from_secs(15), Duration::from_secs(30 * 60))
 }
@@ -141,7 +172,11 @@ impl Updater {
                 .map_err(|e| e.to_string())?;
             let json: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
             parse_release(&json).ok_or_else(|| "Yayınlanmış bir sürüm bulunamadı".to_string())
-        })();
+        })()
+        .or_else(|e| {
+            crate::log!("Güncelleme: API olmadı ({e}), sürüm sayfasından bakılıyor");
+            latest_from_page()
+        });
         self.set(app, |s| {
             s.current = current;
             s.checked_at = Some(now_ms());
@@ -221,6 +256,16 @@ fn download(rel: &Release, dest: &Path, progress: impl Fn(f32)) -> Result<(), St
     if resp.status() != 200 {
         return Err(format!("İndirilemedi (GitHub {} döndü)", resp.status()));
     }
+    // Sayfadan bulunan sürümde boyut yok: indirmenin kendi uzunluğu kullanılır.
+    let size = if rel.size > 0 {
+        rel.size
+    } else {
+        resp.headers()
+            .get("content-length")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0)
+    };
     let mut reader = resp.into_body().into_reader();
     let mut file = std::fs::File::create(dest).map_err(|e| e.to_string())?;
     let mut hasher = Sha256::new();
@@ -236,13 +281,13 @@ fn download(rel: &Release, dest: &Path, progress: impl Fn(f32)) -> Result<(), St
         std::io::Write::write_all(&mut file, &buf[..n]).map_err(|e| e.to_string())?;
         hasher.update(&buf[..n]);
         done += n as u64;
-        if now_ms() - last > 150 && rel.size > 0 {
+        if now_ms() - last > 150 && size > 0 {
             last = now_ms();
-            progress((done as f64 / rel.size as f64).min(1.0) as f32);
+            progress((done as f64 / size as f64).min(1.0) as f32);
         }
     }
     drop(file);
-    if rel.size > 0 && done != rel.size {
+    if size > 0 && done != size {
         return Err("İndirme eksik kaldı".into());
     }
     let got: String = hasher
@@ -362,6 +407,19 @@ mod tests {
         assert!(bekle < kur, "önce bekler, sonra kurar");
         assert!(s.contains("Ali''nin"), "tek tırnak kaçırılır");
         assert!(s.contains("'/P','/R','/UPDATE'"));
+    }
+
+    #[test]
+    fn release_from_redirect() {
+        let r = release_from_location(
+            "https://github.com/BalamanMerkut/GMID--Personel_Tool/releases/tag/build-165",
+        )
+        .unwrap();
+        assert_eq!(r.build, 165);
+        assert!(r
+            .url
+            .ends_with("/releases/download/build-165/GMID-Tool-Kurulum.exe"));
+        assert!(release_from_location("https://github.com/o/r/releases").is_none());
     }
 
     #[test]
