@@ -1,0 +1,394 @@
+//! Sesli klip komutu: kayıt açıkken mikrofonda "Kaset getirdim" denince klip kaydedilir.
+//!
+//! Tanıma Vosk ile, tamamen bilgisayarda (internete ses gitmez): küçük Türkçe model (~35 MB) ve yalnız bu
+//! cümleyi arayan dilbilgisi; işlemciye yükü çok az. Kütüphane ve model ilk açılışta bir kez indirilir
+//! (`<veri>\Vosk`). Kütüphane çalışırken yüklenir (derlemeye bağlı değil).
+
+#![cfg_attr(not(windows), allow(dead_code, unused_imports))]
+
+use super::{save_clip, settings, Replay};
+use crate::paths::DataDir;
+use std::ffi::{c_char, c_int, c_void, CStr, CString};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Manager};
+
+/// Söylenince klip kaydedilen cümle.
+pub const PHRASE: &str = "kaset getirdim";
+const WORDS: [&str; 2] = ["kaset", "getirdim"];
+/// Dilbilgisi modunda her kelimenin en az bu güvenle duyulması gerekir (benzer sesler tetiklemesin).
+const MIN_CONF: f64 = 0.7;
+#[cfg_attr(not(windows), allow(dead_code))]
+const RATE: f32 = 16_000.0;
+
+const MODEL_URL: &str = "https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip";
+#[cfg(windows)]
+const LIB_URL: &str =
+    "https://github.com/alphacep/vosk-api/releases/download/v0.3.45/vosk-win64-0.3.45.zip";
+const LIB_NAME: &str = if cfg!(windows) {
+    "libvosk.dll"
+} else {
+    "libvosk.so"
+};
+
+/// Ayar ekranında gösterilen durum ("Dinliyor…", "İndiriliyor %40", hata).
+static STATE: Mutex<Option<String>> = Mutex::new(None);
+
+fn set(s: Option<String>) {
+    *STATE.lock().unwrap_or_else(|e| e.into_inner()) = s;
+}
+
+pub fn state() -> Option<String> {
+    STATE.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// Tanıma sonucunda (Vosk JSON) cümle var mı. `grammar`: yalnız bu cümleyi arayan tanıma (kelime
+/// güvenleri de bakılır); değilse serbest tanımada iki kelimenin kökü aranır.
+pub fn heard(json: &str, grammar: bool) -> bool {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(json) else {
+        return false;
+    };
+    let text = v["text"].as_str().unwrap_or("").to_lowercase();
+    if grammar {
+        if !text.contains(PHRASE) {
+            return false;
+        }
+        v["result"].as_array().map_or(true, |a| {
+            a.iter().all(|w| {
+                !WORDS.contains(&w["word"].as_str().unwrap_or(""))
+                    || w["conf"].as_f64().unwrap_or(1.0) >= MIN_CONF
+            })
+        })
+    } else {
+        let has = |root: &str| text.split_whitespace().any(|w| w.starts_with(root));
+        has("kaset") && has("getir")
+    }
+}
+
+/// 48 kHz stereo → 16 kHz mono (üç karenin ortalaması). Artakalan örnekler kuyrukta kalır.
+pub fn downsample(q: &mut std::collections::VecDeque<i16>, out: &mut Vec<i16>) {
+    while q.len() >= 6 {
+        let s: i32 = q.drain(..6).map(i32::from).sum();
+        out.push((s / 6) as i16);
+    }
+}
+
+type ModelNew = unsafe extern "C" fn(*const c_char) -> *mut c_void;
+type Free = unsafe extern "C" fn(*mut c_void);
+type FindWord = unsafe extern "C" fn(*mut c_void, *const c_char) -> c_int;
+type RecNew = unsafe extern "C" fn(*mut c_void, f32) -> *mut c_void;
+type RecNewGrm = unsafe extern "C" fn(*mut c_void, f32, *const c_char) -> *mut c_void;
+type SetInt = unsafe extern "C" fn(*mut c_void, c_int);
+type Accept = unsafe extern "C" fn(*mut c_void, *const i16, c_int) -> c_int;
+type Text = unsafe extern "C" fn(*mut c_void) -> *const c_char;
+type LogLevel = unsafe extern "C" fn(c_int);
+
+/// Yüklenmiş Vosk ve Türkçe model.
+pub struct Engine {
+    _lib: libloading::Library,
+    model: *mut c_void,
+    model_free: Free,
+    find_word: FindWord,
+    rec_new: RecNew,
+    rec_new_grm: RecNewGrm,
+    set_words: SetInt,
+    accept: Accept,
+    result: Text,
+    rec_free: Free,
+}
+
+impl Engine {
+    pub fn load(lib: &Path, model: &Path) -> Result<Engine, String> {
+        unsafe {
+            #[cfg(windows)]
+            let l: libloading::Library = libloading::os::windows::Library::load_with_flags(
+                lib,
+                libloading::os::windows::LOAD_WITH_ALTERED_SEARCH_PATH,
+            )
+            .map_err(|e| format!("Vosk yüklenemedi: {e}"))?
+            .into();
+            #[cfg(not(windows))]
+            let l = libloading::Library::new(lib).map_err(|e| format!("Vosk yüklenemedi: {e}"))?;
+            macro_rules! sym {
+                ($t:ty, $n:literal) => {
+                    *l.get::<$t>($n).map_err(|e| format!("Vosk eksik ({e})"))?
+                };
+            }
+            let log: LogLevel = sym!(LogLevel, b"vosk_set_log_level\0");
+            log(-1);
+            let model_new: ModelNew = sym!(ModelNew, b"vosk_model_new\0");
+            let path = CString::new(native_path(model)).map_err(|e| e.to_string())?;
+            let m = model_new(path.as_ptr());
+            if m.is_null() {
+                return Err("Ses modeli açılamadı".into());
+            }
+            Ok(Engine {
+                model: m,
+                model_free: sym!(Free, b"vosk_model_free\0"),
+                find_word: sym!(FindWord, b"vosk_model_find_word\0"),
+                rec_new: sym!(RecNew, b"vosk_recognizer_new\0"),
+                rec_new_grm: sym!(RecNewGrm, b"vosk_recognizer_new_grm\0"),
+                set_words: sym!(SetInt, b"vosk_recognizer_set_words\0"),
+                accept: sym!(Accept, b"vosk_recognizer_accept_waveform_s\0"),
+                result: sym!(Text, b"vosk_recognizer_result\0"),
+                rec_free: sym!(Free, b"vosk_recognizer_free\0"),
+                _lib: l,
+            })
+        }
+    }
+
+    /// Kelimeler modelde varsa yalnız bu cümleyi arayan tanıyıcı (daha az yanlış tetikleme), yoksa serbest.
+    pub fn recognizer(&self) -> Result<Recognizer<'_>, String> {
+        unsafe {
+            let known = WORDS.iter().all(|w| {
+                CString::new(*w).is_ok_and(|c| (self.find_word)(self.model, c.as_ptr()) >= 0)
+            });
+            let r = if known {
+                let g = CString::new(format!("[\"{PHRASE}\", \"[unk]\"]")).unwrap_or_default();
+                (self.rec_new_grm)(self.model, RATE, g.as_ptr())
+            } else {
+                (self.rec_new)(self.model, RATE)
+            };
+            if r.is_null() {
+                return Err("Tanıyıcı açılamadı".into());
+            }
+            (self.set_words)(r, 1);
+            Ok(Recognizer {
+                e: self,
+                r,
+                grammar: known,
+            })
+        }
+    }
+}
+
+impl Drop for Engine {
+    fn drop(&mut self) {
+        unsafe { (self.model_free)(self.model) }
+    }
+}
+
+pub struct Recognizer<'a> {
+    e: &'a Engine,
+    r: *mut c_void,
+    pub grammar: bool,
+}
+
+impl Recognizer<'_> {
+    /// 16 kHz mono örnekleri verir; bir söz bittiyse sonucu (JSON) döner.
+    pub fn feed(&mut self, s: &[i16]) -> Option<String> {
+        unsafe {
+            if (self.e.accept)(self.r, s.as_ptr(), s.len() as c_int) == 1 {
+                let p = (self.e.result)(self.r);
+                (!p.is_null()).then(|| CStr::from_ptr(p).to_string_lossy().into_owned())
+            } else {
+                None
+            }
+        }
+    }
+}
+
+impl Drop for Recognizer<'_> {
+    fn drop(&mut self) {
+        unsafe { (self.e.rec_free)(self.r) }
+    }
+}
+
+/// Vosk dosya yolunu dar karakterle açar: Türkçe harfli kullanıcı klasöründe kısa (8.3) yol verilir.
+fn native_path(p: &Path) -> String {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows::core::PCWSTR;
+        use windows::Win32::Storage::FileSystem::GetShortPathNameW;
+        let wide: Vec<u16> = p.as_os_str().encode_wide().chain(Some(0)).collect();
+        let mut buf = vec![0u16; 1024];
+        let n = unsafe { GetShortPathNameW(PCWSTR(wide.as_ptr()), Some(&mut buf)) } as usize;
+        if n > 0 && n < buf.len() {
+            let s = String::from_utf16_lossy(&buf[..n]);
+            if s.is_ascii() {
+                return s;
+            }
+        }
+    }
+    p.to_string_lossy().into_owned()
+}
+
+fn dir(app: &AppHandle) -> PathBuf {
+    app.state::<DataDir>().root().join("Vosk")
+}
+
+fn get(url: &str, dest: &Path, what: &str) -> Result<(), String> {
+    crate::downloader::tools::download(url, dest, |done, total| {
+        if let Some(p) = (done * 100).checked_div(total) {
+            set(Some(format!(
+                "Sesli komut hazırlanıyor: {what} indiriliyor %{p}"
+            )));
+        }
+    })
+}
+
+/// Kütüphane ve modeli (yoksa) indirir.
+fn install(app: &AppHandle) -> Result<(PathBuf, PathBuf), String> {
+    let d = dir(app);
+    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    let lib = d.join(LIB_NAME);
+    if !lib.exists() {
+        #[cfg(windows)]
+        {
+            let z = d.join("vosk.zip");
+            get(LIB_URL, &z, "tanıma")?;
+            let r = crate::downloader::tools::extract(&z, &d, &["*.dll"]);
+            let _ = std::fs::remove_file(&z);
+            r?;
+        }
+        #[cfg(not(windows))]
+        return Err("yalnız Windows".into());
+    }
+    let model = d.join("model");
+    if !model.join("am").exists() {
+        let z = d.join("model.zip");
+        get(MODEL_URL, &z, "Türkçe model")?;
+        let tmp = d.join("acilan");
+        let _ = std::fs::remove_dir_all(&tmp);
+        let r = std::fs::File::open(&z)
+            .map_err(|e| e.to_string())
+            .and_then(|f| zip::ZipArchive::new(f).map_err(|e| e.to_string()))
+            .and_then(|mut a| a.extract(&tmp).map_err(|e| e.to_string()));
+        let _ = std::fs::remove_file(&z);
+        r?;
+        // Arşivde tek klasör var (vosk-model-small-tr-0.3).
+        let inner = std::fs::read_dir(&tmp)
+            .map_err(|e| e.to_string())?
+            .flatten()
+            .map(|e| e.path())
+            .find(|p| p.join("am").exists())
+            .ok_or("Modelde beklenen dosyalar yok")?;
+        let _ = std::fs::remove_dir_all(&model);
+        std::fs::rename(&inner, &model).map_err(|e| e.to_string())?;
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+    Ok((lib, model))
+}
+
+/// Sesli komut açık ve kayıt sürüyor mu.
+fn wanted(app: &AppHandle) -> bool {
+    settings(app).voice && app.state::<Replay>().lock().child.is_some()
+}
+
+/// Arka planda: kayıt açıkken mikrofonu dinler.
+pub fn start(app: &AppHandle) {
+    let app = app.clone();
+    let _ = std::thread::Builder::new()
+        .name("klip-sesli-komut".into())
+        .spawn(move || run(&app));
+}
+
+fn run(app: &AppHandle) {
+    let mut engine: Option<Engine> = None;
+    let mut retry: Option<Instant> = None;
+    loop {
+        if !wanted(app) {
+            set(None);
+            std::thread::sleep(Duration::from_secs(2));
+            continue;
+        }
+        if retry.is_some_and(|t| Instant::now() < t) {
+            std::thread::sleep(Duration::from_secs(2));
+            continue;
+        }
+        if engine.is_none() {
+            match install(app).and_then(|(l, m)| Engine::load(&l, &m)) {
+                Ok(e) => engine = Some(e),
+                Err(e) => {
+                    crate::log!("Sesli klip komutu hazırlanamadı: {e}");
+                    set(Some(format!("Sesli komut hazırlanamadı: {e}")));
+                    retry = Some(Instant::now() + Duration::from_secs(600));
+                    continue;
+                }
+            }
+        }
+        if let Some(e) = &engine {
+            if let Err(err) = listen(app, e) {
+                set(Some(err));
+                retry = Some(Instant::now() + Duration::from_secs(10));
+            }
+        }
+    }
+}
+
+#[cfg(windows)]
+fn listen(app: &AppHandle, e: &Engine) -> Result<(), String> {
+    let mic = super::audio::Mic::open().ok_or("Mikrofon açılamadı")?;
+    let mut rec = e.recognizer()?;
+    crate::log!("Sesli klip komutu dinliyor (dilbilgisi: {})", rec.grammar);
+    set(Some("Dinliyor: \u{201c}Kaset getirdim\u{201d}".into()));
+    let mut q = std::collections::VecDeque::new();
+    let mut buf: Vec<i16> = Vec::new();
+    let mut checked = Instant::now();
+    loop {
+        std::thread::sleep(Duration::from_millis(50));
+        if checked.elapsed() >= Duration::from_secs(1) {
+            checked = Instant::now();
+            if !wanted(app) {
+                return Ok(());
+            }
+        }
+        if !mic.read(&mut q) {
+            return Err("Mikrofon koptu".into());
+        }
+        downsample(&mut q, &mut buf);
+        if buf.len() >= 1600 {
+            if let Some(r) = rec.feed(&buf) {
+                if heard(&r, rec.grammar) {
+                    crate::log!("Sesli komut: {r}");
+                    save_clip(app);
+                }
+            }
+            buf.clear();
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn listen(_app: &AppHandle, _e: &Engine) -> Result<(), String> {
+    Err("yalnız Windows".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn phrase_is_recognized() {
+        let ok = r#"{"result":[{"conf":1.0,"word":"kaset"},{"conf":0.93,"word":"getirdim"}],"text":"kaset getirdim"}"#;
+        assert!(heard(ok, true));
+        let weak = r#"{"result":[{"conf":0.4,"word":"kaset"},{"conf":0.9,"word":"getirdim"}],"text":"kaset getirdim"}"#;
+        assert!(!heard(weak, true));
+        assert!(!heard(r#"{"text":"[unk]"}"#, true));
+        assert!(!heard(r#"{"text":""}"#, true));
+        // Serbest tanıma: kökler yeter.
+        assert!(heard(r#"{"text":"abi kaseti getirdim"}"#, false));
+        assert!(!heard(r#"{"text":"kasa getirdim"}"#, false));
+        assert!(!heard("bozuk", false));
+    }
+
+    #[test]
+    fn stereo_48k_becomes_mono_16k() {
+        let mut q: std::collections::VecDeque<i16> = [6, 6, 0, 0, 0, 0, 9].into_iter().collect();
+        let mut out = Vec::new();
+        downsample(&mut q, &mut out);
+        assert_eq!(out, vec![2]);
+        assert_eq!(q.len(), 1);
+    }
+
+    /// `VOSK_LIB=/yol/libvosk.so cargo test vosk_loads -- --ignored`: kütüphane yüklenir, model yoksa hata.
+    #[test]
+    #[ignore]
+    fn vosk_loads() {
+        let lib = std::env::var("VOSK_LIB").expect("VOSK_LIB");
+        let r = Engine::load(Path::new(&lib), Path::new("/yok/model"));
+        assert_eq!(r.err().as_deref(), Some("Ses modeli açılamadı"));
+    }
+}

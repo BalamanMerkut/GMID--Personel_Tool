@@ -458,6 +458,7 @@ pub fn run() {
             commands::clips::replay_start,
             commands::clips::replay_stop,
             commands::clips::replay_save,
+            commands::clips::replay_open_folder,
             commands::clips::replay_set_settings,
             commands::clips::clips_roots,
             commands::clips::clips_rescan,

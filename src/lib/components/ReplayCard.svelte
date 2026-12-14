@@ -1,9 +1,10 @@
 <script lang="ts">
-  // Klip kaydı (son X dakikayı kaydet): aç/kapat, şimdi kaydet, süre / FPS / kalite / ekran ayarları.
+  // Klip kaydı (son X dakikayı kaydet). Tam görünüm: Kontrol Odası → Klip kaydı. `compact`: Oyun İçi Panel.
   import { onMount } from "svelte";
   import { api, inTauri } from "../api";
   import { on } from "../bus";
   import Icon from "../Icon.svelte";
+  import Switch from "./Switch.svelte";
   import { notify } from "../toast.svelte";
   import type { ReplaySettings, ReplayStatus } from "../types";
 
@@ -14,15 +15,22 @@
     [300, "5 dk"],
     [600, "10 dk"],
   ];
-  const FPS = [30, 60, 120, 144, 165, 240];
-  const KALITE: [ReplaySettings["quality"], string][] = [
-    ["low", "Düşük (az yer)"],
-    ["normal", "Normal"],
-    ["high", "Yüksek"],
+  const FPS: [number, string][] = [
+    [0, "Otomatik"],
+    [30, "30"],
+    [60, "60"],
+    [120, "120"],
+    [144, "144"],
+    [165, "165"],
+    [240, "240"],
+  ];
+  const KALITE: [ReplaySettings["quality"], string, string][] = [
+    ["low", "Düşük", "Az yer kaplar"],
+    ["normal", "Normal", "Dengeli"],
+    ["high", "Yüksek", "En net görüntü"],
   ];
 
-  /** Oyun İçi Panel için sıkı görünüm (çerçevesiz, dar). */
-  let { compact = false }: { compact?: boolean } = $props();
+  let { compact = false, onshortcuts }: { compact?: boolean; onshortcuts?: () => void } = $props();
 
   let st = $state<ReplayStatus | null>(null);
   let busy = $state(false);
@@ -46,26 +54,13 @@
     const stop = on<ReplayStatus>("replay-status", (s) => (st = s));
     const t = setInterval(() => {
       now = Date.now();
-      if (st?.running) void load();
+      if (st?.settings.enabled) void load();
     }, 2000);
     return () => {
       clearInterval(t);
       void stop.then((f) => f());
     };
   });
-
-  async function toggle() {
-    if (!st) return;
-    busy = true;
-    try {
-      st = st.running ? await api.replay.stop() : await api.replay.start();
-    } catch (e) {
-      notify(String(e));
-      await load();
-    } finally {
-      busy = false;
-    }
-  }
 
   async function set(patch: Partial<ReplaySettings>) {
     if (!st) return;
@@ -80,19 +75,26 @@
   }
 
   function sure(sn: number) {
-    return sn >= 60 ? `${Math.floor(sn / 60)} dk${sn % 60 ? ` ${sn % 60} sn` : ""}` : `${sn} sn`;
+    return `${Math.floor(sn / 60)}:${String(sn % 60).padStart(2, "0")}`;
   }
 
   /** Şu an kaydedilebilecek süre (kayıt yeni başladıysa istenenden kısa). */
   const hazir = $derived(st?.running && st.since ? Math.min(st.settings.seconds, Math.floor((now - st.since) / 1000)) : 0);
-  const sesYazi = $derived.by(() => {
-    if (!st?.audio) return "Ses kapalı";
-    const izler = [st.settings.desktop && "masaüstü", st.settings.mic && "mikrofon", st.settings.desktop && st.discordSplit && "Discord"].filter(Boolean);
-    const not = st.settings.desktop && !st.discordSplit ? " · Discord ayrılamıyor (Windows 11 gerekir), masaüstü sesinde" : "";
-    return `Ses: videoda hepsi tek izde; ayrıca ${izler.join(", ")} ayrı dosya${not}`;
+  const dolu = $derived(st?.running ? Math.min(100, Math.round((hazir / st.settings.seconds) * 100)) : 0);
+  const gb = $derived(st ? (st.bufferBytes / 1024 ** 3).toFixed(1) : "0");
+  const uzunluk = $derived(st ? (SURE.find(([v]) => v === st!.settings.seconds)?.[1] ?? `${st.settings.seconds} sn`) : "");
+  const durum = $derived.by(() => {
+    if (!st) return "";
+    if (st.starting) return "Başlatılıyor…";
+    if (st.running) return "Kaydediyor";
+    if (!st.settings.enabled) return "Kapalı";
+    return st.settings.auto ? "Oyun bekleniyor" : "Hazırlanıyor…";
   });
-  const fpsYazi = $derived(st ? (st.realFps != null ? `${st.fps} FPS (gerçek ${st.realFps})` : `${st.fps} FPS`) : "");
-  const gb = $derived(st ? (st.bufferBytes / 1024 ** 3).toFixed(2) : "0");
+  const sesYazi = $derived.by(() => {
+    if (!st?.audio) return "Kapalı";
+    const izler = [st.settings.desktop && "Masaüstü", st.settings.mic && "Mikrofon", st.settings.desktop && st.discordSplit && "Discord"].filter(Boolean);
+    return izler.join(" · ");
+  });
 </script>
 
 {#if st?.supported && compact}
@@ -100,132 +102,217 @@
     <div class="mtop">
       <span class="dot" class:rec={st.running}></span>
       <span class="small mline">
-        {#if st.starting}Başlatılıyor…{:else if st.running}Kaydediyor · {fpsYazi} · hazır {sure(hazir)}{:else}Kayıt kapalı{/if}
+        {#if st.running}Kaydediyor · {st.realFps ?? st.fps} FPS · hazır {sure(hazir)}{:else}{durum}{/if}
       </span>
+      <Switch label="Klip kaydı" checked={st.settings.enabled} disabled={busy} onchange={(v) => set({ enabled: v })} />
     </div>
-    <div class="mbtn">
-      {#if st.running}<button class="mb gold" onclick={() => void api.replay.save()} disabled={busy}>Kaydet ({key})</button>{/if}
-      <button class="mb" onclick={toggle} disabled={busy || st.starting}>{st.running ? "Durdur" : "Başlat"}</button>
-    </div>
+    {#if st.running}<button class="mb gold" onclick={() => void api.replay.save()}>Klip kaydet ({key})</button>{/if}
     {#if st.error}<span class="err small">{st.error}</span>{/if}
     <div class="mopts">
       <select value={st.settings.seconds} onchange={(e) => set({ seconds: +e.currentTarget.value })} disabled={busy} aria-label="Süre">
         {#each SURE as [v, l] (v)}<option value={v}>{l}</option>{/each}
       </select>
       <select value={st.settings.fps} onchange={(e) => set({ fps: +e.currentTarget.value })} disabled={busy} aria-label="FPS">
-        {#each FPS as v (v)}<option value={v}>{v} FPS</option>{/each}
+        {#each FPS as [v, l] (v)}<option value={v}>{v ? `${l} FPS` : l}</option>{/each}
       </select>
       <select value={st.settings.quality} onchange={(e) => set({ quality: e.currentTarget.value as ReplaySettings["quality"] })} disabled={busy} aria-label="Kalite">
         {#each KALITE as [v, l] (v)}<option value={v}>{l}</option>{/each}
       </select>
     </div>
-    <div class="mopts">
-      <label><input type="checkbox" checked={st.settings.desktop} onchange={(e) => set({ desktop: e.currentTarget.checked })} disabled={busy} />Masaüstü</label>
-      <label><input type="checkbox" checked={st.settings.mic} onchange={(e) => set({ mic: e.currentTarget.checked })} disabled={busy} />Mikrofon</label>
-      <label><input type="checkbox" checked={st.settings.auto} onchange={(e) => set({ auto: e.currentTarget.checked })} disabled={busy} />Oyunda başlat</label>
-    </div>
   </div>
 {:else if st?.supported}
-  <section class="replay" class:on={st.running}>
-    <div class="top">
-      <span class="dot" class:rec={st.running}></span>
-      <div class="info">
-        <b>Klip kaydı</b>
-        <span class="sub small">
-          {#if st.starting}
-            Başlatılıyor… (ilk seferde ekran kartı deneniyor)
-          {:else if st.running}
-            Kaydediyor · {st.encoder} · {fpsYazi} · son {sure(st.settings.seconds)} tutuluyor · hazır: {sure(hazir)} · diskte {gb} GB
-            <br />{sesYazi}
-          {:else}
-            Kapalı. Açınca son {sure(st.settings.seconds)} sürekli tutulur; <b>{key}</b> ile klip olur.
+  <div class="cr">
+    <section class="hero panel" class:on={st.running}>
+      <div class="htop">
+        <div class="badge" class:rec={st.running}><Icon name="clip" size={26} /></div>
+        <div class="hinfo">
+          <div class="htitle">
+            <b>Klip kaydı</b>
+            <span class="pill" class:live={st.running}><span class="dot" class:rec={st.running}></span>{durum}</span>
+          </div>
+          <span class="sub small">
+            Son {uzunluk} arka planda hep hazır. <kbd>{key}</kbd> ya da <b>“Kaset getirdim”</b> deyince klip olur.
+          </span>
+        </div>
+        <div class="hact">
+          {#if st.running}
+            <button class="btn" onclick={() => void api.replay.save()}><Icon name="clip" size={16} />Şimdi kaydet</button>
           {/if}
-        </span>
+          <Switch label="Klip kaydı" checked={st.settings.enabled} disabled={busy} onchange={(v) => set({ enabled: v })} />
+        </div>
       </div>
+
       {#if st.running}
-        <button class="btn" onclick={() => void api.replay.save()} disabled={busy}><Icon name="clip" size={16} />Şimdi kaydet</button>
+        <div class="buf">
+          <div class="bar"><i style="width: {dolu}%"></i></div>
+          <span class="small tnum">{sure(hazir)} / {sure(st.settings.seconds)} hazır</span>
+        </div>
+        <div class="stats">
+          <div><span>Kodlayıcı</span><b>{st.encoder ?? "—"}</b></div>
+          <div><span>Kare hızı</span><b class="tnum">{st.realFps ?? st.fps} FPS</b></div>
+          <div><span>Ses</span><b>{sesYazi}</b></div>
+          <div><span>Disk</span><b class="tnum">{gb} GB</b></div>
+        </div>
       {/if}
-      <button class="btn" class:ghost={st.running} onclick={toggle} disabled={busy || st.starting}>
-        <Icon name={st.running ? "pause" : "play"} size={16} />{st.running ? "Durdur" : "Başlat"}
-      </button>
-    </div>
 
-    {#if st.error}
-      <div class="err small"><Icon name="info" size={14} />{st.error}</div>
-    {/if}
+      {#if st.error}
+        <div class="err small"><Icon name="info" size={14} />{st.error}</div>
+      {/if}
+    </section>
 
-    <div class="opts">
-      <label>
-        Süre
-        <select value={st.settings.seconds} onchange={(e) => set({ seconds: +e.currentTarget.value })} disabled={busy}>
-          {#each SURE as [v, l] (v)}<option value={v}>{l}</option>{/each}
-        </select>
-      </label>
-      <label>
-        FPS
-        <select value={st.settings.fps} onchange={(e) => set({ fps: +e.currentTarget.value })} disabled={busy}>
-          {#each FPS as v (v)}<option value={v}>{v}</option>{/each}
-        </select>
-      </label>
-      <label>
-        Kalite
-        <select value={st.settings.quality} onchange={(e) => set({ quality: e.currentTarget.value as ReplaySettings["quality"] })} disabled={busy}>
-          {#each KALITE as [v, l] (v)}<option value={v}>{l}</option>{/each}
-        </select>
-      </label>
-      <label>
-        Ekran
-        <select value={st.settings.monitor} onchange={(e) => set({ monitor: +e.currentTarget.value })} disabled={busy}>
-          {#each [0, 1, 2, 3] as v (v)}<option value={v}>{v + 1}. ekran</option>{/each}
-        </select>
-      </label>
-      <label class="chk">
-        <input type="checkbox" checked={st.settings.desktop} onchange={(e) => set({ desktop: e.currentTarget.checked })} disabled={busy} />
-        Masaüstü sesi
-      </label>
-      <label class="chk">
-        <input type="checkbox" checked={st.settings.mic} onchange={(e) => set({ mic: e.currentTarget.checked })} disabled={busy} />
-        Mikrofon
-      </label>
-      <label class="chk">
-        <input type="checkbox" checked={st.settings.allMonitors} onchange={(e) => set({ allMonitors: e.currentTarget.checked })} disabled={busy} />
-        Tüm ekranları kaydet (her ekran ayrı MP4)
-      </label>
-      <label class="chk">
-        <input type="checkbox" checked={st.settings.auto} onchange={(e) => set({ auto: e.currentTarget.checked })} disabled={busy} />
-        Oyun açılınca kendiliğinden başlasın
-      </label>
-    </div>
-    <p class="sub small note">
-      Görüntü ekran kartında sıkıştırılır, oyunu kastırmaz. Her klip kendi klasörüne kaydedilir: videoda tüm sesler tek izdedir
-      (izlemek/paylaşmak için); yanında Masaüstü, Mikrofon ve Discord ayrı dosyadır (düzenlerken videonun sesini kapatıp bunları ekle).
-      "Gerçek" FPS istenenin çok altındaysa ekran kartı yetişemiyor: FPS'i ya da kaliteyi düşür. "Eski yakalama" yazıyorsa
-      Video İndirici → Araçlar'dan ffmpeg'i güncelle (yeni ffmpeg oyunun her karesini alır). FPS monitörünün yenileme hızını geçemez (144 Hz monitörde 144).
-      Kayıt siyah çıkarsa oyunu kenarlıksız pencere moduna al.
-    </p>
-  </section>
+    <section class="panel grp">
+      <h3 class="h2"><Icon name="replay" />Kayıt</h3>
+      <div class="opt">
+        <div class="ol"><b>Ne zaman kaydetsin</b><span class="sub small">Her zaman: masaüstü anları da (Discord yayını, video…) yakalanır.</span></div>
+        <div class="seg">
+          <button aria-pressed={!st.settings.auto} onclick={() => set({ auto: false })} disabled={busy}>Her zaman</button>
+          <button aria-pressed={st.settings.auto} onclick={() => set({ auto: true })} disabled={busy}>Sadece oyunda</button>
+        </div>
+      </div>
+      <div class="opt">
+        <div class="ol"><b>Klip uzunluğu</b><span class="sub small">Kaydettiğinde geriye doğru bu kadarı alınır.</span></div>
+        <div class="seg">
+          {#each SURE as [v, l] (v)}
+            <button aria-pressed={st.settings.seconds === v} onclick={() => set({ seconds: v })} disabled={busy}>{l}</button>
+          {/each}
+        </div>
+      </div>
+      <div class="opt">
+        <div class="ol">
+          <b>Kare hızı</b>
+          <span class="sub small">Otomatik: her ekran kendi yenileme hızında (240 Hz → 240, 60 Hz → 60). Seçilen değer ekranın Hz'ini geçmez.</span>
+        </div>
+        <div class="seg">
+          {#each FPS as [v, l] (v)}
+            <button aria-pressed={st.settings.fps === v} onclick={() => set({ fps: v })} disabled={busy}>{l}</button>
+          {/each}
+        </div>
+      </div>
+      <div class="opt">
+        <div class="ol"><b>Kalite</b><span class="sub small">Görüntü ekran kartında sıkıştırılır; oyunu kastırmaz.</span></div>
+        <div class="seg">
+          {#each KALITE as [v, l, d] (v)}
+            <button aria-pressed={st.settings.quality === v} title={d} onclick={() => set({ quality: v })} disabled={busy}>{l}</button>
+          {/each}
+        </div>
+      </div>
+      <div class="opt">
+        <div class="ol"><b>Ekran</b><span class="sub small">Kaydedilecek ekran; çözünürlüğü olduğu gibi alınır.</span></div>
+        <div class="seg">
+          {#each [0, 1, 2, 3] as v (v)}
+            <button aria-pressed={st.settings.monitor === v} onclick={() => set({ monitor: v })} disabled={busy}>{v + 1}. ekran</button>
+          {/each}
+        </div>
+      </div>
+      <div class="opt">
+        <div class="ol"><b>Tüm ekranları kaydet</b><span class="sub small">Her ekran klip klasörüne ayrı MP4 olarak, kendi Hz'inde kaydedilir.</span></div>
+        <Switch label="Tüm ekranları kaydet" checked={st.settings.allMonitors} disabled={busy} onchange={(v) => set({ allMonitors: v })} />
+      </div>
+    </section>
+
+    <section class="panel grp">
+      <h3 class="h2"><Icon name="headphones" />Ses</h3>
+      <div class="opt">
+        <div class="ol"><b>Masaüstü sesi</b><span class="sub small">Oyun, müzik, tarayıcı… Discord ayrıca kendi dosyasına da kaydedilir.</span></div>
+        <Switch label="Masaüstü sesi" checked={st.settings.desktop} disabled={busy} onchange={(v) => set({ desktop: v })} />
+      </div>
+      <div class="opt">
+        <div class="ol"><b>Mikrofon</b><span class="sub small">Kendi sesin.</span></div>
+        <Switch label="Mikrofon" checked={st.settings.mic} disabled={busy} onchange={(v) => set({ mic: v })} />
+      </div>
+      <p class="sub small note">
+        Videoda tüm sesler tek izdedir; arkadaşların açınca her şeyi duyar. Yanında <b>Masaüstü</b>, <b>Mikrofon</b> ve <b>Discord</b>
+        ayrı ses dosyası olarak durur: düzenlerken videonun sesini kapatıp istediğini ekle.
+        {#if st.settings.desktop && st.running && !st.discordSplit}Discord'u ayırmak için Windows 11 gerekir; şimdilik masaüstü sesinde.{/if}
+      </p>
+    </section>
+
+    <section class="panel grp">
+      <h3 class="h2"><Icon name="mic" />Kısayol ve sesli komut</h3>
+      <div class="opt">
+        <div class="ol"><b>Klip kaydet kısayolu</b><span class="sub small">Oyunun içinden de çalışır.</span></div>
+        <div class="row">
+          <kbd class="big">{key}</kbd>
+          {#if onshortcuts}<button class="btn ghost" onclick={onshortcuts}><Icon name="keyboard" size={16} />Değiştir</button>{/if}
+        </div>
+      </div>
+      <div class="opt">
+        <div class="ol">
+          <b>Sesli komut: “Kaset getirdim”</b>
+          <span class="sub small">
+            {#if st.settings.voice && st.voice}{st.voice}{:else}Kayıt açıkken bu cümleyi söyleyince klip kaydedilir. Tanıma bilgisayarında
+              yapılır, ses dışarı gitmez (ilk seferde ~40 MB Türkçe model iner).{/if}
+          </span>
+        </div>
+        <Switch label="Sesli komut" checked={st.settings.voice} disabled={busy} onchange={(v) => set({ voice: v })} />
+      </div>
+    </section>
+
+    <section class="panel grp">
+      <div class="opt">
+        <div class="ol">
+          <b>Klip klasörü</b>
+          <span class="sub small">Videolar\GMID\&lt;oyun&gt;\ içinde her klip kendi klasöründe. Kliplerim'de de görünür.</span>
+        </div>
+        <button class="btn ghost" onclick={() => void api.replay.openFolder().catch((e) => notify(String(e)))}>
+          <Icon name="folder" size={16} />Klasörü aç
+        </button>
+      </div>
+      <p class="sub small note">Kayıt siyah çıkarsa oyunu kenarlıksız pencere moduna al.</p>
+    </section>
+  </div>
 {/if}
 
 <style>
-  .replay { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: var(--r-md); border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.03); }
-  .replay.on { border-color: rgba(224, 106, 106, 0.45); }
-  .top { display: flex; align-items: center; gap: 12px; }
-  .info { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--dim); flex: none; }
+  .cr { display: flex; flex-direction: column; gap: 16px; }
+  .hero { display: flex; flex-direction: column; gap: 14px; position: relative; overflow: hidden; }
+  .hero.on { border-color: rgba(227, 194, 112, 0.35); }
+  .hero.on::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(600px 160px at 0% 0%, rgba(227, 194, 112, 0.1), transparent 70%);
+  }
+  .htop { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; position: relative; }
+  .badge {
+    width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; flex: none;
+    background: var(--coal-2); border: 1px solid var(--line-2); color: var(--muted);
+  }
+  .badge.rec { color: var(--gold); border-color: var(--gold-dim); box-shadow: 0 0 18px rgba(227, 194, 112, 0.18); }
+  .hinfo { display: flex; flex-direction: column; gap: 4px; flex: 1 1 260px; min-width: 0; }
+  .htitle { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .htitle b { font-family: var(--f-display); font-size: 18px; }
+  .hact { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; background: var(--coal-2); border: 1px solid var(--line-2); color: var(--muted);
+  }
+  .pill.live { color: var(--text); border-color: var(--bad); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); flex: none; }
   .dot.rec { background: var(--bad); box-shadow: 0 0 8px var(--bad); animation: blink 1.6s infinite; }
   @keyframes blink { 50% { opacity: 0.35; } }
-  .opts { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
-  .opts label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
-  .opts select { background: var(--coal-2); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; color: var(--text); }
-  .err { display: flex; align-items: center; gap: 6px; color: var(--bad); }
-  .note { margin: 0; color: var(--dim); }
+  .buf { display: flex; align-items: center; gap: 12px; position: relative; }
+  .bar { flex: 1; height: 6px; border-radius: 999px; background: var(--coal); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold-dim), var(--gold)); transition: width 0.6s; }
+  .buf span { color: var(--muted); white-space: nowrap; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; position: relative; }
+  .stats div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--coal-2); border: 1px solid var(--line); min-width: 0; }
+  .stats span { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--dim); }
+  .stats b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .grp { display: flex; flex-direction: column; }
+  .grp .h2 { margin-bottom: 6px; }
+  .opt { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--line); }
+  .grp .h2 + .opt, .grp > .opt:first-child { border-top: 0; }
+  .grp > .opt:first-child { padding-top: 0; }
+  .ol { display: flex; flex-direction: column; gap: 2px; flex: 1 1 260px; min-width: 0; }
+  .note { margin: 8px 0 0; line-height: 1.5; color: var(--dim); }
+  .err { display: flex; align-items: center; gap: 6px; color: var(--bad); position: relative; }
+  kbd { font-family: var(--f-body); font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 5px; background: var(--coal); border: 1px solid var(--line-2); color: var(--text); }
+  kbd.big { font-size: 13px; padding: 6px 10px; }
+  /* Oyun İçi Panel */
   .mini { display: flex; flex-direction: column; gap: 8px; }
   .mtop { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .mline { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mbtn { display: flex; gap: 6px; flex-wrap: wrap; }
+  .mline { flex: 1; min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mb { border: 1px solid var(--line-2); background: transparent; color: var(--text); border-radius: 9px; padding: 6px 10px; font-size: 13px; font-weight: 600; }
   .mb.gold { background: var(--gold); border-color: var(--gold); color: #1a1a1a; }
   .mopts { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
   .mopts select { background: var(--coal-2); border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; color: var(--text); font-size: 12.5px; }
-  .mopts label { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--muted); }
 </style>

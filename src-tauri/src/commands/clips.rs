@@ -205,26 +205,39 @@ pub async fn replay_status(app: AppHandle) -> CmdResult<crate::replay::Status> {
         .map_err(|e| e.to_string())
 }
 
+/// Klip kaydını açar/kapatır (ayar olarak kalır: uygulama açılınca da öyle başlar).
+fn set_enabled(app: &AppHandle, on: bool) -> CmdResult<crate::replay::Status> {
+    let mut s = crate::replay::settings(app);
+    s.enabled = on;
+    crate::replay::set_settings(app, s)
+}
+
 #[tauri::command]
 pub async fn replay_start(app: AppHandle) -> CmdResult<crate::replay::Status> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let r = app.state::<crate::replay::Replay>();
-        r.start(&app, true)?;
-        Ok(r.status(&app))
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || set_enabled(&app, true))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 pub async fn replay_stop(app: AppHandle) -> CmdResult<crate::replay::Status> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let r = app.state::<crate::replay::Replay>();
-        r.stop(&app, true);
-        r.status(&app)
-    })
-    .await
-    .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || set_enabled(&app, false))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Klip klasörünü (`Videolar\GMID`) açar.
+#[tauri::command]
+pub fn replay_open_folder(app: AppHandle) -> CmdResult<()> {
+    let dir = app
+        .path()
+        .video_dir()
+        .map_err(|e| e.to_string())?
+        .join("GMID");
+    let _ = std::fs::create_dir_all(&dir);
+    app.opener()
+        .open_path(dir.to_string_lossy(), None::<&str>)
+        .map_err(|e| format!("Klasör açılamadı: {e}"))
 }
 
 #[tauri::command]

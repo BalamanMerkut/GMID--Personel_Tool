@@ -53,7 +53,7 @@
     { id: "ses", label: "Ses & Mikrofon", icon: "speaker", keys: "mikrofon kilit seviye gösterge osd kulaklık hoparlör" },
     { id: "bildirimler", label: "Bildirimler", icon: "bell", keys: "bildirim ses uyarı hatırlatıcı windows sayaç indirme bitti" },
     { id: "indirici", label: "Video İndirici", icon: "download", keys: "video indirme yt-dlp ffmpeg deno araç güncelle eklenti chrome opera aynı anda klasör" },
-    { id: "klip", label: "Klip kaydı", icon: "clip", keys: "klip kayıt kaydet son dakika replay medal shadowplay fps 144 kalite ses mikrofon discord ctrl alt k ekran" },
+    { id: "klip", label: "Klip kaydı", icon: "clip", keys: "klip kayıt kaydet son dakika replay medal shadowplay fps 144 kalite ses mikrofon discord ctrl alt k ekran sesli komut kaset getirdim hz otomatik" },
     { id: "oyunlar", label: "Oyunlar", icon: "library", keys: "oyun kütüphane algılama oturum süre steam epic oynama takip klip kayıt nvidia xbox obs medal ekran görüntüsü" },
     { id: "topluluk", label: "Topluluk", icon: "users", keys: "topluluk discord giriş hesap paylaşım profil arkadaş sosyal akış gizlilik çıkış" },
     { id: "sunucular", label: "Sunucular", icon: "server", keys: "sunucu topluluk liste adres github" },
@@ -325,7 +325,7 @@
     {:else if tab === "indirici"}
       <Downloader {onnavigate} />
     {:else if tab === "klip"}
-      <ReplayCard />
+      <ReplayCard onshortcuts={() => pick("kisayollar")} />
     {:else if tab === "oyunlar"}
       <section class="panel">
         <h3 class="h2"><Icon name="library" />Oyun algılama</h3>

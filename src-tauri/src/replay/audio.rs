@@ -108,7 +108,7 @@ pub fn accept(
 }
 
 #[cfg(windows)]
-pub use win::Tracks;
+pub use win::{Mic, Tracks};
 
 #[cfg(windows)]
 mod win {
@@ -322,6 +322,28 @@ mod win {
         /// Sesin 0. saniyesi: ilk bağlanan izin anı. Sonra bağlananlar aradaki süre kadar sessizlikle
         /// başlar (üç iz aynı zamanda olsun).
         zero: std::sync::Mutex<Option<Instant>>,
+    }
+
+    /// Varsayılan mikrofon (48 kHz stereo), sesli komut için (klip kaydından bağımsız).
+    pub struct Mic(Capture);
+
+    impl Mic {
+        pub fn open() -> Option<Mic> {
+            unsafe {
+                let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+                let sh = Shared {
+                    split: AtomicBool::new(false),
+                    stop: AtomicBool::new(false),
+                    zero: Mutex::new(None),
+                };
+                open(Source::Mic, 0, &sh).map(Mic)
+            }
+        }
+
+        /// Gelenleri kuyruğa ekler; mikrofon koptuysa `false`.
+        pub fn read(&self, q: &mut VecDeque<i16>) -> bool {
+            unsafe { drain(&self.0, q) }
+        }
     }
 
     unsafe fn open(s: Source, target: u32, shared: &Shared) -> Option<Capture> {

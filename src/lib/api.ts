@@ -371,6 +371,7 @@ export const api = {
     stop: () => call<ReplayStatus>("replay_stop"),
     save: () => call<void>("replay_save"),
     setSettings: (settings: ReplaySettings) => call<ReplayStatus>("replay_set_settings", { settings }),
+    openFolder: () => call<void>("replay_open_folder"),
   },
 
   clips: {

@@ -8,6 +8,7 @@
 
 mod audio;
 mod sync;
+mod voice;
 
 use crate::db::Db;
 use crate::paths::DataDir;
@@ -32,7 +33,9 @@ pub struct Settings {
     pub fps: u32,
     /// "low" | "normal" | "high"
     pub quality: String,
-    /// Oyun açılınca kendiliğinden başlar, kapanınca durur.
+    /// Klip kaydı açık (uygulama açılınca kendiliğinden başlar).
+    pub enabled: bool,
+    /// Yalnız oyun açıkken kaydeder (kapalıysa her zaman).
     pub auto: bool,
     /// Ekran sırası (0: ilk ekran).
     pub monitor: u32,
@@ -41,19 +44,23 @@ pub struct Settings {
     pub mic: bool,
     /// Tüm ekranlar kaydedilir; her ekran ayrı MP4 olarak kaydedilir.
     pub all_monitors: bool,
+    /// "Kaset getirdim" deyince klip kaydedilir.
+    pub voice: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Self {
             seconds: 300,
-            fps: 60,
+            fps: 0,
             quality: "normal".into(),
+            enabled: true,
             auto: false,
             monitor: 0,
             desktop: true,
             mic: true,
             all_monitors: false,
+            voice: true,
         }
     }
 }
@@ -61,7 +68,9 @@ impl Default for Settings {
 impl Settings {
     fn clamped(mut self) -> Self {
         self.seconds = self.seconds.clamp(15, 1200);
-        self.fps = self.fps.clamp(24, 240);
+        if self.fps != 0 {
+            self.fps = self.fps.clamp(24, 240);
+        }
         if !["low", "normal", "high"].contains(&self.quality.as_str()) {
             self.quality = "normal".into();
         }
@@ -191,11 +200,20 @@ fn grab(monitor: u32, fps: u32, enc: &Enc) -> String {
     )
 }
 
-fn effective_fps(s: &Settings, enc: &Enc) -> u32 {
+/// Bir ekranın kayıt FPS'i: "Otomatik"te (0) ekranın yenileme hızı; seçiliyse o, ama ekranın Hz'ini
+/// geçmez (60 Hz ekranı 144'te kaydetmek araya tekrar kareler sokup takılır gibi gösteriyordu).
+fn screen_fps(s: &Settings, enc: &Enc, hz: Option<u32>) -> u32 {
+    let hz = hz.filter(|h| (20..=500).contains(h));
+    let want = match (s.fps, hz) {
+        (0, h) => h.unwrap_or(60),
+        (f, Some(h)) => f.min(h),
+        (f, None) => f,
+    }
+    .clamp(24, 240);
     if enc.codec == "libx264" {
-        s.fps.min(CPU_MAX_FPS)
+        want.min(CPU_MAX_FPS)
     } else {
-        s.fps
+        want
     }
 }
 
@@ -243,20 +261,28 @@ fn strs(v: &[&str]) -> Vec<String> {
 /// Görüntü kaydı (yalnız görüntü; ses ayrı ffmpeg'de, bkz. `sync`). `extras`: ana ekrandan başka
 /// kaydedilecek ekranlar; aynı ffmpeg'de ayrı halkalara yazılır (parça sınırları aynı olsun diye).
 /// `progress`: ilerleme akışının adresi (gerçek FPS ve sesle hizalama).
-fn record_args(s: &Settings, enc: &Enc, dir: &Path, extras: &[u32], progress: &str) -> Vec<String> {
-    let fps = effective_fps(s, enc);
+/// `hz`: ekranların yenileme hızları (sırayla; her ekran kendi hızında kaydedilir).
+fn record_args(
+    s: &Settings,
+    enc: &Enc,
+    dir: &Path,
+    extras: &[u32],
+    hz: &[u32],
+    progress: &str,
+) -> Vec<String> {
+    let fps = |m: u32| screen_fps(s, enc, hz.get(m as usize).copied());
     let mut a = strs(&["-hide_banner", "-loglevel", "error", "-nostdin"]);
     a.extend(strs(&["-stats_period", "0.5", "-progress", progress]));
     for m in std::iter::once(s.monitor).chain(extras.iter().copied()) {
         a.extend(strs(&["-f", "lavfi", "-i"]));
-        a.push(grab(m, fps, enc));
+        a.push(grab(m, fps(m), enc));
     }
     a.extend(strs(&["-map", "0:v"]));
-    a.extend(encoder_args(enc, fps, &s.quality));
+    a.extend(encoder_args(enc, fps(s.monitor), &s.quality));
     a.extend(segment_args(s, dir));
     for (i, m) in extras.iter().enumerate() {
         a.extend(["-map".into(), format!("{}:v", i + 1)]);
-        a.extend(encoder_args(enc, fps, &s.quality));
+        a.extend(encoder_args(enc, fps(*m), &s.quality));
         a.extend(segment_args(s, &screen_dir(dir, *m)));
     }
     a
@@ -421,6 +447,8 @@ pub struct Status {
     pub discord_split: bool,
     /// Ölçülen kare hızı (kayıt istenen FPS'e yetişemiyorsa düşük çıkar).
     pub real_fps: Option<u32>,
+    /// Sesli komutun durumu ("Dinliyor…", indirme, hata).
+    pub voice: Option<String>,
     pub settings: Settings,
 }
 
@@ -432,10 +460,8 @@ struct Inner {
     since: Option<i64>,
     starting: bool,
     error: Option<String>,
-    /// Kullanıcı elle başlattı: oyun kapanınca durdurulmaz.
-    manual: bool,
-    /// Elle durduruldu: aynı oyun oturumunda kendiliğinden yeniden başlamaz.
-    held: bool,
+    /// Başlatılamadıysa bu ana kadar yeniden denenmez.
+    retry_at: Option<Instant>,
     saving: bool,
     /// Görüntü ffmpeg'inin ilerlemesi (gerçek FPS, sesle hizalama).
     progress: Option<sync::SharedProgress>,
@@ -598,16 +624,54 @@ fn above_normal(cmd: &mut Command) {
     crate::util::hide_console(cmd);
 }
 
-/// Bağlı ekran sayısı.
+/// Ekranların yenileme hızları (Hz; bilinmiyorsa 0), gfxcapture'ın saydığı sırayla (EnumDisplayMonitors).
 #[cfg(windows)]
-fn monitor_count() -> u32 {
-    use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CMONITORS};
-    unsafe { GetSystemMetrics(SM_CMONITORS) }.clamp(1, 8) as u32
+fn monitor_hz() -> Vec<u32> {
+    use windows::core::{BOOL, PCWSTR};
+    use windows::Win32::Foundation::{LPARAM, RECT};
+    use windows::Win32::Graphics::Gdi::{
+        EnumDisplayMonitors, EnumDisplaySettingsW, GetMonitorInfoW, DEVMODEW,
+        ENUM_CURRENT_SETTINGS, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW,
+    };
+    unsafe extern "system" fn each(m: HMONITOR, _: HDC, _: *mut RECT, data: LPARAM) -> BOOL {
+        let out = &mut *(data.0 as *mut Vec<u32>);
+        let mut info = MONITORINFOEXW::default();
+        info.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
+        let mut hz = 0;
+        if GetMonitorInfoW(m, &mut info as *mut MONITORINFOEXW as *mut MONITORINFO).as_bool() {
+            let mut dm = DEVMODEW {
+                dmSize: std::mem::size_of::<DEVMODEW>() as u16,
+                ..Default::default()
+            };
+            if EnumDisplaySettingsW(
+                PCWSTR(info.szDevice.as_ptr()),
+                ENUM_CURRENT_SETTINGS,
+                &mut dm,
+            )
+            .as_bool()
+            {
+                hz = dm.dmDisplayFrequency;
+            }
+        }
+        out.push(hz);
+        true.into()
+    }
+    let mut v: Vec<u32> = Vec::new();
+    unsafe {
+        let _ = EnumDisplayMonitors(
+            None,
+            None,
+            Some(each),
+            LPARAM(&mut v as *mut Vec<u32> as isize),
+        );
+    }
+    v.truncate(8);
+    v
 }
 
 #[cfg(not(windows))]
-fn monitor_count() -> u32 {
-    1
+fn monitor_hz() -> Vec<u32> {
+    Vec::new()
 }
 
 /// "Tüm ekranlar" açıksa ana ekrandan başka kaydedilecek ekranlar.
@@ -642,7 +706,10 @@ impl Replay {
                     format!("{} (eski yakalama)", e.label)
                 }
             }),
-            fps: g.enc.map(|e| effective_fps(&s, &e)).unwrap_or(s.fps),
+            fps: g
+                .enc
+                .map(|e| screen_fps(&s, &e, monitor_hz().get(s.monitor as usize).copied()))
+                .unwrap_or(s.fps),
             since: g.since,
             buffer_bytes: if running {
                 segments(&buffer_dir(app))
@@ -658,6 +725,7 @@ impl Replay {
             audio: g.has_audio,
             discord_split: g.split(),
             real_fps,
+            voice: voice::state(),
             settings: s,
         }
     }
@@ -667,7 +735,7 @@ impl Replay {
     }
 
     /// Kaydı başlatır (çalışıyorsa önce durdurur). Uzun sürebilir (ilk seferde sıkıştırıcı denenir).
-    pub fn start(&self, app: &AppHandle, manual: bool) -> Result<(), String> {
+    pub fn start(&self, app: &AppHandle) -> Result<(), String> {
         if !cfg!(windows) {
             return Err("Klip kaydı yalnızca Windows'ta çalışır.".into());
         }
@@ -688,8 +756,7 @@ impl Replay {
                 g.starting = false;
                 g.child = Some(child);
                 g.since = Some(crate::util::now_ms());
-                g.manual = manual;
-                g.held = false;
+                g.retry_at = None;
                 drop(g);
                 self.changed(app);
                 Ok(())
@@ -749,7 +816,8 @@ impl Replay {
         let dir = buffer_dir(app);
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let mut extras = extra_monitors(&s, monitor_count());
+        let hz = monitor_hz();
+        let mut extras = extra_monitors(&s, (hz.len() as u32).max(1));
         let mut screens_err = false;
         for m in &extras {
             std::fs::create_dir_all(screen_dir(&dir, *m)).map_err(|e| e.to_string())?;
@@ -760,7 +828,7 @@ impl Replay {
             let progress = sync::SharedProgress::default();
             let log = std::fs::File::create(dir.join("ffmpeg.log")).map_err(|e| e.to_string())?;
             let mut cmd = Command::new(&ff);
-            cmd.args(record_args(&s, &enc, &dir, &extras, &purl))
+            cmd.args(record_args(&s, &enc, &dir, &extras, &hz, &purl))
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .stderr(log);
@@ -796,7 +864,7 @@ impl Replay {
         crate::log!(
             "Klip kaydı başladı ({} sn, {} FPS, {}, ses: {}, ek ekran: {})",
             s.seconds,
-            effective_fps(&s, &enc),
+            screen_fps(&s, &enc, hz.get(s.monitor as usize).copied()),
             enc.label,
             matches!(audio, Some(Ok(_))),
             extras.len()
@@ -838,15 +906,8 @@ impl Replay {
         g.progress = None;
     }
 
-    pub fn stop(&self, app: &AppHandle, by_user: bool) {
+    pub fn stop(&self, app: &AppHandle) {
         self.kill();
-        {
-            let mut g = self.lock();
-            g.manual = false;
-            if by_user {
-                g.held = true;
-            }
-        }
         let _ = std::fs::remove_dir_all(buffer_dir(app));
         crate::log!("Klip kaydı durdu");
         self.changed(app);
@@ -1025,21 +1086,22 @@ impl Replay {
             self.changed(app);
         }
         let s = settings(app);
+        // Açıksa her zaman (ya da yalnız oyun açıkken) kaydeder.
         let game = !app.state::<crate::games::Games>().running_ids().is_empty();
-        let (running, manual, held, starting) = {
+        let want = cfg!(windows) && s.enabled && (!s.auto || game);
+        let (running, starting, retry) = {
             let g = self.lock();
-            (g.child.is_some(), g.manual, g.held, g.starting)
+            (g.child.is_some(), g.starting, g.retry_at)
         };
-        if !game {
-            self.lock().held = false;
-        }
-        if !s.auto || starting {
+        if starting {
             return;
         }
-        if game && !running && !held && !died {
-            let _ = self.start(app, false);
-        } else if !game && running && !manual {
-            self.stop(app, false);
+        if want && !running && retry.map_or(true, |t| Instant::now() >= t) {
+            if self.start(app).is_err() {
+                self.lock().retry_at = Some(Instant::now() + Duration::from_secs(120));
+            }
+        } else if !want && running {
+            self.stop(app);
         }
     }
 }
@@ -1093,15 +1155,20 @@ pub fn set_settings(app: &AppHandle, s: Settings) -> Result<Status, String> {
             || old.desktop != s.desktop
             || old.mic != s.mic
             || old.all_monitors != s.all_monitors);
+    r.lock().retry_at = None;
     if restart {
-        let manual = r.lock().manual;
-        let _ = r.start(app, manual);
+        let _ = r.start(app);
+    } else if old.enabled != s.enabled || old.auto != s.auto {
+        // Açıp kapatma hemen uygulanır (başlatma birkaç saniye sürebilir, arayüz beklemesin).
+        let a = app.clone();
+        std::thread::spawn(move || a.state::<Replay>().tick(&a));
     }
     r.changed(app);
     Ok(r.status(app))
 }
 
 pub fn start_watch(app: &AppHandle) {
+    voice::start(app);
     let app = app.clone();
     std::thread::Builder::new()
         .name("klip-kaydi".into())
@@ -1128,7 +1195,7 @@ mod tests {
             fps: 144,
             ..Settings::default()
         };
-        let a = record_args(&s, &ENCODERS[0], Path::new("buf"), &[], "tcp://p").join(" ");
+        let a = record_args(&s, &ENCODERS[0], Path::new("buf"), &[], &[], "tcp://p").join(" ");
         assert!(a.contains("-progress tcp://p"));
         assert!(a.contains("ddagrab=output_idx=0:framerate=144:draw_mouse=1 "));
         assert!(a.contains("-c:v h264_nvenc"));
@@ -1142,7 +1209,7 @@ mod tests {
         assert!(!a.contains("s16le") && !a.contains(":a"));
         // İşlemciyle 60 FPS'i geçmez.
         let cpu = ENCODERS.iter().find(|e| e.codec == "libx264").unwrap();
-        let a = record_args(&s, cpu, Path::new("buf"), &[], "p").join(" ");
+        let a = record_args(&s, cpu, Path::new("buf"), &[], &[], "p").join(" ");
         assert!(a.contains("framerate=60:draw_mouse=1,hwdownload,format=bgra"));
         assert_eq!(ring_size(300), 33);
     }
@@ -1193,7 +1260,7 @@ mod tests {
             monitor: 1,
             ..Settings::default()
         };
-        let a = record_args(&s, &c[0], Path::new("buf"), &[], "p").join(" ");
+        let a = record_args(&s, &c[0], Path::new("buf"), &[], &[], "p").join(" ");
         assert!(a.contains("gfxcapture=monitor_idx=1:max_framerate=144:capture_cursor=1 "));
     }
 
@@ -1207,7 +1274,20 @@ mod tests {
         let extras = extra_monitors(&s, 3);
         assert_eq!(extras, vec![0, 2]);
         assert!(extra_monitors(&Settings::default(), 3).is_empty());
-        let a = record_args(&s, &ENCODERS[0], Path::new("buf"), &extras, "p").join(" ");
+        // Ekranlar 144, 240 ve 60 Hz: her biri kendi hızında.
+        let a = record_args(
+            &s,
+            &ENCODERS[0],
+            Path::new("buf"),
+            &extras,
+            &[144, 240, 60],
+            "p",
+        )
+        .join(" ");
+        assert!(a.contains("ddagrab=output_idx=0:framerate=144:"));
+        assert!(a.contains("ddagrab=output_idx=1:framerate=240:"));
+        assert!(a.contains("ddagrab=output_idx=2:framerate=60:"));
+        assert!(a.contains("-map 2:v -c:v h264_nvenc"));
         assert!(a.contains("output_idx=1:"));
         assert!(a.contains("output_idx=0:"));
         assert!(a.contains("output_idx=2:"));
@@ -1220,6 +1300,25 @@ mod tests {
                 .display()
         )));
         assert_eq!(a.matches("-c:v h264_nvenc").count(), 3);
+    }
+
+    #[test]
+    fn fps_follows_the_screen() {
+        let auto = Settings::default();
+        let nv = &ENCODERS[0];
+        assert_eq!(auto.fps, 0);
+        assert_eq!(screen_fps(&auto, nv, Some(240)), 240);
+        assert_eq!(screen_fps(&auto, nv, Some(60)), 60);
+        assert_eq!(screen_fps(&auto, nv, None), 60);
+        let fixed = Settings {
+            fps: 144,
+            ..Settings::default()
+        };
+        // Seçilen FPS ekranın Hz'ini geçmez.
+        assert_eq!(screen_fps(&fixed, nv, Some(60)), 60);
+        assert_eq!(screen_fps(&fixed, nv, Some(240)), 144);
+        let cpu = ENCODERS.iter().find(|e| e.codec == "libx264").unwrap();
+        assert_eq!(screen_fps(&auto, cpu, Some(144)), 60);
     }
 
     #[test]

@@ -587,6 +587,8 @@ export interface ReplaySettings {
   desktop: boolean;
   mic: boolean;
   allMonitors: boolean;
+  enabled: boolean;
+  voice: boolean;
 }
 
 export interface ReplayStatus {
@@ -601,6 +603,7 @@ export interface ReplayStatus {
   audio: boolean;
   discordSplit: boolean;
   realFps: number | null;
+  voice: string | null;
   settings: ReplaySettings;
 }
 
