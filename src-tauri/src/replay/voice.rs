@@ -238,11 +238,13 @@ fn dir(app: &AppHandle) -> PathBuf {
 
 fn get(url: &str, dest: &Path, what: &str) -> Result<(), String> {
     crate::downloader::tools::download(url, dest, |done, total| {
-        if let Some(p) = (done * 100).checked_div(total) {
-            set(Some(format!(
-                "Sesli komut hazırlanıyor: {what} indiriliyor %{p}"
-            )));
-        }
+        let p = match (done * 100).checked_div(total) {
+            Some(p) => format!("%{p}"),
+            None => format!("{} MB", done / 1_000_000),
+        };
+        set(Some(format!(
+            "Sesli komut hazırlanıyor: {what} indiriliyor {p}"
+        )));
     })
 }
 
@@ -299,7 +301,22 @@ pub fn start(app: &AppHandle) {
     let app = app.clone();
     let _ = std::thread::Builder::new()
         .name("klip-sesli-komut".into())
-        .spawn(move || run(&app));
+        .spawn(move || loop {
+            // Beklenmedik bir hata iş parçacığını sessizce öldürmesin: ekranda görünsün.
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&app)));
+            if let Err(p) = r {
+                let msg = p
+                    .downcast_ref::<&str>()
+                    .map(|s| s.to_string())
+                    .or_else(|| p.downcast_ref::<String>().cloned())
+                    .unwrap_or_default();
+                crate::log!("Sesli klip komutu çöktü: {msg}");
+                set(Some(format!(
+                    "Sesli komut çöktü: {msg} (10 dk sonra yeniden denenecek)"
+                )));
+                std::thread::sleep(Duration::from_secs(600));
+            }
+        });
 }
 
 fn run(app: &AppHandle) {
@@ -316,7 +333,12 @@ fn run(app: &AppHandle) {
             continue;
         }
         if engine.is_none() {
-            match install(app).and_then(|(l, m)| Engine::load(&l, &m)) {
+            set(Some("Sesli komut hazırlanıyor\u{2026}".into()));
+            let ready = install(app).and_then(|(l, m)| {
+                set(Some("Sesli komut: Türkçe model yükleniyor\u{2026}".into()));
+                Engine::load(&l, &m)
+            });
+            match ready {
                 Ok(e) => engine = Some(e),
                 Err(e) => {
                     crate::log!("Sesli klip komutu hazırlanamadı: {e}");
