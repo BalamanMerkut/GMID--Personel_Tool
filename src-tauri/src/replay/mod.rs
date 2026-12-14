@@ -254,6 +254,8 @@ fn record_args(
     if let Some(urls) = audio {
         for u in urls {
             a.extend(strs(&[
+                "-itsoffset",
+                AUDIO_LEAD,
                 "-f",
                 "s16le",
                 "-ar",
@@ -327,30 +329,41 @@ fn segments(dir: &Path) -> Vec<(PathBuf, SystemTime)> {
         .unwrap_or_default()
 }
 
-/// Kaydetme çıktıları, tek geçişte (parçalar bir kez okunur): video + tek ses izi (hepsi bir arada;
-/// oynatıcılarda / Discord'da her şey duyulsun) ve yanında ayrı ses dosyaları (`Masaüstü.m4a`,
-/// `Mikrofon.m4a`, `Discord.m4a`; düzenlerken izi kapatıp bunları eklemek için). Yeniden sıkıştırma yok.
-fn out_args(out: &Path, has_audio: bool) -> Vec<String> {
+/// Ses kayıtta bu kadar (sn) ileri kaydırılır: ffmpeg, bir iz ötekinden 0,1 sn'den fazla geride kalınca
+/// öndekinin kaynağını bekletir; ses (işlenmesi gecikmeli) geride kalınca görüntü bekliyor ve kare
+/// kaçıyordu. Kaydederken geri alınır (klipte ses görüntüyle aynı yerde).
+const AUDIO_LEAD: &str = "0.15";
+
+/// Kaydetme komutu (girişler dahil), tek geçişte, yeniden sıkıştırmadan: video + tek ses izi (hepsi bir
+/// arada; oynatıcılarda / Discord'da her şey duyulsun). `side_files`: yanında ayrı ses dosyaları
+/// (`Masaüstü.m4a`, `Mikrofon.m4a`, `Discord.m4a`; düzenlerken izi kapatıp bunları eklemek için).
+/// Ses ikinci kez açılan listeden, kayıttaki öne alma geri alınarak gelir.
+fn save_args(list: &Path, out: &Path, has_audio: bool, side_files: bool) -> Vec<String> {
+    let path = |p: &Path| p.to_string_lossy().into_owned();
+    let mut a = strs(&["-hide_banner", "-loglevel", "error", "-nostdin", "-y"]);
+    a.extend(strs(&["-f", "concat", "-safe", "0", "-i"]));
+    a.push(path(list));
     if !has_audio {
-        let mut a = strs(&["-map", "0", "-c", "copy"]);
-        a.push(out.to_string_lossy().into_owned());
+        a.extend(strs(&["-map", "0", "-c", "copy"]));
+        a.push(path(out));
         return a;
     }
-    let mut a = strs(&["-map", "0:v", "-map", "0:a:0", "-c", "copy"]);
-    a.push(out.to_string_lossy().into_owned());
-    let dir = out.parent().unwrap_or(Path::new("."));
-    for (i, s) in audio::SOURCES.iter().enumerate() {
-        a.extend([
-            "-map".into(),
-            format!("0:a:{}", i + 1),
-            "-c".into(),
-            "copy".into(),
-        ]);
-        a.push(
-            dir.join(format!("{}.m4a", s.title()))
-                .to_string_lossy()
-                .into_owned(),
-        );
+    a.extend(strs(&["-itsoffset", &format!("-{AUDIO_LEAD}")]));
+    a.extend(strs(&["-f", "concat", "-safe", "0", "-i"]));
+    a.push(path(list));
+    // `-ss 0`: öne alınan sesin başı (eksi zamanlı kısım) atılır. `+faststart` yok: dosyayı baştan bir kez
+    // daha yazıyordu (büyük klipte saniyeler).
+    a.extend(strs(&[
+        "-map", "0:v", "-map", "1:a:0", "-c", "copy", "-ss", "0",
+    ]));
+    a.push(path(out));
+    if side_files {
+        let dir = out.parent().unwrap_or(Path::new("."));
+        for (i, s) in audio::SOURCES.iter().enumerate() {
+            a.extend(["-map".into(), format!("1:a:{}", i + 1)]);
+            a.extend(strs(&["-c", "copy", "-ss", "0"]));
+            a.push(path(&dir.join(format!("{}.m4a", s.title()))));
+        }
     }
     a
 }
@@ -874,14 +887,15 @@ impl Replay {
                 continue;
             }
             let mut c = Command::new(&ff);
-            c.args(["-hide_banner", "-loglevel", "error", "-nostdin", "-y"])
-                .args(["-f", "concat", "-safe", "0", "-i"])
-                .arg(sd.join("liste.txt"))
-                .args(["-map", "0", "-c", "copy"])
-                .arg(folder.join(format!("{stem} - Ekran {}.mp4", m + 1)))
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null());
+            c.args(save_args(
+                &sd.join("liste.txt"),
+                &folder.join(format!("{stem} - Ekran {}.mp4", m + 1)),
+                has_audio,
+                false,
+            ))
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
             crate::util::hide_console(&mut c);
             match c.spawn() {
                 Ok(ch) => others.push(ch),
@@ -889,11 +903,7 @@ impl Replay {
             }
         }
         let mut cmd = Command::new(&ff);
-        cmd.args(["-hide_banner", "-loglevel", "error", "-nostdin", "-y"])
-            .args(["-f", "concat", "-safe", "0", "-i"])
-            .arg(&list)
-            // `+faststart` yok: dosyayı baştan bir kez daha yazıyordu (büyük klipte saniyeler).
-            .args(out_args(&out, has_audio))
+        cmd.args(save_args(&list, &out, has_audio, true))
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
@@ -1095,7 +1105,7 @@ mod tests {
         )
         .join(" ");
         // `-thread_queue_size` yeni ffmpeg'de girişte kabul edilmiyor ("Invalid argument").
-        assert!(a.contains("-f s16le -ar 48000 -ac 2 -i tcp://"));
+        assert!(a.contains("-itsoffset 0.15 -f s16le -ar 48000 -ac 2 -i tcp://"));
         assert!(!a.contains("thread_queue_size"));
         assert!(a.contains(
             "amix=inputs=3:normalize=0,alimiter=limit=0.95:level=0[hepsi] -map 0:v -map [hepsi] -map 1:a -map 2:a -map 3:a"
@@ -1103,12 +1113,20 @@ mod tests {
         // Ses girişleri görüntü sıkıştırıcısından önce, parça çıktısı en sonda.
         assert!(a.find("-map 3:a").unwrap() < a.find("-c:v").unwrap());
         assert!(a.ends_with("parca%03d.ts"));
-        let o = out_args(Path::new("k/klip.mp4"), true).join(" ");
-        assert!(o.starts_with("-map 0:v -map 0:a:0 -c copy k/klip.mp4"));
-        assert!(o.ends_with("-map 0:a:3 -c copy k/Discord.m4a"));
-        assert_eq!(
-            out_args(Path::new("k/klip.mp4"), false).join(" "),
-            "-map 0 -c copy k/klip.mp4"
+        let o = save_args(Path::new("l.txt"), Path::new("k/klip.mp4"), true, true).join(" ");
+        assert!(o.contains(
+            "-i l.txt -itsoffset -0.15 -f concat -safe 0 -i l.txt -map 0:v -map 1:a:0 -c copy -ss 0 k/klip.mp4"
+        ));
+        assert!(o.ends_with("-map 1:a:3 -c copy -ss 0 k/Discord.m4a"));
+        assert!(
+            save_args(Path::new("l.txt"), Path::new("k/e.mp4"), true, false)
+                .join(" ")
+                .ends_with("-ss 0 k/e.mp4")
+        );
+        assert!(
+            save_args(Path::new("l.txt"), Path::new("k/klip.mp4"), false, true)
+                .join(" ")
+                .ends_with("-i l.txt -map 0 -c copy k/klip.mp4")
         );
     }
 
