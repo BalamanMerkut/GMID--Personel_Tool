@@ -266,7 +266,7 @@ fn install(app: &AppHandle) -> Result<(PathBuf, PathBuf), String> {
         return Err("yalnız Windows".into());
     }
     let model = d.join("model");
-    if !model.join("am").exists() {
+    if !is_model(&model) {
         let z = d.join("model.zip");
         get(MODEL_URL, &z, "Türkçe model")?;
         let tmp = d.join("acilan");
@@ -277,18 +277,36 @@ fn install(app: &AppHandle) -> Result<(PathBuf, PathBuf), String> {
             .and_then(|mut a| a.extract(&tmp).map_err(|e| e.to_string()));
         let _ = std::fs::remove_file(&z);
         r?;
-        // Arşivde tek klasör var (vosk-model-small-tr-0.3).
-        let inner = std::fs::read_dir(&tmp)
-            .map_err(|e| e.to_string())?
-            .flatten()
-            .map(|e| e.path())
-            .find(|p| p.join("am").exists())
-            .ok_or("Modelde beklenen dosyalar yok")?;
+        let inner = find_model(&tmp, 3).ok_or_else(|| {
+            let _ = std::fs::remove_dir_all(&tmp);
+            "Modelde beklenen dosyalar yok".to_string()
+        })?;
         let _ = std::fs::remove_dir_all(&model);
         std::fs::rename(&inner, &model).map_err(|e| e.to_string())?;
         let _ = std::fs::remove_dir_all(&tmp);
     }
     Ok((lib, model))
+}
+
+/// Vosk modeli klasörü mü: yeni düzen `am/final.mdl`, eski düzen (ör. small-tr-0.3) kökte `final.mdl`.
+fn is_model(p: &Path) -> bool {
+    p.join("am").join("final.mdl").exists() || p.join("final.mdl").exists()
+}
+
+/// Açılan arşivde model klasörünü arar (kökte ya da birkaç alt klasör içinde).
+fn find_model(p: &Path, depth: u32) -> Option<PathBuf> {
+    if is_model(p) {
+        return Some(p.to_path_buf());
+    }
+    if depth == 0 {
+        return None;
+    }
+    std::fs::read_dir(p)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|c| c.is_dir())
+        .find_map(|c| find_model(&c, depth - 1))
 }
 
 /// Sesli komut açık ve kayıt sürüyor mu.
@@ -437,6 +455,25 @@ mod tests {
         assert!(!heard("bozuk", false));
         assert_eq!(said(r#"{"text":"[unk] kaset [unk]"}"#), "kaset");
         assert_eq!(said(r#"{"text":"[unk]"}"#), "");
+    }
+
+    #[test]
+    fn both_model_layouts_are_found() {
+        let root = std::env::temp_dir().join(format!("gmid-vosk-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let old = root.join("eski").join("vosk-model-small-tr-0.3");
+        let new = root.join("yeni").join("vosk-model").join("am");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::create_dir_all(&new).unwrap();
+        std::fs::write(old.join("final.mdl"), b"").unwrap();
+        std::fs::write(new.join("final.mdl"), b"").unwrap();
+        assert_eq!(find_model(&root.join("eski"), 3), Some(old));
+        assert_eq!(
+            find_model(&root.join("yeni"), 3),
+            Some(root.join("yeni").join("vosk-model"))
+        );
+        assert_eq!(find_model(&root.join("yok"), 3), None);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
