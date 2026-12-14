@@ -89,8 +89,9 @@
     if (!st?.audio) return "Ses kapalı";
     const izler = [st.settings.desktop && "masaüstü", st.settings.mic && "mikrofon", st.settings.desktop && st.discordSplit && "Discord"].filter(Boolean);
     const not = st.settings.desktop && !st.discordSplit ? " · Discord ayrılamıyor (Windows 11 gerekir), masaüstü sesinde" : "";
-    return `Ses izleri: ${izler.join(", ")} (ayrı ayrı + hepsi bir arada)${not}`;
+    return `Ses: videoda hepsi tek izde; ayrıca ${izler.join(", ")} ayrı dosya${not}`;
   });
+  const fpsYazi = $derived(st ? (st.realFps != null ? `${st.fps} FPS (gerçek ${st.realFps})` : `${st.fps} FPS`) : "");
   const gb = $derived(st ? (st.bufferBytes / 1024 ** 3).toFixed(2) : "0");
 </script>
 
@@ -99,7 +100,7 @@
     <div class="mtop">
       <span class="dot" class:rec={st.running}></span>
       <span class="small mline">
-        {#if st.starting}Başlatılıyor…{:else if st.running}Kaydediyor · {st.fps} FPS · hazır {sure(hazir)}{:else}Kayıt kapalı{/if}
+        {#if st.starting}Başlatılıyor…{:else if st.running}Kaydediyor · {fpsYazi} · hazır {sure(hazir)}{:else}Kayıt kapalı{/if}
       </span>
     </div>
     <div class="mbtn">
@@ -134,7 +135,7 @@
           {#if st.starting}
             Başlatılıyor… (ilk seferde ekran kartı deneniyor)
           {:else if st.running}
-            Kaydediyor · {st.encoder} · {st.fps} FPS · son {sure(st.settings.seconds)} tutuluyor · hazır: {sure(hazir)} · diskte {gb} GB
+            Kaydediyor · {st.encoder} · {fpsYazi} · son {sure(st.settings.seconds)} tutuluyor · hazır: {sure(hazir)} · diskte {gb} GB
             <br />{sesYazi}
           {:else}
             Kapalı. Açınca son {sure(st.settings.seconds)} sürekli tutulur; <b>{key}</b> ile klip olur.
@@ -187,13 +188,18 @@
         Mikrofon
       </label>
       <label class="chk">
+        <input type="checkbox" checked={st.settings.allMonitors} onchange={(e) => set({ allMonitors: e.currentTarget.checked })} disabled={busy} />
+        Tüm ekranları kaydet (her ekran ayrı MP4)
+      </label>
+      <label class="chk">
         <input type="checkbox" checked={st.settings.auto} onchange={(e) => set({ auto: e.currentTarget.checked })} disabled={busy} />
         Oyun açılınca kendiliğinden başlasın
       </label>
     </div>
     <p class="sub small note">
-      Görüntü ekran kartında sıkıştırılır, oyunu kastırmaz. Klipte sesler ayrı izlerdir (Hepsi, Masaüstü, Mikrofon, Discord); düzenleme
-      programında istediğini kapatabilirsin. FPS monitörünün yenileme hızını geçemez (144 Hz monitörde 144).
+      Görüntü ekran kartında sıkıştırılır, oyunu kastırmaz. Her klip kendi klasörüne kaydedilir: videoda tüm sesler tek izdedir
+      (izlemek/paylaşmak için); yanında Masaüstü, Mikrofon ve Discord ayrı dosyadır (düzenlerken videonun sesini kapatıp bunları ekle).
+      "Gerçek" FPS istenenin çok altındaysa ekran kartı yetişemiyor: FPS'i ya da kaliteyi düşür. FPS monitörünün yenileme hızını geçemez (144 Hz monitörde 144).
       Kayıt siyah çıkarsa oyunu kenarlıksız pencere moduna al.
     </p>
   </section>

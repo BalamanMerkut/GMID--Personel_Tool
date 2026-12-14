@@ -1098,7 +1098,13 @@ pub fn delete(db: &Db, id: &str) -> Result<(), String> {
             && std::fs::read_dir(d).is_ok_and(|rd| {
                 rd.flatten().all(|e| {
                     let x = e.path();
-                    x == p || x.extension().is_some_and(|x| x == "m4a")
+                    // Yanındaki ses dosyaları ve diğer ekranların videoları (`<klip> - Ekran N.mp4`).
+                    x == p
+                        || x.extension().is_some_and(|x| x == "m4a")
+                        || p.file_stem().zip(x.file_name()).is_some_and(|(s, n)| {
+                            n.to_string_lossy()
+                                .starts_with(&format!("{} - Ekran ", s.to_string_lossy()))
+                        })
                 })
             })
     });

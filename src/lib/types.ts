@@ -586,6 +586,7 @@ export interface ReplaySettings {
   monitor: number;
   desktop: boolean;
   mic: boolean;
+  allMonitors: boolean;
 }
 
 export interface ReplayStatus {
@@ -599,6 +600,7 @@ export interface ReplayStatus {
   error: string | null;
   audio: boolean;
   discordSplit: boolean;
+  realFps: number | null;
   settings: ReplaySettings;
 }
 
