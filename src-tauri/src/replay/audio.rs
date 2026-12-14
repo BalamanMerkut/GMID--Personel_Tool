@@ -9,6 +9,7 @@
 use std::collections::{HashMap, HashSet};
 
 pub const RATE: u32 = 48_000;
+#[cfg_attr(not(windows), allow(dead_code))]
 pub const CHANNELS: u32 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -58,12 +59,10 @@ pub fn discord_root(procs: &[(u32, String)], parents: &HashMap<u32, u32>) -> Opt
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn pace(queued: usize, deficit: i64) -> (usize, usize, usize) {
     const R: i64 = RATE as i64;
-    // ffmpeg, geride kalan ses 0,1 sn'yi geçince görüntüyü bekletir (kare kaçar): ses hiç gelmiyorsa en çok
-    // 0,06 sn geride kalınır.
-    let gap = R * 3 / 50;
+    let gap = R / 5; // 0,2 sn
     let ahead = R / 4; // 0,25 sn
     if queued == 0 {
-        let pad = if deficit > gap { deficit - R / 50 } else { 0 };
+        let pad = if deficit > gap { deficit - R / 20 } else { 0 };
         return (0, 0, pad.max(0) as usize);
     }
     let after = deficit - queued as i64;
@@ -320,6 +319,9 @@ mod win {
     pub struct Shared {
         pub split: AtomicBool,
         stop: AtomicBool,
+        /// Sesin 0. saniyesi: ilk bağlanan izin anı. Sonra bağlananlar aradaki süre kadar sessizlikle
+        /// başlar (üç iz aynı zamanda olsun).
+        zero: std::sync::Mutex<Option<Instant>>,
     }
 
     unsafe fn open(s: Source, target: u32, shared: &Shared) -> Option<Capture> {
@@ -393,8 +395,16 @@ mod win {
             let mut q: VecDeque<i16> = VecDeque::new();
             let mut cap = None;
             let mut checked = Instant::now() - Duration::from_secs(10);
-            let t0 = Instant::now();
-            let mut written: i64 = 0;
+            let t0 = *shared
+                .zero
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .get_or_insert_with(Instant::now);
+            let late = (t0.elapsed().as_secs_f64() * RATE as f64) as usize;
+            if out.write_all(&vec![0u8; late * FRAME * 2]).is_err() {
+                return;
+            }
+            let mut written: i64 = late as i64;
             let mut bytes: Vec<u8> = Vec::new();
             while !shared.stop.load(Ordering::Relaxed) {
                 // Mikrofon kopunca hemen, Discord açılıp kapanınca 5 sn içinde yeniden bağlanır.
@@ -447,6 +457,7 @@ mod win {
             let shared = Arc::new(Shared {
                 split: AtomicBool::new(true),
                 stop: AtomicBool::new(false),
+                zero: std::sync::Mutex::new(None),
             });
             let mut urls = Vec::new();
             for s in SOURCES {
@@ -471,6 +482,20 @@ mod win {
         pub fn split(&self) -> bool {
             self.shared.split.load(Ordering::Relaxed)
         }
+
+        /// Sesin 0. saniyesinin anı (ffmpeg bağlanınca belli olur; en çok 3 sn beklenir).
+        pub fn zero(&self) -> Option<Instant> {
+            let started = Instant::now();
+            loop {
+                if let Some(z) = *self.shared.zero.lock().unwrap_or_else(|e| e.into_inner()) {
+                    return Some(z);
+                }
+                if started.elapsed() > Duration::from_secs(3) {
+                    return None;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
     }
 
     impl Drop for Tracks {
@@ -491,8 +516,7 @@ mod tests {
         assert_eq!(pace(0, r / 20), (0, 0, 0));
         assert_eq!(pace(480, r / 20), (480, 0, 0));
         // Ses hiç yok (kaynak sustu): sessizlik eklenir.
-        assert_eq!(pace(0, r / 2), (0, 0, (r / 2 - r / 50) as usize));
-        assert_eq!(pace(0, r / 10), (0, 0, (r / 10 - r / 50) as usize));
+        assert_eq!(pace(0, r / 2), (0, 0, (r / 2 - r / 20) as usize));
         // Ses saati hızlı: fazlası atılır, 0,1 sn önde kalır.
         let (take, drop, pad) = pace(r as usize, r / 2);
         assert_eq!(pad, 0);
