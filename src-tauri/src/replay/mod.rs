@@ -196,8 +196,6 @@ fn record_args(s: &Settings, enc: &Enc, dir: &Path, audio: Option<&[String]>) ->
                     &audio::RATE.to_string(),
                     "-ac",
                     &audio::CHANNELS.to_string(),
-                    "-thread_queue_size",
-                    "1024",
                     "-i",
                     u,
                 ]
@@ -337,6 +335,8 @@ struct Inner {
     /// Elle durduruldu: aynı oyun oturumunda kendiliğinden yeniden başlamaz.
     held: bool,
     saving: bool,
+    /// Son kaydetme isteği: tuş basılı kalınca Windows tekrar gönderiyor, ikinci klip çıkmasın.
+    last_save: Option<Instant>,
     /// Kayıt sesli başladı.
     has_audio: bool,
     #[cfg(windows)]
@@ -565,6 +565,7 @@ impl Replay {
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         // Önce sesli; ses yüzünden hemen kapanırsa yalnız görüntüyle yeniden denenir (kayıt yine çalışsın).
         let mut with_audio = s.desktop || s.mic;
+        let mut audio_err: Option<String> = None;
         loop {
             // Ses bağlantıları ffmpeg'den önce açılır (ffmpeg başlarken onlara bağlanır).
             #[cfg(windows)]
@@ -598,6 +599,8 @@ impl Replay {
                     last_line(&std::fs::read_to_string(dir.join("ffmpeg.log")).unwrap_or_default());
                 if urls.is_some() {
                     crate::log!("Klip kaydı sesle açılamadı ({err}); yalnız görüntüyle deneniyor");
+                    let _ = std::fs::copy(dir.join("ffmpeg.log"), dir.join("ffmpeg-ses.log"));
+                    audio_err = Some(err);
                     with_audio = false;
                     continue;
                 }
@@ -615,7 +618,10 @@ impl Replay {
             let mut g = self.lock();
             g.has_audio = urls.is_some();
             if urls.is_none() && (s.desktop || s.mic) {
-                g.error = Some("Ses kaydı açılamadı; yalnız görüntü kaydediliyor.".into());
+                g.error = Some(format!(
+                    "Ses kaydı açılamadı ({}); yalnız görüntü kaydediliyor.",
+                    audio_err.as_deref().unwrap_or("ses bağlantısı kurulamadı")
+                ));
             }
             #[cfg(windows)]
             {
@@ -664,13 +670,21 @@ impl Replay {
             if g.child.is_none() {
                 return Err("Klip kaydı kapalı (Kliplerim'den başlat).".into());
             }
-            if g.saving {
-                return Err("Önceki klip hâlâ kaydediliyor.".into());
+            if g.saving
+                || g.last_save
+                    .is_some_and(|t| t.elapsed() < Duration::from_secs(5))
+            {
+                return Err(String::new());
             }
+            g.last_save = Some(Instant::now());
             g.saving = true;
         }
         let r = self.save_inner(app);
-        self.lock().saving = false;
+        let mut g = self.lock();
+        g.saving = false;
+        // Uzun süren birleştirmeden sonra gelen tekrar da sayılmasın.
+        g.last_save = Some(Instant::now());
+        drop(g);
         r
     }
 
@@ -780,6 +794,8 @@ pub fn save_clip(app: &AppHandle) {
                 let _ = app.state::<crate::clips::Clips>().scan(&app);
                 let _ = app.emit("clips-changed", ());
             }
+            // Boş hata: az önce kaydedildi (tuş tekrarı / çift tık), sessizce geçilir.
+            Err(e) if e.is_empty() => {}
             Err(e) => crate::overlay::show_osd(&app, "clip", e),
         }
     });
@@ -882,7 +898,9 @@ mod tests {
             Some(&["tcp://127.0.0.1:1".to_string(), "b".into(), "c".into()]),
         )
         .join(" ");
-        assert!(a.contains("-f s16le -ar 48000 -ac 2 -thread_queue_size 1024 -i"));
+        // `-thread_queue_size` yeni ffmpeg'de girişte kabul edilmiyor ("Invalid argument").
+        assert!(a.contains("-f s16le -ar 48000 -ac 2 -i tcp://"));
+        assert!(!a.contains("thread_queue_size"));
         assert!(a.contains(
             "amix=inputs=3:normalize=0[hepsi] -map 0:v -map [hepsi] -map 1:a -map 2:a -map 3:a"
         ));
