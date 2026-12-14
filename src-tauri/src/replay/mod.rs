@@ -564,7 +564,6 @@ impl Replay {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         // Önce sesli; ses yüzünden hemen kapanırsa yalnız görüntüyle yeniden denenir (kayıt yine çalışsın).
-        #[cfg_attr(not(windows), allow(unused_variables, unused_assignments))]
         let mut with_audio = s.desktop || s.mic;
         loop {
             // Ses bağlantıları ffmpeg'den önce açılır (ffmpeg başlarken onlara bağlanır).
@@ -583,7 +582,7 @@ impl Replay {
             #[cfg(windows)]
             let urls = tracks.as_ref().map(|(u, _)| u.clone());
             #[cfg(not(windows))]
-            let urls: Option<Vec<String>> = None;
+            let urls: Option<Vec<String>> = None.filter(|_: &Vec<String>| with_audio);
             let log = std::fs::File::create(dir.join("ffmpeg.log")).map_err(|e| e.to_string())?;
             let mut cmd = Command::new(&ff);
             cmd.args(record_args(&s, &enc, &dir, urls.as_deref()))
