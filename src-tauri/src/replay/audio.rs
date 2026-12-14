@@ -1,5 +1,5 @@
 //! Klip kaydının ses izleri: masaüstü (Discord hariç), mikrofon ve Discord ayrı ayrı. Her iz ffmpeg'e
-//! adlı bir boruyla (named pipe) 48 kHz stereo 16 bit olarak gerçek zamanlı akar; o an ses yoksa (Discord
+//! yerel bir TCP bağlantısıyla (127.0.0.1; adlı borular ffmpeg'de "Invalid argument" veriyordu) 48 kHz stereo 16 bit olarak gerçek zamanlı akar; o an ses yoksa (Discord
 //! kapalı, mikrofon kapalı) sessizlik yazılır ki görüntüyle hizası kaymasın.
 //!
 //! Masaüstü ve Discord, Windows'un "süreç geri döngüsü" ile alınır (Windows 11 / Windows 10 20348+):
@@ -50,12 +50,37 @@ pub fn discord_root(procs: &[(u32, String)], parents: &HashMap<u32, u32>) -> Opt
     roots.first().copied()
 }
 
-pub fn pipe_name(tag: &str, s: Source) -> String {
-    format!(
-        r"\\.\pipe\gmid-tekrar-{}-{tag}-{}",
-        std::process::id(),
-        s as u8
-    )
+/// ffmpeg'in bağlanacağı adres.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn url(port: u16) -> String {
+    format!("tcp://127.0.0.1:{port}")
+}
+
+/// ffmpeg bağlanana kadar bekler (durdurulursa ya da 20 sn'de gelmezse `None`).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn accept(
+    l: &std::net::TcpListener,
+    stop: &std::sync::atomic::AtomicBool,
+) -> Option<std::net::TcpStream> {
+    use std::time::{Duration, Instant};
+    l.set_nonblocking(true).ok()?;
+    let started = Instant::now();
+    while !stop.load(std::sync::atomic::Ordering::Relaxed)
+        && started.elapsed() < Duration::from_secs(20)
+    {
+        match l.accept() {
+            Ok((c, _)) => {
+                c.set_nonblocking(false).ok()?;
+                let _ = c.set_nodelay(true);
+                return Some(c);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                std::thread::sleep(Duration::from_millis(20))
+            }
+            Err(_) => return None,
+        }
+    }
+    None
 }
 
 #[cfg(windows)]
@@ -65,14 +90,11 @@ pub use win::Tracks;
 mod win {
     use super::*;
     use std::collections::VecDeque;
-    use std::fs::File;
     use std::io::Write;
-    use std::os::windows::io::FromRawHandle;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{mpsc, Arc, Mutex};
     use std::time::{Duration, Instant};
-    use windows::core::{implement, Interface, Ref, HSTRING};
-    use windows::Win32::Foundation::{CloseHandle, GENERIC_READ, HANDLE};
+    use windows::core::{implement, Interface, Ref};
     use windows::Win32::Media::Audio::{
         eCapture, eConsole, eRender, ActivateAudioInterfaceAsync,
         IActivateAudioInterfaceAsyncOperation, IActivateAudioInterfaceCompletionHandler,
@@ -86,19 +108,12 @@ mod win {
         PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE, VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK,
         WAVEFORMATEX, WAVE_FORMAT_PCM,
     };
-    use windows::Win32::Storage::FileSystem::{
-        CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_NONE, OPEN_EXISTING,
-        PIPE_ACCESS_OUTBOUND,
-    };
     use windows::Win32::System::Com::StructuredStorage::{
         PROPVARIANT, PROPVARIANT_0, PROPVARIANT_0_0, PROPVARIANT_0_0_0,
     };
     use windows::Win32::System::Com::{
         CoCreateInstance, CoInitializeEx, IAgileObject, IAgileObject_Impl, BLOB, CLSCTX_ALL,
         COINIT_MULTITHREADED,
-    };
-    use windows::Win32::System::Pipes::{
-        ConnectNamedPipe, CreateNamedPipeW, PIPE_TYPE_BYTE, PIPE_WAIT,
     };
     use windows::Win32::System::Variant::VT_BLOB;
 
@@ -321,16 +336,13 @@ mod win {
         }
     }
 
-    fn run(pipe: HANDLE, s: Source, on: bool, shared: Arc<Shared>) {
+    fn run(l: std::net::TcpListener, s: Source, on: bool, shared: Arc<Shared>) {
         unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-            // ffmpeg boruyu açana kadar bekler (zaten bağlandıysa "hata" döner, sorun değil).
-            let _ = ConnectNamedPipe(pipe, None);
-            if shared.stop.load(Ordering::Relaxed) {
-                let _ = CloseHandle(pipe);
+            let Some(mut out) = accept(&l, &shared.stop) else {
                 return;
-            }
-            let mut out = File::from_raw_handle(pipe.0 as _);
+            };
+            drop(l);
             let mut q: VecDeque<i16> = VecDeque::new();
             let mut cap = None;
             let mut checked = Instant::now() - Duration::from_secs(10);
@@ -373,49 +385,34 @@ mod win {
     /// Çalışan ses izleri; bırakılınca durur.
     pub struct Tracks {
         shared: Arc<Shared>,
-        names: Vec<String>,
     }
 
     impl Tracks {
-        /// Boruları açar (ffmpeg başlamadan önce) ve her iz için bir okuyucu başlatır.
-        pub fn start(tag: &str, desktop: bool, mic: bool) -> Result<Tracks, String> {
+        /// Her iz için bir yerel bağlantı noktası açar (ffmpeg başlamadan önce) ve okuyucuyu başlatır.
+        /// ffmpeg'e verilecek adresler (masaüstü, mikrofon, Discord sırasıyla).
+        pub fn start(desktop: bool, mic: bool) -> Result<(Tracks, Vec<String>), String> {
             let shared = Arc::new(Shared {
                 split: AtomicBool::new(true),
                 stop: AtomicBool::new(false),
             });
-            let mut names = Vec::new();
+            let mut urls = Vec::new();
             for s in SOURCES {
-                let name = pipe_name(tag, s);
-                let h = unsafe {
-                    CreateNamedPipeW(
-                        &HSTRING::from(name.as_str()),
-                        PIPE_ACCESS_OUTBOUND,
-                        PIPE_TYPE_BYTE | PIPE_WAIT,
-                        1,
-                        1 << 16,
-                        0,
-                        0,
-                        None,
-                    )
-                };
-                if h.is_invalid() {
+                let l = std::net::TcpListener::bind("127.0.0.1:0").map_err(|e| {
                     shared.stop.store(true, Ordering::Relaxed);
-                    return Err("Ses için boru açılamadı".into());
-                }
+                    format!("ses bağlantısı açılamadı: {e}")
+                })?;
+                urls.push(url(l.local_addr().map_err(|e| e.to_string())?.port()));
                 let on = match s {
                     Source::Mic => mic,
                     _ => desktop,
                 };
                 let sh = shared.clone();
-                // HANDLE Send değil: sayı olarak taşınır.
-                let raw = h.0 as isize;
                 std::thread::Builder::new()
                     .name(format!("klip-ses-{}", s.title()))
-                    .spawn(move || run(HANDLE(raw as _), s, on, sh))
+                    .spawn(move || run(l, s, on, sh))
                     .map_err(|e| e.to_string())?;
-                names.push(name);
             }
-            Ok(Tracks { shared, names })
+            Ok((Tracks { shared }, urls))
         }
 
         pub fn split(&self) -> bool {
@@ -426,22 +423,6 @@ mod win {
     impl Drop for Tracks {
         fn drop(&mut self) {
             self.shared.stop.store(true, Ordering::Relaxed);
-            // ffmpeg hiç bağlanmadıysa bekleyen okuyucu uyansın: boruya bir an kendimiz bağlanırız.
-            for n in &self.names {
-                unsafe {
-                    if let Ok(h) = CreateFileW(
-                        &HSTRING::from(n.as_str()),
-                        GENERIC_READ.0,
-                        FILE_SHARE_NONE,
-                        None,
-                        OPEN_EXISTING,
-                        FILE_FLAGS_AND_ATTRIBUTES(0),
-                        None,
-                    ) {
-                        let _ = CloseHandle(h);
-                    }
-                }
-            }
         }
     }
 }

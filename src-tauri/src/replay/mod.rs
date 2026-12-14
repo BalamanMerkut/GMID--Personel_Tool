@@ -170,8 +170,8 @@ fn ring_size(seconds: u32) -> u32 {
     seconds.div_ceil(SEG) + 3
 }
 
-/// `audio`: ses borularının etiketi (varsa üç ses girişi eklenir: masaüstü, mikrofon, Discord).
-fn record_args(s: &Settings, enc: &Enc, dir: &Path, audio: Option<&str>) -> Vec<String> {
+/// `audio`: ses girişlerinin adresleri (varsa üç ses girişi eklenir: masaüstü, mikrofon, Discord).
+fn record_args(s: &Settings, enc: &Enc, dir: &Path, audio: Option<&[String]>) -> Vec<String> {
     let fps = effective_fps(s, enc);
     let mut a: Vec<String> = [
         "-hide_banner",
@@ -186,8 +186,8 @@ fn record_args(s: &Settings, enc: &Enc, dir: &Path, audio: Option<&str>) -> Vec<
     .map(String::from)
     .collect();
     a.push(grab(s.monitor, fps, enc));
-    if let Some(tag) = audio {
-        for src in audio::SOURCES {
+    if let Some(urls) = audio {
+        for u in urls {
             a.extend(
                 [
                     "-f",
@@ -199,7 +199,7 @@ fn record_args(s: &Settings, enc: &Enc, dir: &Path, audio: Option<&str>) -> Vec<
                     "-thread_queue_size",
                     "1024",
                     "-i",
-                    &audio::pipe_name(tag, src),
+                    u,
                 ]
                 .into_iter()
                 .map(String::from),
@@ -563,54 +563,67 @@ impl Replay {
         let dir = buffer_dir(app);
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let log = std::fs::File::create(dir.join("ffmpeg.log")).map_err(|e| e.to_string())?;
-        // Ses boruları ffmpeg'den önce açılır (ffmpeg başlarken onlara bağlanır).
-        #[cfg(windows)]
-        let tracks = if s.desktop || s.mic {
-            let tag = crate::util::now_ms().to_string();
-            match audio::Tracks::start(&tag, s.desktop, s.mic) {
-                Ok(t) => Some((tag, t)),
-                Err(e) => {
-                    crate::log!("Klip kaydı: ses açılamadı ({e}); yalnız görüntü");
-                    None
+        // Önce sesli; ses yüzünden hemen kapanırsa yalnız görüntüyle yeniden denenir (kayıt yine çalışsın).
+        #[cfg_attr(not(windows), allow(unused_variables, unused_assignments))]
+        let mut with_audio = s.desktop || s.mic;
+        loop {
+            // Ses bağlantıları ffmpeg'den önce açılır (ffmpeg başlarken onlara bağlanır).
+            #[cfg(windows)]
+            let tracks = if with_audio {
+                match audio::Tracks::start(s.desktop, s.mic) {
+                    Ok((t, urls)) => Some((urls, t)),
+                    Err(e) => {
+                        crate::log!("Klip kaydı: ses açılamadı ({e}); yalnız görüntü");
+                        None
+                    }
                 }
+            } else {
+                None
+            };
+            #[cfg(windows)]
+            let urls = tracks.as_ref().map(|(u, _)| u.clone());
+            #[cfg(not(windows))]
+            let urls: Option<Vec<String>> = None;
+            let log = std::fs::File::create(dir.join("ffmpeg.log")).map_err(|e| e.to_string())?;
+            let mut cmd = Command::new(&ff);
+            cmd.args(record_args(&s, &enc, &dir, urls.as_deref()))
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(log);
+            above_normal(&mut cmd);
+            let mut child = cmd.spawn().map_err(|e| format!("ffmpeg açılamadı: {e}"))?;
+            // Hemen kapanıyorsa (ekran bulunamadı vb.) hata olarak bildir.
+            std::thread::sleep(Duration::from_millis(2000));
+            if let Ok(Some(_)) = child.try_wait() {
+                let err =
+                    last_line(&std::fs::read_to_string(dir.join("ffmpeg.log")).unwrap_or_default());
+                if urls.is_some() {
+                    crate::log!("Klip kaydı sesle açılamadı ({err}); yalnız görüntüyle deneniyor");
+                    with_audio = false;
+                    continue;
+                }
+                // Bir dahaki sefere sıkıştırıcı yeniden denensin.
+                self.lock().enc = None;
+                return Err(format!("Kayıt hemen durdu: {err}"));
             }
-        } else {
-            None
-        };
-        #[cfg(windows)]
-        let tag = tracks.as_ref().map(|(t, _)| t.clone());
-        #[cfg(not(windows))]
-        let tag: Option<String> = None;
-        let mut cmd = Command::new(&ff);
-        cmd.args(record_args(&s, &enc, &dir, tag.as_deref()))
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(log);
-        above_normal(&mut cmd);
-        let mut child = cmd.spawn().map_err(|e| format!("ffmpeg açılamadı: {e}"))?;
-        // Hemen kapanıyorsa (ekran bulunamadı vb.) hata olarak bildir.
-        std::thread::sleep(Duration::from_millis(1500));
-        if let Ok(Some(_)) = child.try_wait() {
-            let err = std::fs::read_to_string(dir.join("ffmpeg.log")).unwrap_or_default();
-            // Bir dahaki sefere sıkıştırıcı yeniden denensin.
-            self.lock().enc = None;
-            return Err(format!("Kayıt hemen durdu: {}", last_line(&err)));
+            crate::log!(
+                "Klip kaydı başladı ({} sn, {} FPS, {}, ses: {})",
+                s.seconds,
+                effective_fps(&s, &enc),
+                enc.label,
+                urls.is_some()
+            );
+            let mut g = self.lock();
+            g.has_audio = urls.is_some();
+            if urls.is_none() && (s.desktop || s.mic) {
+                g.error = Some("Ses kaydı açılamadı; yalnız görüntü kaydediliyor.".into());
+            }
+            #[cfg(windows)]
+            {
+                g.tracks = tracks.map(|(_, t)| t);
+            }
+            return Ok(child);
         }
-        crate::log!(
-            "Klip kaydı başladı ({} sn, {} FPS, {}, ses: {})",
-            s.seconds,
-            effective_fps(&s, &enc),
-            enc.label,
-            tag.is_some()
-        );
-        let mut g = self.lock();
-        g.has_audio = tag.is_some();
-        #[cfg(windows)]
-        {
-            g.tracks = tracks.map(|(_, t)| t);
-        }
-        Ok(child)
     }
 
     fn kill(&self) {
@@ -867,7 +880,7 @@ mod tests {
             &Settings::default(),
             &ENCODERS[0],
             Path::new("buf"),
-            Some("7"),
+            Some(&["tcp://127.0.0.1:1".to_string(), "b".into(), "c".into()]),
         )
         .join(" ");
         assert!(a.contains("-f s16le -ar 48000 -ac 2 -thread_queue_size 1024 -i"));
