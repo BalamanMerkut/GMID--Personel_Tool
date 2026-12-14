@@ -226,7 +226,20 @@ fn scan_videos(out: &mut Vec<FoundFile>, videos: &Path) {
             "radeon relive" => walk(out, &d, &d, "amd", 2),
             "nvidia" => walk(out, &d, &d, "nvidia", 2),
             // GMID'in kendi ekran görüntüleri: Videolar\GMID\<oyun>\…
-            "gmid" => walk(out, &d, &d, "gmid", 2),
+            // Klipler kendi klasöründe: Videolar\GMID\<oyun>\<klip>\<klip>.mp4 (ipucu: oyun klasörü).
+            "gmid" => {
+                for game in dirs(&d) {
+                    let name = folder_name(&game);
+                    for f in files(&game) {
+                        push(out, f, "gmid", Some(name.clone()), None);
+                    }
+                    for clip in dirs(&game) {
+                        for f in files(&clip) {
+                            push(out, f, "gmid", Some(name.clone()), None);
+                        }
+                    }
+                }
+            }
             _ => {
                 // Oyun adlı klasör: NVIDIA'nın adlandırmasına uyanlar (ya da içindeki "Desktop" gibi alt klasörler).
                 let folder = folder_name(&d);

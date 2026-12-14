@@ -1092,7 +1092,19 @@ pub fn set_game(db: &Db, id: &str, game: Option<&str>) -> Result<(), String> {
 pub fn delete(db: &Db, id: &str) -> Result<(), String> {
     let clip = get(db, id)?;
     let p = Path::new(&clip.path);
-    if p.exists() {
+    // GMID klibi kendi klasöründe (video + ayrı ses dosyaları): klasörün tamamı çöpe gider.
+    let own = p.parent().filter(|d| {
+        d.file_name() == p.file_stem()
+            && std::fs::read_dir(d).is_ok_and(|rd| {
+                rd.flatten().all(|e| {
+                    let x = e.path();
+                    x == p || x.extension().is_some_and(|x| x == "m4a")
+                })
+            })
+    });
+    if let Some(d) = own {
+        win::recycle(d)?;
+    } else if p.exists() {
         win::recycle(p)?;
     }
     db.conn()
