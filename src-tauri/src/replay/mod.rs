@@ -3,7 +3,7 @@
 //! Ekran Windows'un masaüstü kopyalamasıyla (ffmpeg `ddagrab`, oyuna hiçbir şey sokulmaz) alınır, ekran
 //! kartının video çipinde (NVENC / AMF / Quick Sync) sıkıştırılır; görüntü ekran kartından hiç çıkmaz,
 //! işlemciye yük binmez. Kayıt diskte 10 sn'lik parçalardan bir halkada tutulur (en eskisinin üzerine
-//! yazılır). "Kaydet" son N dakikanın parçalarını yeniden sıkıştırmadan tek MOV dosyasında birleştirir (~1 sn).
+//! yazılır). "Kaydet" son N dakikanın parçalarını yeniden sıkıştırmadan tek MP4'te birleştirir (sesler ayrıca `Sesler\\` klasörüne) (~1 sn).
 //! Klip `Videolar\GMID\<oyun>` klasörüne gider, Kliplerim'de görünür.
 
 mod audio;
@@ -289,6 +289,34 @@ fn track_args() -> Vec<String> {
         a.push("default".into());
     }
     a
+}
+
+/// Ayrı ses dosyaları: `<klasör>\Sesler\<klip> - Masaüstü.m4a` … (düzenleme programı çoklu izi okumazsa
+/// sürükleyip bırakmak için). Yeniden sıkıştırılmaz, anında biter.
+fn split_audio(ff: &Path, clip: &Path) -> Result<(), String> {
+    let dir = clip.parent().ok_or("klasör yok")?.join("Sesler");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let stem = clip
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let mut cmd = Command::new(ff);
+    cmd.args(["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i"])
+        .arg(clip);
+    for (i, s) in audio::SOURCES.iter().enumerate() {
+        cmd.args(["-map", &format!("0:a:{}", i + 1), "-c", "copy"])
+            .arg(dir.join(format!("{stem} - {}.m4a", s.title())));
+    }
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    crate::util::hide_console(&mut cmd);
+    let o = cmd.output().map_err(|e| e.to_string())?;
+    if o.status.success() {
+        Ok(())
+    } else {
+        Err(last_line(&String::from_utf8_lossy(&o.stderr)))
+    }
 }
 
 /// ffmpeg'in birleştirme listesi (ters bölü yerine düz bölü; tek tırnak kaçışlı).
@@ -703,8 +731,8 @@ impl Replay {
         std::fs::write(&list, concat_list(&parts)).map_err(|e| e.to_string())?;
         let videos = app.path().video_dir().map_err(|e| e.to_string())?;
         let game = crate::screenshot::current_game(app);
-        // MOV: DaVinci Resolve ve Premiere ayrı ses izlerini yalnız MOV'da ayrı ayrı açıyor (MP4'te tek iz).
-        let out = crate::screenshot::target(&videos, game.as_deref(), "mov")?;
+        // MP4 (NVIDIA gibi). MOV'da Resolve yalnız ilk ses izini okudu.
+        let out = crate::screenshot::target(&videos, game.as_deref(), "mp4")?;
         let has_audio = self.lock().has_audio;
         let mut cmd = Command::new(&ff);
         cmd.args(["-hide_banner", "-loglevel", "error", "-nostdin", "-y"])
@@ -731,6 +759,11 @@ impl Replay {
             ));
         }
         crate::log!("Klip kaydedildi: {}", out.display());
+        if has_audio {
+            if let Err(e) = split_audio(&ff, &out) {
+                crate::log!("Klip sesleri ayrı dosyaya çıkarılamadı: {e}");
+            }
+        }
         Ok(out)
     }
 
