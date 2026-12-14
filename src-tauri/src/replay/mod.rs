@@ -273,7 +273,7 @@ fn segments(dir: &Path) -> Vec<(PathBuf, SystemTime)> {
         .unwrap_or_default()
 }
 
-/// Klipteki ses izlerinin adları (düzenleme programlarında görünür); ilki varsayılan (oynatıcılar onu çalar).
+/// Klipteki ses izlerinin adları (düzenleme programlarında görünür); hepsi açık işaretli.
 fn track_args() -> Vec<String> {
     let mut a: Vec<String> = Vec::new();
     let names = std::iter::once("Hepsi").chain(audio::SOURCES.iter().map(|s| s.title()));
@@ -283,8 +283,10 @@ fn track_args() -> Vec<String> {
         a.push(format!("handler_name={n}"));
         a.push(format!("-metadata:s:a:{i}"));
         a.push(format!("title={n}"));
+        // Hepsi "açık" (enabled) işaretlenir: MOV'da kapalı işaretli izleri DaVinci Resolve zaman
+        // çizelgesine koymuyordu (A2–A4 boş kalıyordu). Oynatıcılar (VLC, Windows, tarayıcı) yine ilkini çalar.
         a.push(format!("-disposition:a:{i}"));
-        a.push(if i == 0 { "default" } else { "0" }.into());
+        a.push("default".into());
     }
     a
 }
@@ -913,7 +915,7 @@ mod tests {
         assert!(t.starts_with(
             "-metadata:s:a:0 handler_name=Hepsi -metadata:s:a:0 title=Hepsi -disposition:a:0 default"
         ));
-        assert!(t.contains("title=Discord -disposition:a:3 0"));
+        assert!(t.contains("title=Discord -disposition:a:3 default"));
     }
 
     #[test]
