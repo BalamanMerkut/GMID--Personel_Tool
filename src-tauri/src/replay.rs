@@ -341,7 +341,7 @@ fn probe(ff: &Path, s: &Settings, enc: &Enc) -> Result<(), String> {
                     Err(last_line(&err))
                 };
             }
-            Ok(None) if started.elapsed() > Duration::from_secs(12) => {
+            Ok(None) if started.elapsed() > Duration::from_secs(8) => {
                 let _ = child.kill();
                 let _ = child.wait();
                 return Err("deneme kaydı yanıt vermedi".into());
@@ -447,7 +447,10 @@ impl Replay {
             "Klip kaydı için ffmpeg gerekli: Video İndirici → Araçlar'dan kur (ya da Kliplerim kapakları için kendiliğinden iner).",
         )?;
         let s = settings(app);
-        let enc = match self.lock().enc {
+        // Kilit ayrı satırda bırakılır: `match self.lock()…` kilidi eşleşme boyunca tutar, içerideki
+        // `self.lock()` kendini bekleyip donuyordu (Kliplerim de durum sorarken takılıyordu).
+        let cached = self.lock().enc;
+        let enc = match cached {
             Some(e) => e,
             None => {
                 let mut last = String::new();

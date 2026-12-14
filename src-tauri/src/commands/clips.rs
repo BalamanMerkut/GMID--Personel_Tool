@@ -197,9 +197,12 @@ pub fn clips_ready_reveal(app: AppHandle, path: String) -> CmdResult<()> {
 
 // ---- Klip kaydı (son X dakikayı kaydet) ----
 
+/// Ana iş parçacığında çalışmasın: kayıt başlarken bile pencere donmasın.
 #[tauri::command]
-pub fn replay_status(app: AppHandle) -> crate::replay::Status {
-    app.state::<crate::replay::Replay>().status(&app)
+pub async fn replay_status(app: AppHandle) -> CmdResult<crate::replay::Status> {
+    tauri::async_runtime::spawn_blocking(move || app.state::<crate::replay::Replay>().status(&app))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
