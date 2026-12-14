@@ -50,6 +50,29 @@ pub fn discord_root(procs: &[(u32, String)], parents: &HashMap<u32, u32>) -> Opt
     roots.first().copied()
 }
 
+/// Bu turda ne yazılacağı (çerçeve = stereo örnek çifti). `deficit`: duvar saatine göre yazılması gereken
+/// ile yazılan arasındaki fark. Gelen ses olduğu gibi yazılır (paket gecikmelerinde araya sessizlik
+/// konmaz: "blip" patlamaları buradan geliyordu); sessizlik yalnız ses gerçekten yokken (kaynak sustu,
+/// Discord kapalı) eklenir. Ses saati duvar saatinden hızlı giderse fazlası atılır.
+/// Dönüş: (kuyruktan alınacak, atılacak, eklenecek sessizlik).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn pace(queued: usize, deficit: i64) -> (usize, usize, usize) {
+    const R: i64 = RATE as i64;
+    let gap = R / 5; // 0,2 sn
+    let ahead = R / 4; // 0,25 sn
+    if queued == 0 {
+        let pad = if deficit > gap { deficit - R / 20 } else { 0 };
+        return (0, 0, pad.max(0) as usize);
+    }
+    let after = deficit - queued as i64;
+    let drop = if after < -ahead {
+        ((-after) - R / 10).min(queued as i64)
+    } else {
+        0
+    };
+    (queued - drop as usize, drop as usize, 0)
+}
+
 /// ffmpeg'in bağlanacağı adres.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn url(port: u16) -> String {
@@ -118,10 +141,8 @@ mod win {
     use windows::Win32::System::Variant::VT_BLOB;
 
     const FRAME: usize = CHANNELS as usize;
-    /// Yazıcı, sesin gelmesi için bu kadar geriden gelir (paket aralarında boşluk olmasın).
-    const LAG: f64 = 0.06;
-    /// Kuyrukta en çok bu kadar ses birikir (saatler arasındaki kayma); fazlası atılır.
-    const MAX_QUEUE: usize = (RATE as usize) * FRAME / 3;
+    /// Kuyrukta en çok bu kadar ses birikir (ffmpeg takılırsa); fazlası atılır.
+    const MAX_QUEUE: usize = (RATE as usize) * FRAME * 2;
 
     fn format() -> WAVEFORMATEX {
         WAVEFORMATEX {
@@ -252,12 +273,36 @@ mod win {
         Ok(client)
     }
 
+    /// Yalnız süreç adları ve üst süreçler (yol okunmaz: her süreci açmak pahalı).
     fn discord_pid() -> Option<u32> {
-        let procs: Vec<(u32, String)> = crate::games::procs::list()
-            .into_iter()
-            .map(|p| (p.pid, p.name))
-            .collect();
-        discord_root(&procs, &crate::games::procs::parents())
+        use windows::Win32::Foundation::CloseHandle;
+        use windows::Win32::System::Diagnostics::ToolHelp::{
+            CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+            TH32CS_SNAPPROCESS,
+        };
+        let mut procs = Vec::new();
+        let mut parents = HashMap::new();
+        unsafe {
+            let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).ok()?;
+            let mut e = PROCESSENTRY32W {
+                dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+                ..Default::default()
+            };
+            let mut ok = Process32FirstW(snap, &mut e).is_ok();
+            while ok {
+                let len = e
+                    .szExeFile
+                    .iter()
+                    .position(|c| *c == 0)
+                    .unwrap_or(e.szExeFile.len());
+                let name = String::from_utf16_lossy(&e.szExeFile[..len]).to_lowercase();
+                parents.insert(e.th32ProcessID, e.th32ParentProcessID);
+                procs.push((e.th32ProcessID, name));
+                ok = Process32NextW(snap, &mut e).is_ok();
+            }
+            let _ = CloseHandle(snap);
+        }
+        discord_root(&procs, &parents)
     }
 
     /// Kaynağın şu anki hedefi: masaüstünde hariç tutulacak, Discord'da alınacak süreç (0: yok).
@@ -347,10 +392,15 @@ mod win {
             let mut cap = None;
             let mut checked = Instant::now() - Duration::from_secs(10);
             let t0 = Instant::now();
-            let mut written: u64 = 0;
+            let mut written: i64 = 0;
             let mut bytes: Vec<u8> = Vec::new();
             while !shared.stop.load(Ordering::Relaxed) {
-                if on && checked.elapsed() >= Duration::from_secs(3) {
+                // Mikrofon kopunca hemen, Discord açılıp kapanınca 5 sn içinde yeniden bağlanır.
+                let every = if cap.is_none() { 3 } else { 5 };
+                if on
+                    && (s != Source::Mic || cap.is_none())
+                    && checked.elapsed() >= Duration::from_secs(every)
+                {
                     checked = Instant::now();
                     let t = target_of(s);
                     let stale = cap.as_ref().is_some_and(|c: &Capture| c.target != t);
@@ -363,19 +413,20 @@ mod win {
                         cap = None;
                     }
                 }
-                let due = ((t0.elapsed().as_secs_f64() - LAG).max(0.0) * RATE as f64) as u64;
-                let frames = due.saturating_sub(written) as usize;
+                let due = (t0.elapsed().as_secs_f64() * RATE as f64) as i64;
+                let (take, drop, pad) = pace(q.len() / FRAME, due - written);
+                q.drain(..drop * FRAME);
+                let frames = take + pad;
                 if frames > 0 {
                     bytes.clear();
-                    let take = (frames * FRAME).min(q.len());
-                    for v in q.drain(..take) {
+                    for v in q.drain(..take * FRAME) {
                         bytes.extend_from_slice(&v.to_le_bytes());
                     }
                     bytes.resize(frames * FRAME * 2, 0);
                     if out.write_all(&bytes).is_err() {
                         break;
                     }
-                    written += frames as u64;
+                    written += frames as i64;
                 }
                 std::thread::sleep(Duration::from_millis(10));
             }
@@ -430,6 +481,21 @@ mod win {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pacing_keeps_real_sound_and_fills_only_real_gaps() {
+        let r = RATE as i64;
+        // Paket biraz geç geldi: araya sessizlik konmaz, gelen yazılır.
+        assert_eq!(pace(0, r / 20), (0, 0, 0));
+        assert_eq!(pace(480, r / 20), (480, 0, 0));
+        // Ses hiç yok (kaynak sustu): sessizlik eklenir.
+        assert_eq!(pace(0, r / 2), (0, 0, (r / 2 - r / 20) as usize));
+        // Ses saati hızlı: fazlası atılır, 0,1 sn önde kalır.
+        let (take, drop, pad) = pace(r as usize, r / 2);
+        assert_eq!(pad, 0);
+        assert_eq!(take + drop, r as usize);
+        assert_eq!(r / 2 - take as i64, -r / 10);
+    }
 
     #[test]
     fn discord_root_is_the_parent() {

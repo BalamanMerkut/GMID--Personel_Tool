@@ -21,6 +21,9 @@
     ["high", "Yüksek"],
   ];
 
+  /** Oyun İçi Panel için sıkı görünüm (çerçevesiz, dar). */
+  let { compact = false }: { compact?: boolean } = $props();
+
   let st = $state<ReplayStatus | null>(null);
   let busy = $state(false);
   let key = $state("Ctrl+Alt+K");
@@ -91,7 +94,37 @@
   const gb = $derived(st ? (st.bufferBytes / 1024 ** 3).toFixed(2) : "0");
 </script>
 
-{#if st?.supported}
+{#if st?.supported && compact}
+  <div class="mini">
+    <div class="mtop">
+      <span class="dot" class:rec={st.running}></span>
+      <span class="small mline">
+        {#if st.starting}Başlatılıyor…{:else if st.running}Kaydediyor · {st.fps} FPS · hazır {sure(hazir)}{:else}Kayıt kapalı{/if}
+      </span>
+    </div>
+    <div class="mbtn">
+      {#if st.running}<button class="mb gold" onclick={() => void api.replay.save()} disabled={busy}>Kaydet ({key})</button>{/if}
+      <button class="mb" onclick={toggle} disabled={busy || st.starting}>{st.running ? "Durdur" : "Başlat"}</button>
+    </div>
+    {#if st.error}<span class="err small">{st.error}</span>{/if}
+    <div class="mopts">
+      <select value={st.settings.seconds} onchange={(e) => set({ seconds: +e.currentTarget.value })} disabled={busy} aria-label="Süre">
+        {#each SURE as [v, l] (v)}<option value={v}>{l}</option>{/each}
+      </select>
+      <select value={st.settings.fps} onchange={(e) => set({ fps: +e.currentTarget.value })} disabled={busy} aria-label="FPS">
+        {#each FPS as v (v)}<option value={v}>{v} FPS</option>{/each}
+      </select>
+      <select value={st.settings.quality} onchange={(e) => set({ quality: e.currentTarget.value as ReplaySettings["quality"] })} disabled={busy} aria-label="Kalite">
+        {#each KALITE as [v, l] (v)}<option value={v}>{l}</option>{/each}
+      </select>
+    </div>
+    <div class="mopts">
+      <label><input type="checkbox" checked={st.settings.desktop} onchange={(e) => set({ desktop: e.currentTarget.checked })} disabled={busy} />Masaüstü</label>
+      <label><input type="checkbox" checked={st.settings.mic} onchange={(e) => set({ mic: e.currentTarget.checked })} disabled={busy} />Mikrofon</label>
+      <label><input type="checkbox" checked={st.settings.auto} onchange={(e) => set({ auto: e.currentTarget.checked })} disabled={busy} />Oyunda başlat</label>
+    </div>
+  </div>
+{:else if st?.supported}
   <section class="replay" class:on={st.running}>
     <div class="top">
       <span class="dot" class:rec={st.running}></span>
@@ -179,4 +212,13 @@
   .opts select { background: var(--coal-2); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; color: var(--text); }
   .err { display: flex; align-items: center; gap: 6px; color: var(--bad); }
   .note { margin: 0; color: var(--dim); }
+  .mini { display: flex; flex-direction: column; gap: 8px; }
+  .mtop { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .mline { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mbtn { display: flex; gap: 6px; flex-wrap: wrap; }
+  .mb { border: 1px solid var(--line-2); background: transparent; color: var(--text); border-radius: 9px; padding: 6px 10px; font-size: 13px; font-weight: 600; }
+  .mb.gold { background: var(--gold); border-color: var(--gold); color: #1a1a1a; }
+  .mopts { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+  .mopts select { background: var(--coal-2); border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; color: var(--text); font-size: 12.5px; }
+  .mopts label { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--muted); }
 </style>

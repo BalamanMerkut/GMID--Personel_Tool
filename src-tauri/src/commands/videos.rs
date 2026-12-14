@@ -270,3 +270,29 @@ pub async fn videos_repair_thumb(app: AppHandle, id: String) -> CmdResult<bool> 
     .await
     .map_err(|e| e.to_string())
 }
+
+/// Şimdi çalan şarkıyı (Chrome, Spotify…) YouTube'da arayıp MP3 olarak sıraya ekler; sonuç köşede bildirilir.
+#[tauri::command]
+pub fn videos_download_now_playing(app: AppHandle, title: String, artist: String) {
+    std::thread::spawn(move || {
+        let osd = |t: String| crate::overlay::show_osd(&app, "download", t);
+        osd(format!("Aranıyor: {title}"));
+        let root = app.state::<DataDir>().root().to_path_buf();
+        let r = downloader::find_song(&root, &title, &artist).and_then(|url| {
+            app.state::<Downloader>().enqueue(
+                &app,
+                &url,
+                "mp3",
+                None,
+                "app",
+                &Context::default(),
+                None,
+            )
+        });
+        match r {
+            Ok(d) => osd(format!("Sıraya eklendi: {}", d.title)),
+            Err(e) if e == "TOOLS_MISSING" => osd("Önce Video İndirici'den araçları kur.".into()),
+            Err(e) => osd(e),
+        }
+    });
+}

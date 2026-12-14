@@ -288,6 +288,8 @@ export const api = {
     /** `ids` boşsa listenin tamamı. Eklenen video sayısını döner. */
     downloadPlaylist: (url: string, option: string, ids: string[] | null) =>
       call<number>("videos_download_playlist", { url, option, ids }),
+    /** Şimdi çalan şarkıyı YouTube'da arayıp MP3 olarak sıraya ekler (sonuç köşe bildiriminde). */
+    downloadNowPlaying: (title: string, artist: string) => call<void>("videos_download_now_playing", { title, artist }),
     download: (url: string, option: string, langs: Langs | null = null) =>
       call<Download>("videos_download", { url, option, langs }),
     playlists: () => call<UserPlaylist[]>("playlists_list"),

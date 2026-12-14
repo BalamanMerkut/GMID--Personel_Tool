@@ -354,6 +354,7 @@ pub fn run() {
             commands::videos::videos_update,
             commands::videos::videos_probe,
             commands::videos::videos_download,
+            commands::videos::videos_download_now_playing,
             commands::videos::media_tracks,
             commands::videos::playlists_list,
             commands::videos::videos_repair_thumb,

@@ -207,7 +207,7 @@ fn record_args(s: &Settings, enc: &Enc, dir: &Path, audio: Option<&[String]>) ->
         a.extend(
             [
                 "-filter_complex",
-                "[1:a][2:a][3:a]amix=inputs=3:normalize=0[hepsi]",
+                "[1:a][2:a][3:a]amix=inputs=3:normalize=0,alimiter=limit=0.95:level=0[hepsi]",
                 "-map",
                 "0:v",
                 "-map",
@@ -263,7 +263,8 @@ fn segments(dir: &Path) -> Vec<(PathBuf, SystemTime)> {
             rd.flatten()
                 .filter(|e| e.path().extension().is_some_and(|x| x == "ts"))
                 .filter_map(|e| {
-                    let m = e.metadata().ok()?;
+                    // Yazılmakta olan parçanın boyutu/saati klasör listesinde eski (0) görünür: dosyanın kendisine bakılır.
+                    let m = std::fs::metadata(e.path()).ok()?;
                     let t = m.modified().ok()?;
                     (m.len() > 0).then(|| (e.path(), t))
                 })
@@ -710,8 +711,8 @@ impl Replay {
         if has_audio {
             cmd.args(track_args());
         }
-        cmd.args(["-movflags", "+faststart"])
-            .arg(&out)
+        // `+faststart` dosyayı baştan bir kez daha yazıyordu (büyük klipte saniyeler); gerek yok.
+        cmd.arg(&out)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
@@ -902,7 +903,7 @@ mod tests {
         assert!(a.contains("-f s16le -ar 48000 -ac 2 -i tcp://"));
         assert!(!a.contains("thread_queue_size"));
         assert!(a.contains(
-            "amix=inputs=3:normalize=0[hepsi] -map 0:v -map [hepsi] -map 1:a -map 2:a -map 3:a"
+            "amix=inputs=3:normalize=0,alimiter=limit=0.95:level=0[hepsi] -map 0:v -map [hepsi] -map 1:a -map 2:a -map 3:a"
         ));
         // Ses girişleri görüntü sıkıştırıcısından önce, parça çıktısı en sonda.
         assert!(a.find("-map 3:a").unwrap() < a.find("-c:v").unwrap());

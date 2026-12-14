@@ -310,6 +310,24 @@ fn search_query(title: &str, uploader: Option<&str>) -> Option<String> {
     Some(q.chars().take(150).collect())
 }
 
+/// Şimdi çalan şarkı (başlık + sanatçı): YouTube'da aranır, ilk sonucun adresi.
+pub fn find_song(root: &Path, title: &str, artist: &str) -> Result<String, String> {
+    let q = search_query(title, Some(artist)).ok_or("Şarkının adı okunamadı")?;
+    if !tools::ytdlp_path(root).is_file() {
+        return Err("TOOLS_MISSING".into());
+    }
+    let mut cmd = tools::ytdlp(root);
+    cmd.args(["--no-warnings", "--flat-playlist", "--print", "url", "--"])
+        .arg(format!("ytsearch1:{q}"));
+    let out = cmd.output().map_err(|e| format!("yt-dlp açılamadı: {e}"))?;
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(str::trim)
+        .find(|l| valid_url(l))
+        .map(str::to_string)
+        .ok_or_else(|| format!("YouTube'da bulunamadı: {q}"))
+}
+
 fn valid_url(url: &str) -> bool {
     (url.starts_with("https://") || url.starts_with("http://"))
         && url.len() <= 2048

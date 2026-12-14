@@ -7,6 +7,7 @@
   import AppMixer from "../components/AppMixer.svelte";
   import NoteEditor from "../components/NoteEditor.svelte";
   import PowerWarn from "../components/PowerWarn.svelte";
+  import ReplayCard from "../components/ReplayCard.svelte";
   import Icon from "../Icon.svelte";
   import { msText, summary, tone } from "../ping";
   import { clock, playtime } from "../time";
@@ -493,6 +494,11 @@
           <div class="track">
             {#if np.thumb}<img src={np.thumb} alt="" />{:else}<span class="art"><Icon name="headphones" size={22} /></span>{/if}
             <div class="tt"><b title={np.title}>{np.title}</b><span class="sub small">{np.artist}</span></div>
+            {#if np.source !== "gmid"}
+              <button class="dev ic" title="Bu şarkıyı GMID ile indir (MP3)" aria-label="İndir" onclick={() => void api.videos.downloadNowPlaying(np!.title, np!.artist).catch(() => {})}>
+                <Icon name="download" size={16} />
+              </button>
+            {/if}
           </div>
           {#if np.duration}
             <div class="mprog">
@@ -591,7 +597,8 @@
       </section>
 
       <section class="card">
-        <h3><Icon name="clip" size={17} />Son klip</h3>
+        <h3><Icon name="clip" size={17} />Klip</h3>
+        {#if acik}<ReplayCard compact />{/if}
         {#if clip}
           <div class="clip">
             {#if clip.thumb}<img src={api.fileSrc(clip.thumb)} alt="" />{/if}
@@ -602,7 +609,7 @@
             <button class="dev" onclick={() => api.clips.reveal(clip!.id)}>Klasör</button>
           </div>
         {:else}
-          <p class="sub small">Henüz klip yok. NVIDIA'da Alt+F10, Xbox Game Bar'da Win+Alt+G.</p>
+          <p class="sub small">Henüz klip yok.</p>
         {/if}
       </section>
 
