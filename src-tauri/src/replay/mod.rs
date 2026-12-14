@@ -3,7 +3,7 @@
 //! Ekran Windows'un masaüstü kopyalamasıyla (ffmpeg `ddagrab`, oyuna hiçbir şey sokulmaz) alınır, ekran
 //! kartının video çipinde (NVENC / AMF / Quick Sync) sıkıştırılır; görüntü ekran kartından hiç çıkmaz,
 //! işlemciye yük binmez. Kayıt diskte 10 sn'lik parçalardan bir halkada tutulur (en eskisinin üzerine
-//! yazılır). "Kaydet" son N dakikanın parçalarını yeniden sıkıştırmadan tek MP4'te birleştirir (~1 sn).
+//! yazılır). "Kaydet" son N dakikanın parçalarını yeniden sıkıştırmadan tek MOV dosyasında birleştirir (~1 sn).
 //! Klip `Videolar\GMID\<oyun>` klasörüne gider, Kliplerim'de görünür.
 
 mod audio;
@@ -273,12 +273,12 @@ fn segments(dir: &Path) -> Vec<(PathBuf, SystemTime)> {
         .unwrap_or_default()
 }
 
-/// Klipteki ses izlerinin adları (düzenleme programlarında görünür); ilki varsayılan.
+/// Klipteki ses izlerinin adları (düzenleme programlarında görünür); ilki varsayılan (oynatıcılar onu çalar).
 fn track_args() -> Vec<String> {
     let mut a: Vec<String> = Vec::new();
     let names = std::iter::once("Hepsi").chain(audio::SOURCES.iter().map(|s| s.title()));
     for (i, n) in names.enumerate() {
-        // MP4'te iz adı `handler_name`'de durur (düzenleme programları onu gösterir).
+        // MP4/MOV'da iz adı `handler_name`'de durur (düzenleme programları onu gösterir).
         a.push(format!("-metadata:s:a:{i}"));
         a.push(format!("handler_name={n}"));
         a.push(format!("-metadata:s:a:{i}"));
@@ -701,7 +701,8 @@ impl Replay {
         std::fs::write(&list, concat_list(&parts)).map_err(|e| e.to_string())?;
         let videos = app.path().video_dir().map_err(|e| e.to_string())?;
         let game = crate::screenshot::current_game(app);
-        let out = crate::screenshot::target(&videos, game.as_deref(), "mp4")?;
+        // MOV: DaVinci Resolve ve Premiere ayrı ses izlerini yalnız MOV'da ayrı ayrı açıyor (MP4'te tek iz).
+        let out = crate::screenshot::target(&videos, game.as_deref(), "mov")?;
         let has_audio = self.lock().has_audio;
         let mut cmd = Command::new(&ff);
         cmd.args(["-hide_banner", "-loglevel", "error", "-nostdin", "-y"])

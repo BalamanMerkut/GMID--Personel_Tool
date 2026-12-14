@@ -710,6 +710,7 @@
   .np .app { margin-left: auto; font-weight: 600; }
   .np.on { border-color: rgba(92, 192, 138, 0.5); }
   .track { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .track .dev.ic { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; flex: none; margin-left: auto; }
   .track img, .track .art { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; flex: none; }
   .track .art { display: grid; place-items: center; background: var(--coal-2); color: var(--dim); }
   .tt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

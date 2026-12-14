@@ -107,7 +107,7 @@
         (!q || `${label(c)} ${c.gameHint ?? ""} ${groupName(groupKey(c))}`.toLocaleLowerCase("tr-TR").includes(q)),
     );
   });
-  // Oyun grupları: en yeni klibi olan önce.
+  // Gruplar: en yeni klibi olan en üstte ("Diğer"/masaüstü dahil; eskiden hep en alttaydı).
   const groups = $derived.by(() => {
     const m = new Map<string, Clip[]>();
     for (const c of filtered) {
@@ -115,7 +115,7 @@
       if (!m.has(k)) m.set(k, []);
       m.get(k)!.push(c);
     }
-    return [...m.entries()].sort((a, b) => (a[0] === OTHER ? 1 : b[0] === OTHER ? -1 : b[1][0].createdAt - a[1][0].createdAt));
+    return [...m.entries()].sort((a, b) => b[1][0].createdAt - a[1][0].createdAt);
   });
   const gameOptions = $derived.by(() => {
     const m = new Map<string, number>();
