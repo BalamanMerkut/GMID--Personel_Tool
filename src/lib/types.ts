@@ -578,6 +578,26 @@ export interface Clip {
   createdAt: number;
 }
 
+export interface ReplaySettings {
+  seconds: number;
+  fps: number;
+  quality: "low" | "normal" | "high";
+  auto: boolean;
+  monitor: number;
+}
+
+export interface ReplayStatus {
+  supported: boolean;
+  running: boolean;
+  starting: boolean;
+  encoder: string | null;
+  fps: number;
+  since: number | null;
+  bufferBytes: number;
+  error: string | null;
+  settings: ReplaySettings;
+}
+
 export interface ClipRoot {
   path: string;
   label: string;

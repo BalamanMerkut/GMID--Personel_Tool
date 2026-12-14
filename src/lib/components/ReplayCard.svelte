@@ -1,0 +1,166 @@
+<script lang="ts">
+  // Klip kaydı (son X dakikayı kaydet): aç/kapat, şimdi kaydet, süre / FPS / kalite / ekran ayarları.
+  import { onMount } from "svelte";
+  import { api, inTauri } from "../api";
+  import { on } from "../bus";
+  import Icon from "../Icon.svelte";
+  import { notify } from "../toast.svelte";
+  import type { ReplaySettings, ReplayStatus } from "../types";
+
+  const SURE: [number, string][] = [
+    [30, "30 sn"],
+    [60, "1 dk"],
+    [120, "2 dk"],
+    [300, "5 dk"],
+    [600, "10 dk"],
+  ];
+  const FPS = [30, 60, 120, 144, 165, 240];
+  const KALITE: [ReplaySettings["quality"], string][] = [
+    ["low", "Düşük (az yer)"],
+    ["normal", "Normal"],
+    ["high", "Yüksek"],
+  ];
+
+  let st = $state<ReplayStatus | null>(null);
+  let busy = $state(false);
+  let key = $state("Ctrl+Alt+K");
+  let now = $state(Date.now());
+
+  async function load() {
+    st = await api.replay.status().catch(() => null);
+  }
+
+  onMount(() => {
+    if (!inTauri) return;
+    void load();
+    void api.hotkeys
+      .list()
+      .then((l) => {
+        const h = l.find((x) => x.id === "replay.save");
+        if (h) key = h.accel;
+      })
+      .catch(() => {});
+    const stop = on<ReplayStatus>("replay-status", (s) => (st = s));
+    const t = setInterval(() => {
+      now = Date.now();
+      if (st?.running) void load();
+    }, 2000);
+    return () => {
+      clearInterval(t);
+      void stop.then((f) => f());
+    };
+  });
+
+  async function toggle() {
+    if (!st) return;
+    busy = true;
+    try {
+      st = st.running ? await api.replay.stop() : await api.replay.start();
+    } catch (e) {
+      notify(String(e));
+      await load();
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function set(patch: Partial<ReplaySettings>) {
+    if (!st) return;
+    busy = true;
+    try {
+      st = await api.replay.setSettings({ ...st.settings, ...patch });
+    } catch (e) {
+      notify(String(e));
+    } finally {
+      busy = false;
+    }
+  }
+
+  function sure(sn: number) {
+    return sn >= 60 ? `${Math.floor(sn / 60)} dk${sn % 60 ? ` ${sn % 60} sn` : ""}` : `${sn} sn`;
+  }
+
+  /** Şu an kaydedilebilecek süre (kayıt yeni başladıysa istenenden kısa). */
+  const hazir = $derived(st?.running && st.since ? Math.min(st.settings.seconds, Math.floor((now - st.since) / 1000)) : 0);
+  const gb = $derived(st ? (st.bufferBytes / 1024 ** 3).toFixed(2) : "0");
+</script>
+
+{#if st?.supported}
+  <section class="replay" class:on={st.running}>
+    <div class="top">
+      <span class="dot" class:rec={st.running}></span>
+      <div class="info">
+        <b>Klip kaydı</b>
+        <span class="sub small">
+          {#if st.starting}
+            Başlatılıyor… (ilk seferde ekran kartı deneniyor)
+          {:else if st.running}
+            Kaydediyor · {st.encoder} · {st.fps} FPS · son {sure(st.settings.seconds)} tutuluyor · hazır: {sure(hazir)} · diskte {gb} GB
+          {:else}
+            Kapalı. Açınca son {sure(st.settings.seconds)} sürekli tutulur; <b>{key}</b> ile klip olur.
+          {/if}
+        </span>
+      </div>
+      {#if st.running}
+        <button class="btn" onclick={() => void api.replay.save()} disabled={busy}><Icon name="clip" size={16} />Şimdi kaydet</button>
+      {/if}
+      <button class="btn" class:ghost={st.running} onclick={toggle} disabled={busy || st.starting}>
+        <Icon name={st.running ? "pause" : "play"} size={16} />{st.running ? "Durdur" : "Başlat"}
+      </button>
+    </div>
+
+    {#if st.error}
+      <div class="err small"><Icon name="info" size={14} />{st.error}</div>
+    {/if}
+
+    <div class="opts">
+      <label>
+        Süre
+        <select value={st.settings.seconds} onchange={(e) => set({ seconds: +e.currentTarget.value })} disabled={busy}>
+          {#each SURE as [v, l] (v)}<option value={v}>{l}</option>{/each}
+        </select>
+      </label>
+      <label>
+        FPS
+        <select value={st.settings.fps} onchange={(e) => set({ fps: +e.currentTarget.value })} disabled={busy}>
+          {#each FPS as v (v)}<option value={v}>{v}</option>{/each}
+        </select>
+      </label>
+      <label>
+        Kalite
+        <select value={st.settings.quality} onchange={(e) => set({ quality: e.currentTarget.value as ReplaySettings["quality"] })} disabled={busy}>
+          {#each KALITE as [v, l] (v)}<option value={v}>{l}</option>{/each}
+        </select>
+      </label>
+      <label>
+        Ekran
+        <select value={st.settings.monitor} onchange={(e) => set({ monitor: +e.currentTarget.value })} disabled={busy}>
+          {#each [0, 1, 2, 3] as v (v)}<option value={v}>{v + 1}. ekran</option>{/each}
+        </select>
+      </label>
+      <label class="chk">
+        <input type="checkbox" checked={st.settings.auto} onchange={(e) => set({ auto: e.currentTarget.checked })} disabled={busy} />
+        Oyun açılınca kendiliğinden başlasın
+      </label>
+    </div>
+    <p class="sub small note">
+      Görüntü ekran kartında sıkıştırılır, oyunu kastırmaz. FPS monitörünün yenileme hızını geçemez (144 Hz monitörde 144).
+      Kayıt siyah çıkarsa oyunu kenarlıksız pencere moduna al.
+    </p>
+  </section>
+{/if}
+
+<style>
+  .replay { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: var(--r-md); border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.03); }
+  .replay.on { border-color: rgba(224, 106, 106, 0.45); }
+  .top { display: flex; align-items: center; gap: 12px; }
+  .info { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--dim); flex: none; }
+  .dot.rec { background: var(--bad); box-shadow: 0 0 8px var(--bad); animation: blink 1.6s infinite; }
+  @keyframes blink { 50% { opacity: 0.35; } }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+  .opts label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .opts select { background: var(--coal-2); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; color: var(--text); }
+  .err { display: flex; align-items: center; gap: 6px; color: var(--bad); }
+  .note { margin: 0; color: var(--dim); }
+</style>

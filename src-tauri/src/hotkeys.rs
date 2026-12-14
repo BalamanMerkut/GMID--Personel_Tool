@@ -79,6 +79,12 @@ pub const ACTIONS: &[Action] = &[
         default: "Ctrl+Shift+G",
     },
     Action {
+        id: "replay.save",
+        group: "Oyun",
+        label: "Klip kaydet (son birkaç dakika; Kliplerim'den açılır)",
+        default: "Ctrl+Alt+K",
+    },
+    Action {
         id: "screen.shot",
         group: "Oyun",
         label: "Ekran görüntüsü al (panoya kopyalanır, oyundan çıkmaz)",
@@ -251,6 +257,7 @@ fn run(app: &AppHandle, action: &str) {
         "app.show" => window::show_main(app),
         "videos.clipboard" => download_clipboard(app),
         "screen.shot" => crate::screenshot::take(app),
+        "replay.save" => crate::replay::save_clip(app),
         "dictation.toggle" => {
             crate::dictation::toggle(app);
         }

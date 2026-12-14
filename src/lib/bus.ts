@@ -25,6 +25,7 @@ export type AppEvent =
   | "games-changed"
   | "reviews-changed"
   | "clips-changed"
+  | "replay-status"
   | "clip-fit"
   | "games-suggestions"
   | "gamemode"

@@ -68,7 +68,7 @@ pub fn take(app: &AppHandle) {
 }
 
 /// Şu an açık oyunun adı (yoksa `None`: masaüstü).
-fn current_game(app: &AppHandle) -> Option<String> {
+pub(crate) fn current_game(app: &AppHandle) -> Option<String> {
     let ids = app.state::<crate::games::Games>().running_ids();
     let db = app.state::<crate::db::Db>();
     ids.iter().find_map(|id| {
@@ -82,6 +82,13 @@ fn current_game(app: &AppHandle) -> Option<String> {
 
 /// `Videolar\GMID\<oyun>\<oyun> 2026.10.14 - 22.30.05.12.png` (NVIDIA'nın adlandırmasına benzer).
 pub fn save(videos: &Path, game: Option<&str>, png: &[u8]) -> Result<PathBuf, String> {
+    let path = target(videos, game, "png")?;
+    std::fs::write(&path, png).map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
+/// Kaydedilecek dosyanın yolu (klasör oluşturulur); klipler de aynı yere gider.
+pub fn target(videos: &Path, game: Option<&str>, ext: &str) -> Result<PathBuf, String> {
     let name = game
         .map(safe_name)
         .filter(|n| !n.is_empty())
@@ -89,9 +96,7 @@ pub fn save(videos: &Path, game: Option<&str>, png: &[u8]) -> Result<PathBuf, St
     let dir = videos.join("GMID").join(&name);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let stamp = chrono::Local::now().format("%Y.%m.%d - %H.%M.%S.%3f");
-    let path = dir.join(format!("{name} {stamp}.png"));
-    std::fs::write(&path, png).map_err(|e| e.to_string())?;
-    Ok(path)
+    Ok(dir.join(format!("{name} {stamp}.{ext}")))
 }
 
 /// Windows'ta dosya adında olamayan karakterler atılır.

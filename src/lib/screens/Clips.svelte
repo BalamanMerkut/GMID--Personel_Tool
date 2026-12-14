@@ -7,6 +7,7 @@
   import { focus, takeFocus } from "../focus.svelte";
   import { on } from "../bus";
   import ClipTrim from "../components/ClipTrim.svelte";
+  import ReplayCard from "../components/ReplayCard.svelte";
   import Icon from "../Icon.svelte";
   import { ago } from "../time";
   import { notify } from "../toast.svelte";
@@ -237,6 +238,7 @@
 <svelte:window onkeydown={onkey} />
 
 <div class="clips">
+  <ReplayCard />
   <section class="panel">
     <div class="spread bar">
       <div class="seg">

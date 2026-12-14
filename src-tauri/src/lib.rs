@@ -33,6 +33,7 @@ mod playlists;
 mod power;
 mod presence;
 mod reminders;
+mod replay;
 mod report;
 mod restore;
 mod reviews;
@@ -169,6 +170,7 @@ pub fn run() {
             app.manage(gamemode::GameMode::default());
             app.manage(panel::Panel::default());
             app.manage(clips::Clips::default());
+            app.manage(replay::Replay::default());
             app.manage(install::Installer::default());
             app.manage(updater::Updater::default());
             app.manage(deals::Deals::default());
@@ -190,6 +192,7 @@ pub fn run() {
             dictation::apply(handle);
             games::start(handle);
             clips::start(handle);
+            replay::start_watch(handle);
             titles::fetch_meta(handle);
             updater::start(handle);
             deals::start(handle);
@@ -450,6 +453,11 @@ pub fn run() {
             commands::games::titles_refresh,
             commands::games::titles_set_poster,
             commands::clips::clips_list,
+            commands::clips::replay_status,
+            commands::clips::replay_start,
+            commands::clips::replay_stop,
+            commands::clips::replay_save,
+            commands::clips::replay_set_settings,
             commands::clips::clips_roots,
             commands::clips::clips_rescan,
             commands::clips::clips_set_favorite,
@@ -490,6 +498,9 @@ pub fn run() {
                 } if close_to_tray(app) => api.prevent_exit(),
                 // Gerçekten kapanırken inen videoları durdur (açılışta kaldığı yerden devam eder).
                 RunEvent::Exit => {
+                    if let Some(r) = app.try_state::<replay::Replay>() {
+                        r.shutdown();
+                    }
                     if let Some(d) = app.try_state::<downloader::Downloader>() {
                         d.shutdown();
                     }

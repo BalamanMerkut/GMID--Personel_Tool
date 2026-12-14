@@ -194,3 +194,47 @@ pub fn clips_ready_reveal(app: AppHandle, path: String) -> CmdResult<()> {
         .reveal_item_in_dir(p)
         .map_err(|e| format!("Klasör açılamadı: {e}"))
 }
+
+// ---- Klip kaydı (son X dakikayı kaydet) ----
+
+#[tauri::command]
+pub fn replay_status(app: AppHandle) -> crate::replay::Status {
+    app.state::<crate::replay::Replay>().status(&app)
+}
+
+#[tauri::command]
+pub async fn replay_start(app: AppHandle) -> CmdResult<crate::replay::Status> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let r = app.state::<crate::replay::Replay>();
+        r.start(&app, true)?;
+        Ok(r.status(&app))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn replay_stop(app: AppHandle) -> CmdResult<crate::replay::Status> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let r = app.state::<crate::replay::Replay>();
+        r.stop(&app, true);
+        r.status(&app)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn replay_save(app: AppHandle) {
+    crate::replay::save_clip(&app);
+}
+
+#[tauri::command]
+pub async fn replay_set_settings(
+    app: AppHandle,
+    settings: crate::replay::Settings,
+) -> CmdResult<crate::replay::Status> {
+    tauri::async_runtime::spawn_blocking(move || crate::replay::set_settings(&app, settings))
+        .await
+        .map_err(|e| e.to_string())?
+}
