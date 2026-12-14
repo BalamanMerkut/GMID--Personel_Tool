@@ -259,18 +259,15 @@ fn is_link(p: &Path) -> bool {
     let Ok(m) = std::fs::symlink_metadata(p) else {
         return true; // okunamıyorsa dokunma
     };
-    if m.file_type().is_symlink() {
-        return true;
-    }
     #[cfg(windows)]
-    {
+    let reparse = {
         use std::os::windows::fs::MetadataExt;
         const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-        if m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-            return true;
-        }
-    }
-    false
+        m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+    };
+    #[cfg(not(windows))]
+    let reparse = false;
+    m.file_type().is_symlink() || reparse
 }
 
 /// Klasörü (bağlantılara girmeden) gezer: (boyut, içindeki dosyalar küçük harf, bağlantı var mı).
