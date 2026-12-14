@@ -6,6 +6,8 @@
 //! yazılır). "Kaydet" son N dakikanın parçalarını yeniden sıkıştırmadan tek MP4'te birleştirir (~1 sn).
 //! Klip `Videolar\GMID\<oyun>` klasörüne gider, Kliplerim'de görünür.
 
+mod audio;
+
 use crate::db::Db;
 use crate::paths::DataDir;
 use serde::{Deserialize, Serialize};
@@ -31,6 +33,9 @@ pub struct Settings {
     pub auto: bool,
     /// Ekran sırası (0: ilk ekran).
     pub monitor: u32,
+    /// Masaüstü sesi (oyun, müzik…; Discord ayrı iz).
+    pub desktop: bool,
+    pub mic: bool,
 }
 
 impl Default for Settings {
@@ -41,6 +46,8 @@ impl Default for Settings {
             quality: "normal".into(),
             auto: false,
             monitor: 0,
+            desktop: true,
+            mic: true,
         }
     }
 }
@@ -163,7 +170,8 @@ fn ring_size(seconds: u32) -> u32 {
     seconds.div_ceil(SEG) + 3
 }
 
-fn record_args(s: &Settings, enc: &Enc, dir: &Path) -> Vec<String> {
+/// `audio`: ses borularının etiketi (varsa üç ses girişi eklenir: masaüstü, mikrofon, Discord).
+fn record_args(s: &Settings, enc: &Enc, dir: &Path, audio: Option<&str>) -> Vec<String> {
     let fps = effective_fps(s, enc);
     let mut a: Vec<String> = [
         "-hide_banner",
@@ -178,6 +186,49 @@ fn record_args(s: &Settings, enc: &Enc, dir: &Path) -> Vec<String> {
     .map(String::from)
     .collect();
     a.push(grab(s.monitor, fps, enc));
+    if let Some(tag) = audio {
+        for src in audio::SOURCES {
+            a.extend(
+                [
+                    "-f",
+                    "s16le",
+                    "-ar",
+                    &audio::RATE.to_string(),
+                    "-ac",
+                    &audio::CHANNELS.to_string(),
+                    "-thread_queue_size",
+                    "1024",
+                    "-i",
+                    &audio::pipe_name(tag, src),
+                ]
+                .into_iter()
+                .map(String::from),
+            );
+        }
+        // 1. iz hepsi bir arada (oynatıcılar bunu çalar), sonra masaüstü / mikrofon / Discord ayrı ayrı.
+        a.extend(
+            [
+                "-filter_complex",
+                "[1:a][2:a][3:a]amix=inputs=3:normalize=0[hepsi]",
+                "-map",
+                "0:v",
+                "-map",
+                "[hepsi]",
+                "-map",
+                "1:a",
+                "-map",
+                "2:a",
+                "-map",
+                "3:a",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "160k",
+            ]
+            .into_iter()
+            .map(String::from),
+        );
+    }
     a.extend(encoder_args(enc, fps, &s.quality));
     a.extend(
         [
@@ -223,6 +274,22 @@ fn segments(dir: &Path) -> Vec<(PathBuf, SystemTime)> {
         .unwrap_or_default()
 }
 
+/// Klipteki ses izlerinin adları (düzenleme programlarında görünür); ilki varsayılan.
+fn track_args() -> Vec<String> {
+    let mut a: Vec<String> = Vec::new();
+    let names = std::iter::once("Hepsi").chain(audio::SOURCES.iter().map(|s| s.title()));
+    for (i, n) in names.enumerate() {
+        // MP4'te iz adı `handler_name`'de durur (düzenleme programları onu gösterir).
+        a.push(format!("-metadata:s:a:{i}"));
+        a.push(format!("handler_name={n}"));
+        a.push(format!("-metadata:s:a:{i}"));
+        a.push(format!("title={n}"));
+        a.push(format!("-disposition:a:{i}"));
+        a.push(if i == 0 { "default" } else { "0" }.into());
+    }
+    a
+}
+
 /// ffmpeg'in birleştirme listesi (ters bölü yerine düz bölü; tek tırnak kaçışlı).
 fn concat_list(parts: &[PathBuf]) -> String {
     parts
@@ -251,6 +318,9 @@ pub struct Status {
     /// Halkanın diskte kapladığı yer (bayt).
     pub buffer_bytes: u64,
     pub error: Option<String>,
+    /// Ses kaydı var mı; Discord ayrı iz olarak alınabiliyor mu (Windows 11 gerekir).
+    pub audio: bool,
+    pub discord_split: bool,
     pub settings: Settings,
 }
 
@@ -267,6 +337,19 @@ struct Inner {
     /// Elle durduruldu: aynı oyun oturumunda kendiliğinden yeniden başlamaz.
     held: bool,
     saving: bool,
+    /// Kayıt sesli başladı.
+    has_audio: bool,
+    #[cfg(windows)]
+    tracks: Option<audio::Tracks>,
+}
+
+impl Inner {
+    fn split(&self) -> bool {
+        #[cfg(windows)]
+        return self.tracks.as_ref().is_some_and(|t| t.split());
+        #[cfg(not(windows))]
+        false
+    }
 }
 
 #[derive(Default)]
@@ -393,6 +476,8 @@ impl Replay {
                 0
             },
             error: g.error.clone(),
+            audio: g.has_audio,
+            discord_split: g.split(),
             settings: s,
         }
     }
@@ -479,8 +564,26 @@ impl Replay {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let log = std::fs::File::create(dir.join("ffmpeg.log")).map_err(|e| e.to_string())?;
+        // Ses boruları ffmpeg'den önce açılır (ffmpeg başlarken onlara bağlanır).
+        #[cfg(windows)]
+        let tracks = if s.desktop || s.mic {
+            let tag = crate::util::now_ms().to_string();
+            match audio::Tracks::start(&tag, s.desktop, s.mic) {
+                Ok(t) => Some((tag, t)),
+                Err(e) => {
+                    crate::log!("Klip kaydı: ses açılamadı ({e}); yalnız görüntü");
+                    None
+                }
+            }
+        } else {
+            None
+        };
+        #[cfg(windows)]
+        let tag = tracks.as_ref().map(|(t, _)| t.clone());
+        #[cfg(not(windows))]
+        let tag: Option<String> = None;
         let mut cmd = Command::new(&ff);
-        cmd.args(record_args(&s, &enc, &dir))
+        cmd.args(record_args(&s, &enc, &dir, tag.as_deref()))
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(log);
@@ -495,11 +598,18 @@ impl Replay {
             return Err(format!("Kayıt hemen durdu: {}", last_line(&err)));
         }
         crate::log!(
-            "Klip kaydı başladı ({} sn, {} FPS, {})",
+            "Klip kaydı başladı ({} sn, {} FPS, {}, ses: {})",
             s.seconds,
             effective_fps(&s, &enc),
-            enc.label
+            enc.label,
+            tag.is_some()
         );
+        let mut g = self.lock();
+        g.has_audio = tag.is_some();
+        #[cfg(windows)]
+        {
+            g.tracks = tracks.map(|(_, t)| t);
+        }
         Ok(child)
     }
 
@@ -510,6 +620,11 @@ impl Replay {
             let _ = c.wait();
         }
         g.since = None;
+        g.has_audio = false;
+        #[cfg(windows)]
+        {
+            g.tracks = None;
+        }
     }
 
     pub fn stop(&self, app: &AppHandle, by_user: bool) {
@@ -560,11 +675,16 @@ impl Replay {
         let videos = app.path().video_dir().map_err(|e| e.to_string())?;
         let game = crate::screenshot::current_game(app);
         let out = crate::screenshot::target(&videos, game.as_deref(), "mp4")?;
+        let has_audio = self.lock().has_audio;
         let mut cmd = Command::new(&ff);
         cmd.args(["-hide_banner", "-loglevel", "error", "-nostdin", "-y"])
             .args(["-f", "concat", "-safe", "0", "-i"])
             .arg(&list)
-            .args(["-c", "copy", "-movflags", "+faststart"])
+            .args(["-map", "0", "-c", "copy"]);
+        if has_audio {
+            cmd.args(track_args());
+        }
+        cmd.args(["-movflags", "+faststart"])
             .arg(&out)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -669,7 +789,9 @@ pub fn set_settings(app: &AppHandle, s: Settings) -> Result<Status, String> {
         && (old.seconds != s.seconds
             || old.fps != s.fps
             || old.quality != s.quality
-            || old.monitor != s.monitor);
+            || old.monitor != s.monitor
+            || old.desktop != s.desktop
+            || old.mic != s.mic);
     if restart {
         let manual = r.lock().manual;
         let _ = r.start(app, manual);
@@ -727,16 +849,39 @@ mod tests {
             fps: 144,
             ..Settings::default()
         };
-        let a = record_args(&s, &ENCODERS[0], Path::new("buf")).join(" ");
+        let a = record_args(&s, &ENCODERS[0], Path::new("buf"), None).join(" ");
         assert!(a.contains("ddagrab=output_idx=0:framerate=144:draw_mouse=1 "));
         assert!(a.contains("-c:v h264_nvenc"));
         assert!(a.contains("-g 144"));
         assert!(a.contains(&format!("-segment_wrap {}", ring_size(300))));
         // İşlemciyle 60 FPS'i geçmez.
         let cpu = ENCODERS.iter().find(|e| e.codec == "libx264").unwrap();
-        let a = record_args(&s, cpu, Path::new("buf")).join(" ");
+        let a = record_args(&s, cpu, Path::new("buf"), None).join(" ");
         assert!(a.contains("framerate=60:draw_mouse=1,hwdownload,format=bgra"));
         assert_eq!(ring_size(300), 33);
+    }
+
+    #[test]
+    fn audio_goes_to_separate_tracks() {
+        let a = record_args(
+            &Settings::default(),
+            &ENCODERS[0],
+            Path::new("buf"),
+            Some("7"),
+        )
+        .join(" ");
+        assert!(a.contains("-f s16le -ar 48000 -ac 2 -thread_queue_size 1024 -i"));
+        assert!(a.contains(
+            "amix=inputs=3:normalize=0[hepsi] -map 0:v -map [hepsi] -map 1:a -map 2:a -map 3:a"
+        ));
+        // Ses girişleri görüntü sıkıştırıcısından önce, parça çıktısı en sonda.
+        assert!(a.find("-map 3:a").unwrap() < a.find("-c:v").unwrap());
+        assert!(a.ends_with("parca%03d.ts"));
+        let t = track_args().join(" ");
+        assert!(t.starts_with(
+            "-metadata:s:a:0 handler_name=Hepsi -metadata:s:a:0 title=Hepsi -disposition:a:0 default"
+        ));
+        assert!(t.contains("title=Discord -disposition:a:3 0"));
     }
 
     #[test]

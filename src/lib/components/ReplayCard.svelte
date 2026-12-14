@@ -82,6 +82,12 @@
 
   /** Şu an kaydedilebilecek süre (kayıt yeni başladıysa istenenden kısa). */
   const hazir = $derived(st?.running && st.since ? Math.min(st.settings.seconds, Math.floor((now - st.since) / 1000)) : 0);
+  const sesYazi = $derived.by(() => {
+    if (!st?.audio) return "Ses kapalı";
+    const izler = [st.settings.desktop && "masaüstü", st.settings.mic && "mikrofon", st.settings.desktop && st.discordSplit && "Discord"].filter(Boolean);
+    const not = st.settings.desktop && !st.discordSplit ? " · Discord ayrılamıyor (Windows 11 gerekir), masaüstü sesinde" : "";
+    return `Ses izleri: ${izler.join(", ")} (ayrı ayrı + hepsi bir arada)${not}`;
+  });
   const gb = $derived(st ? (st.bufferBytes / 1024 ** 3).toFixed(2) : "0");
 </script>
 
@@ -96,6 +102,7 @@
             Başlatılıyor… (ilk seferde ekran kartı deneniyor)
           {:else if st.running}
             Kaydediyor · {st.encoder} · {st.fps} FPS · son {sure(st.settings.seconds)} tutuluyor · hazır: {sure(hazir)} · diskte {gb} GB
+            <br />{sesYazi}
           {:else}
             Kapalı. Açınca son {sure(st.settings.seconds)} sürekli tutulur; <b>{key}</b> ile klip olur.
           {/if}
@@ -139,12 +146,21 @@
         </select>
       </label>
       <label class="chk">
+        <input type="checkbox" checked={st.settings.desktop} onchange={(e) => set({ desktop: e.currentTarget.checked })} disabled={busy} />
+        Masaüstü sesi
+      </label>
+      <label class="chk">
+        <input type="checkbox" checked={st.settings.mic} onchange={(e) => set({ mic: e.currentTarget.checked })} disabled={busy} />
+        Mikrofon
+      </label>
+      <label class="chk">
         <input type="checkbox" checked={st.settings.auto} onchange={(e) => set({ auto: e.currentTarget.checked })} disabled={busy} />
         Oyun açılınca kendiliğinden başlasın
       </label>
     </div>
     <p class="sub small note">
-      Görüntü ekran kartında sıkıştırılır, oyunu kastırmaz. FPS monitörünün yenileme hızını geçemez (144 Hz monitörde 144).
+      Görüntü ekran kartında sıkıştırılır, oyunu kastırmaz. Klipte sesler ayrı izlerdir (Hepsi, Masaüstü, Mikrofon, Discord); düzenleme
+      programında istediğini kapatabilirsin. FPS monitörünün yenileme hızını geçemez (144 Hz monitörde 144).
       Kayıt siyah çıkarsa oyunu kenarlıksız pencere moduna al.
     </p>
   </section>

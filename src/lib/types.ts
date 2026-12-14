@@ -584,6 +584,8 @@ export interface ReplaySettings {
   quality: "low" | "normal" | "high";
   auto: boolean;
   monitor: number;
+  desktop: boolean;
+  mic: boolean;
 }
 
 export interface ReplayStatus {
@@ -595,6 +597,8 @@ export interface ReplayStatus {
   since: number | null;
   bufferBytes: number;
   error: string | null;
+  audio: boolean;
+  discordSplit: boolean;
   settings: ReplaySettings;
 }
 
