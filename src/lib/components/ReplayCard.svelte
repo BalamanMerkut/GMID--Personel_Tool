@@ -199,7 +199,8 @@
     <p class="sub small note">
       Görüntü ekran kartında sıkıştırılır, oyunu kastırmaz. Her klip kendi klasörüne kaydedilir: videoda tüm sesler tek izdedir
       (izlemek/paylaşmak için); yanında Masaüstü, Mikrofon ve Discord ayrı dosyadır (düzenlerken videonun sesini kapatıp bunları ekle).
-      "Gerçek" FPS istenenin çok altındaysa ekran kartı yetişemiyor: FPS'i ya da kaliteyi düşür. FPS monitörünün yenileme hızını geçemez (144 Hz monitörde 144).
+      "Gerçek" FPS istenenin çok altındaysa ekran kartı yetişemiyor: FPS'i ya da kaliteyi düşür. "Eski yakalama" yazıyorsa
+      Video İndirici → Araçlar'dan ffmpeg'i güncelle (yeni ffmpeg oyunun her karesini alır). FPS monitörünün yenileme hızını geçemez (144 Hz monitörde 144).
       Kayıt siyah çıkarsa oyunu kenarlıksız pencere moduna al.
     </p>
   </section>

@@ -58,10 +58,12 @@ pub fn discord_root(procs: &[(u32, String)], parents: &HashMap<u32, u32>) -> Opt
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn pace(queued: usize, deficit: i64) -> (usize, usize, usize) {
     const R: i64 = RATE as i64;
-    let gap = R / 5; // 0,2 sn
+    // ffmpeg, geride kalan ses 0,1 sn'yi geçince görüntüyü bekletir (kare kaçar): ses hiç gelmiyorsa en çok
+    // 0,06 sn geride kalınır.
+    let gap = R * 3 / 50;
     let ahead = R / 4; // 0,25 sn
     if queued == 0 {
-        let pad = if deficit > gap { deficit - R / 20 } else { 0 };
+        let pad = if deficit > gap { deficit - R / 50 } else { 0 };
         return (0, 0, pad.max(0) as usize);
     }
     let after = deficit - queued as i64;
@@ -489,7 +491,8 @@ mod tests {
         assert_eq!(pace(0, r / 20), (0, 0, 0));
         assert_eq!(pace(480, r / 20), (480, 0, 0));
         // Ses hiç yok (kaynak sustu): sessizlik eklenir.
-        assert_eq!(pace(0, r / 2), (0, 0, (r / 2 - r / 20) as usize));
+        assert_eq!(pace(0, r / 2), (0, 0, (r / 2 - r / 50) as usize));
+        assert_eq!(pace(0, r / 10), (0, 0, (r / 10 - r / 50) as usize));
         // Ses saati hızlı: fazlası atılır, 0,1 sn önde kalır.
         let (take, drop, pad) = pace(r as usize, r / 2);
         assert_eq!(pad, 0);

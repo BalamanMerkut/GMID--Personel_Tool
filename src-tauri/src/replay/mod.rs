@@ -73,6 +73,9 @@ struct Enc {
     label: &'static str,
     codec: &'static str,
     filter: &'static str,
+    /// Windows'un yakalaması (gfxcapture, OBS'nin de kullandığı): kareler oyun çizdikçe gelir, gerçek
+    /// zaman damgalı. Yoksa ddagrab (zamanlayıcısı kaba: 144'te kareler takılıyordu).
+    wgc: bool,
 }
 
 /// Sırayla denenir. Görüntü ekran kartından çıkmayanlar önce; dizüstülerde ekran başka karta bağlıysa
@@ -82,36 +85,43 @@ const ENCODERS: &[Enc] = &[
         label: "NVIDIA",
         codec: "h264_nvenc",
         filter: "",
+        wgc: false,
     },
     Enc {
         label: "AMD",
         codec: "h264_amf",
         filter: "",
+        wgc: false,
     },
     Enc {
         label: "Intel",
         codec: "h264_qsv",
         filter: ",hwmap=derive_device=qsv,format=qsv",
+        wgc: false,
     },
     Enc {
         label: "NVIDIA",
         codec: "h264_nvenc",
         filter: ",hwdownload,format=bgra",
+        wgc: false,
     },
     Enc {
         label: "AMD",
         codec: "h264_amf",
         filter: ",hwdownload,format=bgra",
+        wgc: false,
     },
     Enc {
         label: "Intel",
         codec: "h264_qsv",
         filter: ",hwdownload,format=bgra",
+        wgc: false,
     },
     Enc {
         label: "İşlemci",
         codec: "libx264",
         filter: ",hwdownload,format=bgra",
+        wgc: false,
     },
 ];
 
@@ -156,7 +166,22 @@ fn encoder_args(enc: &Enc, fps: u32, quality: &str) -> Vec<String> {
     a
 }
 
+/// Denenecekler: önce Windows yakalamasıyla, sonra ddagrab ile her sıkıştırıcı.
+fn candidates() -> Vec<Enc> {
+    ENCODERS
+        .iter()
+        .map(|e| Enc { wgc: true, ..*e })
+        .chain(ENCODERS.iter().copied())
+        .collect()
+}
+
 fn grab(monitor: u32, fps: u32, enc: &Enc) -> String {
+    if enc.wgc {
+        return format!(
+            "gfxcapture=monitor_idx={monitor}:max_framerate={fps}:capture_cursor=1{}",
+            enc.filter
+        );
+    }
     format!(
         "ddagrab=output_idx={monitor}:framerate={fps}:draw_mouse=1{}",
         enc.filter
@@ -560,7 +585,13 @@ impl Replay {
             supported: cfg!(windows),
             running,
             starting: g.starting,
-            encoder: g.enc.map(|e| e.label.to_string()),
+            encoder: g.enc.map(|e| {
+                if e.wgc {
+                    e.label.to_string()
+                } else {
+                    format!("{} (eski yakalama)", e.label)
+                }
+            }),
             fps: g.enc.map(|e| effective_fps(&s, &e)).unwrap_or(s.fps),
             since: g.since,
             buffer_bytes: if running {
@@ -637,22 +668,28 @@ impl Replay {
             Some(e) => e,
             None => {
                 let mut last = String::new();
-                let found = ENCODERS.iter().find(|e| match probe(&ff, &s, e) {
+                let found = candidates().into_iter().find(|e| match probe(&ff, &s, e) {
                     Ok(()) => true,
                     Err(err) => {
-                        crate::log!("Klip kaydı: {} ({}) olmadı: {err}", e.label, e.codec);
+                        crate::log!(
+                            "Klip kaydı: {} ({}, wgc: {}) olmadı: {err}",
+                            e.label,
+                            e.codec,
+                            e.wgc
+                        );
                         last = err;
                         false
                     }
                 });
-                let e = *found.ok_or_else(|| {
+                let e = found.ok_or_else(|| {
                     format!("Ekran kaydı başlatılamadı ({last}). Ekran sırasını değiştirmeyi dene.")
                 })?;
                 crate::log!(
-                    "Klip kaydı: {} ({}{}) kullanılıyor",
+                    "Klip kaydı: {} ({}{}, {}) kullanılıyor",
                     e.label,
                     e.codec,
-                    e.filter
+                    e.filter,
+                    if e.wgc { "gfxcapture" } else { "ddagrab" }
                 );
                 self.lock().enc = Some(e);
                 e
@@ -1073,6 +1110,20 @@ mod tests {
             out_args(Path::new("k/klip.mp4"), false).join(" "),
             "-map 0 -c copy k/klip.mp4"
         );
+    }
+
+    #[test]
+    fn windows_capture_is_tried_first() {
+        let c = candidates();
+        assert_eq!(c.len(), ENCODERS.len() * 2);
+        assert!(c[0].wgc && !c[ENCODERS.len()].wgc);
+        let s = Settings {
+            fps: 144,
+            monitor: 1,
+            ..Settings::default()
+        };
+        let a = record_args(&s, &c[0], Path::new("buf"), None, &[]).join(" ");
+        assert!(a.contains("gfxcapture=monitor_idx=1:max_framerate=144:capture_cursor=1 "));
     }
 
     #[test]
