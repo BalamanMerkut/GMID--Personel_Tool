@@ -72,6 +72,18 @@ pub fn heard(json: &str, grammar: bool) -> bool {
 }
 
 /// 48 kHz stereo → 16 kHz mono (üç karenin ortalaması). Artakalan örnekler kuyrukta kalır.
+/// Sonuçtaki metin ("[unk]" atılır); boşsa hiçbir şey duyulmamıştır.
+pub fn said(json: &str) -> String {
+    serde_json::from_str::<serde_json::Value>(json)
+        .ok()
+        .and_then(|v| v["text"].as_str().map(str::to_owned))
+        .unwrap_or_default()
+        .split_whitespace()
+        .filter(|w| *w != "[unk]")
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 pub fn downsample(q: &mut std::collections::VecDeque<i16>, out: &mut Vec<i16>) {
     while q.len() >= 6 {
         let s: i32 = q.drain(..6).map(i32::from).sum();
@@ -328,9 +340,8 @@ fn listen(app: &AppHandle, e: &Engine) -> Result<(), String> {
     let mic = super::audio::Mic::open().ok_or("Mikrofon açılamadı")?;
     let mut rec = e.recognizer()?;
     crate::log!("Sesli klip komutu dinliyor (dilbilgisi: {})", rec.grammar);
-    set(Some(
-        "Dinliyor: \u{201c}Bana haset getir, sana kaset getirdim\u{201d}".into(),
-    ));
+    let ready = "Dinliyor: \u{201c}Bana haset getir, sana kaset getirdim\u{201d}";
+    set(Some(ready.into()));
     let mut q = std::collections::VecDeque::new();
     let mut buf: Vec<i16> = Vec::new();
     let mut checked = Instant::now();
@@ -348,8 +359,19 @@ fn listen(app: &AppHandle, e: &Engine) -> Result<(), String> {
         downsample(&mut q, &mut buf);
         if buf.len() >= 1600 {
             if let Some(r) = rec.feed(&buf) {
-                if heard(&r, rec.grammar) {
-                    crate::log!("Sesli komut: {r}");
+                let ok = heard(&r, rec.grammar);
+                let text = said(&r);
+                if !text.is_empty() {
+                    crate::log!(
+                        "Sesli komut duydu ({}): {r}",
+                        if ok { "klip" } else { "eşleşmedi" }
+                    );
+                    set(Some(format!(
+                        "{ready} \u{b7} Son duyduğum: \u{201c}{text}\u{201d}{}",
+                        if ok { " \u{2192} klip alındı" } else { "" }
+                    )));
+                }
+                if ok {
                     save_clip(app);
                 }
             }
@@ -391,6 +413,8 @@ mod tests {
         assert!(!heard(r#"{"text":"kaset getirdim"}"#, false));
         assert!(!heard(r#"{"text":"sana kasa getirdim"}"#, false));
         assert!(!heard("bozuk", false));
+        assert_eq!(said(r#"{"text":"[unk] kaset [unk]"}"#), "kaset");
+        assert_eq!(said(r#"{"text":"[unk]"}"#), "");
     }
 
     #[test]
