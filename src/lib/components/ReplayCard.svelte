@@ -131,7 +131,7 @@
             <span class="pill" class:live={st.running}><span class="dot" class:rec={st.running}></span>{durum}</span>
           </div>
           <span class="sub small">
-            Son {uzunluk} arka planda hep hazır. <kbd>{key}</kbd> ya da <b>“Kaset getirdim”</b> deyince klip olur.
+            Son {uzunluk} arka planda hep hazır. <kbd>{key}</kbd> ya da <b>“Bana haset getir, sana kaset getirdim”</b> deyince klip olur.
           </span>
         </div>
         <div class="hact">
@@ -238,7 +238,7 @@
       </div>
       <div class="opt">
         <div class="ol">
-          <b>Sesli komut: “Kaset getirdim”</b>
+          <b>Sesli komut: “Bana haset getir, sana kaset getirdim”</b>
           <span class="sub small">
             {#if st.settings.voice && st.voice}{st.voice}{:else}Kayıt açıkken bu cümleyi söyleyince klip kaydedilir. Tanıma bilgisayarında
               yapılır, ses dışarı gitmez (ilk seferde ~40 MB Türkçe model iner).{/if}

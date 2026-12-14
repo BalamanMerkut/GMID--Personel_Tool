@@ -1,4 +1,5 @@
-//! Sesli klip komutu: kayıt açıkken mikrofonda "Kaset getirdim" denince klip kaydedilir.
+//! Sesli klip komutu: kayıt açıkken mikrofonda "Bana haset getir, sana kaset getirdim" denince klip
+//! kaydedilir (uzun cümle: sohbette yanlışlıkla tetiklenmez).
 //!
 //! Tanıma Vosk ile, tamamen bilgisayarda (internete ses gitmez): küçük Türkçe model (~35 MB) ve yalnız bu
 //! cümleyi arayan dilbilgisi; işlemciye yükü çok az. Kütüphane ve model ilk açılışta bir kez indirilir
@@ -15,9 +16,9 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 
 /// Söylenince klip kaydedilen cümle.
-pub const PHRASE: &str = "kaset getirdim";
-const WORDS: [&str; 2] = ["kaset", "getirdim"];
-/// Dilbilgisi modunda her kelimenin en az bu güvenle duyulması gerekir (benzer sesler tetiklemesin).
+pub const PHRASE: &str = "bana haset getir sana kaset getirdim";
+const WORDS: [&str; 6] = ["bana", "haset", "getir", "sana", "kaset", "getirdim"];
+/// Dilbilgisi modunda kelimelerin ortalama en az bu güvenle duyulması gerekir (benzer sesler tetiklemesin).
 const MIN_CONF: f64 = 0.7;
 #[cfg_attr(not(windows), allow(dead_code))]
 const RATE: f32 = 16_000.0;
@@ -44,7 +45,7 @@ pub fn state() -> Option<String> {
 }
 
 /// Tanıma sonucunda (Vosk JSON) cümle var mı. `grammar`: yalnız bu cümleyi arayan tanıma (kelime
-/// güvenleri de bakılır); değilse serbest tanımada iki kelimenin kökü aranır.
+/// güvenleri de bakılır); değilse serbest tanımada kökler aranır ("kaset getir" ve "haset"/"sana"/"bana").
 pub fn heard(json: &str, grammar: bool) -> bool {
     let Ok(v) = serde_json::from_str::<serde_json::Value>(json) else {
         return false;
@@ -54,15 +55,19 @@ pub fn heard(json: &str, grammar: bool) -> bool {
         if !text.contains(PHRASE) {
             return false;
         }
-        v["result"].as_array().map_or(true, |a| {
-            a.iter().all(|w| {
-                !WORDS.contains(&w["word"].as_str().unwrap_or(""))
-                    || w["conf"].as_f64().unwrap_or(1.0) >= MIN_CONF
+        let confs: Vec<f64> = v["result"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter(|w| WORDS.contains(&w["word"].as_str().unwrap_or("")))
+                    .filter_map(|w| w["conf"].as_f64())
+                    .collect()
             })
-        })
+            .unwrap_or_default();
+        confs.is_empty() || confs.iter().sum::<f64>() / confs.len() as f64 >= MIN_CONF
     } else {
         let has = |root: &str| text.split_whitespace().any(|w| w.starts_with(root));
-        has("kaset") && has("getir")
+        has("kaset") && has("getir") && (has("haset") || has("sana") || has("bana"))
     }
 }
 
@@ -323,7 +328,9 @@ fn listen(app: &AppHandle, e: &Engine) -> Result<(), String> {
     let mic = super::audio::Mic::open().ok_or("Mikrofon açılamadı")?;
     let mut rec = e.recognizer()?;
     crate::log!("Sesli klip komutu dinliyor (dilbilgisi: {})", rec.grammar);
-    set(Some("Dinliyor: \u{201c}Kaset getirdim\u{201d}".into()));
+    set(Some(
+        "Dinliyor: \u{201c}Bana haset getir, sana kaset getirdim\u{201d}".into(),
+    ));
     let mut q = std::collections::VecDeque::new();
     let mut buf: Vec<i16> = Vec::new();
     let mut checked = Instant::now();
@@ -362,15 +369,27 @@ mod tests {
 
     #[test]
     fn phrase_is_recognized() {
-        let ok = r#"{"result":[{"conf":1.0,"word":"kaset"},{"conf":0.93,"word":"getirdim"}],"text":"kaset getirdim"}"#;
-        assert!(heard(ok, true));
-        let weak = r#"{"result":[{"conf":0.4,"word":"kaset"},{"conf":0.9,"word":"getirdim"}],"text":"kaset getirdim"}"#;
-        assert!(!heard(weak, true));
+        let w = |c: [f64; 6]| {
+            let words: Vec<String> = WORDS
+                .iter()
+                .zip(c)
+                .map(|(w, c)| format!(r#"{{"conf":{c},"word":"{w}"}}"#))
+                .collect();
+            format!(r#"{{"result":[{}],"text":"{PHRASE}"}}"#, words.join(","))
+        };
+        assert!(heard(&w([1.0, 0.6, 1.0, 0.9, 1.0, 0.95]), true));
+        assert!(!heard(&w([0.5, 0.4, 0.6, 0.5, 0.9, 0.9]), true));
+        // Yalnız "kaset getirdim" yetmez.
+        assert!(!heard(r#"{"text":"[unk] kaset getirdim"}"#, true));
         assert!(!heard(r#"{"text":"[unk]"}"#, true));
         assert!(!heard(r#"{"text":""}"#, true));
         // Serbest tanıma: kökler yeter.
-        assert!(heard(r#"{"text":"abi kaseti getirdim"}"#, false));
-        assert!(!heard(r#"{"text":"kasa getirdim"}"#, false));
+        assert!(heard(
+            r#"{"text":"bana hasat getir sana kaseti getirdim"}"#,
+            false
+        ));
+        assert!(!heard(r#"{"text":"kaset getirdim"}"#, false));
+        assert!(!heard(r#"{"text":"sana kasa getirdim"}"#, false));
         assert!(!heard("bozuk", false));
     }
 

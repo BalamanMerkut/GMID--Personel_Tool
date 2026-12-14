@@ -44,7 +44,7 @@ pub struct Settings {
     pub mic: bool,
     /// Tüm ekranlar kaydedilir; her ekran ayrı MP4 olarak kaydedilir.
     pub all_monitors: bool,
-    /// "Kaset getirdim" deyince klip kaydedilir.
+    /// "Bana haset getir, sana kaset getirdim" deyince klip kaydedilir.
     pub voice: bool,
 }
 
