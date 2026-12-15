@@ -98,13 +98,13 @@ export const ROOMS: Room[] = [
 
 export const SCREENS: Screen[] = ROOMS.flatMap((r) => r.screens);
 
-/** Yan menüdeki bir giriş: bir ya da birkaç ekran (birden çoksa ekranın üstünde sekme olurlar). */
+/** Yan menüdeki bir giriş: bir ya da birkaç ekran (birden çoksa menüde altında, ikonlarıyla açılırlar). */
 export interface NavGroup {
   id: string;
   label: string;
   icon: IconName;
-  /** Ekran kimliği ve sekmedeki kısa adı; ilki varsayılan. */
-  tabs: { id: string; label: string }[];
+  /** Ekran kimliği, menüdeki kısa adı ve ikonu; ilki varsayılan. */
+  tabs: { id: string; label: string; icon: IconName }[];
 }
 
 export interface NavRoom {
@@ -112,15 +112,11 @@ export interface NavRoom {
   groups: NavGroup[];
 }
 
+const one = (id: string, label: string, icon: IconName): NavGroup => ({ id, label, icon, tabs: [{ id, label, icon }] });
+
 /** Sade yan menü: ilgili ekranlar tek girişte toplanır. Adresler (#ping, #timer…) aynı kalır. */
 export const NAV: NavRoom[] = [
-  {
-    name: null,
-    groups: [
-      { id: "home", label: "Giriş Salonu", icon: "castle", tabs: [{ id: "home", label: "Giriş Salonu" }] },
-      { id: "social", label: "Topluluk", icon: "users", tabs: [{ id: "social", label: "Topluluk" }] },
-    ],
-  },
+  { name: null, groups: [one("home", "Giriş Salonu", "castle"), one("social", "Topluluk", "users")] },
   {
     name: "Oyun Salonu",
     groups: [
@@ -129,24 +125,16 @@ export const NAV: NavRoom[] = [
         label: "Oyunlarım",
         icon: "library",
         tabs: [
-          { id: "library", label: "Kütüphane" },
-          { id: "sessions", label: "Oturumlar" },
-          { id: "archive", label: "Puanlarım" },
-          { id: "wrapped", label: "Wrapped" },
+          { id: "library", label: "Kütüphane", icon: "grid" },
+          { id: "sessions", label: "Oturumlar", icon: "clock" },
+          { id: "archive", label: "Puanlarım", icon: "star" },
+          { id: "wrapped", label: "Wrapped", icon: "sparkle" },
         ],
       },
-      {
-        id: "servers",
-        label: "Sunucular",
-        icon: "server",
-        tabs: [
-          { id: "servers", label: "Sunucular" },
-          { id: "ping", label: "Bağlantı Testi" },
-        ],
-      },
-      { id: "clips", label: "Kliplerim", icon: "clip", tabs: [{ id: "clips", label: "Kliplerim" }] },
-      { id: "deals", label: "Fırsatlar", icon: "gift", tabs: [{ id: "deals", label: "Fırsatlar" }] },
-      { id: "gamemode", label: "Oyun Modu", icon: "bolt", tabs: [{ id: "gamemode", label: "Oyun Modu" }] },
+      one("servers", "Sunucular", "server"),
+      one("clips", "Kliplerim", "clip"),
+      one("deals", "Fırsatlar", "gift"),
+      one("gamemode", "Oyun Modu", "bolt"),
     ],
   },
   {
@@ -157,14 +145,14 @@ export const NAV: NavRoom[] = [
         label: "Medya",
         icon: "headphones",
         tabs: [
-          { id: "media", label: "Oynatıcı" },
-          { id: "videos", label: "İndirici" },
+          { id: "media", label: "Oynatıcı", icon: "play" },
+          { id: "videos", label: "İndirici", icon: "download" },
         ],
       },
-      { id: "feed", label: "Sosyal", icon: "sparkle", tabs: [{ id: "feed", label: "Sosyal" }] },
-      { id: "films", label: "Film & Dizi", icon: "film", tabs: [{ id: "films", label: "Film & Dizi" }] },
-      { id: "football", label: "Futbol", icon: "trophy", tabs: [{ id: "football", label: "Futbol" }] },
-      { id: "fun", label: "Çark & Çekiliş", icon: "wheel", tabs: [{ id: "fun", label: "Çark & Çekiliş" }] },
+      one("feed", "Sosyal", "sparkle"),
+      one("films", "Film & Dizi", "film"),
+      one("football", "Futbol", "trophy"),
+      one("fun", "Çark & Çekiliş", "wheel"),
     ],
   },
   {
@@ -175,10 +163,10 @@ export const NAV: NavRoom[] = [
         label: "Ajanda",
         icon: "note",
         tabs: [
-          { id: "notes", label: "Notlar" },
-          { id: "lecture", label: "Ders Kaydı" },
-          { id: "reminders", label: "Hatırlatıcılar" },
-          { id: "timer", label: "Sayaç" },
+          { id: "notes", label: "Notlar", icon: "note" },
+          { id: "lecture", label: "Ders Kaydı", icon: "mic" },
+          { id: "reminders", label: "Hatırlatıcılar", icon: "bell" },
+          { id: "timer", label: "Sayaç", icon: "timer" },
         ],
       },
       {
@@ -186,23 +174,27 @@ export const NAV: NavRoom[] = [
         label: "Ses & Mikrofon",
         icon: "speaker",
         tabs: [
-          { id: "audio", label: "Ses & Mikrofon" },
-          { id: "soundpad", label: "Ses Paneli" },
+          { id: "audio", label: "Ses & Mikrofon", icon: "speaker" },
+          { id: "soundpad", label: "Ses Paneli", icon: "keyboard" },
         ],
       },
       {
-        id: "programs",
-        label: "Programlar",
-        icon: "install",
+        id: "tools",
+        label: "Araçlar",
+        icon: "tool",
         tabs: [
-          { id: "install", label: "Format Kurulumu" },
-          { id: "uninstall", label: "Kaldırıcı" },
+          { id: "ping", label: "Bağlantı Testi", icon: "network" },
+          { id: "install", label: "Format", icon: "install" },
+          { id: "uninstall", label: "Kaldırıcı", icon: "trash" },
         ],
       },
     ],
   },
-  { name: null, groups: [{ id: "settings", label: "Kontrol Odası", icon: "gear", tabs: [{ id: "settings", label: "Kontrol Odası" }] }] },
+  { name: null, groups: [one("settings", "Kontrol Odası", "gear")] },
 ];
+
+/** Menüdeki sıraya göre tüm ekranlar (sayfa geçişinin yönü için). */
+export const NAV_ORDER: string[] = NAV.flatMap((r) => r.groups.flatMap((g) => g.tabs.map((t) => t.id)));
 
 export function groupOf(id: string): NavGroup | undefined {
   return NAV.flatMap((r) => r.groups).find((g) => g.tabs.some((t) => t.id === id));

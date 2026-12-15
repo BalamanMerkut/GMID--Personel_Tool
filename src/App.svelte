@@ -5,7 +5,10 @@
   import Sidebar from "./lib/components/Sidebar.svelte";
   import Splash from "./lib/components/Splash.svelte";
   import Toast from "./lib/components/Toast.svelte";
-  import { findScreen, groupOf, roomOf, SCREENS } from "./lib/nav";
+  import { findScreen, groupOf, NAV_ORDER, roomOf, SCREENS } from "./lib/nav";
+  import { fly } from "svelte/transition";
+  import { cubicOut } from "svelte/easing";
+  import { isMini, side } from "./lib/sidebar.svelte";
   import Audio from "./lib/screens/Audio.svelte";
   import Soundpad from "./lib/screens/Soundpad.svelte";
   import Lecture from "./lib/screens/Lecture.svelte";
@@ -64,8 +67,15 @@
 
   const quality = $derived(effectiveQuality(settings.quality));
   const screen = $derived(findScreen(route) ?? SCREENS[0]);
-  /** Yan menüdeki girişi birden çok ekransa üstte sekmeler. */
+  /** Ekranın yan menüdeki girişi (birden çok ekranlıysa başlıkta girişin adı da yazar). */
   const group = $derived(groupOf(route));
+  const tabLabel = $derived(group?.tabs.find((t) => t.id === route)?.label ?? screen.label);
+  /** Sayfa geçişinin yönü: menüde aşağıdaki ekrana geçince içerik alttan, yukarıdakine geçince üstten gelir. */
+  let dir = $state(1);
+  // Yan menü daralınca oynatıcı gibi her şey yeni genişliğe uyar.
+  $effect(() => {
+    document.documentElement.style.setProperty("--side-w", isMini() ? "72px" : "250px");
+  });
   const dl = $derived(activeSummary());
 
   /** Ayarlar ekranında açık bölüm ("settings/kisayollar" gibi adreslerle de seçilir). */
@@ -84,7 +94,9 @@
 
   function navigate(target: string) {
     const [id, sub] = target.split("/");
-    route = findScreen(id) ? id : "home";
+    const next = findScreen(id) ? id : "home";
+    dir = NAV_ORDER.indexOf(next) >= NAV_ORDER.indexOf(route) ? 1 : -1;
+    route = next;
     // Açık oynatıcı menüden başka ekrana geçince küçülür (çalmaya devam eder).
     if (player.item && player.open) player.open = false;
     if (route === "settings" && sub) settingsTab = sub;
@@ -135,6 +147,11 @@
       void refreshInfo();
     })();
     const stopDownloads = startDownloadsSync();
+    // Dar pencerede menü kendiliğinden daralır.
+    const narrow = window.matchMedia("(max-width: 1100px)");
+    const onNarrow = () => (side.narrow = narrow.matches);
+    onNarrow();
+    narrow.addEventListener("change", onNarrow);
 
     const update = () => (active = document.visibilityState === "visible" && document.hasFocus());
     window.addEventListener("focus", update);
@@ -143,6 +160,7 @@
     return () => {
       stopDownloads();
       unlisten();
+      narrow.removeEventListener("change", onNarrow);
       window.removeEventListener("focus", update);
       window.removeEventListener("blur", update);
       document.removeEventListener("visibilitychange", update);
@@ -160,16 +178,9 @@
     <div class="content">
       <header class="topbar">
         <div class="titles">
-          <span class="crumb">{roomOf(route) ?? "GMID Tool"}</span>
-          <h1>{group && group.tabs.length > 1 ? group.label : screen.label}</h1>
+          <span class="crumb">{group && group.tabs.length > 1 ? group.label : (roomOf(route) ?? "GMID Tool")}</span>
+          <h1>{tabLabel}</h1>
         </div>
-        {#if group && group.tabs.length > 1}
-          <nav class="subtabs" aria-label="{group.label} sekmeleri">
-            {#each group.tabs as t (t.id)}
-              <button aria-current={route === t.id ? "page" : undefined} onclick={() => navigate(t.id)}>{t.label}</button>
-            {/each}
-          </nav>
-        {/if}
         <button class="find" onclick={() => (searchOpen = true)} title="Her şeyde ara (Ctrl+K)">
           <Icon name="search" size={15} /><span>Ara</span><kbd>Ctrl K</kbd>
         </button>
@@ -183,6 +194,8 @@
         {/if}
       </header>
       <main bind:this={main}>
+        {#key route}
+        <div class="pg" in:fly={{ y: 14 * dir, duration: 260, easing: cubicOut }}>
         {#if route === "home"}
           <Home {info} onnavigate={navigate} />
         {:else if route === "settings"}
@@ -243,6 +256,8 @@
         {:else}
           <Placeholder {screen} onnavigate={navigate} />
         {/if}
+        </div>
+        {/key}
       </main>
     </div>
   </div>
@@ -285,7 +300,7 @@
     height: 100%;
     display: grid;
     grid-template-columns: var(--side-w) minmax(0, 1fr);
-    transition: opacity 0.6s ease, transform 0.6s ease;
+    transition: opacity 0.6s ease, transform 0.6s ease, grid-template-columns 0.3s cubic-bezier(0.3, 0.7, 0.2, 1);
   }
   .app.pre { opacity: 0; transform: scale(0.99); }
   .app.withmini main { padding-bottom: 96px; }
@@ -296,11 +311,6 @@
     background: rgba(18, 20, 23, 0.55);
   }
   .titles { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  /* Bir girişin ekranları: başlığın yanında sekme rayı. */
-  .subtabs { display: inline-flex; gap: 3px; padding: 4px; border-radius: 13px; background: rgba(0, 0, 0, 0.28); border: 1px solid var(--line); min-width: 0; overflow-x: auto; scrollbar-width: none; }
-  .subtabs button { border: 0; background: transparent; color: var(--muted); padding: 7px 14px; border-radius: 9px; font-size: 13.5px; font-weight: 600; white-space: nowrap; transition: background 0.15s, color 0.15s; }
-  .subtabs button:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
-  .subtabs button[aria-current="page"] { color: #1b1608; background: linear-gradient(180deg, var(--gold-glow), var(--gold)); box-shadow: 0 4px 14px rgba(227, 194, 112, 0.2); }
   .find {
     display: inline-flex; align-items: center; gap: 8px; margin-left: auto; flex: none;
     border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.03); color: var(--muted);
@@ -323,7 +333,6 @@
   h1 { font-family: var(--f-display); font-size: 20px; font-weight: 700; margin: 0; }
   main { overflow: auto; padding: 24px 28px 40px; min-width: 0; }
   @media (max-width: 1100px) {
-    .app { grid-template-columns: 76px minmax(0, 1fr); }
     main { padding: 20px; }
     .topbar { padding: 12px 20px; }
   }

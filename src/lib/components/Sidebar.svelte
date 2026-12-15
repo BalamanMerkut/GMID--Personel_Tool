@@ -14,6 +14,8 @@
   import { dealsBadge, startDealsBadge } from "../dealsBadge.svelte";
   import { profilGoster, sosyal, sosyalBaslat } from "../social.svelte";
   import Avatar from "./social/Avatar.svelte";
+  import { isMini, setMini } from "../sidebar.svelte";
+  import type { NavGroup } from "../nav";
 
   let { current, version, onnavigate }: { current: string; version: string; onnavigate: (id: string) => void } = $props();
   const downloading = $derived(activeSummary().count);
@@ -23,6 +25,31 @@
   $effect(() => {
     if (currentGroup) last[currentGroup] = current;
   });
+  const mini = $derived(isMini());
+  /** Alt bölümleri açık giriş: varsayılan olarak bulunduğun giriş. */
+  let openGroup = $state<string | null>(null);
+  $effect(() => {
+    openGroup = currentGroup ?? null;
+  });
+  function clickGroup(g: NavGroup) {
+    if (g.tabs.length > 1 && currentGroup === g.id) {
+      openGroup = openGroup === g.id ? null : g.id;
+      return;
+    }
+    onnavigate(last[g.id] ?? g.tabs[0].id);
+  }
+  /** Daraltılmış menüde ad şeridi, menünün kaydırma alanına takılmasın diye ekrana sabitlenir. */
+  function tip(node: HTMLElement) {
+    const place = () => node.style.setProperty("--ty", `${node.getBoundingClientRect().top + node.offsetHeight / 2}px`);
+    node.addEventListener("pointerenter", place);
+    node.addEventListener("focus", place);
+    return {
+      destroy() {
+        node.removeEventListener("pointerenter", place);
+        node.removeEventListener("focus", place);
+      },
+    };
+  }
   let update = $state<UpdateStatus | null>(null);
   onMount(() => {
     startCommunity();
@@ -41,7 +68,10 @@
   });
 </script>
 
-<aside class="side" aria-label="Malikâne odaları">
+<aside class="side" class:mini aria-label="Malikâne odaları">
+  <button class="edge" onclick={() => setMini(!mini)} aria-label={mini ? "Menüyü genişlet" : "Menüyü daralt"} title={mini ? "Menüyü genişlet" : "Menüyü daralt"}>
+    <Icon name="chevl" size={18} />
+  </button>
   <div class="brand">
     <img src={logo} alt="GMID" />
     <div class="name">
@@ -67,20 +97,42 @@
       {/if}
       {#if i > 0}<div class="sep"></div>{/if}
       {#each room.groups as g (g.id)}
-        <button
-          class:top={!room.name}
-          aria-current={currentGroup === g.id ? "page" : undefined}
-          title={g.tabs.length > 1 ? `${g.label}: ${g.tabs.map((t) => t.label).join(", ")}` : g.label}
-          onclick={() => onnavigate(last[g.id] ?? g.tabs[0].id)}
-        >
-          <Icon name={g.icon} />
-          <span class="label">{g.label}</span>
-          {#if g.id === "media" && player.item}<span class="eq" class:paused={!player.playing} title={player.playing ? "Çalıyor" : "Duraklatıldı"}><i></i><i></i><i></i></span>{/if}
-          {#if g.id === "social" && sosyal.gelen.length}<span class="badge new tnum" title="Arkadaşlık isteği">{sosyal.gelen.length}</span>{/if}
-          {#if g.id === "feed" && sosyal.bildirim}<span class="badge new tnum" title="Paylaşımına beğeni ya da yorum">{sosyal.bildirim}</span>{/if}
-          {#if g.id === "deals" && dealsBadge.count}<span class="badge new tnum" title={dealsBadge.wish ? "İstek listende indirime giren oyun var" : "Yeni ücretsiz oyun var"}>{dealsBadge.count}</span>{/if}
-          {#if g.id === "media" && downloading}<span class="badge tnum" title="{downloading} indirme sürüyor">{downloading}</span>{/if}
-        </button>
+        {@const multi = g.tabs.length > 1}
+        {@const open = multi && openGroup === g.id}
+        <div class="grp" class:open>
+          <button
+            class="nav"
+            class:top={!room.name}
+            aria-current={currentGroup === g.id && (!multi || !open) ? "page" : undefined}
+            class:here={currentGroup === g.id}
+            aria-expanded={multi ? open : undefined}
+            use:tip
+            onclick={() => clickGroup(g)}
+          >
+            <Icon name={g.icon} />
+            <span class="label">{g.label}</span>
+            {#if g.id === "media" && player.item}<span class="eq" class:paused={!player.playing} title={player.playing ? "Çalıyor" : "Duraklatıldı"}><i></i><i></i><i></i></span>{/if}
+            {#if g.id === "social" && sosyal.gelen.length}<span class="badge new tnum" title="Arkadaşlık isteği">{sosyal.gelen.length}</span>{/if}
+            {#if g.id === "feed" && sosyal.bildirim}<span class="badge new tnum" title="Paylaşımına beğeni ya da yorum">{sosyal.bildirim}</span>{/if}
+            {#if g.id === "deals" && dealsBadge.count}<span class="badge new tnum" title={dealsBadge.wish ? "İstek listende indirime giren oyun var" : "Yeni ücretsiz oyun var"}>{dealsBadge.count}</span>{/if}
+            {#if g.id === "media" && downloading}<span class="badge tnum" title="{downloading} indirme sürüyor">{downloading}</span>{/if}
+            {#if multi}<span class="chev"><Icon name="chevr" size={15} /></span>{/if}
+            <i class="tip">{g.label}</i>
+          </button>
+          {#if multi}
+            <div class="subs">
+              <div>
+                {#each g.tabs as tb (tb.id)}
+                  <button class="sub" aria-current={current === tb.id ? "page" : undefined} use:tip onclick={() => onnavigate(tb.id)}>
+                    <Icon name={tb.icon} size={16} />
+                    <span class="label">{tb.label}</span>
+                    <i class="tip">{tb.label}</i>
+                  </button>
+                {/each}
+              </div>
+            </div>
+          {/if}
+        </div>
       {/each}
     {/each}
   </nav>
@@ -119,6 +171,8 @@
 
 <style>
   .side {
+    position: relative;
+    z-index: 3;
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -190,15 +244,60 @@
   .alt .ben { margin-bottom: 10px; }
   .foot { padding: 2px 18px 8px; font-size: 11px; color: var(--dim); display: flex; justify-content: space-between; gap: 8px; }
 
-  /* Dar pencerede sadece ikonlar */
-  @media (max-width: 1100px) {
-    .brand { flex-direction: column; justify-content: center; gap: 10px; padding: 16px 8px; }
-    .name, .room, .label, .foot, .upd span, .ben-yazi, .ben-ok { display: none; }
-    nav { padding: 6px 10px; gap: 4px; }
-    .sep { display: block; height: 1px; background: var(--line); margin: 8px 6px; }
-    button { justify-content: center; padding: 11px; position: relative; }
-    .dc.dar { display: grid; width: 32px; height: 32px; padding: 0; }
-    .ben { padding: 6px; justify-content: center; }
-    .badge { position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; font-size: 10px; padding: 0 4px; }
+  /* Menüyü daraltıp açan kenar düğmesi */
+  .edge {
+    position: absolute; right: -15px; top: 50%; margin-top: -30px; z-index: 4;
+    width: 30px; height: 60px; padding: 0; justify-content: center; border-radius: 15px;
+    border: 1px solid var(--line-2); background: var(--coal-2); color: var(--muted);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+    transition: color 0.2s, border-color 0.2s, background 0.2s;
+  }
+  .edge:hover { color: var(--gold); border-color: var(--gold); background: var(--coal); }
+  .edge :global(svg) { transition: transform 0.3s; }
+  .mini .edge :global(svg) { transform: scaleX(-1); }
+
+  /* Alt bölümler: girişin altında, ikonlarıyla açılır */
+  .nav.here:not([aria-current]) { color: var(--gold-glow); }
+  .chev { margin-left: auto; display: grid; opacity: 0.55; transition: transform 0.25s; }
+  .open .chev { transform: rotate(90deg); }
+  .subs { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.28s cubic-bezier(0.3, 0.7, 0.2, 1); }
+  .open .subs { grid-template-rows: 1fr; }
+  .subs > div { overflow: hidden; display: flex; flex-direction: column; gap: 1px; padding-left: 21px; position: relative; }
+  .subs > div::before { content: ""; position: absolute; left: 21px; top: 4px; bottom: 4px; width: 1px; background: var(--line); }
+  .sub { position: relative; gap: 10px; padding: 7px 10px 7px 16px; font-size: 13.5px; color: var(--dim); }
+  .sub:hover { color: var(--text); }
+  .sub[aria-current="page"] { background: rgba(227, 194, 112, 0.07); color: var(--gold-glow); }
+  .sub[aria-current="page"]::before { content: ""; position: absolute; left: -1px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--gold); }
+  .tip { display: none; }
+
+  /* Daraltılmış menü: yalnız ikonlar; üzerine gelince ad, kâğıt gibi açılan bir şeritte */
+  .mini .brand { flex-direction: column; justify-content: center; gap: 10px; padding: 16px 8px; }
+  .mini .brand img { width: 40px; height: 40px; }
+  .mini .name, .mini .room, .mini .label, .mini .chev, .mini .foot, .mini .upd span, .mini .ben-yazi, .mini .ben-ok { display: none; }
+  .mini nav { padding: 6px 10px; gap: 4px; }
+  .mini .sep { display: block; height: 1px; background: var(--line); margin: 8px 6px; }
+  .mini button.nav, .mini .sub { justify-content: center; padding: 11px; }
+  .mini .dc.dar { display: grid; width: 32px; height: 32px; padding: 0; }
+  .mini .ben { padding: 6px; justify-content: center; }
+  .mini .badge { position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; font-size: 10px; padding: 0 4px; }
+  .mini .nav { position: relative; }
+  .mini .grp:not(.open) .subs { display: none; }
+  .mini .open .subs { margin: 2px 2px 4px; border-radius: 10px; background: rgba(255, 255, 255, 0.035); }
+  .mini .subs > div { padding: 3px 0; align-items: center; }
+  .mini .subs > div::before, .mini .sub[aria-current="page"]::before { display: none; }
+  .mini .sub { width: 38px; padding: 8px; }
+  .mini .sub[aria-current="page"] { background: rgba(227, 194, 112, 0.14); }
+  .mini .tip {
+    position: fixed; left: calc(var(--side-w) + 6px); top: var(--ty, -100px); margin-top: -16px; z-index: 50;
+    height: 32px; padding: 0 14px 0 13px; border-radius: 3px 10px 10px 3px; display: flex; align-items: center;
+    background: linear-gradient(90deg, #2b2f36, #24272d); border: 1px solid var(--line-2);
+    color: var(--text); font: 600 13px var(--f-body); white-space: nowrap; pointer-events: none;
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55), inset 3px 0 0 var(--gold);
+    clip-path: inset(-20px 100% -20px 0); opacity: 0;
+    transform-origin: left center; transform: perspective(260px) rotateY(-50deg);
+    transition: clip-path 0.3s cubic-bezier(0.3, 0.7, 0.2, 1), transform 0.34s cubic-bezier(0.3, 0.7, 0.2, 1), opacity 0.18s;
+  }
+  .mini button:hover > .tip, .mini button:focus-visible > .tip {
+    clip-path: inset(-20px -40px -20px 0); transform: none; opacity: 1; transition-delay: 0.05s;
   }
 </style>
