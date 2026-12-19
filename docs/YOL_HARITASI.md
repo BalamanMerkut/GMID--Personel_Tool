@@ -28,6 +28,12 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [ ] Blackjack, yazı tura, poker.
 - [ ] Sonra: küçük bir idle MMO; en son, yalnızca ücretsiz kotayla çalışan yapay zekâ uşak.
 
+## Faz 13 — Ses değiştirici (sunucu gerekmez; plan, onay bekliyor)
+- [ ] **Kablo:** VB-CABLE tek tıkla kurulsun (YAPILACAKLAR 1.1). Ses Paneli ile aynı yol: mikrofon → ses değiştirici → panel sesleri → "CABLE Input"; Discord'da bir kez "CABLE Output" seçilir. (Kendi sanal mikrofon sürücümüz imzalı çekirdek sürücüsü ister; yapılmaz.)
+- [ ] **Motor denemesi:** eğitimsiz ya da kısa ayarlı, gerçek zamanlı ses dönüştürme (Seed-VC / MeanVC2 / RVC hızlı eğitim) kullanıcının bilgisayarında gecikme ve benzerlik açısından denenir; en iyisi seçilir. Whisper gibi isteğe bağlı iner, yerel sunucu olarak çalışır. NVIDIA ekran kartı gerekir.
+- [ ] **Ses oluşturma penceresi:** karakterin 3-4 videosu ya da bağlantısı atılır → ses çıkarılır → müzik ve gürültü ayrılır (karaoke ayırıcısı) → konuşma parçaları kesilir → ses profili kaydedilir (birkaç dakika; 60 dk eğitim yok).
+- [ ] **Ses paneli arayüzü (Araçlar → Ses Değiştirici):** sesler kart olarak (resim, ad), tıkla anında geç; "Kendi sesim" kartı; her sese kısayol (Ctrl+Alt+1-9); ton ayarı; "kendimi duy"; gecikme göstergesi; oyun içi panelde ses seçme kartı.
+
 ## Faz 0 — Tasarım araştırması ve örnekler
 - [ ] İyi bilinen uygulamaların (Discord, Steam, Medal, Spotify, Plex/Jellyfin, Notion, Arc) sekme, menü ve oynatıcı tasarımlarını incele.
 - [ ] Örnek görseller hazırla: sekme bileşeni, sekmeler arası geçiş animasyonu, sol menü (açık/daraltılmış), Arkadaşlar balonu, video oynatıcı, Medya, Kliplerim, Fırsatlar kartı, Film arşivi filtresi, Futbol takvimi, Çark.

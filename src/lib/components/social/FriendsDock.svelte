@@ -94,7 +94,8 @@
   const altBosluk = $derived(player.item && !player.open ? 92 : 14);
 </script>
 
-{#if sosyal.anahtar}
+<!-- Oynatıcı açıkken (video izlerken, tam ekranda) görünmez: kontrolleri ve görüntüyü örtmesin; küçültülünce döner. -->
+{#if sosyal.anahtar && !player.open}
   <div class="dock" style:bottom="{altBosluk}px" style:--alt="{altBosluk}px">
     <div class="pencereler">
     {#if sosyal.sohbetAcik && aktif}
