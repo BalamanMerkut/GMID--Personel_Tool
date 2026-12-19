@@ -266,7 +266,12 @@
         fails = 0;
         if (r.status === "gone") return retry("yeniden başlatılıyor");
         if (r.status === "error") return retry(r.error || "bilinmeyen hata");
-        if (r.status === "loading") wait = 600;
+        if (r.status === "loading") {
+          wait = 600;
+          // İlk yazı gelene kadar çalıştığı görünsün.
+          note = "GMID altyazıyı hazırlıyor…";
+          noteUntil = Date.now() + 1500;
+        }
         if (r.lang && r.lang.startsWith(TO)) L.turkish = true;
         if (r.segs && r.segs.length) {
           L.since += r.segs.length;
@@ -311,7 +316,7 @@
     // Elle yazılmış altyazı varsa YouTube'un çevirisi; yoksa yalnız GMID'in sesten yazdığı (YouTube'un otomatik
     // altyazısı hiç kullanılmaz).
     if (cuesFor === v && cuesManual) show(at(ms));
-    else if (L && !L.turkish) show(at(ms, L.cues));
+    else if (L && !L.turkish) show(at(ms, L.cues) || (Date.now() < noteUntil ? note : ""));
     else show(Date.now() < noteUntil ? note : "");
     return !video.paused;
   }

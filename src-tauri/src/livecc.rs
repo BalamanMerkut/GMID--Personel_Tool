@@ -227,17 +227,23 @@ fn resolve(root: &std::path::Path, page: &str) -> Result<Source, String> {
         .map(str::trim)
         .filter(|l| !l.is_empty())
         .collect();
-    match lines.as_slice() {
-        [d, ua, title, u] if u.starts_with("http") => Ok(Source {
-            url: u.to_string(),
-            title: title.to_string(),
-            agent: if *ua == "NA" {
-                String::new()
-            } else {
-                ua.to_string()
-            },
-            duration_ms: d.parse::<f64>().ok().map(|d| (d * 1000.0) as u64),
-        }),
+    // Sıra: süre, tarayıcı kimliği, başlık, adres (başlık boşsa satır düşer; adres hep sonda).
+    let url = lines.iter().rev().find(|l| l.starts_with("http"));
+    match (url, lines.first()) {
+        (Some(u), Some(d)) => {
+            let ua = lines
+                .get(1)
+                .filter(|l| !l.starts_with("http") && **l != "NA");
+            let title = lines
+                .get(2)
+                .filter(|l| !l.starts_with("http") && **l != "NA");
+            Ok(Source {
+                url: u.to_string(),
+                title: title.map(|t| t.to_string()).unwrap_or_default(),
+                agent: ua.map(|t| t.to_string()).unwrap_or_default(),
+                duration_ms: d.parse::<f64>().ok().map(|d| (d * 1000.0) as u64),
+            })
+        }
         _ => Err(String::from_utf8_lossy(&out.stderr)
             .lines()
             .rev()
@@ -265,7 +271,9 @@ fn cut(root: &std::path::Path, src: &Source, from_ms: u64, len_ms: u64) -> Resul
     cmd.args(["-ss", &format!("{:.3}", from_ms as f64 / 1000.0)])
         .args(["-t", &format!("{:.3}", len_ms as f64 / 1000.0)])
         .args(["-i", &src.url])
-        .args(["-vn", "-ac", "1", "-ar", "16000", "-f", "wav", "pipe:1"])
+        // Ham örnekler: boruya yazılan WAV'ın başlığında uzunluk "bilinmiyor" (0xFFFFFFFF) kalıyor ve
+        // Whisper sesi boş okuyabiliyor; WAV başlığını kendimiz yazarız.
+        .args(["-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", "pipe:1"])
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     crate::util::hide_console(&mut cmd);
@@ -279,7 +287,12 @@ fn cut(root: &std::path::Path, src: &Source, from_ms: u64, len_ms: u64) -> Resul
             .unwrap_or("Ses okunamadı")
             .to_string());
     }
-    Ok(out.stdout)
+    let samples: Vec<i16> = out
+        .stdout
+        .chunks_exact(2)
+        .map(|b| i16::from_le_bytes([b[0], b[1]]))
+        .collect();
+    Ok(crate::dictation::to_wav(&samples))
 }
 
 fn run(app: &AppHandle, s: &Session) {
@@ -360,8 +373,20 @@ fn run(app: &AppHandle, s: &Session) {
                 t0.elapsed().as_secs_f64()
             );
         }
+        if first {
+            crate::log!(
+                "Anlık çeviri: ilk parçada {} satır, {} örnek",
+                segs.len(),
+                wav.len() / 2
+            );
+        }
         if lang == "auto" && !heard_lang.is_empty() {
-            lang = heard_lang;
+            // Sunucu dili tam adıyla verebiliyor ("english", "turkish"): eklenti kısa kodla bakar.
+            lang = match heard_lang.as_str() {
+                "turkish" => "tr".into(),
+                "english" => "en".into(),
+                l => l.to_string(),
+            };
         }
         let last_chunk = from + len >= end;
         // Parçanın sonunda yarım kalan satır bir sonraki parçaya bırakılır (cümle bölünmesin).
