@@ -164,6 +164,12 @@
     pill.style.top = `${Math.max(4, r.top + 10)}px`;
     pill.style.left = `${Math.max(4, r.right - 150)}px`;
   }
+  function hidePill() {
+    if (!pill.matches(":hover")) pill.style.display = "none";
+  }
+  // Video oynamaya başlayınca ya da tam ekrana geçilince düğme hemen gizlenir.
+  document.addEventListener("play", () => { clearTimeout(hideTimer); hidePill(); }, true);
+  document.addEventListener("fullscreenchange", () => document.fullscreenElement && hidePill());
   let pending = false;
   document.addEventListener("mousemove", (e) => {
     if (pending) return;
@@ -174,10 +180,15 @@
         const r = x.getBoundingClientRect();
         return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
       });
-      if (v) {
+      if (v && document.fullscreenElement) {
+        // Tam ekranda izlerken düğme hiç çıkmaz.
+        pill.style.display = "none";
+      } else if (v) {
         hovered = v;
         clearTimeout(hideTimer);
         placePill(v);
+        // Video oynarken düğme görüntünün üstünde kalmasın: fare durunca kısa sürede kaybolur.
+        if (!v.paused) hideTimer = setTimeout(hidePill, 1200);
       } else if (pill.style.display !== "none" && !pill.matches(":hover")) {
         clearTimeout(hideTimer);
         hideTimer = setTimeout(() => (pill.style.display = "none"), 700);
