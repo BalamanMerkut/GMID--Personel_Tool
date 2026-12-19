@@ -8,7 +8,7 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 ## Faz 10 — Yeni araçlar (19 Aralık 2026 istekleri)
 - [x] Oynatıcıya tek tıkla "Kırp" düğmesi: video ve klipler oynatıcıda kırpılsın.
 - [ ] "Discord'a sığdır" görüntüyü bozmasın: çözünürlüğü ezmek yerine hedef boyuta göre yeniden kodlama (iki geçişli, bit hızı hesaplı).
-- [ ] Sesli hesap makinesi: "hesapla" deyince dinlesin, "yirmi artı yirmi" gibi işlemleri anlasın, sonucu sağ altta bildirim olarak göstersin.
+- [x] Sesli hesap makinesi: "hesapla" deyince dinlesin, "yirmi artı yirmi" gibi işlemleri anlasın, sonucu sağ altta bildirim olarak göstersin.
 - [ ] Anlatmak için çizim aracı: ekranın üstüne hızlıca ok, daire, kalem, yazı; tek tuşla aç/kapat/temizle (sanat programı değil).
 - [ ] Reklam engelleyici (GMID tarayıcı eklentisi üzerinden).
 - [ ] Futbol: Transferler sekmesi (hangi oyuncu, hangi takımdan hangisine, kaç bedelle).

@@ -180,6 +180,7 @@
           <kbd>Ctrl</kbd> + <kbd>Alt</kbd> (sol Alt) basılı tut, konuş, bırak: söylediğin, o an hangi programdaysan oraya
           yazılır. Her şey bu bilgisayarda olur; ses hiçbir yere gönderilmez.
         </span>
+        <span class="sub small calc"><Icon name="calc" size={14} /><b>Hesap makinesi:</b> "Hesapla yirmi artı yirmi", "hesapla 120'yi 4'e böl", "hesapla 250'nin yüzde 18'i" de — yazılmaz, sonuç sağ altta çıkar.</span>
       </div>
       <Switch label="Sesle yazma" checked={status.enabled} onchange={toggle} disabled={!status.whisperReady} />
     </div>
@@ -477,4 +478,6 @@
   .prop { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px 6px 12px; border-radius: 10px; background: rgba(227, 194, 112, 0.08); font-size: 13px; }
   .link { border: 0; background: none; padding: 0; color: var(--teal); font-weight: 600; font-size: inherit; }
   .link:hover { color: var(--neon); }
+  .calc { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .calc b { color: var(--text); }
 </style>

@@ -28,6 +28,7 @@
     play: { label: "Ses Paneli", tone: "gold" },
     install: { label: "Kurulum", tone: "green" },
     power: { label: "Güç", tone: "red" },
+    calc: { label: "Hesap makinesi", tone: "gold" },
     info: { label: "GMID", tone: "gold" },
   };
 
