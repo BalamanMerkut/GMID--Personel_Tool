@@ -275,12 +275,15 @@ pub fn plan_with(
             };
         }
     }
+    // Netlik tercihinde 720p'nin altına inilmez (görüntü anlaşılmaz oluyordu): önce kare hızı 30'a, sonra 24'e
+    // düşer; o da yetmezse 720p'de kalınır (biraz bloklanır ama okunur).
+    let floor = if smooth { 0 } else { sh.min(720) };
     let mut pick = None;
-    'outer: for &h in HEIGHTS.iter().filter(|&&h| h <= sh) {
+    'outer: for &h in HEIGHTS.iter().filter(|&&h| h <= sh && h >= floor) {
         let rates = if smooth {
             vec![src_fps]
         } else {
-            vec![src_fps, src_fps.min(30)]
+            vec![src_fps, src_fps.min(30), src_fps.min(24)]
         };
         for fps in rates {
             if bpp(h, fps) >= codec.min_bpp() {
@@ -289,8 +292,11 @@ pub fn plan_with(
             }
         }
     }
-    let (height, fps) =
-        pick.unwrap_or((sh.min(360), if smooth { src_fps } else { src_fps.min(30) }));
+    let (height, fps) = pick.unwrap_or(if smooth {
+        (sh.min(360), src_fps)
+    } else {
+        (floor.max(sh.min(360)), src_fps.min(24))
+    });
     let quality = match (pick.is_some(), height) {
         (false, _) => "poor",
         (true, h) if h >= 1080 || h >= sh => "great",
@@ -545,7 +551,8 @@ mod tests {
             1.0,
             p(true, false),
         );
-        assert_eq!(sharp.fps, 30, "{sharp:?}");
+        // Netlik: çözünürlük önce, kare hızı 24'e kadar iner.
+        assert_eq!((sharp.height, sharp.fps), (1080, 24), "{sharp:?}");
         assert_eq!(smooth.fps, 60, "{smooth:?}");
         assert!(smooth.height < sharp.height, "{smooth:?} {sharp:?}");
         // Çözünürlüğü koru: 60 sn 1080p 10 MB'ta 1080p30.
