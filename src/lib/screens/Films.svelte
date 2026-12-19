@@ -34,6 +34,8 @@
   let recs: string[] = $state([]);
   let people: string[] = $state([]);
   let allGenres = $state(false);
+  let actorQ = $state("");
+  let allActors = $state(false);
   let drawer = $state(false);
   let sort: Sort = $state(getJson<Sort>("films.sort", "score"));
 
@@ -159,6 +161,22 @@
     for (const i of items) for (const d of i.t.directors) freq.set(d, (freq.get(d) ?? 0) + 1);
     return [...freq.entries()].filter(([d, n]) => n >= 2 || people.includes(d)).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([d]) => d);
   });
+  // Oyuncular: arşivde en çok geçenler; arama kutusuyla tüm oyuncular arasında aranır.
+  const actorCounts = $derived.by(() => {
+    const freq = new Map<string, number>();
+    for (const i of items) for (const a of i.t.cast) freq.set(a, (freq.get(a) ?? 0) + 1);
+    return [...freq].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "tr"));
+  });
+  const actorList = $derived.by(() => {
+    const q = actorQ.trim().toLocaleLowerCase("tr-TR");
+    if (q) return actorCounts.filter(([a]) => a.toLocaleLowerCase("tr-TR").includes(q)).slice(0, 12).map(([a]) => a);
+    const top = actorCounts.filter(([a, n]) => n >= 2 || people.includes(a));
+    return (allActors ? top : top.slice(0, 8)).map(([a]) => a);
+  });
+  function showPerson(name: string) {
+    detail = null;
+    people = [name];
+  }
   const active = $derived(genres.length + kinds.length + (minScore ? 1 : 0) + statuses.length + recs.length + people.length + (search.trim() ? 1 : 0));
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   function clearAll() {
@@ -363,6 +381,24 @@
           {/each}
         </div>
       {/if}
+      {#if actorCounts.length}
+        <div class="grp">
+          <span class="gl">Oyuncu</span>
+          <input class="aq" type="search" placeholder="Oyuncu ara…" bind:value={actorQ} />
+          {#each actorList as a (a)}
+            {@const n = countFor("people", (i) => [...people, a].every((x) => i.t.directors.includes(x) || i.t.cast.includes(x)))}
+            <label class="opt" class:dim={!n && !people.includes(a)}>
+              <input type="checkbox" checked={people.includes(a)} onchange={() => (people = toggle(people, a))} />
+              <span>{a}</span><span class="cnt tnum">{n}</span>
+            </label>
+          {:else}
+            <span class="sub small">{actorQ.trim() ? "Bu adla oyuncu yok." : "Birden çok kayıtta geçen oyuncu yok; adını arayabilirsin."}</span>
+          {/each}
+          {#if !actorQ.trim() && actorCounts.filter(([, n]) => n >= 2).length > 8}
+            <button class="link sm" onclick={() => (allActors = !allActors)}>{allActors ? "Daha az göster" : "Tümünü göster"}</button>
+          {/if}
+        </div>
+      {/if}
       <div class="grp">
         <span class="gl">Puan</span>
         {#each SCORES as s (s)}
@@ -444,8 +480,12 @@
       </div>
       {#if d.t.summary}<p class="summary">{d.t.summary}</p>{/if}
       <div class="meta small sub">
-        {#if d.t.directors.length}<span>{d.t.kind === "series" ? "Yaratıcı" : "Yönetmen"}: <b>{d.t.directors.join(", ")}</b></span>{/if}
-        {#if d.t.cast.length}<span>Oyuncular: <b>{d.t.cast.slice(0, 5).join(", ")}</b></span>{/if}
+        {#if d.t.directors.length}
+          <span>{d.t.kind === "series" ? "Yaratıcı" : "Yönetmen"}: {#each d.t.directors as p, i (p)}{#if i}, {/if}<button class="pn" title="Arşivdeki diğer yapımları" onclick={() => showPerson(p)}>{p}</button>{/each}</span>
+        {/if}
+        {#if d.t.cast.length}
+          <span>Oyuncular: {#each d.t.cast as p, i (p)}{#if i}, {/if}<button class="pn" title="Arşivde oynadığı diğer filmler ve diziler" onclick={() => showPerson(p)}>{p}</button>{/each}</span>
+        {/if}
         {#if d.r.extra?.where}<span>Nerede: <b>{d.r.extra.where}</b></span>{/if}
         {#if d.r.extra?.with}<span>Kiminle: <b>{d.r.extra.with}</b></span>{/if}
         {#if d.r.finishedAt}<span>İzleme: {fmtDay(d.r.finishedAt)}</span>{/if}
@@ -619,6 +659,9 @@
   .bv { text-align: right; font-weight: 700; color: var(--gold-glow); }
   .meta { display: flex; flex-wrap: wrap; gap: 6px 16px; }
   .meta b { color: var(--text); }
+  .pn { all: unset; cursor: pointer; color: var(--text); font-weight: 600; }
+  .pn:hover { color: var(--gold); text-decoration: underline; }
+  .aq { margin: 2px 0 4px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); color: var(--text); font: inherit; font-size: 13px; }
   .notes { white-space: pre-wrap; line-height: 1.55; padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.025); border: 1px solid var(--line); }
   .spoil { border: 0; padding: 0 4px; border-radius: 4px; background: var(--coal-2); color: transparent; text-shadow: 0 0 8px rgba(255, 255, 255, 0.5); cursor: pointer; font: inherit; }
   .sp { background: rgba(255, 255, 255, 0.06); border-radius: 4px; padding: 0 4px; }
