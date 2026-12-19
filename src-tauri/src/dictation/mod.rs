@@ -519,32 +519,10 @@ fn warm_up_with(app: &AppHandle, patient: bool) {
     );
 }
 
-/// Seçilen model kullanılır; yalnız ekran kartı yoksa "En doğru" (large-v3) yerine "Dengeli" (turbo):
-/// işlemcide kısa bir dikte bile dakikalar sürebiliyor. (Ekran kartında large-v3 birkaç saniyede yazar;
-/// işlemcideki yedek sunucu zaten hızlı modelle çalışır.)
-fn for_dictation(root: &std::path::Path, cfg: &WhisperCfg) -> WhisperCfg {
-    let gpu = cfg.gpu && crate::transcript::whisper::cuda_ready(root);
-    if gpu {
-        return WhisperCfg {
-            model: cfg.model.clone(),
-            lang: cfg.lang.clone(),
-            gpu: cfg.gpu,
-        };
-    }
-    fast_model(root, cfg)
-}
-
-/// "En doğru" seçiliyse ve "Dengeli" kuruluysa Dengeli (anlık altyazı, işlemci).
-fn fast_model(root: &std::path::Path, cfg: &WhisperCfg) -> WhisperCfg {
-    use crate::transcript::whisper::{find_model, model_path};
-    let fast = "turbo";
-    let model = if cfg.model == "large" && model_path(root, find_model(fast)).is_file() {
-        fast.to_string()
-    } else {
-        cfg.model.clone()
-    };
+/// Kişinin seçtiği model ve ayarlar, olduğu gibi (arkada başka model seçilmez).
+fn for_dictation(_root: &std::path::Path, cfg: &WhisperCfg) -> WhisperCfg {
     WhisperCfg {
-        model,
+        model: cfg.model.clone(),
         lang: cfg.lang.clone(),
         gpu: cfg.gpu,
     }
@@ -953,10 +931,9 @@ pub fn hear_timed(
 ) -> Result<engine::Timed, String> {
     let (db, dir) = (app.state::<Db>(), app.state::<DataDir>());
     let s = settings(&db);
-    // Anlık altyazı hızlı modelle: ses oynatmanın önünde kalmalı.
     app.state::<Dictation>().engine.transcribe_timed(
         dir.root(),
-        &fast_model(dir.root(), &s.whisper),
+        &for_dictation(dir.root(), &s.whisper),
         wav,
         language,
         prompt,
