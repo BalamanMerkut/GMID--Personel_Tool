@@ -1,7 +1,7 @@
-//! Sesli hesap makinesi: sesle yazmada "hesapla …" diye başlayan söz yazılmaz, hesaplanır ve sonuç
-//! sağ altta bildirim olarak gösterilir. "hesapla yirmi artı yirmi", "hesapla 120'yi 4'e böl",
+//! Sesli hesap makinesi (tuşsuz dinleyici, bkz. replay::voice): "hesapla …" diye başlayan söz hesaplanır ve
+//! sonuç sağ altta bildirim olarak gösterilir. "hesapla yirmi artı yirmi", "hesapla 120'yi 4'e böl",
 //! "hesapla 250'nin yüzde 18'i", "hesapla 3 virgül 5 çarpı 2" gibi.
-//! Geri kalan söz tam bir işlem değilse hiçbir şey yapılmaz (normal yazı gibi yapıştırılır).
+//! Geri kalan söz tam bir işlem değilse hiçbir şey yapılmaz.
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Tok {

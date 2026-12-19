@@ -227,8 +227,8 @@
       <div>
         <b><Icon name="calc" size={15} /> Tuşsuz hesap makinesi</b>
         <span class="sub small">
-          Tuşa basmadan, konuşurken <b>"hesapla yirmi artı yirmi"</b> de; sonuç sağ altta çıkar (Ctrl + Alt ile de olur, o zaman
-          yazılmaz). "Bana haset getir…" klip komutu gibi mikrofonu bu bilgisayarda dinler, sesi hiçbir yere göndermez; ilk
+          Tuşa basmadan, konuşurken <b>"hesapla yirmi artı yirmi"</b> de; sonuç sağ altta çıkar. Ctrl + Alt ile söylenen
+          "hesapla" her zamanki gibi yazılır. "Bana haset getir…" klip komutu gibi mikrofonu bu bilgisayarda dinler, sesi hiçbir yere göndermez; ilk
           açılışta küçük bir Türkçe model (~35 MB) indirilir.
         </span>
         {#if voiceCalc && calcState}<span class="sub small calc">{calcState}</span>{/if}

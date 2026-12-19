@@ -814,12 +814,6 @@ fn run(
     if raw.is_empty() {
         return Ok(None);
     }
-    // Sesli hesap makinesi: "hesapla yirmi artı yirmi" yazılmaz, sonuç sağ altta gösterilir.
-    if let Some((expr, result)) = calc::command(&raw) {
-        crate::log!("Sesli hesap: {expr} = {result}");
-        crate::overlay::show_toast(app, "calc", &format!("{expr} ="), result);
-        return Ok(None);
-    }
     // Sözlük: toparlamadan önce (yapay zekâ doğru sözcüğü görsün) ve sonra (geri bozduysa). Whisper net
     // duyduğu sözcükte duyduğunu yazar; sözlüğe yalnız bocaladığında danışılır.
     let conf = |w: &str| heard.confidence(w);
