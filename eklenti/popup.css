@@ -38,3 +38,4 @@ ol { margin: 0; padding-left: 18px; color: var(--muted); }
 .cc input { width: 16px; height: 16px; margin: 0; accent-color: var(--gold); flex: none; }
 .cc span { display: flex; flex-direction: column; font-weight: 600; }
 .cc small { font-weight: 400; font-size: 11px; color: var(--muted); }
+.cc.sub { border-top: 0; padding-top: 0; }

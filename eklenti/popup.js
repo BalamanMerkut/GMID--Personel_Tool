@@ -197,3 +197,6 @@ start();
 const ccBox = document.getElementById("cc");
 chrome.storage.local.get({ ccTranslate: true }, (s) => (ccBox.checked = s.ccTranslate !== false));
 ccBox.addEventListener("change", () => chrome.storage.local.set({ ccTranslate: ccBox.checked }));
+const ccBg = document.getElementById("ccbox");
+chrome.storage.local.get({ ccStyle: "none" }, (s) => (ccBg.checked = s.ccStyle === "box"));
+ccBg.addEventListener("change", () => chrome.storage.local.set({ ccStyle: ccBg.checked ? "box" : "none" }));

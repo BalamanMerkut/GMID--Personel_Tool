@@ -13,6 +13,8 @@
   // ------------------------------------------------------------ şerit
   let host = null;
   let textEl = null;
+  let barEl = null;
+  let boxed = false;
   let shown = "";
   function bar() {
     if (host) return host;
@@ -22,19 +24,23 @@
     root.innerHTML = `<style>
       :host { all: initial; position: absolute; left: 0; right: 0; bottom: 0; z-index: 2147483000; pointer-events: none;
         display: none; justify-content: center; transition: bottom .18s ease; }
-      .bar { pointer-events: auto; position: relative; display: flex; align-items: center; gap: .7em; width: 100%; box-sizing: border-box;
-        padding: .3em 2.4em .34em 1em; background: rgba(12, 13, 16, .84); border-top: 1px solid rgba(227, 194, 112, .45);
-        font: 700 var(--fs, 18px)/1.3 "Inter", "Segoe UI", system-ui, sans-serif; color: #fff; letter-spacing: .005em;
+      .bar { pointer-events: auto; position: relative; width: 100%; box-sizing: border-box; padding: .3em 2.4em .45em;
+        font: 800 var(--fs, 18px)/1.32 "Inter", "Segoe UI", system-ui, sans-serif; color: #fff; letter-spacing: .005em;
         -webkit-font-smoothing: antialiased; }
-      .tag { flex: none; font-size: .58em; font-weight: 800; letter-spacing: .08em; color: #1b1608; background: #e3c270;
-        border-radius: 4px; padding: .12em .42em; }
-      .t { flex: 1; text-align: center; text-wrap: balance; text-shadow: 0 1px 2px rgba(0, 0, 0, .6);
-        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-      .x { position: absolute; right: .5em; top: 50%; transform: translateY(-50%); border: 0; background: none; color: #fff;
-        opacity: 0; font: 600 .9em/1 system-ui; cursor: pointer; padding: .2em .35em; border-radius: 4px; }
-      .bar:hover .x { opacity: .7; } .x:hover { opacity: 1; background: rgba(255, 255, 255, .12); }
-    </style><div class="bar"><span class="tag">TR</span><span class="t"></span><button class="x" title="Bu videoda çeviriyi gizle">✕</button></div>`;
-    textEl = root.querySelector(".t");
+      .t { text-align: center; text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      /* Zeminsiz (varsayılan): kalın yazı, ince koyu kontur ve gölge, her zeminde okunur. */
+      .w { -webkit-text-stroke: .16em rgba(0, 0, 0, .9); paint-order: stroke fill;
+        text-shadow: 0 0 .12em rgba(0, 0, 0, .9), 0 .06em .25em rgba(0, 0, 0, .85); }
+      /* "Yazı kadar zemin": koyu zemin yalnız sözcüklerin olduğu yerde. */
+      .box .w { -webkit-text-stroke: 0; text-shadow: none; background: rgba(8, 9, 11, .78); padding: .06em .4em;
+        border-radius: .22em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+      .x { position: absolute; right: .5em; top: 50%; transform: translateY(-50%); border: 0; background: rgba(0, 0, 0, .5); color: #fff;
+        opacity: 0; font: 600 .7em/1 system-ui; cursor: pointer; padding: .3em .4em; border-radius: 4px; }
+      .bar:hover .x { opacity: .75; } .x:hover { opacity: 1; }
+    </style><div class="bar"><div class="t"><span class="w"></span></div><button class="x" title="Bu videoda çeviriyi gizle">✕</button></div>`;
+    barEl = root.querySelector(".bar");
+    barEl.classList.toggle("box", boxed);
+    textEl = root.querySelector(".w");
     root.querySelector(".x").addEventListener("click", (e) => {
       e.stopPropagation();
       hiddenFor = key();
@@ -92,9 +98,21 @@
       }
     }
     out.sort((a, b) => a.s - b.s);
-    // Otomatik altyazıda satırlar üst üste biner: her satır bir sonrakine kadar.
-    for (let i = 0; i < out.length - 1; i++) out[i].e = Math.min(out[i].e, out[i + 1].s);
-    return out;
+    // Aynı anda başlayan satırlar birleşir.
+    const list = [];
+    for (const c of out) {
+      const last = list[list.length - 1];
+      if (last && c.s - last.s < 150) {
+        if (!last.t.includes(c.t)) last.t += ` ${c.t}`;
+        last.e = Math.max(last.e, c.e);
+      } else list.push(c);
+    }
+    // Satırlar üst üste binmez; aradaki kısa boşlukta yazı kaybolmaz (göz kırpması olmasın).
+    for (let i = 0; i < list.length - 1; i++) {
+      const next = list[i + 1].s;
+      if (list[i].e > next || next - list[i].e < 1200) list[i].e = next;
+    }
+    return list;
   }
 
   /** Otomatik altyazının kısa parçalarını cümleye yakın öbeklere toplar (daha doğru çeviri). */
@@ -136,31 +154,49 @@
     const tlang = (u.searchParams.get("tlang") || "").toLowerCase();
     if (tlang.startsWith(TO)) return use(v, parse(text));
     if (lang.startsWith(TO) && !tlang) return use(v, []); // video zaten Türkçe
-    // 1) YouTube'un kendi çevirisi: aynı istek, tlang=tr ile.
-    try {
-      u.searchParams.set("tlang", TO);
-      const r = await fetch(u.href, { credentials: "include" });
-      const list = r.ok ? parse(await r.text()) : [];
-      if (list.length) return use(v, list);
-    } catch {
-      /* aşağıdaki yola düş */
+    // Aynı altyazı yeniden indirildiyse (altyazıyı kapatıp açmak, sarmak…) eldeki çeviri kullanılır.
+    const k = `${v}|${lang}|${u.searchParams.get("kind") || ""}`;
+    const have = store.get(k);
+    if (have) return use(v, have);
+    // 1) YouTube'un kendi çevirisi: aynı istek, tlang=tr ile. Yoğunlukta (429) birkaç kez denenir.
+    u.searchParams.set("tlang", TO);
+    for (const wait of [0, 1200, 3500]) {
+      if (wait) await new Promise((ok) => setTimeout(ok, wait));
+      try {
+        const r = await fetch(u.href, { credentials: "include" });
+        const list = r.ok ? parse(await r.text()) : [];
+        if (list.length) {
+          store.set(k, list);
+          return use(v, list);
+        }
+        if (r.ok && r.status !== 429) break;
+      } catch {
+        /* yeniden dene */
+      }
     }
-    // 2) Satırları kendimiz çeviririz (öbek öbek; geldikçe şeritte görünür).
+    // 2) Satırları kendimiz çeviririz. Çevrilene kadar asıl yazı görünür; önce o anki yerden başlanır.
     const src = merge(parse(text));
     if (!src.length) return;
-    const list = src.map((c) => ({ ...c, t: "" }));
+    const list = src.map((c) => ({ ...c }));
+    store.set(k, list);
     use(v, list);
-    for (let i = 0; i < src.length; i += 40) {
-      const part = src.slice(i, i + 40);
+    const video = document.querySelector("#movie_player video");
+    const now = (video ? video.currentTime : 0) * 1000;
+    const from = Math.max(0, list.findIndex((c) => c.e > now));
+    const order = [...list.keys()].slice(from).concat([...list.keys()].slice(0, from));
+    for (let i = 0; i < order.length; i += 25) {
+      const idx = order.slice(i, i + 25);
       try {
-        const tr = await ask(part.map((c) => c.t));
-        tr.forEach((t, n) => (list[i + n].t = t));
+        const tr = await ask(idx.map((n) => src[n].t));
+        tr.forEach((t, n) => t && (list[idx[n]].t = t));
       } catch {
-        part.forEach((c, n) => (list[i + n].t = c.t));
+        await new Promise((ok) => setTimeout(ok, 1500));
       }
       if (cuesFor !== v) return;
+      shown = null;
     }
   }
+  const store = new Map();
   function use(v, list) {
     cues = list;
     cuesFor = v;
@@ -176,7 +212,7 @@
     const h = bar();
     if (h.parentNode !== p) p.appendChild(h);
     h.style.bottom = p.classList.contains("ytp-autohide") ? "0px" : "54px";
-    h.style.setProperty("--fs", `${Math.round(Math.max(15, Math.min(30, p.clientWidth * 0.021)))}px`);
+    h.style.setProperty("--fs", `${Math.round(Math.max(15, Math.min(30, p.clientWidth * 0.024)))}px`);
     show(at(video.currentTime * 1000));
     return !video.paused;
   }
@@ -214,7 +250,7 @@
     const h = bar();
     if (h.parentNode !== parent) parent.appendChild(h);
     Object.assign(h.style, { position: "fixed", left: `${r.left}px`, width: `${r.width}px`, right: "auto", top: "auto", bottom: `${innerHeight - r.bottom + r.height * 0.04}px` });
-    h.style.setProperty("--fs", `${Math.round(Math.max(14, Math.min(30, r.width * 0.021)))}px`);
+    h.style.setProperty("--fs", `${Math.round(Math.max(14, Math.min(30, r.width * 0.024)))}px`);
     show(trackCue);
     return !video.paused;
   }
@@ -259,6 +295,10 @@
     });
   }
 
+  function applyStyle(v) {
+    boxed = v === "box";
+    if (barEl) barEl.classList.toggle("box", boxed);
+  }
   function apply(v) {
     on = v !== false;
     if (window === top || YT) window.postMessage({ __gmid: "cc-on", on }, "*");
@@ -266,6 +306,12 @@
     if (!on) show("");
     else loop();
   }
-  chrome.storage.local.get({ ccTranslate: true }, (s) => apply(s.ccTranslate));
-  chrome.storage.onChanged.addListener((c) => c.ccTranslate && apply(c.ccTranslate.newValue));
+  chrome.storage.local.get({ ccTranslate: true, ccStyle: "none" }, (s) => {
+    applyStyle(s.ccStyle);
+    apply(s.ccTranslate);
+  });
+  chrome.storage.onChanged.addListener((c) => {
+    if (c.ccStyle) applyStyle(c.ccStyle.newValue);
+    if (c.ccTranslate) apply(c.ccTranslate.newValue);
+  });
 })();
