@@ -2,6 +2,17 @@
 
 Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tema: Game Mansion (Discord) — koyu zemin, altın vurgu, kale silueti.
 
+## İş sırası (kullanıcının belirlediği, 19 Aralık 2026)
+1. İndirici düzeltmeleri (Faz 7)
+2. Dönüştürücü ve basit ses düzenleyici (Faz 5)
+3. Ajanda ekleri (yazdır, opaklık kaydırıcısı)
+4. Görsel düzeltmeler (Faz 8, küçük ekran düzeni)
+5. Altyazı çeviri dili seçimi (Türkçe videoda İngilizce altyazı vb.)
+6. Ses değiştirici (Faz 13)
+7. Oyun takibi ve Oyun modu profilleri (Faz 6)
+8. Genel kalite turu (Faz 9)
+9. Sunucu gerektiren işler (Discord botları, Oyun ekonomisi, MMO, yapay zekâ uşağı)
+
 ## Acil — hata
 - [x] Sesli yazma (dikte) yazacak yer bulamayınca bilgisayarı donduruyor (Rust'ta raid kaybettirdi). Önce bu düzeltilecek.
 
