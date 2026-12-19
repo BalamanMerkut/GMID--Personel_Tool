@@ -187,6 +187,149 @@ fn same_name(s: &str) -> String {
 /// Kütüphanedeki aynı oyunun kopyalarını birleştirir (aynı Steam kimliği ya da aynı ad). Süreler, klipler
 /// ve puanlar kalan karta taşınır; Steam'den gelen kart tercih edilir. Dönen: kaldırılan kopya sayısı.
 pub(crate) fn dedupe(conn: &rusqlite::Connection) -> usize {
+    let by_path = merge_manual_into_installed(conn);
+    by_path + dedupe_by_name(conn)
+}
+
+/// Genel adlı exe'ler (birçok oyunda aynı): bunlarla eşleştirme yapılmaz.
+const GENERIC_EXES: &[&str] = &[
+    "launcher.exe",
+    "game.exe",
+    "start.exe",
+    "play.exe",
+    "setup.exe",
+    "unins000.exe",
+    "crashreporter.exe",
+    "crashhandler.exe",
+    "unitycrashhandler64.exe",
+    "unitycrashhandler32.exe",
+    "uninstall.exe",
+    "updater.exe",
+    "client.exe",
+    "main.exe",
+    "app.exe",
+];
+
+/// Elle eklenmiş oyun, taramada bulunan bir oyunun kurulum klasöründeki exe'yse (ya da exe adı o oyunun
+/// exe'leriyle aynıysa) adları farklı olsa da aynı oyundur ("RustClient" ↔ "Rust", "cs2" ↔ "Counter-Strike 2").
+fn merge_manual_into_installed(conn: &rusqlite::Connection) -> usize {
+    type Row = (String, String, String, String, Option<String>, String);
+    let rows: Vec<Row> = match conn.prepare(
+        "SELECT id, name, source, source_id, install_dir, exes FROM games WHERE in_library = 1
+         ORDER BY (source = 'steam') DESC, added_at ASC",
+    ) {
+        Ok(mut st) => st
+            .query_map([], |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                ))
+            })
+            .map(|it| it.filter_map(Result::ok).collect())
+            .unwrap_or_default(),
+        Err(_) => return 0,
+    };
+    let mut exes: Vec<Vec<String>> = rows
+        .iter()
+        .map(|r| serde_json::from_str(&r.5).unwrap_or_default())
+        .collect();
+    let mut merged = 0;
+    for (i, (id, name, source, source_id, _, _)) in rows.iter().enumerate() {
+        if source != "manual" {
+            continue;
+        }
+        let keeper = rows.iter().enumerate().position(|(k, r)| {
+            r.2 != "manual"
+                && k != i
+                && manual_matches(source_id, &rows[i].5, r.4.as_deref(), &exes[k])
+        });
+        let Some(k) = keeper else { continue };
+        let kid = rows[k].0.clone();
+        let extra = std::mem::take(&mut exes[i]);
+        let mut target = std::mem::take(&mut exes[k]);
+        if merge_into(conn, id, &kid, &mut target, extra, source, name) {
+            merged += 1;
+        }
+        exes[k] = target;
+    }
+    merged
+}
+
+/// Elle eklenen oyun (exe yolu, exe listesi JSON) bu kurulu oyunla aynı mı?
+fn manual_matches(path: &str, exes_json: &str, dir: Option<&str>, exes: &[String]) -> bool {
+    let norm = |p: &str| p.replace('/', "\\").trim_end_matches('\\').to_lowercase();
+    let path = norm(path);
+    let inside = dir
+        .map(norm)
+        .is_some_and(|d| !d.is_empty() && path.starts_with(&format!("{d}\\")));
+    let own: Vec<String> = serde_json::from_str(exes_json).unwrap_or_default();
+    inside
+        || own.iter().any(|e| {
+            !GENERIC_EXES.contains(&e.to_lowercase().as_str())
+                && exes.iter().any(|x| x.eq_ignore_ascii_case(e))
+        })
+}
+
+/// `id` kartını `kid` kartına taşır (süreler, klipler, puanlar, exe'ler) ve siler.
+fn merge_into(
+    conn: &rusqlite::Connection,
+    id: &str,
+    kid: &str,
+    kid_exes: &mut Vec<String>,
+    extra: Vec<String>,
+    source: &str,
+    name: &str,
+) -> bool {
+    for e in extra {
+        if !kid_exes.contains(&e) {
+            kid_exes.push(e);
+        }
+    }
+    let _ = conn.execute(
+        "UPDATE play_sessions SET game_id = ?2 WHERE game_id = ?1",
+        params![id, kid],
+    );
+    let _ = conn.execute(
+        "UPDATE captures SET game_id = ?2 WHERE game_id = ?1",
+        params![id, kid],
+    );
+    let _ = conn.execute(
+            "UPDATE OR IGNORE reviews SET subject_id = ?2 WHERE subject_kind = 'game' AND subject_id = ?1",
+            params![id, kid],
+        );
+    let _ = conn.execute(
+        "DELETE FROM reviews WHERE subject_kind = 'game' AND subject_id = ?1",
+        [id],
+    );
+    let _ = conn.execute(
+            "UPDATE games SET exes = ?2,
+                platform_minutes = MAX(platform_minutes, (SELECT platform_minutes FROM games WHERE id = ?3))
+             WHERE id = ?1",
+            params![kid, serde_json::to_string(kid_exes).unwrap_or_else(|_| "[]".into()), id],
+        );
+    // Elle eklenmiş kopya: o exe bir daha kendiliğinden ayrı oyun olarak önerilmesin.
+    if source == "manual" {
+        let _ = conn.execute(
+            "INSERT INTO game_suggestions (path, exe, name, reason, state, seen_at)
+                 SELECT source_id, '', name, 'merged', 'ignored', ?2 FROM games WHERE id = ?1
+                 ON CONFLICT(path) DO UPDATE SET state = 'ignored'",
+            params![id, now_ms()],
+        );
+    }
+    let ok = conn
+        .execute("DELETE FROM games WHERE id = ?1", [id])
+        .is_ok();
+    if ok {
+        crate::log!("Kütüphane: çift oyun birleştirildi ({name})");
+    }
+    ok
+}
+
+fn dedupe_by_name(conn: &rusqlite::Connection) -> usize {
     type Row = (String, String, String, Option<i64>, String);
     let rows: Vec<Row> = match conn.prepare(
         "SELECT id, name, source, steam_appid, exes FROM games WHERE in_library = 1
@@ -223,50 +366,10 @@ pub(crate) fn dedupe(conn: &rusqlite::Connection) -> usize {
             }
             continue;
         };
-        let kid = &rows[k].0;
-        let _ = conn.execute(
-            "UPDATE play_sessions SET game_id = ?2 WHERE game_id = ?1",
-            params![id, kid],
-        );
-        let _ = conn.execute(
-            "UPDATE captures SET game_id = ?2 WHERE game_id = ?1",
-            params![id, kid],
-        );
-        let _ = conn.execute(
-            "UPDATE OR IGNORE reviews SET subject_id = ?2 WHERE subject_kind = 'game' AND subject_id = ?1",
-            params![id, kid],
-        );
-        let _ = conn.execute(
-            "DELETE FROM reviews WHERE subject_kind = 'game' AND subject_id = ?1",
-            [id],
-        );
+        let kid = rows[k].0.clone();
         let extra = std::mem::take(&mut exes[i]);
-        for e in extra {
-            if !exes[k].contains(&e) {
-                exes[k].push(e);
-            }
-        }
-        let _ = conn.execute(
-            "UPDATE games SET exes = ?2,
-                platform_minutes = MAX(platform_minutes, (SELECT platform_minutes FROM games WHERE id = ?3))
-             WHERE id = ?1",
-            params![kid, serde_json::to_string(&exes[k]).unwrap_or_else(|_| "[]".into()), id],
-        );
-        // Elle eklenmiş kopya: o exe bir daha kendiliğinden ayrı oyun olarak önerilmesin.
-        if source == "manual" {
-            let _ = conn.execute(
-                "INSERT INTO game_suggestions (path, exe, name, reason, state, seen_at)
-                 SELECT source_id, '', name, 'merged', 'ignored', ?2 FROM games WHERE id = ?1
-                 ON CONFLICT(path) DO UPDATE SET state = 'ignored'",
-                params![id, now_ms()],
-            );
-        }
-        if conn
-            .execute("DELETE FROM games WHERE id = ?1", [id])
-            .is_ok()
-        {
+        if merge_into(conn, id, &kid, &mut exes[k], extra, source, name) {
             merged += 1;
-            crate::log!("Kütüphane: çift oyun birleştirildi ({name})");
         }
     }
     merged
@@ -310,23 +413,26 @@ impl Games {
 
     /// Taramada bulunanlar; kütüphanede olanlar işaretli.
     pub fn scan(&self, db: &Db) -> Vec<Found> {
-        let have: Vec<(String, String)> = {
+        let have: Vec<(String, String, String)> = {
             let conn = db.conn();
-            let mut stmt =
-                match conn.prepare("SELECT source, source_id FROM games WHERE in_library = 1") {
-                    Ok(s) => s,
-                    Err(_) => return Vec::new(),
-                };
-            stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            let mut stmt = match conn
+                .prepare("SELECT source, source_id, exes FROM games WHERE in_library = 1")
+            {
+                Ok(s) => s,
+                Err(_) => return Vec::new(),
+            };
+            stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
                 .map(|rows| rows.filter_map(Result::ok).collect())
                 .unwrap_or_default()
         };
         scan::all()
             .into_iter()
             .map(|mut f| {
-                f.already = have
-                    .iter()
-                    .any(|(s, i)| *s == f.source && *i == f.source_id);
+                f.already = have.iter().any(|(s, i, ex)| {
+                    (*s == f.source && *i == f.source_id)
+                        || (s == "manual"
+                            && manual_matches(i, ex, f.install_dir.as_deref(), &f.exes))
+                });
                 f
             })
             .collect()
@@ -1287,6 +1393,24 @@ mod tests {
             .unwrap();
         assert!(exes.contains("unturned_be.exe"));
         assert_eq!(dedupe(&conn), 0);
+        // Adı farklı ama exe'si kurulu oyunun klasöründe: aynı oyun.
+        conn.execute_batch(
+            "INSERT INTO games (id, name, source, source_id, install_dir, exes, added_at) VALUES
+               ('r', 'Rust', 'steam', '252490', 'D:\\Steam\\common\\Rust', '[\"rust.exe\",\"rustclient.exe\"]', 5),
+               ('rm', 'RustClient', 'manual', 'd:\\steam\\common\\rust\\rustclient.exe', NULL, '[\"rustclient.exe\"]', 6),
+               ('g', 'Başka', 'manual', 'c:\\x\\launcher.exe', NULL, '[\"launcher.exe\"]', 7),
+               ('e', 'Epic Oyun', 'epic', 'abc', 'C:\\Epic\\Oyun', '[\"launcher.exe\"]', 8);",
+        )
+        .unwrap();
+        assert_eq!(dedupe(&conn), 1);
+        let ids: Vec<String> = conn
+            .prepare("SELECT id FROM games ORDER BY id")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!(ids, ["e", "g", "r", "s", "x"]);
     }
 
     use super::*;
