@@ -12,7 +12,7 @@
 // Kayıt ve klavye yalnızca Windows'ta; diğer sistemlerde (geliştirme) bu parçalar kullanılmaz.
 #![cfg_attr(not(windows), allow(dead_code))]
 
-mod calc;
+pub(crate) mod calc;
 pub mod engine;
 pub mod vocab;
 #[cfg(windows)]

@@ -79,7 +79,11 @@ fn number_word(w: &str) -> Option<(f64, u8)> {
     let chars: Vec<char> = w.chars().collect();
     (1..chars.len().min(5))
         .map(|k| chars[..chars.len() - k].iter().collect::<String>())
-        .find_map(|root| word_value(&root))
+        .find_map(|root| {
+            // "dörde", "dördü": ek alınca t → d yumuşar.
+            word_value(&root)
+                .or_else(|| word_value(&root.strip_suffix('d').map(|r| format!("{r}t"))?))
+        })
 }
 
 /// Rakamla yazılmış sayı: "1.250", "3,5", "20'yi".
@@ -149,6 +153,10 @@ fn tokens(s: &str) -> Option<Vec<Tok>> {
                 }
             }
             open_num = true;
+            // Ek almış sayı ("kırkı", "dörde") sayının bittiğini gösterir: "kırkı dörde" 44 değil, 40 ve 4.
+            if word_value(w).is_none() {
+                flush(&mut out, &mut total, &mut cur, &mut open_num);
+            }
             i += 1;
             continue;
         }
@@ -492,6 +500,7 @@ mod tests {
         assert_eq!(res("hesapla karekök 144").as_deref(), Some("12"));
         assert_eq!(res("hesapla 7'nin karesi").as_deref(), Some("49"));
         assert_eq!(res("Hesapla 100 eksi 250").as_deref(), Some("-150"));
+        assert_eq!(res("hesapla kırkı dörde böl").as_deref(), Some("10"));
     }
 
     #[test]

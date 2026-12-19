@@ -15,6 +15,17 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 
+/// Sesli hesap makinesinin dilbilgisi: "hesapla" ve ardından gelebilecek sayı/işlem sözcükleri.
+const CALC_WORDS: [&str; 50] = [
+    "hesapla", "sıfır", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz", "on",
+    "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan", "yüz", "bin",
+    "milyon", "milyar", "artı", "eksi", "çarpı", "bölü", "kere", "çarp", "böl", "topla", "çıkar",
+    "yüzde", "virgül", "karekök", "karesi", "küpü", "parantez", "aç", "kapat", "kaç", "eder",
+    "eşittir", "ile", "dörde", "ikiye", "üçe", "beşe", "ona",
+];
+/// "hesapla" sözcüğü en az bu güvenle duyulmalı (sohbette benzer sözler tetiklemesin).
+const CALC_CONF: f64 = 0.75;
+
 /// Söylenince klip kaydedilen cümle.
 pub const PHRASE: &str = "bana haset getir sana kaset getirdim";
 const WORDS: [&str; 6] = ["bana", "haset", "getir", "sana", "kaset", "getirdim"];
@@ -155,14 +166,33 @@ impl Engine {
         }
     }
 
-    /// Kelimeler modelde varsa yalnız bu cümleyi arayan tanıyıcı (daha az yanlış tetikleme), yoksa serbest.
-    pub fn recognizer(&self) -> Result<Recognizer<'_>, String> {
+    fn knows(&self, w: &str) -> bool {
+        CString::new(w).is_ok_and(|c| unsafe { (self.find_word)(self.model, c.as_ptr()) } >= 0)
+    }
+
+    /// Kelimeler modelde varsa yalnız aranan sözleri tanıyan dilbilgisi (daha az yanlış tetikleme), yoksa serbest.
+    /// `clip`: klip cümlesi; `calc`: "hesapla" ve sayı/işlem sözcükleri.
+    pub fn recognizer(&self, clip: bool, calc: bool) -> Result<Recognizer<'_>, String> {
         unsafe {
-            let known = WORDS.iter().all(|w| {
-                CString::new(*w).is_ok_and(|c| (self.find_word)(self.model, c.as_ptr()) >= 0)
-            });
+            let mut phrases: Vec<String> = Vec::new();
+            let mut known = true;
+            if clip {
+                known &= WORDS.iter().all(|w| self.knows(w));
+                phrases.push(PHRASE.into());
+            }
+            if calc {
+                known &= self.knows("hesapla");
+                phrases.extend(
+                    CALC_WORDS
+                        .iter()
+                        .filter(|w| self.knows(w))
+                        .map(|w| w.to_string()),
+                );
+            }
+            phrases.push("[unk]".into());
             let r = if known {
-                let g = CString::new(format!("[\"{PHRASE}\", \"[unk]\"]")).unwrap_or_default();
+                let g = CString::new(serde_json::to_string(&phrases).unwrap_or_default())
+                    .unwrap_or_default();
                 (self.rec_new_grm)(self.model, RATE, g.as_ptr())
             } else {
                 (self.rec_new)(self.model, RATE)
@@ -309,9 +339,33 @@ fn find_model(p: &Path, depth: u32) -> Option<PathBuf> {
         .find_map(|c| find_model(&c, depth - 1))
 }
 
-/// Sesli komut açık ve kayıt sürüyor mu.
-fn wanted(app: &AppHandle) -> bool {
-    settings(app).voice && app.state::<Replay>().lock().child.is_some()
+/// Hangi sesli komutlar dinlenmeli: (klip: sesli komut açık ve kayıt sürüyor, hesap makinesi açık).
+fn wanted(app: &AppHandle) -> (bool, bool) {
+    let clip = settings(app).voice && app.state::<Replay>().lock().child.is_some();
+    let calc = app
+        .state::<crate::db::Db>()
+        .setting_json::<bool>("dictation.voiceCalc")
+        .unwrap_or(false);
+    (clip, calc)
+}
+
+/// Dilbilgisi sonucunda "hesapla" güvenle duyulduysa ondan sonraki sözler (boş olabilir: duraksadı).
+pub fn calc_part(json: &str, grammar: bool) -> Option<String> {
+    let v = serde_json::from_str::<serde_json::Value>(json).ok()?;
+    let words = v["result"].as_array()?;
+    let at = words
+        .iter()
+        .position(|w| w["word"].as_str() == Some("hesapla"))?;
+    if grammar && words[at]["conf"].as_f64().unwrap_or(1.0) < CALC_CONF {
+        return None;
+    }
+    Some(
+        words[at + 1..]
+            .iter()
+            .filter_map(|w| w["word"].as_str())
+            .collect::<Vec<_>>()
+            .join(" "),
+    )
 }
 
 /// Arka planda: kayıt açıkken mikrofonu dinler.
@@ -341,7 +395,7 @@ fn run(app: &AppHandle) {
     let mut engine: Option<Engine> = None;
     let mut retry: Option<Instant> = None;
     loop {
-        if !wanted(app) {
+        if wanted(app) == (false, false) {
             set(None);
             std::thread::sleep(Duration::from_secs(2));
             continue;
@@ -378,10 +432,21 @@ fn run(app: &AppHandle) {
 #[cfg(windows)]
 fn listen(app: &AppHandle, e: &Engine) -> Result<(), String> {
     let mic = super::audio::Mic::open().ok_or("Mikrofon açılamadı")?;
-    let mut rec = e.recognizer()?;
-    crate::log!("Sesli klip komutu dinliyor (dilbilgisi: {})", rec.grammar);
-    let ready = "Dinliyor: \u{201c}Bana haset getir, sana kaset getirdim\u{201d}";
+    let mode = wanted(app);
+    let (clip, calc) = mode;
+    let mut rec = e.recognizer(clip, calc)?;
+    crate::log!(
+        "Sesli komut dinliyor (klip: {clip}, hesap: {calc}, dilbilgisi: {})",
+        rec.grammar
+    );
+    let ready = match mode {
+        (true, true) => "Dinliyor: \u{201c}Bana haset getir, sana kaset getirdim\u{201d} ve \u{201c}hesapla \u{2026}\u{201d}",
+        (true, false) => "Dinliyor: \u{201c}Bana haset getir, sana kaset getirdim\u{201d}",
+        _ => "Dinliyor: \u{201c}hesapla \u{2026}\u{201d}",
+    };
     set(Some(ready.into()));
+    // "hesapla" deyip duraksayınca işlem bir sonraki sözde gelir.
+    let mut armed: Option<Instant> = None;
     let mut q = std::collections::VecDeque::new();
     let mut buf: Vec<i16> = Vec::new();
     let mut checked = Instant::now();
@@ -389,7 +454,7 @@ fn listen(app: &AppHandle, e: &Engine) -> Result<(), String> {
         std::thread::sleep(Duration::from_millis(50));
         if checked.elapsed() >= Duration::from_secs(1) {
             checked = Instant::now();
-            if !wanted(app) {
+            if wanted(app) != mode {
                 return Ok(());
             }
         }
@@ -399,7 +464,36 @@ fn listen(app: &AppHandle, e: &Engine) -> Result<(), String> {
         downsample(&mut q, &mut buf);
         if buf.len() >= 1600 {
             if let Some(r) = rec.feed(&buf) {
-                let ok = heard(&r, rec.grammar);
+                let ok = clip && heard(&r, rec.grammar);
+                if calc {
+                    let text = said(&r).replace("[unk]", " ");
+                    let part = calc_part(&r, rec.grammar).or_else(|| {
+                        armed
+                            .filter(|t| {
+                                t.elapsed() < Duration::from_secs(6) && !text.trim().is_empty()
+                            })
+                            .map(|_| text.clone())
+                    });
+                    if let Some(p) = part {
+                        if p.trim().is_empty() {
+                            armed = Some(Instant::now());
+                        } else {
+                            armed = None;
+                            match crate::dictation::calc::command(&format!("hesapla {p}")) {
+                                Some((expr, result)) => {
+                                    crate::log!("Sesli hesap: {expr} = {result}");
+                                    crate::overlay::show_toast(
+                                        app,
+                                        "calc",
+                                        &format!("{expr} ="),
+                                        result,
+                                    );
+                                }
+                                None => crate::log!("Sesli hesap anlaşılmadı: {p}"),
+                            }
+                        }
+                    }
+                }
                 let text = said(&r);
                 if !text.is_empty() {
                     crate::log!(
@@ -455,6 +549,31 @@ mod tests {
         assert!(!heard("bozuk", false));
         assert_eq!(said(r#"{"text":"[unk] kaset [unk]"}"#), "kaset");
         assert_eq!(said(r#"{"text":"[unk]"}"#), "");
+    }
+
+    #[test]
+    fn calc_words_follow_hesapla() {
+        let j = |c: f64| {
+            format!(
+                r#"{{"text":"şey hesapla yirmi artı yirmi","result":[{{"word":"şey","conf":1.0}},{{"word":"hesapla","conf":{c}}},{{"word":"yirmi","conf":1.0}},{{"word":"artı","conf":1.0}},{{"word":"yirmi","conf":1.0}}]}}"#
+            )
+        };
+        assert_eq!(
+            calc_part(&j(0.95), true).as_deref(),
+            Some("yirmi artı yirmi")
+        );
+        assert_eq!(calc_part(&j(0.4), true), None);
+        assert_eq!(
+            calc_part(&j(0.4), false).as_deref(),
+            Some("yirmi artı yirmi")
+        );
+        assert_eq!(
+            calc_part(
+                r#"{"text":"merhaba","result":[{"word":"merhaba","conf":1.0}]}"#,
+                true
+            ),
+            None
+        );
     }
 
     #[test]

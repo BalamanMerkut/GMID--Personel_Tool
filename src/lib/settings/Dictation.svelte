@@ -26,6 +26,21 @@
   let words = $state(getJson<string>("dictation.words", ""));
   let sounds = $state(getJson("dictation.sounds", true));
   let preload = $state(getJson("dictation.preload", true));
+  let voiceCalc = $state(getJson("dictation.voiceCalc", false));
+  let calcState = $state<string | null>(null);
+  function setCalc(v: boolean) {
+    voiceCalc = v;
+    void setJson("dictation.voiceCalc", v);
+    if (v) notify("Tuşsuz hesap açık: \u201chesapla yirmi artı yirmi\u201d de", "info");
+  }
+  // Dinleyicinin durumu (indiriliyor, dinliyor, son duyduğu) açıkken birkaç saniyede bir yenilenir.
+  $effect(() => {
+    if (!voiceCalc) return;
+    const tick = () => void api.replay.status().then((r) => (calcState = r.voice)).catch(() => {});
+    tick();
+    const t = setInterval(tick, 2500);
+    return () => clearInterval(t);
+  });
   let showRaw: number | null = $state(null);
   let rules: DictRule[] = $state([]);
   let newFrom = $state("");
@@ -180,7 +195,6 @@
           <kbd>Ctrl</kbd> + <kbd>Alt</kbd> (sol Alt) basılı tut, konuş, bırak: söylediğin, o an hangi programdaysan oraya
           yazılır. Her şey bu bilgisayarda olur; ses hiçbir yere gönderilmez.
         </span>
-        <span class="sub small calc"><Icon name="calc" size={14} /><b>Hesap makinesi:</b> "Hesapla yirmi artı yirmi", "hesapla 120'yi 4'e böl", "hesapla 250'nin yüzde 18'i" de — yazılmaz, sonuç sağ altta çıkar.</span>
       </div>
       <Switch label="Sesle yazma" checked={status.enabled} onchange={toggle} disabled={!status.whisperReady} />
     </div>
@@ -208,6 +222,18 @@
         </span>
       </div>
       <Switch label="Oyundayken kapalı olsun" checked={offInGame} onchange={(v) => ((offInGame = v), void setJson("dictation.offInGame", v))} />
+    </div>
+    <div class="line">
+      <div>
+        <b><Icon name="calc" size={15} /> Tuşsuz hesap makinesi</b>
+        <span class="sub small">
+          Tuşa basmadan, konuşurken <b>"hesapla yirmi artı yirmi"</b> de; sonuç sağ altta çıkar (Ctrl + Alt ile de olur, o zaman
+          yazılmaz). "Bana haset getir…" klip komutu gibi mikrofonu bu bilgisayarda dinler, sesi hiçbir yere göndermez; ilk
+          açılışta küçük bir Türkçe model (~35 MB) indirilir.
+        </span>
+        {#if voiceCalc && calcState}<span class="sub small calc">{calcState}</span>{/if}
+      </div>
+      <Switch label="Tuşsuz hesap makinesi" checked={voiceCalc} onchange={setCalc} />
     </div>
     <div class="line">
       <div><b>Ses efekti</b><span class="sub small">Dinlemeye başlarken ve bırakınca kısa bir "tık" sesi.</span></div>
@@ -478,6 +504,5 @@
   .prop { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px 6px 12px; border-radius: 10px; background: rgba(227, 194, 112, 0.08); font-size: 13px; }
   .link { border: 0; background: none; padding: 0; color: var(--teal); font-weight: 600; font-size: inherit; }
   .link:hover { color: var(--neon); }
-  .calc { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
-  .calc b { color: var(--text); }
+  .calc { display: block; margin-top: 6px; color: var(--teal, var(--muted)); }
 </style>
