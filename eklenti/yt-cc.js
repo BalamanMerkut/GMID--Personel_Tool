@@ -23,9 +23,15 @@
       const list = p.getOption("captions", "tracklist") || [];
       if (!list.length) {
         if (tries < 12) setTimeout(() => ensure(tries + 1), 700);
+        else {
+          doneFor = id;
+          tell(id, false);
+        }
         return;
       }
       doneFor = id;
+      // Elle yazılmış altyazı yoksa (yalnız otomatik ya da hiç) GMID sesten yazar.
+      tell(id, list.some((t) => t.kind !== "asr"));
       const cur = p.getOption("captions", "track") || {};
       if (cur.languageCode) return; // altyazı zaten açık: oynatıcı indirdi/indirecek
       // Elle yazılmış altyazı (önce İngilizce), yoksa otomatik altyazı.
@@ -37,6 +43,8 @@
       /* YouTube değiştiyse sessizce geç */
     }
   }
+
+  const tell = (v, manual) => window.postMessage({ __gmid: "cc-tracks", v, manual }, "*");
 
   window.addEventListener("message", (e) => {
     if (e.source !== window || !e.data || e.data.__gmid !== "cc-on") return;

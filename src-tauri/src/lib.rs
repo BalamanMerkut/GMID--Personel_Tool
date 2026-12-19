@@ -20,6 +20,7 @@ mod hotkeys;
 mod install;
 mod karaoke;
 mod lecture;
+mod livecc;
 mod log;
 mod mediactl;
 mod net;
@@ -148,6 +149,7 @@ pub fn run() {
             app.manage(dir);
             app.manage(overlay::Overlay::default());
             app.manage(timers::Timers::default());
+            app.manage(livecc::LiveCc::default());
             app.manage(scheduler::Scheduler::default());
             app.manage(hotkeys::Hotkeys::default());
             app.manage(servers::Servers::default());

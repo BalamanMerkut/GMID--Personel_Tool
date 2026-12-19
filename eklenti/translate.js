@@ -63,7 +63,8 @@
   /** {s, e, t}[] (ms), başlangıca göre sıralı. */
   let cues = [];
   let cuesFor = "";
-  function at(ms) {
+  function at(ms, list = cues) {
+    const cues = list;
     let lo = 0;
     let hi = cues.length - 1;
     let hit = -1;
@@ -107,7 +108,11 @@
         last.e = Math.max(last.e, c.e);
       } else list.push(c);
     }
-    // Satırlar üst üste binmez; aradaki kısa boşlukta yazı kaybolmaz (göz kırpması olmasın).
+    return settle(list);
+  }
+
+  /** Satırlar üst üste binmez; aradaki kısa boşlukta yazı kaybolmaz (göz kırpması olmasın). */
+  function settle(list) {
     for (let i = 0; i < list.length - 1; i++) {
       const next = list[i + 1].s;
       if (list[i].e > next || next - list[i].e < 1200) list[i].e = next;
@@ -197,6 +202,69 @@
     }
   }
   const store = new Map();
+
+  // ------------------------------------------------------------ GMID: sesten yazı (Whisper)
+  // Elle yazılmış altyazısı olmayan videoda GMID sesi oynatma yerinin ilerisinden okuyup yazar;
+  // hazır olan kısımda şerit ona geçer. GMID kapalıysa/eşleşmemişse yalnız YouTube altyazısı kullanılır.
+  let live = null;
+  const send = (msg) =>
+    new Promise((ok, no) => {
+      try {
+        chrome.runtime.sendMessage(msg, (r) => (chrome.runtime.lastError || !r || !r.ok ? no(new Error(r?.error || "yok")) : ok(r.data)));
+      } catch (e) {
+        no(e);
+      }
+    });
+  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const ytTime = () => {
+    const v = document.querySelector("#movie_player video");
+    return v ? v.currentTime : 0;
+  };
+  function stopLive() {
+    if (live && live.id) send({ type: "cc-stop", id: live.id }).catch(() => {});
+    if (live) live.dead = true;
+    live = null;
+  }
+  async function startLive(v) {
+    if (!on || (live && live.v === v)) return;
+    stopLive();
+    const L = { v, id: null, since: 0, cues: [], covered: [], dead: false, turkish: false };
+    live = L;
+    try {
+      L.id = (await send({ type: "cc-start", url: `https://www.youtube.com/watch?v=${v}`, at: ytTime() })).id;
+    } catch {
+      L.dead = true;
+      return;
+    }
+    while (live === L && !L.dead) {
+      let wait = 1000;
+      try {
+        const r = await send({ type: "cc-poll", id: L.id, at: ytTime(), since: L.since });
+        if (r.status === "gone" || r.status === "error") {
+          L.dead = true;
+          break;
+        }
+        if (r.status === "loading") wait = 600;
+        if (r.lang && r.lang.startsWith(TO)) L.turkish = true;
+        if (r.segs && r.segs.length) {
+          L.since += r.segs.length;
+          const texts = r.segs.map((x) => x.t);
+          let tr = texts;
+          if (!L.turkish) tr = await ask(texts).catch(() => texts);
+          r.segs.forEach((x, i) => L.cues.push({ s: x.s, e: x.e, t: tr[i] || x.t }));
+          L.cues.sort((a, b) => a.s - b.s);
+          settle(L.cues);
+          shown = null;
+        }
+        L.covered = r.covered || [];
+        loop();
+      } catch {
+        L.dead = true;
+        break;
+      }
+      await sleep(wait);
+    }
+  }
   function use(v, list) {
     cues = list;
     cuesFor = v;
@@ -208,12 +276,16 @@
     const p = document.getElementById("movie_player");
     const video = p && p.querySelector("video.html5-main-video, video");
     const v = new URLSearchParams(location.search).get("v") || "";
-    if (!p || !video || !on || cuesFor !== v || hiddenFor === v || p.classList.contains("ad-showing")) return show(""), false;
+    const L = live && live.v === v && !live.dead ? live : null;
+    if (!p || !video || !on || (cuesFor !== v && !L) || hiddenFor === v || p.classList.contains("ad-showing")) return show(""), false;
     const h = bar();
     if (h.parentNode !== p) p.appendChild(h);
     h.style.bottom = p.classList.contains("ytp-autohide") ? "0px" : "54px";
     h.style.setProperty("--fs", `${Math.round(Math.max(15, Math.min(30, p.clientWidth * 0.024)))}px`);
-    show(at(video.currentTime * 1000));
+    const ms = video.currentTime * 1000;
+    // GMID'in sesten yazdığı kısım hazırsa o (noktalamalı, daha doğru); değilse YouTube'un altyazısı.
+    if (L && L.covered.some((r) => r[0] <= ms && ms < r[1])) show(L.turkish ? "" : at(ms, L.cues));
+    else show(cuesFor === v ? at(ms) : "");
     return !video.paused;
   }
 
@@ -280,6 +352,7 @@
   window.addEventListener("message", (e) => {
     if (e.source !== window || !e.data) return;
     if (e.data.__gmid === "cc-ask") return window.postMessage({ __gmid: "cc-on", on }, "*");
+    if (e.data.__gmid === "cc-tracks" && YT && on) return e.data.manual ? stopLive() : void startLive(String(e.data.v || ""));
     if (e.data.__gmid !== "cc" || !on || !YT) return;
     fromYouTube(e.data.url, e.data.text).catch(() => {});
   });
@@ -291,6 +364,7 @@
     (document.head || document.documentElement).appendChild(st);
     document.addEventListener("yt-navigate-finish", () => {
       hiddenFor = null;
+      if (live && live.v !== new URLSearchParams(location.search).get("v")) stopLive();
       loop();
     });
   }
@@ -303,7 +377,10 @@
     on = v !== false;
     if (window === top || YT) window.postMessage({ __gmid: "cc-on", on }, "*");
     document.documentElement.classList.toggle("gmid-cc", on && cues.length > 0);
-    if (!on) show("");
+    if (!on) {
+      show("");
+      stopLive();
+    }
     else loop();
   }
   chrome.storage.local.get({ ccTranslate: true, ccStyle: "none" }, (s) => {

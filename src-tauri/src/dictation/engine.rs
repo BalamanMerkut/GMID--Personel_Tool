@@ -137,6 +137,7 @@ fn warm_whisper(port: u16) {
         false,
         false,
         false,
+        None,
     ) {
         Ok(_) => crate::log!(
             "Sesle yazma: Whisper ısındı ({:.1} sn)",
@@ -418,6 +419,45 @@ impl Engine {
         self.transcribe_with(root, cfg, wav, prompt, false)
     }
 
+    /// Videodan alınmış ses parçası → zamanlı satırlar (saniye, parçanın başına göre). Anlık altyazı
+    /// çevirisi için; `language` "auto" ya da dil kodu (sunucunun dikte dilinden bağımsız).
+    pub fn transcribe_timed(
+        &self,
+        root: &Path,
+        cfg: &WhisperCfg,
+        wav: &[u8],
+        language: &str,
+    ) -> Result<Timed, String> {
+        self.touch();
+        let (port, gpu, _) = self.whisper_port(root, cfg, true)?;
+        let limit = inference_limit(wav.len(), false, gpu);
+        let v = post_inference_as(
+            port,
+            wav,
+            "",
+            limit,
+            "verbose_json",
+            false,
+            false,
+            true,
+            Some(language),
+        )?;
+        let lang = v["language"].as_str().unwrap_or_default().to_string();
+        let segs = v["segments"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(|x| {
+                        let t = x["text"].as_str()?.trim().to_string();
+                        Some((x["start"].as_f64()?, x["end"].as_f64()?, t))
+                    })
+                    .filter(|(_, _, t)| !t.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default();
+        Ok((lang, segs))
+    }
+
     /// `careful`: ışın araması (beam search, 5 aday) ile: daha yavaş ama özellikle uzun ve gürültülü konuşmada
     /// yakın ama yanlış sözcükleri azaltır (ders kaydı; beklemesi önemli olmayan işler).
     pub fn transcribe_with(
@@ -604,6 +644,9 @@ pub fn accept_tidy(original: &str, out: &str) -> String {
     t.to_string()
 }
 
+/// Zamanlı yazı: (algılanan dil, [(başlangıç sn, bitiş sn, satır)]).
+pub type Timed = (String, Vec<(f64, f64, String)>);
+
 /// Whisper'ın duyduğu: yazı ve sözcük başına güven (0–1). Sunucu güven vermezse `words` boş kalır.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Heard {
@@ -739,19 +782,19 @@ fn post_inference(
         careful,
         beam,
         true,
+        None,
     ) {
         Ok(v) => Ok(Heard {
             text: verbose_text(&v),
             words: heard_words(&v),
         }),
-        Err(e) if e.starts_with("sunucu ") => {
-            post_inference_as(port, wav, prompt, timeout, "json", careful, beam, true).map(|v| {
-                Heard {
-                    text: v["text"].as_str().unwrap_or_default().to_string(),
-                    words: Vec::new(),
-                }
-            })
-        }
+        Err(e) if e.starts_with("sunucu ") => post_inference_as(
+            port, wav, prompt, timeout, "json", careful, beam, true, None,
+        )
+        .map(|v| Heard {
+            text: v["text"].as_str().unwrap_or_default().to_string(),
+            words: Vec::new(),
+        }),
         Err(e) => Err(e),
     }
 }
@@ -766,6 +809,7 @@ fn post_inference_as(
     careful: bool,
     beam: bool,
     fallback: bool,
+    language: Option<&str>,
 ) -> Result<serde_json::Value, String> {
     let boundary = format!("gmid{}", crate::util::new_id());
     let mut body: Vec<u8> = Vec::with_capacity(wav.len() + 1024);
@@ -794,6 +838,9 @@ fn post_inference_as(
         field("best_of", "5");
     }
     field("response_format", format);
+    if let Some(l) = language {
+        field("language", l);
+    }
     if !prompt.trim().is_empty() {
         field("prompt", prompt.trim());
     }

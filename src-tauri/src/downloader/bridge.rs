@@ -169,6 +169,18 @@ struct PairBody {
 }
 
 #[derive(Deserialize)]
+struct CcBody {
+    #[serde(default)]
+    url: String,
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    at: f64,
+    #[serde(default)]
+    since: usize,
+}
+
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ProbeBody {
     url: String,
@@ -312,6 +324,25 @@ fn handle(app: &AppHandle, mut req: Request) {
                 200,
                 json!({ "downloads": recent, "live": app.state::<Downloader>().live() }),
             )
+        }
+        // Anlık altyazı çevirisi: video sesinden yazı (bkz. livecc).
+        (Method::Post, "/v1/cc/start" | "/v1/cc/poll" | "/v1/cc/stop") => {
+            let Ok(b) = serde_json::from_str::<CcBody>(&body) else {
+                return reply(req, 400, json!({ "error": "Eksik bilgi" }));
+            };
+            let cc = app.state::<crate::livecc::LiveCc>();
+            let at = (b.at.max(0.0) * 1000.0) as u64;
+            match path.as_str() {
+                "/v1/cc/start" if b.url.starts_with("http") => {
+                    reply(req, 200, json!({ "id": cc.start(app, &b.url, at) }))
+                }
+                "/v1/cc/poll" => reply(req, 200, cc.poll(&b.id, at, b.since)),
+                "/v1/cc/stop" => {
+                    cc.stop(&b.id);
+                    reply(req, 200, json!({ "ok": true }))
+                }
+                _ => reply(req, 400, json!({ "error": "Bağlantı eksik" })),
+            }
         }
         (Method::Post, "/v1/open") => {
             crate::window::show_main_at(app, "videos".into());
