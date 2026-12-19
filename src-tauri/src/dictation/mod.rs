@@ -680,6 +680,28 @@ fn controller(app: AppHandle, rx: std::sync::mpsc::Receiver<win::KeyEvent>) {
     }
 }
 
+static INSERT_WAIT: std::sync::Mutex<Option<(u64, std::sync::mpsc::Sender<bool>)>> =
+    std::sync::Mutex::new(None);
+
+#[cfg(windows)]
+fn insert_wait() -> (u64, std::sync::mpsc::Receiver<bool>) {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    let id = NEXT.fetch_add(1, Ordering::SeqCst);
+    let (tx, rx) = std::sync::mpsc::channel();
+    *INSERT_WAIT.lock().unwrap_or_else(|e| e.into_inner()) = Some((id, tx));
+    (id, rx)
+}
+
+/// GMID penceresindeki sayfa yazıyı koyup koyamadığını bildirir.
+pub fn inserted(id: u64, ok: bool) {
+    let mut w = INSERT_WAIT.lock().unwrap_or_else(|e| e.into_inner());
+    if w.as_ref().is_some_and(|(i, _)| *i == id) {
+        if let Some((_, tx)) = w.take() {
+            let _ = tx.send(ok);
+        }
+    }
+}
+
 /// Öndeki GMID penceresi; pencere sorgusu ana iş parçacığını bekler, o meşgulse klavye dinleyicisi
 /// takılmasın diye en çok 150 ms beklenir (bulunamazsa yazı ana pencereye gider).
 #[cfg(windows)]
@@ -856,10 +878,23 @@ fn run(
             let _ = w.set_focus();
         }
         crate::log!("Sesle yazma: GMID penceresine ({label}) yazılıyor");
+        let (id, rx) = insert_wait();
         let _ = app.emit(
             "dictation-insert",
-            serde_json::json!({ "text": &text, "window": label }),
+            serde_json::json!({ "text": &text, "window": label, "id": id }),
         );
+        // Sayfa yazıyı koyamadıysa (yazı alanı bulunamadı) ya da yanıt vermediyse normal yapıştırmaya düş.
+        match rx.recv_timeout(std::time::Duration::from_millis(700)) {
+            Ok(true) => {}
+            Ok(false) => {
+                crate::log!("Sesle yazma: sayfada yazı alanı yok, Ctrl+V ile yapıştırılıyor");
+                win::paste(app, &text)?;
+            }
+            Err(_) => {
+                crate::log!("Sesle yazma: sayfa yanıt vermedi, Ctrl+V ile yapıştırılıyor");
+                win::paste(app, &text)?;
+            }
+        }
     } else {
         win::paste(app, &text)?;
     }

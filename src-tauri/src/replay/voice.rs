@@ -453,7 +453,8 @@ fn solve(app: &AppHandle, audio: Vec<i16>, fallback: String) {
         let heard = crate::dictation::hear_short(
             &app,
             &audio,
-            "Hesapla: 100 + 100, 25 x 4, 1.250 - 300, 120 / 4, 250'nin yüzde 18'i.",
+            // Örnek işlem yazma: Whisper belirsiz seste örneği kopyalıyordu ("bölü" → "+").
+            "Hesapla. Artı, eksi, çarpı, bölü, yüzde, karekök, kaçtır.",
         );
         let text = match &heard {
             Ok(t) => t.clone(),

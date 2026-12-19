@@ -2,6 +2,7 @@
 // odaktaki yazı alanına doğrudan konur. Yazı yalnız konuşulan pencereye gider; dikte göstergesi açılırken
 // odak kaymış olsa da en son tıklanan yazı alanına geri dönülür.
 import { on } from "./bus";
+import { api } from "./api";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
@@ -44,13 +45,21 @@ export function listenDictationInsert(label: string): void {
     const field = el instanceof HTMLElement && el.isContentEditable ? (el.closest("[contenteditable=true]") as HTMLElement | null) ?? el : el;
     if (writable(field)) last = field;
   });
-  void on<{ text: string; window: string } | string>("dictation-insert", (p) => {
-    const { text, window: to } = typeof p === "string" ? { text: p, window: label } : p;
+  void on<{ text: string; window: string; id?: number } | string>("dictation-insert", (p) => {
+    const { text, window: to, id } = typeof p === "string" ? { text: p, window: label, id: undefined } : p;
     if (to !== label || !text) return;
     const active = document.activeElement;
     const target = writable(active) ? active : last?.isConnected ? last : null;
-    if (!target) return;
-    if (document.activeElement !== target) target.focus();
-    insertText(text, target);
+    let ok = false;
+    try {
+      if (target) {
+        if (document.activeElement !== target) target.focus();
+        ok = insertText(text, target);
+      }
+    } catch {
+      ok = false;
+    }
+    // Koyamadıysak GMID yazıyı normal yapıştırmayla (Ctrl+V) yazar.
+    if (id !== undefined) void api.dictation.inserted(id, ok).catch(() => {});
   });
 }

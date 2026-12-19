@@ -165,16 +165,16 @@ fn tokens(s: &str) -> Option<Vec<Tok>> {
             out.push(Tok::Num(v));
         } else {
             match w {
-                "+" | "artı" | "arti" | "topla" | "toplam" | "ekle" => {
+                "+" | "artı" | "arti" | "topla" | "toplam" | "ekle" | "toplarsak" | "eklersek" => {
                     op(&mut out, &mut verb, w, '+')?
                 }
-                "-" | "eksi" | "çıkar" | "çıkarırsak" => op(&mut out, &mut verb, w, '-')?,
-                "*" | "×" | "x" | "çarpı" | "kere" | "defa" | "çarp" => {
-                    op(&mut out, &mut verb, w, '*')?
+                "-" | "eksi" | "çıkar" | "çıkarırsak" | "çıkarılırsa" => {
+                    op(&mut out, &mut verb, w, '-')?
                 }
-                "/" | "÷" | ":" | "bölü" | "bölüm" | "böl" | "bölersek" => {
-                    op(&mut out, &mut verb, w, '/')?
-                }
+                "*" | "×" | "x" | "çarpı" | "kere" | "defa" | "çarp" | "çarparsak"
+                | "çarpılırsa" => op(&mut out, &mut verb, w, '*')?,
+                "/" | "÷" | ":" | "bölü" | "bölüm" | "böl" | "bölersek" | "bölünürse"
+                | "bölününce" => op(&mut out, &mut verb, w, '/')?,
                 "^" | "üssü" | "üzeri" | "kuvveti" => out.push(Tok::Op('^')),
                 "kare" | "karesi" if !matches!(next, Some("kök" | "kökü")) => {
                     out.push(Tok::Op('^'));
@@ -194,6 +194,11 @@ fn tokens(s: &str) -> Option<Vec<Tok>> {
                     }
                 }
                 "yüzde" | "%" => out.push(Tok::Op('%')),
+                // "100'ün yüzde 20 fazlası" → 120, "yüzde 20 indirimli" → 80
+                "fazlası" | "fazla" | "zamlı" | "fazlasını" => out.push(Tok::Op('u')),
+                "eksiği" | "eksik" | "indirimli" | "indirimlisi" | "eksiğini" => {
+                    out.push(Tok::Op('d'))
+                }
                 "(" | ")" => out.push(if w == "(" { Tok::Open } else { Tok::Close }),
                 "parantez" => {
                     match next {
@@ -207,7 +212,10 @@ fn tokens(s: &str) -> Option<Vec<Tok>> {
                 // Dolgu sözcükleri
                 "kaç" | "eder" | "yapar" | "eşittir" | "=" | "?" | "!" | "ne" | "bana"
                 | "lütfen" | "ile" | "ve" | "sonuç" | "sonucu" | "mısın" | "misin" | "bunu"
-                | "şunu" | "kare" | "karesi" => {}
+                | "şunu" | "kare" | "karesi" | "kaçtır" | "kaçtı" | "kaçı" | "nedir" | "olur"
+                | "eşit" | "eşittir?" | "sayısının" | "sayının" | "sayısı" | "sayı"
+                | "sayısını" | "değeri" | "nedir?" | "bulur" | "musun" | "acaba" | "peki"
+                | "şimdi" => {}
                 _ => return None,
             }
         }
@@ -270,6 +278,26 @@ fn tokens(s: &str) -> Option<Vec<Tok>> {
             let Some(Tok::Num(y)) = out.get(k + 1).copied() else {
                 return None;
             };
+            // "yüzde 20 fazlası / indirimli" → × 1,2 / × 0,8
+            if let Some(Tok::Op(m @ ('u' | 'd'))) = out.get(k + 2).copied() {
+                if !matches!(fixed.last(), Some(Tok::Num(_) | Tok::Close)) {
+                    return None;
+                }
+                fixed.push(Tok::Op('*'));
+                fixed.push(Tok::Num(if m == 'u' {
+                    1.0 + y / 100.0
+                } else {
+                    1.0 - y / 100.0
+                }));
+                k += 3;
+                continue;
+            }
+            // "100 artı yüzde 20" → 100 + 100 × 0,2 (hesap makinesindeki gibi)
+            if let [.., Tok::Num(x), Tok::Op('+' | '-')] = fixed[..] {
+                fixed.push(Tok::Num(x * y / 100.0));
+                k += 2;
+                continue;
+            }
             if matches!(fixed.last(), Some(Tok::Num(_) | Tok::Close)) {
                 fixed.push(Tok::Op('*'));
             }
@@ -501,6 +529,30 @@ mod tests {
         assert_eq!(res("hesapla 7'nin karesi").as_deref(), Some("49"));
         assert_eq!(res("Hesapla 100 eksi 250").as_deref(), Some("-150"));
         assert_eq!(res("hesapla kırkı dörde böl").as_deref(), Some("10"));
+        assert_eq!(res("hesapla 100 bölü 100").as_deref(), Some("1"));
+        assert_eq!(res("hesapla 100 / 100").as_deref(), Some("1"));
+        assert_eq!(
+            res("Hesapla 100 sayısının %20'si kaçtır?").as_deref(),
+            Some("20")
+        );
+        assert_eq!(
+            res("hesapla yüz sayısının yüzde yirmisi kaçtır").as_deref(),
+            Some("20")
+        );
+        assert_eq!(
+            res("Hesapla 100'ün yüzde 20'si nedir").as_deref(),
+            Some("20")
+        );
+        assert_eq!(
+            res("hesapla 100'ün yüzde 20 fazlası").as_deref(),
+            Some("120")
+        );
+        assert_eq!(
+            res("hesapla 100'ün yüzde 20 indirimlisi").as_deref(),
+            Some("80")
+        );
+        assert_eq!(res("hesapla 100 artı yüzde 20").as_deref(), Some("120"));
+        assert_eq!(res("hesapla 50 eksi %10").as_deref(), Some("45"));
     }
 
     #[test]

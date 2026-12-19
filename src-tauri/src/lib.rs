@@ -401,6 +401,7 @@ pub fn run() {
             commands::transcripts::whisper_status,
             commands::transcripts::whisper_install,
             commands::dictation::dictation_status,
+            commands::dictation::dictation_inserted,
             commands::games::games_list,
             commands::games::games_scan,
             commands::games::games_import,

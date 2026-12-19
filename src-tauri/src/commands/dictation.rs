@@ -115,3 +115,8 @@ pub fn dictation_learn(app: AppHandle, id: u64, accept: bool) -> CmdResult<()> {
 pub fn dictation_correct(app: AppHandle, at: i64, text: String) -> Vec<(String, String)> {
     app.state::<Dictation>().correct(&app, at, &text)
 }
+
+#[tauri::command]
+pub fn dictation_inserted(id: u64, ok: bool) {
+    crate::dictation::inserted(id, ok);
+}

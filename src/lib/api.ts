@@ -579,6 +579,8 @@ export const api = {
 
   dictation: {
     status: () => call<DictationStatus>("dictation_status"),
+    /** GMID penceresine sesle yazılan yazı kondu mu (koyulamadıysa Ctrl+V ile yapıştırılır). */
+    inserted: (id: number, ok: boolean) => call<void>("dictation_inserted", { id, ok }),
     /** Ayarlar kaydedildikten sonra: açar/kapatır, sunucular yeni ayarla başlar. */
     apply: () => call<DictationStatus>("dictation_apply"),
     /** Açar/kapatır (üst çubuktaki düğme); yeni durum. */
