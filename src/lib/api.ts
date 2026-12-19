@@ -387,6 +387,7 @@ export const api = {
     reveal: (id: string) => call<void>("clips_reveal", { id }),
     /** Seçilen boyuta sığan (istersen kırpılmış) kopya panoya; kopyanın yolu. Seçenek yoksa kayıtlı varsayılanlar. */
     fitDiscord: (id: string, options?: FitOptions) => call<FitResult>("clips_fit_discord", { id, options: options ?? null }),
+    compress: (id: string) => call<[string, number, number]>("clips_compress", { id }),
     /** Sosyal'de paylaş: (seçilen bölüm) küçültülüp (ilerleme "clip-fit") GMID sunucusuna yüklenir; 7 gün durur. */
     shareSocial: (request: {
       id: string;

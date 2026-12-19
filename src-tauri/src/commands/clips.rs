@@ -87,6 +87,14 @@ pub async fn clips_fit_discord(
     .map_err(|e| e.to_string())?
 }
 
+/// Sıkıştır: görüntü kalitesi korunarak küçültülmüş kopya klibin yanına; ilerleme "clip-fit" olayıyla.
+#[tauri::command]
+pub async fn clips_compress(app: AppHandle, id: String) -> CmdResult<(String, u64, u64)> {
+    tauri::async_runtime::spawn_blocking(move || app.state::<Clips>().compress(&app, &id))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// Sosyal'de paylaşma isteği (paylaşım penceresinden).
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]

@@ -178,6 +178,23 @@
     }
   }
 
+  const size = (b: number) => (b >= 1e9 ? `${(b / 1e9).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} GB` : `${Math.round(b / 1e6)} MB`);
+  /** Sıkıştır: görüntü ve ses bozulmadan küçültülmüş kopya klibin yanına (orijinal kalır). */
+  async function compress(c: Clip) {
+    if (c.id in fitting) return;
+    fitting = { ...fitting, [c.id]: 0 };
+    notify("Sıkıştırılıyor… uzun kliplerde birkaç dakika sürebilir; bu arada başka işine bakabilirsin", "info");
+    try {
+      const [, after, before] = await api.clips.compress(c.id);
+      notify(`Sıkıştırıldı: ${size(before)} → ${size(after)} · kopya klibin yanında; beğendiysen orijinali silebilirsin`, "check");
+    } catch (e) {
+      notify(String(e), "info");
+    } finally {
+      const { [c.id]: _, ...rest } = fitting;
+      fitting = rest;
+    }
+  }
+
   /** Sosyal'de paylaş: önce pencere (kırp, ad, açıklama). 7 gün sonra silinir; beğeniler profilde kalır. */
   function paylas(c: Clip) {
     if (!sosyal.anahtar) {
@@ -346,6 +363,7 @@
                 <div class="crow">
                   <span class="sub small tnum">{ago(c.createdAt, now)} · {mb(c.size)}</span>
                   <span class="cacts">
+                    {#if c.kind === "clip"}<button class="mini" title="Sıkıştır: görüntü ve ses bozulmadan dosyayı küçültür (ör. 3 GB → birkaç yüz MB). Kopya klibin yanına kaydedilir, orijinal silinmez." onclick={(e) => (e.stopPropagation(), compress(c))}><Icon name="shrink" size={16} /></button>{/if}
                     <button class="mini" title="Klasörde göster" onclick={(e) => (e.stopPropagation(), act(api.clips.reveal(c.id)))}><Icon name="folder" size={16} /></button>
                     <button class="mini" class:armed={armed === c.id} title="Sil (Geri Dönüşüm Kutusu'na)" onclick={(e) => (e.stopPropagation(), removeQuick(c))}>
                       <Icon name="trash" size={16} />{#if armed === c.id}<span>Sil?</span>{/if}

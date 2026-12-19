@@ -519,6 +519,29 @@ pub fn encode(
     ))
 }
 
+/// Sıkıştır: boyut sınırı yok, görüntü gözle fark edilmeyecek kalitede. Çözünürlük, kare hızı ve sesler
+/// (bütün ses kanalları, yeniden kodlanmadan) aynen kalır; yalnız görüntü AV1 ile, sabit kalitede (CRF)
+/// yeniden kodlanır. Oyun kayıtlarının (NVIDIA, OBS…) çok yüksek bit hızı genelde onda bire yakın iner.
+pub fn compress(
+    ffmpeg: &Path,
+    input: &Path,
+    out: &Path,
+    duration: f64,
+    progress: &dyn Fn(f32),
+) -> Result<(), String> {
+    // Uzun kayıtlarda daha hızlı ön ayar: 20 dk'lık kayıt saatlerce sürmesin.
+    let preset = if duration <= 600.0 { "8" } else { "10" };
+    let mut cmd = Command::new(ffmpeg);
+    cmd.args(["-hide_banner", "-y", "-loglevel", "error", "-i"])
+        .arg(input)
+        .args(["-map", "0:v:0", "-map", "0:a?", "-map_metadata", "0"])
+        .args(["-c:v", "libsvtav1", "-preset", preset, "-crf", "28"])
+        .args(["-svtav1-params", "tune=0", "-pix_fmt", "yuv420p"])
+        .args(["-c:a", "copy", "-movflags", "+faststart"])
+        .arg(out);
+    run(cmd, duration.max(0.1), progress)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

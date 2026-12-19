@@ -667,6 +667,66 @@ impl Clips {
         result
     }
 
+    /// Sıkıştırılmış kopya klibin yanına yazılır (orijinal silinmez). Kazanç azsa kopya atılır.
+    /// Dönen: (kopyanın yolu, yeni boyut, eski boyut).
+    pub fn compress(&self, app: &AppHandle, id: &str) -> Result<(String, u64, u64), String> {
+        let db = app.state::<Db>();
+        let clip = lookup(&db, id)?;
+        let src = PathBuf::from(&clip.path);
+        if !src.is_file() {
+            return Err("Dosya bulunamadı (silinmiş ya da taşınmış)".into());
+        }
+        if clip.kind != "clip" {
+            return Err("Yalnız videolar sıkıştırılır".into());
+        }
+        if !self
+            .fitting
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(id.to_string())
+        {
+            return Err("Bu klip zaten hazırlanıyor".into());
+        }
+        let result = (|| {
+            let ff = ffmpeg(app.state::<DataDir>().root())
+                .ok_or("Önce Video İndirici'de araçları kur (ffmpeg gerekiyor)")?;
+            let before = std::fs::metadata(&src).map(|m| m.len()).unwrap_or(0);
+            let duration = clip
+                .duration
+                .filter(|d| *d > 0.0)
+                .or(media::probe(&ff, &src).0)
+                .ok_or("Klibin süresi okunamadı")?;
+            let out =
+                unique(&src.with_file_name(format!("{} (sıkıştırılmış).mp4", clean(&clip.name))));
+            let (app2, id2) = (app.clone(), id.to_string());
+            media::compress(&ff, &src, &out, duration, &move |p| {
+                let _ = app2.emit("clip-fit", serde_json::json!({ "id": id2, "progress": p }));
+            })
+            .inspect_err(|_| {
+                let _ = std::fs::remove_file(&out);
+            })?;
+            let after = std::fs::metadata(&out).map(|m| m.len()).unwrap_or(0);
+            if after == 0 || after as f64 > before as f64 * 0.85 {
+                let _ = std::fs::remove_file(&out);
+                return Err("Bu klip zaten sıkışık; küçültmek kaliteyi bozar, dokunulmadı".into());
+            }
+            if let Some(dl) = id.strip_prefix(DL_PREFIX) {
+                crate::downloader::add_copy(&db, dl, &out, duration, after)?;
+                let _ = app.emit("downloads-changed", ());
+            }
+            Ok((out.to_string_lossy().into_owned(), after, before))
+        })();
+        self.fitting
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(id);
+        if result.is_ok() {
+            self.scan(app);
+            let _ = app.emit("clips-changed", ());
+        }
+        result
+    }
+
     /// Seçime göre beklenen sonuç (çözünürlük, kare hızı, netlik); kodlamadan önce göstermek için.
     /// Seçime göre hazır seçenekler (kare hızı ffmpeg ile okunur; yoksa 60 sayılır).
     pub fn choices(
