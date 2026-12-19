@@ -213,10 +213,10 @@
           {#if toplamOkunmamis()}<span class="say tnum">{toplamOkunmamis()}</span>{/if}
         </button>
       {/if}
-      <button class="arkadaslar-dugme" class:acik={sosyal.liste} onclick={() => (sosyal.liste = !sosyal.liste)}>
-        <Icon name="users" size={16} />
-        <span>Arkadaşlar</span>
-        <span class="cev tnum"><i></i>{cevrimiciSayi}</span>
+      <button class="arkadaslar-dugme" class:acik={sosyal.liste} aria-label="Arkadaşlar" onclick={() => (sosyal.liste = !sosyal.liste)}>
+        <span class="ikon"><Icon name="users" size={17} />{#if cevrimiciSayi}<i class="nokta" title="{cevrimiciSayi} çevrim içi"></i>{/if}</span>
+        <!-- Kapalıyken yalnız ikon; üzerine gelince (ya da liste açıkken) yazı yumuşakça açılır. -->
+        <span class="ek"><span>Arkadaşlar</span><span class="cev tnum"><i></i>{cevrimiciSayi}</span></span>
         {#if rozet}<span class="say tnum">{rozet}</span>{/if}
       </button>
     </div>
@@ -230,6 +230,14 @@
   .cubuk { display: flex; align-items: center; gap: 8px; }
   .arkadaslar-dugme, .sohbet-dugme { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--line-2); background: rgba(24, 26, 31, 0.96); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
   .arkadaslar-dugme:hover, .sohbet-dugme:hover, .arkadaslar-dugme.acik { border-color: rgba(227, 194, 112, 0.5); }
+  .arkadaslar-dugme { gap: 0; padding: 9px 11px; transition: border-color 0.15s, padding 0.25s; }
+  .arkadaslar-dugme .ikon { position: relative; display: grid; place-items: center; }
+  .arkadaslar-dugme .nokta { position: absolute; right: -3px; bottom: -2px; width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 2px rgba(24, 26, 31, 0.96); transition: opacity 0.2s; }
+  .arkadaslar-dugme .ek { display: inline-flex; align-items: center; gap: 8px; max-width: 0; overflow: hidden; white-space: nowrap; opacity: 0; transition: max-width 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s, margin 0.3s; }
+  .arkadaslar-dugme .say { margin-left: 6px; }
+  .arkadaslar-dugme:hover, .arkadaslar-dugme.acik { padding: 9px 14px; }
+  .arkadaslar-dugme:hover .ek, .arkadaslar-dugme.acik .ek { max-width: 160px; opacity: 1; margin-left: 8px; }
+  .arkadaslar-dugme:hover .nokta, .arkadaslar-dugme.acik .nokta { opacity: 0; }
   .cev { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-weight: 500; }
   .cev i { width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
   .say { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #e5484d; color: #fff; font-size: 10.5px; font-weight: 800; display: inline-grid; place-items: center; }

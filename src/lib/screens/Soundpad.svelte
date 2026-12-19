@@ -209,7 +209,7 @@
     <section class="panel wide warn">
       <Icon name="info" />
       <span>Windows'un ses çıkışı <b>CABLE Input</b> olmuş; bilgisayardan hiçbir şey duymazsın. Kulaklığını yeniden varsayılan yap.</span>
-      <button class="btn ghost" onclick={() => onnavigate("audio")}>Ses & Mikrofon</button>
+      <button class="btn ghost" onclick={() => onnavigate("settings/ses")}>Ses & Mikrofon</button>
     </section>
   {/if}
   {#if devices?.defaultInputIsCable}

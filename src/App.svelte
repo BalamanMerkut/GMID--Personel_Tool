@@ -9,7 +9,6 @@
   import { fly } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
   import { isMini, side } from "./lib/sidebar.svelte";
-  import Audio from "./lib/screens/Audio.svelte";
   import Soundpad from "./lib/screens/Soundpad.svelte";
   import Lecture from "./lib/screens/Lecture.svelte";
   import Home from "./lib/screens/Home.svelte";
@@ -93,6 +92,8 @@
   nav.go = (r) => navigate(r);
 
   function navigate(target: string) {
+    // Ses & Mikrofon Kontrol Odası'na taşındı; eski bağlantılar oraya gider.
+    if (target === "audio") target = "settings/ses";
     const [id, sub] = target.split("/");
     const next = findScreen(id) ? id : "home";
     dir = NAV_ORDER.indexOf(next) >= NAV_ORDER.indexOf(route) ? 1 : -1;
@@ -200,8 +201,6 @@
           <Home {info} onnavigate={navigate} />
         {:else if route === "settings"}
           <Settings {info} {refreshInfo} onreplay={replaySplash} onnavigate={navigate} bind:tab={settingsTab} />
-        {:else if route === "audio"}
-          <Audio onnavigate={navigate} />
         {:else if route === "soundpad"}
           <Soundpad onnavigate={navigate} />
         {:else if route === "lecture"}

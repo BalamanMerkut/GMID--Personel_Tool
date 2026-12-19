@@ -172,15 +172,7 @@ export const NAV: NavRoom[] = [
           { id: "timer", label: "Sayaç", icon: "timer" },
         ],
       },
-      {
-        id: "audio",
-        label: "Ses & Mikrofon",
-        icon: "speaker",
-        tabs: [
-          { id: "audio", label: "Ses & Mikrofon", icon: "speaker" },
-          { id: "soundpad", label: "Ses Paneli", icon: "keyboard" },
-        ],
-      },
+      one("soundpad", "Ses Paneli", "keyboard"),
       {
         id: "tools",
         label: "Araçlar",

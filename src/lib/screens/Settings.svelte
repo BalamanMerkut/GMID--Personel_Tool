@@ -4,6 +4,8 @@
   import merkutLogo from "../../assets/merkut-studios.jpg";
   import { api, inTauri, type AppInfo } from "../api";
   import Hotkeys from "../components/Hotkeys.svelte";
+  import DnsCard from "../components/DnsCard.svelte";
+  import Audio from "./Audio.svelte";
   import Switch from "../components/Switch.svelte";
   import ClipsSettings from "../settings/ClipsSettings.svelte";
   import Icon from "../Icon.svelte";
@@ -50,7 +52,8 @@
     { id: "gorunum", label: "Görünüm", icon: "palette", keys: "arka plan resim gif video renk bulanık karartma kalite animasyon açılış tema" },
     { id: "kisayollar", label: "Kısayollar", icon: "keyboard", keys: "kısayol tuş atama klavye ctrl alt hotkey mikrofon ses not pano indir" },
     { id: "dikte", label: "Sesle yazma", icon: "mic", keys: "sesle yazma dikte konuş konuşarak yaz mikrofon whisper wispr ctrl alt nvidia yapay zeka toparla" },
-    { id: "ses", label: "Ses & Mikrofon", icon: "speaker", keys: "mikrofon kilit seviye gösterge osd kulaklık hoparlör" },
+    { id: "ses", label: "Ses & Mikrofon", icon: "speaker", keys: "mikrofon kilit seviye gösterge osd kulaklık hoparlör cihaz varsayılan uygulama ses düzeyi karıştırıcı" },
+    { id: "ag", label: "İnternet & DNS", icon: "network", keys: "dns internet ağ cloudflare google adguard hız ölç sağlayıcı" },
     { id: "bildirimler", label: "Bildirimler", icon: "bell", keys: "bildirim ses uyarı hatırlatıcı windows sayaç indirme bitti" },
     { id: "indirici", label: "Video İndirici", icon: "download", keys: "video indirme yt-dlp ffmpeg deno araç güncelle eklenti chrome opera aynı anda klasör" },
     { id: "klip", label: "Klip kaydı", icon: "clip", keys: "klip kayıt kaydet son dakika replay medal shadowplay fps 144 kalite ses mikrofon discord ctrl alt k ekran sesli komut kaset getirdim hz otomatik" },
@@ -207,14 +210,17 @@
           "Başka bir program bu kısayolu kullanıyor" yazarsa (Discord, NVIDIA, oyun…) farklı bir birleşim seç.
         </p>
       </section>
+    {:else if tab === "ag"}
+      <DnsCard />
     {:else if tab === "ses"}
+      <div class="embed"><Audio {onnavigate} /></div>
       <section class="panel">
         <h3 class="h2"><Icon name="lock" />Mikrofon seviye kilidi</h3>
         <label class="field">
           <span class="label">Kilit seviyesi <b class="tnum">%{Math.round(lockLevel * 100)}</b></span>
           <input type="range" min="10" max="100" value={Math.round(lockLevel * 100)} oninput={(e) => setLockLevel(+e.currentTarget.value / 100)} />
         </label>
-        <span class="sub small">Kilit açıkken bir program mikrofonu kısarsa bu seviyeye geri çekilir. Kilidi açıp kapatmak için Ses & Mikrofon ekranı ya da kısayol.</span>
+        <span class="sub small">Kilit açıkken bir program mikrofonu kısarsa bu seviyeye geri çekilir. Kilidi açıp kapatmak için yukarıdaki mikrofon kartı ya da kısayol.</span>
       </section>
       <section class="panel">
         <h3 class="h2"><Icon name="monitor" />Bildirim kartları</h3>
@@ -234,15 +240,6 @@
             <span class="sub small">Açılınca yükselen, kapanınca alçalan iki kısa, kısık nota (kısayol, tepsi ya da uygulamadan).</span>
           </div>
           <Switch label="Mikrofon sesi" checked={micSound} onchange={(v) => toggle("audio.micSound", v, (x) => (micSound = x))} />
-        </div>
-      </section>
-      <section class="panel">
-        <div class="line">
-          <div>
-            <b>Cihazlar, takma adlar ve gizleme</b>
-            <span class="sub small">Kulaklık/hoparlör adlarını ve simgelerini Ses & Mikrofon ekranından düzenleyebilirsin.</span>
-          </div>
-          <button class="btn ghost" onclick={() => onnavigate("audio")}><Icon name="speaker" />Ses & Mikrofon</button>
         </div>
       </section>
     {:else if tab === "bildirimler"}
@@ -381,6 +378,9 @@
 </div>
 
 <style>
+  /* Ses & Mikrofon ekranı burada gömülü: dar alanda kartlar alt alta/ikişer dizilir, taşmaz. */
+  .embed { min-width: 0; }
+  .embed :global(.audio) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); max-width: none; }
   .vol { display: flex; align-items: center; gap: 10px; }
   .vol input { width: 120px; }
   .cc { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 20px; max-width: 1300px; margin: 0 auto; align-items: start; }
