@@ -31,6 +31,7 @@
   import BirlikteCubuk from "./lib/components/social/BirlikteCubuk.svelte";
   import OdaPanel from "./lib/components/social/OdaPanel.svelte";
   import Fun from "./lib/screens/Fun.svelte";
+  import Draw from "./lib/screens/Draw.svelte";
   import Ping from "./lib/screens/Ping.svelte";
   import Install from "./lib/screens/Install.svelte";
   import Uninstall from "./lib/screens/Uninstall.svelte";
@@ -225,6 +226,8 @@
           <Profile />
         {:else if route === "fun"}
           <Fun />
+        {:else if route === "draw"}
+          <Draw />
         {:else if route === "ping"}
           <Ping />
         {:else if route === "wrapped"}

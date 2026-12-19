@@ -190,70 +190,125 @@ fn tidy_line(t: &str) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// Videonun sesi yt-dlp ile geçici bir dosyaya iner (YouTube doğrudan adrese FFmpeg ile gidilince 403
+/// veriyor; yt-dlp'nin kendi indiricisi kabul görüyor). WebM/Opus akış biçimi olduğu için dosya inerken
+/// inen kısımdan parça okunabilir; inme hızı oynatmadan çok yüksek.
 struct Source {
-    url: String,
-    /// Whisper'a ipucu: özel adlar, terimler (oyun, silah adları…) doğru yazılsın.
+    file: std::path::PathBuf,
     title: String,
-    agent: String,
     duration_ms: Option<u64>,
+    total_bytes: Option<u64>,
+    /// İnerken okunabilir mi (WebM); değilse inme bitince okunur.
+    streamable: bool,
+    child: std::process::Child,
+    done: bool,
 }
 
-fn resolve(root: &std::path::Path, page: &str) -> Result<Source, String> {
+impl Drop for Source {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        let _ = std::fs::remove_file(&self.file);
+    }
+}
+
+impl Source {
+    /// Okunabilecek son an (ms). İnme bittiyse sonuna kadar.
+    fn available(&mut self) -> Result<u64, String> {
+        let end = self.duration_ms.unwrap_or(u64::MAX);
+        if !self.done {
+            if let Some(status) = self.child.try_wait().map_err(|e| e.to_string())? {
+                if !status.success() {
+                    let mut err = String::new();
+                    if let Some(mut e) = self.child.stderr.take() {
+                        let _ = std::io::Read::read_to_string(&mut e, &mut err);
+                    }
+                    return Err(err
+                        .lines()
+                        .rev()
+                        .find(|l| l.contains("ERROR"))
+                        .unwrap_or("Videonun sesi indirilemedi")
+                        .to_string());
+                }
+                self.done = true;
+            }
+        }
+        if self.done {
+            return Ok(end);
+        }
+        let (Some(total), Some(dur), true) = (self.total_bytes, self.duration_ms, self.streamable)
+        else {
+            return Ok(0);
+        };
+        let size = std::fs::metadata(&self.file).map(|m| m.len()).unwrap_or(0);
+        // Biraz pay: son yazılan bayt henüz tam bir kare olmayabilir.
+        Ok((size as f64 / total.max(1) as f64 * dur as f64) as u64).map(|t| t.saturating_sub(3_000))
+    }
+}
+
+fn fetch(root: &std::path::Path, page: &str, id: &str) -> Result<Source, String> {
+    use std::io::BufRead;
+    let dir = crate::downloader::tools::dir(root).join("tmp");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let base = dir.join(format!("anlik-{id}"));
     let mut cmd = crate::downloader::tools::ytdlp(root);
     cmd.args([
         "-f",
-        // WebM/Opus: FFmpeg ortasından açabilir (kısa parça hızlı okunur).
         "bestaudio[ext=webm]/bestaudio/best",
         "--no-playlist",
+        "--no-part",
+        "--no-mtime",
+        "--no-progress",
         "--no-warnings",
+        "--no-simulate",
         "--print",
-        "%(duration)s",
-        "--print",
-        "%(http_headers.User-Agent)s",
-        "--print",
-        "%(title)s",
-        "--print",
-        "%(url)s",
-        page,
+        "before_dl:%(duration)s\t%(filesize,filesize_approx)s\t%(ext)s\t%(title)s",
+        "-o",
     ])
+    .arg(format!("{}.%(ext)s", base.display()))
+    .arg(page)
     .stdout(Stdio::piped())
     .stderr(Stdio::piped());
-    let out = cmd
-        .output()
+    let mut child = cmd
+        .spawn()
         .map_err(|e| format!("yt-dlp başlatılamadı: {e}"))?;
-    let text = String::from_utf8_lossy(&out.stdout);
-    let lines: Vec<&str> = text
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty())
-        .collect();
-    // Sıra: süre, tarayıcı kimliği, başlık, adres (başlık boşsa satır düşer; adres hep sonda).
-    let url = lines.iter().rev().find(|l| l.starts_with("http"));
-    match (url, lines.first()) {
-        (Some(u), Some(d)) => {
-            let ua = lines
-                .get(1)
-                .filter(|l| !l.starts_with("http") && **l != "NA");
-            let title = lines
-                .get(2)
-                .filter(|l| !l.starts_with("http") && **l != "NA");
-            Ok(Source {
-                url: u.to_string(),
-                title: title.map(|t| t.to_string()).unwrap_or_default(),
-                agent: ua.map(|t| t.to_string()).unwrap_or_default(),
-                duration_ms: d.parse::<f64>().ok().map(|d| (d * 1000.0) as u64),
-            })
+    let mut line = String::new();
+    if let Some(out) = child.stdout.take() {
+        let _ = std::io::BufReader::new(out).read_line(&mut line);
+    }
+    let parts: Vec<&str> = line.trim_end().split('\t').collect();
+    let [dur, size, ext, title @ ..] = parts.as_slice() else {
+        let _ = child.kill();
+        let _ = child.wait();
+        let mut err = String::new();
+        if let Some(mut e) = child.stderr.take() {
+            let _ = std::io::Read::read_to_string(&mut e, &mut err);
         }
-        _ => Err(String::from_utf8_lossy(&out.stderr)
+        return Err(err
             .lines()
             .rev()
             .find(|l| l.contains("ERROR"))
             .unwrap_or("Videonun sesi bulunamadı")
-            .to_string()),
-    }
+            .to_string());
+    };
+    let num = |v: &str| v.parse::<f64>().ok().filter(|v| *v > 0.0);
+    Ok(Source {
+        file: base.with_extension(ext),
+        title: title.join("\t"),
+        duration_ms: num(dur).map(|d| (d * 1000.0) as u64),
+        total_bytes: num(size).map(|b| b as u64),
+        streamable: *ext == "webm",
+        child,
+        done: false,
+    })
 }
 
-fn cut(root: &std::path::Path, src: &Source, from_ms: u64, len_ms: u64) -> Result<Vec<u8>, String> {
+fn cut(
+    root: &std::path::Path,
+    file: &std::path::Path,
+    from_ms: u64,
+    len_ms: u64,
+) -> Result<Vec<u8>, String> {
     let ff = crate::downloader::tools::ffmpeg_dir(root)
         .map(|d| {
             d.join(if cfg!(windows) {
@@ -264,13 +319,11 @@ fn cut(root: &std::path::Path, src: &Source, from_ms: u64, len_ms: u64) -> Resul
         })
         .unwrap_or_else(|| "ffmpeg".into());
     let mut cmd = std::process::Command::new(ff);
-    cmd.args(["-nostdin", "-loglevel", "error"]);
-    if !src.agent.is_empty() {
-        cmd.args(["-user_agent", &src.agent]);
-    }
-    cmd.args(["-ss", &format!("{:.3}", from_ms as f64 / 1000.0)])
+    cmd.args(["-nostdin", "-loglevel", "error"])
+        .args(["-ss", &format!("{:.3}", from_ms as f64 / 1000.0)])
         .args(["-t", &format!("{:.3}", len_ms as f64 / 1000.0)])
-        .args(["-i", &src.url])
+        .arg("-i")
+        .arg(file)
         // Ham örnekler: boruya yazılan WAV'ın başlığında uzunluk "bilinmiyor" (0xFFFFFFFF) kalıyor ve
         // Whisper sesi boş okuyabiliyor; WAV başlığını kendimiz yazarız.
         .args(["-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", "pipe:1"])
@@ -316,17 +369,17 @@ fn run(app: &AppHandle, s: &Session) {
         });
     }
     let started = Instant::now();
-    let mut src = match resolve(&root, &s.url) {
+    let mut src = match fetch(&root, &s.url, &s.id) {
         Ok(v) => v,
         Err(e) => return fail(e),
     };
     crate::log!(
-        "Anlık çeviri: ses adresi {:.1} sn'de bulundu",
-        started.elapsed().as_secs_f64()
+        "Anlık çeviri: ses inmeye başladı ({:.1} sn, {})",
+        started.elapsed().as_secs_f64(),
+        src.file.extension().and_then(|e| e.to_str()).unwrap_or("?")
     );
     let mut lang = String::from("auto");
     let mut first = true;
-    let mut retried = false;
     while !s.stop.load(Ordering::SeqCst) {
         if s.seen.lock().unwrap_or_else(|e| e.into_inner()).elapsed() > IDLE {
             break;
@@ -342,21 +395,19 @@ fn run(app: &AppHandle, s: &Session) {
             continue;
         }
         let len = (if first { FIRST_MS } else { CHUNK_MS }).min(end - from);
-        let wav = match cut(&root, &src, from, len) {
-            Ok(w) => w,
-            Err(e) if !retried => {
-                // Adresin süresi dolmuş olabilir: bir kez yeniden bul.
-                crate::log!("Anlık çeviri: ses okunamadı ({e}), adres yenileniyor");
-                retried = true;
-                match resolve(&root, &s.url) {
-                    Ok(v) => src = v,
-                    Err(e) => return fail(e),
-                }
-                continue;
-            }
+        // Parça henüz inmediyse bekle (inme oynatmadan çok hızlı; sarınca kısa bir bekleme olur).
+        let avail = match src.available() {
+            Ok(a) => a,
             Err(e) => return fail(e),
         };
-        retried = false;
+        if avail < from + len {
+            std::thread::sleep(Duration::from_millis(250));
+            continue;
+        }
+        let wav = match cut(&root, &src.file, from, len) {
+            Ok(w) => w,
+            Err(e) => return fail(e),
+        };
         let t0 = Instant::now();
         let (heard_lang, segs) = match crate::dictation::hear_timed(app, &wav, &lang, &src.title) {
             Ok(v) => v,

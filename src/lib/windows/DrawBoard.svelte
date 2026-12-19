@@ -7,6 +7,10 @@
   import gmidLogo from "../../assets/gmid-logo.webp";
   import gmidMark from "../../assets/gmid-mark.webp";
 
+  /** Ana pencerede (Oyun Masası → Çizim Tahtası) gömülü: başlık çubuğu yok, kısayollar yalnız tahtadayken. */
+  let { embedded = false }: { embedded?: boolean } = $props();
+  let board: HTMLDivElement | undefined = $state();
+
   type Tool = "pen" | "arrow" | "rect" | "ellipse" | "text" | "eraser";
   type Pt = { x: number; y: number };
   type Op =
@@ -237,6 +241,11 @@
   }
 
   function key(e: KeyboardEvent) {
+    if (embedded) {
+      const t = e.target as HTMLElement | null;
+      const inField = t?.closest("input, textarea, [contenteditable='true']");
+      if (!board?.isConnected || (inField && !board.contains(t)) || (t && t !== document.body && !board.contains(t))) return;
+    }
     if (typing) {
       if (e.key === "Escape") typing = null;
       return;
@@ -247,8 +256,8 @@
     else if (c && k === "z") (e.preventDefault(), e.shiftKey ? again() : undo());
     else if (c && k === "y") (e.preventDefault(), again());
     else if (e.key === "Delete") clear();
-    else if (e.key === "Escape" && full) void toggleFull();
-    else if (e.key === "F11") (e.preventDefault(), void toggleFull());
+    else if (!embedded && e.key === "Escape" && full) void toggleFull();
+    else if (!embedded && e.key === "F11") (e.preventDefault(), void toggleFull());
     else if (!c) {
       const t = TOOLS.find((t) => t.key.toLowerCase() === k);
       if (t) tool = t.id;
@@ -267,7 +276,9 @@
 
 <svelte:window onkeydown={key} />
 
-<div class="board" class:light>
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<div class="board" class:light class:embedded bind:this={board} tabindex="-1">
+  {#if !embedded}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <header data-tauri-drag-region ondblclick={toggleFull}>
     <span class="brand" data-tauri-drag-region><img src={gmidLogo} alt="GMID" data-tauri-drag-region /></span>
@@ -276,6 +287,7 @@
       <button class="cl" title="Kapat" onclick={close}><Icon name="x" size={15} /></button>
     </span>
   </header>
+  {/if}
 
   <div class="stage" bind:this={wrap}>
     <canvas bind:this={cv} class:txt={tool === "text"} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}></canvas>
@@ -329,6 +341,7 @@
 <style>
   :global(html[data-view="cizim"]), :global(html[data-view="cizim"] body) { background: #0f1114; overflow: hidden; }
   .board { position: fixed; inset: 0; display: grid; grid-template-rows: 38px 1fr; background: #0f1114; border: 1px solid rgba(255, 255, 255, 0.08); }
+  .board.embedded { position: relative; inset: auto; height: 100%; grid-template-rows: 1fr; border-radius: 14px; overflow: hidden; outline: none; }
   header { display: flex; align-items: center; justify-content: space-between; padding: 0 6px 0 10px; user-select: none; }
   .brand img { height: 24px; display: block; pointer-events: none; }
   .wc { display: flex; gap: 2px; }
@@ -339,11 +352,11 @@
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
   canvas.txt { cursor: text; }
   .ti { position: absolute; min-width: 140px; border: 1px dashed rgba(255, 255, 255, 0.35); background: rgba(0, 0, 0, 0.25); font-weight: 700; font-family: Inter, system-ui, sans-serif; padding: 0 4px; outline: none; line-height: 1.1; }
-  .hint { position: absolute; left: 50%; top: 42%; translate: -50% -50%; margin: 0; color: rgba(255, 255, 255, 0.4); font-size: 15px; pointer-events: none; }
-  .hint b { color: rgba(255, 255, 255, 0.65); }
-  .light .hint { color: #9aa0a8; }
+  .hint { position: absolute; left: 50%; top: 42%; translate: -50% -50%; margin: 0; color: rgba(255, 255, 255, 0.2); font-size: 15px; pointer-events: none; }
+  .hint b { color: rgba(255, 255, 255, 0.32); font-weight: 600; }
+  .light .hint { color: #c6c9ce; }
   .light .ti { background: rgba(255, 255, 255, 0.9); border-color: rgba(0, 0, 0, 0.35); }
-  .light .hint b { color: #555b63; }
+  .light .hint b { color: #a7acb3; }
   .bgs { width: 26px; min-width: 26px !important; }
   .bgs::after { content: ""; width: 16px; height: 16px; border-radius: 4px; background: var(--c); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.3); }
   .bgs.on::after { box-shadow: 0 0 0 2px #16181c, 0 0 0 4px #e3c270; }

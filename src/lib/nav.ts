@@ -63,6 +63,8 @@ export const ROOMS: Room[] = [
         description: "Süper Lig ve Avrupa ligleri: haftanın maçları, canlı skor ve dakika, golü kimin attığı, puan durumu." },
       { id: "fun", label: "Çark & Çekiliş", icon: "wheel", phase: null,
         description: "İsimleri, filmleri ya da oyunları yaz; çarkı çevir (ilk çıkan) ya da eleme yap (son kalan). Kura çek, takımlara böl, zar at, yazı-tura." },
+      { id: "draw", label: "Çizim Tahtası", icon: "edit", phase: null,
+        description: "Arkadaşına bir şey anlatmak için boş tuval: kalem, ok, kutu, yazı. Ctrl+C ile kopyala, Discord'a Ctrl+V. Ayrı pencerede de açılır." },
       { id: "media", label: "Müzikler", icon: "headphones", phase: null,
         description: "İndirdiğin müzikler: listeler, favoriler, senkron şarkı sözleriyle çal. Başka ekrana geçince altta çalmaya devam eder." },
       { id: "mvideos", label: "Videolar", icon: "film", phase: null,
@@ -155,7 +157,15 @@ export const NAV: NavRoom[] = [
       one("feed", "Sosyal", "sparkle"),
       one("films", "Film & Dizi", "film"),
       one("football", "Futbol", "trophy"),
-      one("fun", "Çark & Çekiliş", "wheel"),
+      {
+        id: "masa",
+        label: "Oyun Masası",
+        icon: "dice",
+        tabs: [
+          { id: "fun", label: "Çark & Çekiliş", icon: "wheel" },
+          { id: "draw", label: "Çizim Tahtası", icon: "edit" },
+        ],
+      },
     ],
   },
   {
