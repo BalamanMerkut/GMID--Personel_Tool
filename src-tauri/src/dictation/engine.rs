@@ -7,7 +7,7 @@
 
 use crate::downloader::tools;
 use crate::transcript::whisper;
-use crate::util::{hide_console, kill_tree};
+use crate::util::kill_tree;
 use serde::Serialize;
 use std::io::Write as _;
 use std::net::TcpListener;
@@ -213,10 +213,7 @@ impl Engine {
                 continue;
             }
             let port = free_port()?;
-            let threads = std::thread::available_parallelism()
-                .map(|n| n.get().clamp(1, 8))
-                .unwrap_or(4)
-                .to_string();
+            let threads = crate::util::spare_threads();
             let mut cmd = Command::new(&program);
             cmd.arg("-m")
                 .arg(&model)
@@ -228,7 +225,7 @@ impl Engine {
             if let Some(d) = program.parent() {
                 cmd.current_dir(d);
             }
-            hide_console(&mut cmd);
+            crate::util::background_process(&mut cmd);
             let mut child = match cmd.spawn() {
                 Ok(c) => c,
                 Err(e) => {
@@ -401,7 +398,7 @@ impl Engine {
             .stdout(Stdio::null())
             .stderr(log_file(root, "toparlayici.log"));
         cmd.current_dir(llama_dir(root));
-        hide_console(&mut cmd);
+        crate::util::background_process(&mut cmd);
         let mut child = cmd
             .spawn()
             .map_err(|e| format!("Toparlayıcı başlatılamadı: {e}"))?;

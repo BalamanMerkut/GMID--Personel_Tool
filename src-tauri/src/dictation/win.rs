@@ -45,6 +45,12 @@ pub fn install_hook(tx: Sender<KeyEvent>) -> Result<(), String> {
     std::thread::Builder::new()
         .name("dikte-klavye".into())
         .spawn(|| unsafe {
+            // Kanca her tuşta çağrılır; bu iş parçacığı geç kalırsa Windows bütün klavyeyi bekletir
+            // (oyunda donma gibi hissedilir). En yüksek öncelikte çalışır.
+            use windows::Win32::System::Threading::{
+                GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_TIME_CRITICAL,
+            };
+            let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
             let module = GetModuleHandleW(None).ok().map(|m| HINSTANCE(m.0));
             match SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook_proc), module, 0) {
                 Ok(_) => {

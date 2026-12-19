@@ -823,7 +823,9 @@ fn run(
     }
     let mut text = fixed.clone();
     let mut tidied = false;
-    if s.tidy && engine::llm_ready(dir.root()) {
+    // Oyun açıkken toparlayıcı (dil modeli) çalışmaz ve yazı alanı izlenmez: ikisi de oyunu takıltabilir.
+    let gaming = !app.state::<crate::games::Games>().running_ids().is_empty();
+    if s.tidy && !gaming && engine::llm_ready(dir.root()) {
         d.set_phase(app, "tidying", None);
         match d.engine.tidy(dir.root(), &fixed, &s.whisper.lang) {
             Ok(t) => {
@@ -855,6 +857,15 @@ fn run(
         win::paste(app, &text)?;
     }
     // Yapıştırılan yerde düzeltilirse öğren (yazı alanı okunabiliyorsa; şifre alanlarına bakılmaz).
+    if gaming {
+        return Ok(Some(Entry {
+            text,
+            raw,
+            at: crate::util::now_ms(),
+            ms: released.elapsed().as_millis() as u64,
+            tidied,
+        }));
+    }
     let gen = d.generation.load(Ordering::SeqCst);
     let (app2, pasted) = (app.clone(), text.clone());
     let app3 = app.clone();
