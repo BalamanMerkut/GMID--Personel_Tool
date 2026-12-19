@@ -5,6 +5,7 @@
   import Icon from "../Icon.svelte";
   import type { IconName } from "../icons";
   import gmidLogo from "../../assets/gmid-logo.webp";
+  import gmidMark from "../../assets/gmid-mark.webp";
 
   type Tool = "pen" | "arrow" | "rect" | "ellipse" | "text" | "eraser";
   type Pt = { x: number; y: number };
@@ -21,9 +22,34 @@
     { id: "text", icon: "heading", label: "Yazı", key: "T" },
     { id: "eraser", icon: "erasex", label: "Silgi", key: "X" },
   ];
-  const COLORS = ["#e5484d", "#e3c270", "#30a46c", "#3e8ed0", "#8e4ec6", "#111111"];
+  const COLORS = ["#e5484d", "#e3c270", "#30a46c", "#3e8ed0", "#8e4ec6", "#ffffff", "#111111"];
   const SIZES = [3, 6, 12];
-  const BG = "#ffffff";
+  const BGS = [
+    { c: "#141b2d", label: "Gece mavisi" },
+    { c: "#2a2d33", label: "Gri" },
+    { c: "#f5f5f2", label: "Açık" },
+  ];
+  const saved = (() => {
+    try {
+      return localStorage.getItem("draw.bg");
+    } catch {
+      return null;
+    }
+  })();
+  let BG = $state(BGS.some((b) => b.c === saved) ? saved! : BGS[0].c);
+  const light = $derived(BG === BGS[2].c);
+  function setBg(c: string) {
+    BG = c;
+    try {
+      localStorage.setItem("draw.bg", c);
+    } catch {}
+    // Arka planla aynı renkteki kalem görünmez olmasın.
+    if (light && color === "#ffffff") color = "#111111";
+    if (!light && color === "#111111") color = "#ffffff";
+    paint();
+  }
+  /** Kopyalanan resmin arkasındaki silik GMID logosu (yalnız altın çizgiler). */
+  const mark = typeof Image !== "undefined" ? Object.assign(new Image(), { src: gmidMark }) : null;
 
   let tool = $state<Tool>("pen");
   let color = $state(COLORS[0]);
@@ -84,12 +110,18 @@
     }
   }
 
-  function paint(target = cv, scale = devicePixelRatio || 1) {
+  function paint(target = cv, scale = devicePixelRatio || 1, watermark = false) {
     if (!target) return;
     const ctx = target.getContext("2d")!;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.fillStyle = BG;
     ctx.fillRect(0, 0, W, H);
+    if (watermark && mark?.complete && mark.naturalWidth) {
+      const m = Math.min(W, H) * 0.42;
+      ctx.globalAlpha = light ? 0.13 : 0.1;
+      ctx.drawImage(mark, (W - m) / 2, (H - m) / 2, m, m);
+      ctx.globalAlpha = 1;
+    }
     for (const op of ops) draw(ctx, op);
     if (draft) draw(ctx, draft);
   }
@@ -180,7 +212,7 @@
     const d = Math.max(1, devicePixelRatio || 1);
     off.width = Math.round(W * d);
     off.height = Math.round(H * d);
-    paint(off, d);
+    paint(off, d, true);
     const blob = await new Promise<Blob | null>((res) => off.toBlob(res, "image/png"));
     if (!blob) return say("Kopyalanamadı");
     try {
@@ -235,7 +267,7 @@
 
 <svelte:window onkeydown={key} />
 
-<div class="board">
+<div class="board" class:light>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <header data-tauri-drag-region ondblclick={toggleFull}>
     <span class="brand" data-tauri-drag-region><img src={gmidLogo} alt="GMID" data-tauri-drag-region /></span>
@@ -283,6 +315,10 @@
         <button class="sz" class:on={size === s} title="Kalınlık" aria-label="Kalınlık {s}" onclick={() => (size = s)}><span style:width="{s + 2}px" style:height="{s + 2}px"></span></button>
       {/each}
       <i class="sep"></i>
+      {#each BGS as b (b.c)}
+        <button class="bgs" class:on={BG === b.c} style:--c={b.c} title="Arka plan: {b.label}" aria-label="Arka plan: {b.label}" onclick={() => setBg(b.c)}></button>
+      {/each}
+      <i class="sep"></i>
       <button title="Geri al (Ctrl+Z)" disabled={!ops.length} onclick={undo}><Icon name="undo" size={17} /></button>
       <button title="Temizle (Delete)" disabled={!ops.length} onclick={clear}><Icon name="trash" size={17} /></button>
       <button class="cp" title="Panoya kopyala (Ctrl+C)" onclick={copy}><Icon name="copy" size={16} />Kopyala</button>
@@ -302,9 +338,16 @@
   .stage { position: relative; overflow: hidden; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
   canvas.txt { cursor: text; }
-  .ti { position: absolute; min-width: 140px; border: 1px dashed rgba(0, 0, 0, 0.35); background: rgba(255, 255, 255, 0.9); font-weight: 700; font-family: Inter, system-ui, sans-serif; padding: 0 4px; outline: none; line-height: 1.1; }
-  .hint { position: absolute; left: 50%; top: 42%; translate: -50% -50%; margin: 0; color: #9aa0a8; font-size: 15px; pointer-events: none; }
-  .hint b { color: #555b63; }
+  .ti { position: absolute; min-width: 140px; border: 1px dashed rgba(255, 255, 255, 0.35); background: rgba(0, 0, 0, 0.25); font-weight: 700; font-family: Inter, system-ui, sans-serif; padding: 0 4px; outline: none; line-height: 1.1; }
+  .hint { position: absolute; left: 50%; top: 42%; translate: -50% -50%; margin: 0; color: rgba(255, 255, 255, 0.4); font-size: 15px; pointer-events: none; }
+  .hint b { color: rgba(255, 255, 255, 0.65); }
+  .light .hint { color: #9aa0a8; }
+  .light .ti { background: rgba(255, 255, 255, 0.9); border-color: rgba(0, 0, 0, 0.35); }
+  .light .hint b { color: #555b63; }
+  .bgs { width: 26px; min-width: 26px !important; }
+  .bgs::after { content: ""; width: 16px; height: 16px; border-radius: 4px; background: var(--c); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.3); }
+  .bgs.on::after { box-shadow: 0 0 0 2px #16181c, 0 0 0 4px #e3c270; }
+  .bgs.on { background: transparent !important; }
   .toast { position: absolute; left: 50%; top: 14px; translate: -50% 0; background: #16181c; color: #fff; border: 1px solid rgba(227, 194, 112, 0.5); padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); pointer-events: none; }
   .bar { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; display: flex; align-items: center; gap: 3px; padding: 6px; border-radius: 14px; background: rgba(22, 24, 28, 0.94); border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35); max-width: calc(100% - 24px); overflow-x: auto; }
   .bar button { flex: none; height: 32px; min-width: 32px; border: 0; border-radius: 9px; background: transparent; color: #c9ccd2; display: grid; place-items: center; }

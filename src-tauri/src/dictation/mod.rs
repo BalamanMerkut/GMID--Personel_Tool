@@ -894,6 +894,21 @@ fn run(
     }))
 }
 
+/// Kısa bir sesi (ör. sesli hesap) sesle yazmanın Whisper'ıyla yazıya döker. Model kurulu değilse ya da
+/// seste konuşma yoksa hata.
+pub fn hear_short(app: &AppHandle, samples: &[i16], prompt: &str) -> Result<String, String> {
+    let (from, to) = speech_span(samples).ok_or("konuşma duyulmadı")?;
+    let (db, dir) = (app.state::<Db>(), app.state::<DataDir>());
+    let s = settings(&db);
+    let heard = app.state::<Dictation>().engine.transcribe(
+        dir.root(),
+        &for_dictation(dir.root(), &s.whisper),
+        &to_wav(&samples[from..to]),
+        prompt,
+    )?;
+    Ok(crate::transcript::parse::clean_dictation(&heard.text))
+}
+
 fn rms(samples: &[i16]) -> f64 {
     let sum: f64 = samples.iter().map(|s| (*s as f64).powi(2)).sum();
     (sum / samples.len().max(1) as f64).sqrt()
