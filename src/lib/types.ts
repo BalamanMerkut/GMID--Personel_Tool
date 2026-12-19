@@ -812,6 +812,8 @@ export interface Giveaway {
   starts: number | null;
   ends: number | null;
   upcoming: boolean;
+  /** Oyunu veren site (fanatical, indiegala…); boşsa veren = platform. */
+  giver?: string;
 }
 
 /** İstek listesindeki bir oyunun en iyi indirimi. */

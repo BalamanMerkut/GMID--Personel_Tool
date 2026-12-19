@@ -8,6 +8,7 @@
   import { on } from "../bus";
   import ClipTrim from "../components/ClipTrim.svelte";
   import Icon from "../Icon.svelte";
+  import type { IconName } from "../icons";
   import { ago } from "../time";
   import { notify } from "../toast.svelte";
   import { sosyal } from "../social.svelte";
@@ -19,7 +20,18 @@
   let { onnavigate }: Props = $props();
 
   type Kind = "all" | "clip" | "shot" | "fav";
-  const KINDS: [Kind, string][] = [["all", "Tümü"], ["clip", "Klipler"], ["shot", "Ekran görüntüleri"], ["fav", "Favoriler"]];
+  const KINDS: [Kind, string, IconName][] = [
+    ["all", "Tümü", "grid"],
+    ["clip", "Klipler", "clip"],
+    ["shot", "Ekran görüntüleri", "image"],
+    ["fav", "Favoriler", "star"],
+  ];
+  // Sekmelerde seçili olanın altın zemini kayarak geçer.
+  let tabEls: HTMLButtonElement[] = $state([]);
+  const ind = $derived.by(() => {
+    const el = tabEls[KINDS.findIndex(([k]) => k === kind)];
+    return el ? { x: el.offsetLeft, w: el.offsetWidth } : null;
+  });
   const SOURCES: Record<Clip["source"], string> = {
     nvidia: "NVIDIA", xbox: "Xbox", amd: "AMD", obs: "OBS", steam: "Steam", medal: "Medal", folder: "Klasör", gmid: "GMID",
   };
@@ -239,9 +251,12 @@
 <div class="clips">
   <section class="panel">
     <div class="spread bar">
-      <div class="seg">
-        {#each KINDS as [k, l] (k)}
-          <button aria-pressed={kind === k} onclick={() => (kind = k)}>{l} <span class="n">{counts[k]}</span></button>
+      <div class="tabs" role="tablist">
+        {#if ind}<i class="ind" style:transform="translateX({ind.x}px)" style:width="{ind.w}px"></i>{/if}
+        {#each KINDS as [k, l, ic], i (k)}
+          <button bind:this={tabEls[i]} role="tab" aria-selected={kind === k} class:on={kind === k} onclick={() => (kind = k)}>
+            <Icon name={ic} size={15} />{l}<span class="n tnum">{counts[k]}</span>
+          </button>
         {/each}
       </div>
       <div class="row">
@@ -311,7 +326,9 @@
                   {#if c.thumb && !broken[c.id]}<img src={src(c.thumb)} alt="" loading="lazy" onerror={() => (broken = { ...broken, [c.id]: true })} />{:else if c.kind === "shot" && !broken[c.id]}<img src={src(c.path)} alt="" loading="lazy" onerror={() => (broken = { ...broken, [c.id]: true })} />{:else if c.kind === "clip" && !broken[c.id]}<!-- Kapak henüz yoksa (klip yeni yazıldı) videonun bir karesi gösterilir. --><video class="still" src={`${src(c.path)}#t=1`} preload="metadata" muted playsinline onerror={() => (broken = { ...broken, [c.id]: true })}></video>{:else}<span class="noth"><Icon name="play" size={22} /></span>{/if}
                   {#if hover === c.id}<video class="prev" src={src(c.path)} muted autoplay loop playsinline></video>{/if}
                   <span class="srcb">{SOURCES[c.source]}</span>
-                  {#if c.kind === "clip" && c.duration}<span class="dur tnum">{dur(c.duration)}</span>{/if}
+                  <span class="shade"></span>
+                  {#if c.kind === "clip"}<span class="hplay"><Icon name="play" size={20} /></span>{/if}
+                  {#if c.kind === "clip" && c.duration}<span class="dur tnum">{dur(c.duration)}</span>{:else if c.kind === "shot"}<span class="dur"><Icon name="image" size={12} /></span>{/if}
                   <button class="fav" class:on={c.favorite} onclick={(e) => (e.stopPropagation(), act(api.clips.setFavorite(c.id, !c.favorite)))} title={c.favorite ? "Favoriden çıkar" : "Favori"}>{c.favorite ? "★" : "☆"}</button>
                   {#if c.kind === "clip"}
                     <span class="dcs">
@@ -443,7 +460,18 @@
   .clips { display: flex; flex-direction: column; gap: 16px; max-width: 1600px; margin: 0 auto; }
   .panel { display: flex; flex-direction: column; gap: 16px; }
   .bar { flex-wrap: wrap; row-gap: 10px; }
-  .seg .n { color: var(--dim); margin-left: 3px; }
+  /* Sekmeler: tek kutu, seçili olanın altın zemini kayar */
+  .tabs { position: relative; display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 14px; background: rgba(10, 11, 13, 0.55); border: 1px solid var(--line); }
+  .tabs button { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; transition: color 0.2s; }
+  .tabs button:hover { color: var(--text); }
+  .tabs button.on { color: #1b1608; }
+  .tabs .n { padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(255, 255, 255, 0.07); color: var(--dim); transition: background 0.2s, color 0.2s; }
+  .tabs button.on .n { background: rgba(27, 22, 8, 0.16); color: #1b1608; }
+  .ind { position: absolute; left: 0; top: 4px; bottom: 4px; border-radius: 10px; background: linear-gradient(180deg, var(--gold-glow), var(--gold)); box-shadow: 0 4px 14px rgba(227, 194, 112, 0.25); transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  /* Kart: alt gölge, üzerine gelince oynat düğmesi */
+  .shade { position: absolute; inset: auto 0 0 0; height: 45%; background: linear-gradient(0deg, rgba(0, 0, 0, 0.55), transparent); pointer-events: none; }
+  .hplay { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 44px; height: 44px; border-radius: 999px; display: grid; place-items: center; background: rgba(227, 194, 112, 0.92); color: #1b1608; opacity: 0; scale: 0.8; transition: opacity 0.18s, scale 0.18s; pointer-events: none; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
+  .card:hover .hplay { opacity: 1; scale: 1; }
   .search { background: var(--coal-2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; width: 180px; color: var(--text); }
   select { background: var(--coal-2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; color: var(--text); max-width: 240px; }
 
@@ -460,7 +488,7 @@
   .prev { background: #000; }
   .noth { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
   .srcb { position: absolute; left: 6px; top: 6px; background: rgba(12, 14, 17, 0.82); color: var(--muted); font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 5px; }
-  .dur { position: absolute; right: 6px; bottom: 6px; background: rgba(12, 14, 17, 0.85); color: var(--text); font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 6px; }
+  .dur { position: absolute; right: 6px; bottom: 6px; display: inline-flex; align-items: center; background: rgba(12, 14, 17, 0.85); color: var(--text); font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 6px; transition: opacity 0.15s; }
   .fav { position: absolute; right: 6px; top: 4px; border: 0; background: none; color: rgba(255, 255, 255, 0.8); font-size: 20px; line-height: 1; padding: 2px; opacity: 0; transition: opacity 0.12s; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); }
   .fav.on { color: var(--gold-glow); opacity: 1; }
   .dcs { position: absolute; left: 6px; bottom: 6px; display: flex; gap: 2px; opacity: 0; transition: opacity 0.12s; }
@@ -471,6 +499,7 @@
   .sos { margin-left: 4px; display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: 7px; padding: 4px 9px; font-size: 12px; font-weight: 700; background: var(--gold); color: #1b1608; }
   .sos:hover { background: var(--gold-glow); }
   .card:hover .fav, .card:hover .dcs, .card:focus-within .dcs { opacity: 1; }
+  .card:hover .dur, .card:focus-within .dur { opacity: 0; }
   .fit { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; background: rgba(8, 10, 12, 0.72); font-size: 13px; font-weight: 700; }
   .pb { width: 70%; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
   .pb span { display: block; height: 100%; background: #5865f2; transition: width 0.3s; }

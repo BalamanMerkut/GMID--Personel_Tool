@@ -42,6 +42,9 @@ pub struct Giveaway {
     pub starts: Option<i64>,
     pub ends: Option<i64>,
     pub upcoming: bool,
+    /// Oyunu veren site (fanatical, indiegala, humble…); bilinmiyorsa boş (veren = platform).
+    #[serde(default)]
+    pub giver: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -150,6 +153,32 @@ pub fn store_of(platforms: &str, title: &str) -> &'static str {
     }
 }
 
+/// Oyunu veren site: GamerPower'ın açıklamasında geçer ("… for free via Fanatical"). Platformdan ayrıdır:
+/// Fanatical bir Steam anahtarı verir (veren fanatical, platform steam). Bulunamazsa boş.
+pub fn giver_of(text: &str) -> &'static str {
+    let t = text.to_lowercase();
+    const GIVERS: &[(&str, &str)] = &[
+        ("fanatical", "fanatical"),
+        ("indiegala", "indiegala"),
+        ("humble", "humble"),
+        ("gamesplanet", "gamesplanet"),
+        ("gamersgate", "gamersgate"),
+        ("alienware", "alienware"),
+        ("steelseries", "steelseries"),
+        ("keyhub", "keyhub"),
+        ("gleam", "gleam"),
+        ("prime gaming", "prime"),
+        ("amazon", "prime"),
+        ("itch.io", "itch"),
+        ("gog.com", "gog"),
+        ("ubisoft", "ubisoft"),
+    ];
+    GIVERS
+        .iter()
+        .find(|(k, _)| t.contains(k))
+        .map_or("", |(_, v)| v)
+}
+
 /// "Sniper Elite 4 (Epic Games) Giveaway" → "Sniper Elite 4"
 pub fn clean_title(t: &str) -> String {
     let mut s = t.trim().to_string();
@@ -214,7 +243,14 @@ pub fn parse_gamerpower(json: &Value) -> Vec<Giveaway> {
         .filter_map(|g| {
             let raw = g["title"].as_str()?;
             let platforms = g["platforms"].as_str().unwrap_or_default().to_string();
+            let about = format!(
+                "{} {} {}",
+                raw,
+                g["description"].as_str().unwrap_or_default(),
+                g["instructions"].as_str().unwrap_or_default()
+            );
             Some(Giveaway {
+                giver: giver_of(&about).to_string(),
                 id: format!(
                     "gp-{}",
                     g["id"]
@@ -314,6 +350,7 @@ pub fn parse_epic(json: &Value, now: i64) -> (Vec<Giveaway>, Vec<Giveaway>) {
             starts,
             ends,
             upcoming,
+            giver: "epic".into(),
         };
         for (s, en) in offers("promotionalOffers") {
             let live = s.map_or(true, |s| s <= now) && en.map_or(true, |en| en > now);
@@ -981,6 +1018,14 @@ mod tests {
     }
 
     #[test]
+    fn giver_is_separate_from_platform() {
+        assert_eq!(giver_of("Grab a free Steam key via Fanatical"), "fanatical");
+        assert_eq!(giver_of("Claim it on IndieGala"), "indiegala");
+        assert_eq!(giver_of("Free on Steam"), "");
+        assert_eq!(store_of("PC, Steam", "Foo"), "steam");
+    }
+
+    #[test]
     fn epic_entry_wins_over_duplicate() {
         let mk = |id: &str, title: &str, store: &str, ends: Option<i64>| Giveaway {
             id: id.into(),
@@ -993,6 +1038,7 @@ mod tests {
             starts: None,
             ends,
             upcoming: false,
+            giver: String::new(),
         };
         let m = merge(
             vec![mk("epic-1", "Hogwarts Legacy", "epic", Some(10))],

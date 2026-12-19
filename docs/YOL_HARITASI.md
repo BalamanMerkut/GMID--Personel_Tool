@@ -6,7 +6,7 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [ ] Sesli yazma (dikte) yazacak yer bulamayınca bilgisayarı donduruyor (Rust'ta raid kaybettirdi). Önce bu düzeltilecek.
 
 ## Faz 10 — Yeni araçlar (19 Aralık 2026 istekleri)
-- [ ] Oynatıcıya tek tıkla "Kırp" düğmesi: video ve klipler oynatıcıda kırpılsın.
+- [x] Oynatıcıya tek tıkla "Kırp" düğmesi: video ve klipler oynatıcıda kırpılsın.
 - [ ] "Discord'a sığdır" görüntüyü bozmasın: çözünürlüğü ezmek yerine hedef boyuta göre yeniden kodlama (iki geçişli, bit hızı hesaplı).
 - [ ] Sesli hesap makinesi: "hesapla" deyince dinlesin, "yirmi artı yirmi" gibi işlemleri anlasın, sonucu sağ altta bildirim olarak göstersin.
 - [ ] Anlatmak için çizim aracı: ekranın üstüne hızlıca ok, daire, kalem, yazı; tek tuşla aç/kapat/temizle (sanat programı değil).
@@ -53,12 +53,12 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [ ] Medya ekranı baştan tasarım: düğmelerin yeri belli olsun, her videonun kime ait olduğu (kanal/kaynak) net görünsün, kaliteli kartlar, düzgün listeler/filtreler.
 
 ## Faz 3 — Kliplerim ve Fırsatlar
-- [ ] Kliplerim: Tümü/Klipler/Ekran görüntüleri sekmeleri ve kartlar görsel olarak yenilensin.
-- [ ] Fırsatlar:
-  - [ ] "Yakında ücretsiz" ve "İstek listende indirimde" en üste.
-  - [ ] Vitrin düzeni: **Yeni** başlığı, altında ayırıcı çizgi, sonra eski fırsatlar.
-  - [ ] Kart rengi **veren mağazaya** göre (Steam, Epic, GOG, Fanatical…); "Al" yerine **oyunun etkinleştirileceği platformun logosu** (ör. Fanatical kartı, sağ altta Steam logosu).
-  - [ ] Hata: Fanatical'ın Steam anahtarı "Steam" diye etiketleniyor; mağaza ile platform ayrılmalı.
+- [x] Kliplerim: Tümü/Klipler/Ekran görüntüleri sekmeleri ve kartlar görsel olarak yenilensin.
+- [x] Fırsatlar:
+  - [x] "Yakında ücretsiz" ve "İstek listende indirimde" en üste.
+  - [x] Vitrin düzeni: **Yeni** başlığı, altında ayırıcı çizgi, sonra eski fırsatlar.
+  - [x] Kart rengi **veren mağazaya** göre (Steam, Epic, GOG, Fanatical…); "Al" yerine **oyunun etkinleştirileceği platformun logosu** (ör. Fanatical kartı, sağ altta Steam logosu).
+  - [x] Hata: Fanatical'ın Steam anahtarı "Steam" diye etiketleniyor; mağaza ile platform ayrılmalı.
 
 ## Faz 4 — Ajanda
 - [ ] Sesli yazma GMID Tool penceresi öndeyken de çalışsın (şu an yalnız diğer uygulamalarda çalışıyor).

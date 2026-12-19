@@ -409,8 +409,8 @@ const gw = (id: string, title: string, store: string, platforms: string, worth: 
 let dealsSnap = {
   free: [
     gw("epic-1", "Hogwarts Legacy", "epic", "PC, Epic Games Store", "₺1.799,00", now() + 2 * day + 3_600_000, "#6b4aa8"),
-    gw("gp-2", "Rogue Lords", "steam", "PC, Steam", "$19.99", now() + 5 * day, "#3a5f8a"),
-    gw("gp-3", "Alan Wake", "gog", "PC, GOG", "$14.99", now() + 9 * 3_600_000, "#7a3a3a"),
+    { ...gw("gp-2", "Rogue Lords", "steam", "PC, Steam", "$19.99", now() + 5 * day, "#3a5f8a"), giver: "fanatical" },
+    { ...gw("gp-3", "Alan Wake", "steam", "PC, Steam", "$14.99", now() + 9 * 3_600_000, "#7a3a3a"), giver: "indiegala" },
     gw("gp-4", "Ghostrunner", "prime", "PC, DRM-Free", "$29.99", now() + 20 * day, "#3a7a5a"),
     gw("gp-5", "Sackboy Weekend", "playstation", "PS4, PS5", null, now() + 2 * day, "#2a4a9a"),
     gw("gp-6", "Halo Free Weekend", "xbox", "Xbox Series X|S, Xbox One", null, null, "#2a7a2a"),

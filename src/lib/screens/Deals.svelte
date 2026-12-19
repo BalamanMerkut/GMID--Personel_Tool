@@ -17,6 +17,24 @@
     epic: "Epic", steam: "Steam", gog: "GOG", playstation: "PlayStation", xbox: "Xbox / Microsoft", ubisoft: "Ubisoft",
     ea: "EA", prime: "Prime Gaming", itch: "itch.io", battlenet: "Battle.net", other: "Diğer", mobile: "Telefon",
   };
+  /** Oyunu veren sitenin adı ve kart rengi (veren platformdan ayrı: Fanatical bir Steam anahtarı verir). */
+  const GIVERS: Record<string, [string, string]> = {
+    steam: ["Steam", "#66c0f4"], epic: ["Epic", "#d6d6d6"], gog: ["GOG", "#a970ff"], playstation: ["PlayStation", "#2f8cff"],
+    xbox: ["Xbox", "#3dbb3d"], ubisoft: ["Ubisoft", "#3b82f6"], ea: ["EA", "#ff5c5c"], prime: ["Prime Gaming", "#1fb6ef"],
+    itch: ["itch.io", "#fa5c5c"], battlenet: ["Battle.net", "#148eff"], fanatical: ["Fanatical", "#ff9a1f"],
+    indiegala: ["IndieGala", "#ff4d5e"], humble: ["Humble", "#e05555"], gamesplanet: ["Gamesplanet", "#4aa3ff"],
+    gamersgate: ["GamersGate", "#3fa9f5"], alienware: ["Alienware", "#22c3e6"], steelseries: ["SteelSeries", "#ff6a2b"],
+    keyhub: ["KeyHub", "#9b8cff"], gleam: ["Gleam", "#7c8cff"], other: ["Diğer", "#9aa0a6"], mobile: ["Telefon", "#9aa0a6"],
+  };
+  /** Platformun simgesi (sitenin kendi küçük logosu). */
+  const PLATFORM_SITE: Record<string, string> = {
+    steam: "store.steampowered.com", epic: "store.epicgames.com", gog: "gog.com", playstation: "playstation.com", xbox: "xbox.com",
+    ubisoft: "ubisoft.com", ea: "ea.com", prime: "gaming.amazon.com", itch: "itch.io", battlenet: "battle.net",
+  };
+  const giverOf = (g: Giveaway) => (g.giver && GIVERS[g.giver] ? g.giver : g.store);
+  const tint = (g: Giveaway) => GIVERS[giverOf(g)]?.[1] ?? "#9aa0a6";
+  const logo = (store: string) => (PLATFORM_SITE[store] ? `https://www.google.com/s2/favicons?domain=${PLATFORM_SITE[store]}&sz=64` : null);
+  let brokenLogo = $state<Record<string, boolean>>({});
   /** Gösterim sırası: Steam, Epic, GOG, sonra diğerleri (filtreden bağımsız). */
   const ORDER = ["steam", "epic", "gog", "playstation", "xbox", "ubisoft", "ea", "prime", "itch", "battlenet", "other", "mobile"];
   const NOTIFY_STORES = ORDER.filter((s) => s !== "mobile");
@@ -154,6 +172,36 @@
     </section>
   {/if}
 
+  {#if snap?.upcoming.length}
+    <section class="panel">
+      <h3 class="h2"><Icon name="clock" />Yakında ücretsiz</h3>
+      <div class="upc">
+        {#each snap.upcoming as g (g.id)}
+          <button class="up" onclick={() => open(g.url, g.store)}>
+            {#if g.image}<img src={g.image} alt="" loading="lazy" referrerpolicy="no-referrer" />{/if}
+            <span><b>{g.title}</b><span class="sub small">{STORES[g.store]} · {date(g.starts)}</span></span>
+          </button>
+        {/each}
+      </div>
+    </section>
+  {/if}
+  {#if wish.length}
+    <section class="panel">
+      <h3 class="h2"><Icon name="star" />İstek listende indirimde <span class="sub small tnum">{wish.length}</span></h3>
+      <div class="wish">
+        {#each wish as d (d.gameId)}
+          <div class="wrow" class:fresh={wishNew(d)}>
+            {#if d.cover}<img src={d.cover.startsWith("http") || d.cover.startsWith("data:") ? d.cover : api.fileSrc(d.cover)} alt="" />{:else}<span class="wph"></span>{/if}
+            <span class="wn"><b>{d.name}{#if wishNew(d)} <span class="newtag sm">YENİ</span>{/if}</b><span class="sub small">{d.store}</span></span>
+            <span class="off">-%{d.discount}</span>
+            <span class="wp">{#if d.regular}<s>{d.regular}</s>{/if}<b>{d.price}</b></span>
+            <button class="btn ghost sm" onclick={() => open(d.url, d.store)}>Mağazada aç</button>
+          </div>
+        {/each}
+      </div>
+    </section>
+  {/if}
+
   <section class="panel">
     <div class="spread">
       <h3 class="h2"><Icon name="gift" />Şu an ücretsiz <span class="sub small tnum">{filtered.length}</span></h3>
@@ -170,13 +218,13 @@
     {#if fresh.length}
       <div class="newhead">
         <span class="newtag">YENİ</span>
-        <b>Son girişinden beri {fresh.length} yeni ücretsiz oyun</b>
+        <b>Son girişinden beri {fresh.length} yeni</b>
         {#if since(fresh[0])}<span class="sub small">· en son {came(since(fresh[0]))}</span>{/if}
       </div>
       <div class="grid">
         {#each fresh as g (g.id)}{@render card(g, true)}{/each}
       </div>
-      {#if shown.length}<div class="sep"></div>{/if}
+      {#if shown.length}<div class="sep"><span>Önceki fırsatlar</span></div>{/if}
     {/if}
     {#if shown.length}
       <div class="grid">
@@ -191,50 +239,27 @@
     {/if}
   </section>
 
-  {#if snap?.upcoming.length}
+
+  {#if !wish.length}
     <section class="panel">
-      <h3 class="h2"><Icon name="clock" />Yakında ücretsiz</h3>
-      <div class="upc">
-        {#each snap.upcoming as g (g.id)}
-          <button class="up" onclick={() => open(g.url, g.store)}>
-            {#if g.image}<img src={g.image} alt="" loading="lazy" referrerpolicy="no-referrer" />{/if}
-            <span><b>{g.title}</b><span class="sub small">{STORES[g.store]} · {date(g.starts)}</span></span>
-          </button>
-        {/each}
-      </div>
+      <h3 class="h2"><Icon name="star" />İstek listende indirimde <span class="sub small tnum">0</span></h3>
+      {#if (snap?.wishCount ?? 0) > 0}
+        <p class="sub">İstek listendeki {snap?.wishCount} oyunun hiçbiri şu an indirimde değil. İndirime girince haber veririm.</p>
+      {:else}
+        <p class="sub">
+          Oyun Arşivi'nde bir oyunu <b>İstiyorum</b> olarak işaretle; Steam, GOG, Epic, EA, Ubisoft ya da Humble'da indirime girince haber veririm.
+        </p>
+        <button class="btn ghost sm fit" onclick={() => onnavigate("archive")}><Icon name="star" size={14} />Oyun Arşivi'ne git</button>
+      {/if}
     </section>
   {/if}
-
-  <section class="panel">
-    <h3 class="h2"><Icon name="star" />İstek listende indirimde <span class="sub small tnum">{snap?.wishlist.length ?? 0}</span></h3>
-    {#if wish.length}
-      <div class="wish">
-        {#each wish as d (d.gameId)}
-          <div class="wrow" class:fresh={wishNew(d)}>
-            {#if d.cover}<img src={d.cover.startsWith("http") || d.cover.startsWith("data:") ? d.cover : api.fileSrc(d.cover)} alt="" />{:else}<span class="wph"></span>{/if}
-            <span class="wn"><b>{d.name}{#if wishNew(d)} <span class="newtag sm">YENİ</span>{/if}</b><span class="sub small">{d.store}</span></span>
-            <span class="off">-%{d.discount}</span>
-            <span class="wp">{#if d.regular}<s>{d.regular}</s>{/if}<b>{d.price}</b></span>
-            <button class="btn ghost sm" onclick={() => open(d.url, d.store)}>Mağazada aç</button>
-          </div>
-        {/each}
-      </div>
-    {:else if (snap?.wishCount ?? 0) > 0}
-      <p class="sub">İstek listendeki {snap?.wishCount} oyunun hiçbiri şu an indirimde değil. İndirime girince haber veririm.</p>
-    {:else}
-      <p class="sub">
-        Oyun Arşivi'nde bir oyunu <b>İstiyorum</b> olarak işaretle; Steam, GOG, Epic, EA, Ubisoft ya da Humble'da indirime girince haber veririm.
-      </p>
-      <button class="btn ghost sm fit" onclick={() => onnavigate("archive")}><Icon name="star" size={14} />Oyun Arşivi'ne git</button>
-    {/if}
-  </section>
 </div>
 
 {#snippet card(g: Giveaway, isFresh: boolean)}
-  <article class="card" class:fresh={isFresh}>
+  <article class="card" class:fresh={isFresh} style:--c={tint(g)}>
     <button class="img" onclick={() => open(g.url, g.store)} title="Mağazada aç (uygulaması yüklüyse uygulamada)">
       {#if g.image}<img src={g.image} alt="" loading="lazy" referrerpolicy="no-referrer" />{:else}<span class="ph">{g.title}</span>{/if}
-      <span class="badge {g.store}">{STORES[g.store] ?? g.store}</span>
+      <span class="badge">{GIVERS[giverOf(g)]?.[0] ?? STORES[g.store] ?? g.store}</span>
       {#if isFresh}<span class="newtag corner">YENİ</span>{/if}
     </button>
     <div class="body">
@@ -244,7 +269,12 @@
         <span class="small" class:hot={urgent(g)}>{left(g)}</span>
         <span class="row">
           <button class="mini" onclick={() => open(g.url, g.store, true)} title="Tarayıcıda aç"><Icon name="link" size={14} /></button>
-          <button class="btn sm" onclick={() => open(g.url, g.store)}><Icon name="download" size={14} />Al</button>
+          <button class="plat" onclick={() => open(g.url, g.store)} title="{STORES[g.store] ?? g.store} için al">
+            {#if logo(g.store) && !brokenLogo[g.store]}
+              <img src={logo(g.store)} alt="" referrerpolicy="no-referrer" onerror={() => (brokenLogo = { ...brokenLogo, [g.store]: true })} />
+            {:else}<Icon name="download" size={14} />{/if}
+            <span>{STORES[g.store] ?? g.store}</span>
+          </button>
         </span>
       </div>
     </div>
@@ -275,22 +305,21 @@
   .newtag.sm { font-size: 10px; padding: 1px 6px; vertical-align: 2px; }
   .newtag.corner { position: absolute; right: 8px; top: 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
   .newhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .sep { height: 1px; background: var(--line); margin: 4px 0; }
+  .sep { display: flex; align-items: center; gap: 10px; margin: 6px 0 2px; color: var(--dim); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+  .sep::before, .sep::after { content: ""; flex: 1; height: 1px; background: var(--line); }
   .came { margin-left: auto; }
   .mini { border: 0; background: transparent; color: var(--dim); padding: 6px; border-radius: 8px; display: grid; place-items: center; }
   .mini:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
   .img { position: relative; border: 0; padding: 0; aspect-ratio: 16 / 9; background: var(--coal-2); display: block; width: 100%; cursor: pointer; }
   .img img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ph { display: grid; place-items: center; height: 100%; padding: 10px; color: var(--muted); font-weight: 700; }
-  .badge { position: absolute; left: 8px; top: 8px; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 800; background: rgba(0, 0, 0, 0.72); color: #fff; }
-  .badge.epic { background: #2a2a2a; }
-  .badge.steam { background: #1b2838; color: #66c0f4; }
-  .badge.gog { background: #5c2d91; }
-  .badge.playstation { background: #0070d1; }
-  .badge.xbox { background: #107c10; }
-  .badge.prime { background: #00a8e1; color: #062433; }
-  .badge.ubisoft { background: #0a3a8a; }
-  .badge.ea { background: #ff4747; }
+  /* Kart rengi oyunu veren siteden (--c): üstte renk şeridi, adı rozet olarak. */
+  .badge { position: absolute; left: 8px; top: 8px; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 800; background: rgba(10, 11, 13, 0.82); color: var(--c); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); }
+  .card:not(.fresh) { border-top: 3px solid var(--c); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 9%, transparent), rgba(255, 255, 255, 0.02) 45%); }
+  .card:not(.fresh):hover { border-color: color-mix(in srgb, var(--c) 60%, transparent); border-top-color: var(--c); }
+  .plat { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 6px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--c) 45%, var(--line)); background: rgba(255, 255, 255, 0.04); color: var(--text); font-size: 12.5px; font-weight: 700; cursor: pointer; }
+  .plat:hover { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+  .plat img { width: 18px; height: 18px; border-radius: 4px; }
   .body { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 12px; }
   .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .price { display: flex; gap: 8px; align-items: baseline; }
