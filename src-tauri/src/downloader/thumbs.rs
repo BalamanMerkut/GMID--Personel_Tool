@@ -92,7 +92,7 @@ fn extract(ffmpeg: &Path, file: &Path, dest: &Path, audio: bool, duration: Optio
     cmd.status().is_ok_and(|s| s.success()) && dest.is_file()
 }
 
-fn ffmpeg(root: &Path) -> Option<PathBuf> {
+pub(super) fn ffmpeg(root: &Path) -> Option<PathBuf> {
     let exe = if cfg!(windows) {
         "ffmpeg.exe"
     } else {

@@ -67,6 +67,8 @@ async function api(path, body) {
 
 /** Sekme kimliği → [{ url, kind, size, frameUrl, time }] (bellekte; tarayıcı kapanınca silinir) */
 const media = new Map();
+/** Sekme kimliği → ana listelerin alt listeleri (ayrı video sayılmaz). */
+const kids = new Map();
 /** Sekme kimliği → [{ url, lang }]: oynatıcının ayrıca yüklediği altyazı dosyaları (film siteleri). */
 const subs = new Map();
 
@@ -128,16 +130,18 @@ chrome.tabs.onUpdated.addListener((tabId, info) => {
   if (info.status === "loading" && info.url) {
     media.delete(tabId);
     subs.delete(tabId);
+    kids.delete(tabId);
     updateBadge(tabId);
   }
 });
 chrome.tabs.onRemoved.addListener((tabId) => {
   media.delete(tabId);
   subs.delete(tabId);
+  kids.delete(tabId);
 });
 
 function updateBadge(tabId) {
-  const n = (media.get(tabId) || []).length;
+  const n = mediaOf(tabId).length;
   chrome.action.setBadgeBackgroundColor({ color: "#E3C270", tabId });
   chrome.action.setBadgeText({ text: n ? String(n) : "", tabId }).catch(() => {});
 }
@@ -156,12 +160,19 @@ async function frameUrl(tabId, frameId) {
 /** En umut verici kaynak önce: ana yayın listesi (HLS/DASH), sonra en büyük dosya. */
 function candidates(tabId) {
   const rank = { hls: 3, dash: 2, file: 1 };
-  return [...(media.get(tabId) || [])].sort(
+  return mediaOf(tabId).sort(
     (a, b) => rank[b.kind] - rank[a.kind] || !!b.master - !!a.master || b.size - a.size || b.time - a.time,
   );
 }
 
+/** Yakalananlar; ana listesi de yakalanmış alt listeler (tek kalite, ses, altyazı) hariç. */
+function mediaOf(tabId) {
+  const k = kids.get(tabId);
+  return (media.get(tabId) || []).filter((m) => !k || !k.has(m.url.split("#")[0]));
+}
+
 function addMedia(tabId, item) {
+  if (!item.master && kids.get(tabId)?.has(item.url.split("#")[0])) return;
   const list = media.get(tabId) || [];
   const old = list.find((m) => m.url === item.url);
   if (old) {
@@ -218,7 +229,7 @@ async function smartProbe({ tabId, pageUrl, frameUrl: senderFrame, title, wholeL
   if (hint && /^https?:/.test(hint)) {
     try {
       const p = await api("/v1/probe", { url: hint, wholeList: !!wholeList });
-      return { ...p, url: p.url || hint, context: null, from: "page", mediaCount: (media.get(tabId) || []).length };
+      return { ...p, url: p.url || hint, context: null, from: "page", mediaCount: mediaOf(tabId).length };
     } catch (e) {
       fail(e);
     }
@@ -229,7 +240,7 @@ async function smartProbe({ tabId, pageUrl, frameUrl: senderFrame, title, wholeL
     const context = { referer: senderFrame || pageUrl, userAgent: navigator.userAgent, title };
     try {
       const p = await api("/v1/probe", { url: src, context });
-      return { ...p, url: src, context, from: "media", mediaCount: (media.get(tabId) || []).length, pageLink: true };
+      return { ...p, url: src, context, from: "media", mediaCount: mediaOf(tabId).length, pageLink: true };
     } catch (e) {
       fail(e);
     }
@@ -239,7 +250,7 @@ async function smartProbe({ tabId, pageUrl, frameUrl: senderFrame, title, wholeL
     if (!u || !/^https?:/.test(u)) continue;
     try {
       const p = await api("/v1/probe", { url: u, wholeList: !!wholeList });
-      return { ...p, url: p.url || u, context: null, from: "page", mediaCount: (media.get(tabId) || []).length };
+      return { ...p, url: p.url || u, context: null, from: "page", mediaCount: mediaOf(tabId).length };
     } catch (e) {
       fail(e);
     }
@@ -253,7 +264,7 @@ async function smartProbe({ tabId, pageUrl, frameUrl: senderFrame, title, wholeL
       const context = { referer, userAgent: navigator.userAgent, title };
       try {
         const p = await api("/v1/probe", { url: m.url, context });
-        return { ...p, url: m.url, context, from: "media", mediaCount: (media.get(tabId) || []).length };
+        return { ...p, url: m.url, context, from: "media", mediaCount: mediaOf(tabId).length };
       } catch (e) {
         tries.push(e.message);
       }
@@ -360,6 +371,11 @@ async function handle(msg, sender) {
       if (!sender.tab || !/^https?:/.test(msg.url || "")) return null;
       const host = hostOf(msg.url);
       if (SKIP_MEDIA_HOSTS.some((h) => host === h || host.endsWith("." + h))) return null;
+      if (Array.isArray(msg.children) && msg.children.length) {
+        const k = kids.get(sender.tab.id) || new Set();
+        for (const c of msg.children.slice(0, 60)) if (typeof c === "string" && c !== msg.url) k.add(c.split("#")[0]);
+        kids.set(sender.tab.id, k);
+      }
       addMedia(sender.tab.id, { url: msg.url, kind: "hls", size: 0, master: !!msg.master, frameId: sender.frameId, time: Date.now() });
       return null;
     }

@@ -24,8 +24,26 @@
     if (!/^https?:/.test(url) || seen.has(url)) return;
     seen.add(url);
     if (sub) return window.postMessage({ __gmid: "sub", url }, "*");
+    const master = text.includes("#EXT-X-STREAM-INF") || text.includes("#EXT-X-MEDIA:");
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    // Altyazı parçalarından oluşan liste video değildir.
+    if (!master && lines.some((l) => !l.startsWith("#") && /\.(vtt|webvtt|srt)(\?|$)/i.test(l))) return;
+    // Ana listenin alt listeleri (tek kalite, dublaj sesi, altyazı) ayrı video gibi görünmesin: ana liste
+    // seçilince yt-dlp hepsini birlikte indirip birleştirir.
+    const children = [];
+    if (master) {
+      for (const l of lines) {
+        const u = l.startsWith("#") ? (/URI="([^"]+)"/.exec(l) || [])[1] : l;
+        if (!u) continue;
+        try {
+          children.push(new URL(u, url).href);
+        } catch {
+          /* geç */
+        }
+      }
+    }
     // Ana liste (çözünürlük seçenekleri) tek kalitelik listeden önce denenir.
-    window.postMessage({ __gmid: "hls", url, master: text.includes("#EXT-X-STREAM-INF") }, "*");
+    window.postMessage({ __gmid: "hls", url, master, children: children.slice(0, 60) }, "*");
   }
 
   const native = (fn, name) => {

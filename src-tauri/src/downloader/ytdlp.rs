@@ -223,7 +223,9 @@ impl RawFormat {
             && !drm
             && proto != "mhtml"
             && !note.contains("storyboard")
-            && (self.has_video() || self.acodec.as_deref().is_some_and(|a| a != "none"))
+            // Yalnız ses: görüntüsü açıkça "none" olan her biçim. Ayrı ses parçalı yayınlarda (HLS, film
+            // siteleri) sesin türü çoğu zaman bilinmiyor (acodec yok); bunlar atılırsa video sessiz iner.
+            && (self.has_video() || self.acodec.as_deref() != Some("none"))
     }
     fn size(&self, duration: Option<f64>) -> Option<u64> {
         self.filesize.or(self.filesize_approx).or_else(|| {
@@ -576,12 +578,27 @@ fn parse_info(info: RawInfo, fallback_url: &str) -> Result<Probe, String> {
         })
         .collect();
 
+    let site = info.extractor_key.unwrap_or_else(|| "Generic".into());
+    let url = info.webpage_url.unwrap_or_else(|| fallback_url.to_string());
+    let mut video_id = info.id.unwrap_or_default();
+    // Tanınmayan sitelerde kimlik dosya adından gelir ("master", "index", "playlist"): farklı filmler aynı
+    // kimliği alıp birbirinin dosyasını/resmini ezmesin diye adresten kısa bir iz eklenir.
+    if site == "Generic" && !video_id.is_empty() {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        url.hash(&mut h);
+        video_id = format!(
+            "{}-{:06x}",
+            safe_name(&video_id, 40),
+            h.finish() & 0xff_ffff
+        );
+    }
     Ok(Probe {
-        url: info.webpage_url.unwrap_or_else(|| fallback_url.to_string()),
-        video_id: info.id.unwrap_or_default(),
+        url,
+        video_id,
         title: info.title.unwrap_or_else(|| "Video".into()),
         uploader: info.uploader.or(info.channel).unwrap_or_default(),
-        site: info.extractor_key.unwrap_or_else(|| "Generic".into()),
+        site,
         duration,
         thumbnail: info.thumbnail,
         options,
@@ -736,7 +753,13 @@ pub fn download_args(
     thumbs_dir: &Path,
     cookies: Option<&Path>,
     ctx: &Context,
+    video_id: &str,
 ) -> Vec<String> {
+    // Kayıttaki kimlik (tanınmayan sitelerde yt-dlp'ninkinden farklı, tekil); yoksa yt-dlp'nin.
+    let id = Some(video_id)
+        .filter(|v| !v.is_empty())
+        .map(|v| safe_name(v, 60).replace('%', "%%"))
+        .unwrap_or_else(|| "%(id)s".into());
     // Sayfa başlığı verildiyse (tanınmayan site) dosya adı o olur; yoksa sitenin başlığı.
     let name = ctx
         .title
@@ -767,16 +790,16 @@ pub fn download_args(
         out_dir
             .join(if option.audio_only {
                 // Ses ayrı adla: aynı videonun MP4'ü varsa yt-dlp onu ses için kullanıp silmesin.
-                format!("{name} [%(id)s] (ses).%(ext)s")
+                format!("{name} [{id}] (ses).%(ext)s")
             } else {
-                format!("{name} [%(id)s]%(height& {{}}p|)s.%(ext)s")
+                format!("{name} [{id}]%(height& {{}}p|)s.%(ext)s")
             })
             .to_string_lossy()
             .into_owned(),
         "-o".into(),
         format!(
             "thumbnail:{}",
-            thumbs_dir.join("%(id)s.%(ext)s").to_string_lossy()
+            thumbs_dir.join(format!("{id}.%(ext)s")).to_string_lossy()
         ),
         "--write-thumbnail".into(),
         "--convert-thumbnails".into(),
@@ -1064,6 +1087,23 @@ mod tests {
     }
 
     #[test]
+    fn hls_audio_with_unknown_codec_is_merged() {
+        // Film sitelerindeki ayrı ses parçalı HLS: sesin acodec'i yok, yalnız vcodec "none".
+        let json = r#"{"id":"master","title":"Film","extractor_key":"Generic","webpage_url":"https://cdn.example/a/master.m3u8",
+          "formats":[
+            {"format_id":"aud-English","ext":"mp4","vcodec":"none","language":"en","protocol":"m3u8_native"},
+            {"format_id":"aud-Turkce","ext":"mp4","vcodec":"none","language":"tr","protocol":"m3u8_native"},
+            {"format_id":"800","ext":"mp4","vcodec":"avc1.64001e","acodec":"none","height":360,"protocol":"m3u8_native"}],
+          "subtitles":{"tr":[{"ext":"vtt","name":"Türkçe"}]}}"#;
+        let p = parse_probe(json.as_bytes(), "https://x").unwrap();
+        let o = choose(&p.options, "360").unwrap();
+        assert!(o.format.starts_with("800+aud-"), "{}", o.format);
+        assert_eq!(p.audio_langs.len(), 2);
+        assert!(p.video_id.starts_with("master-") && p.video_id.len() == 13);
+        assert!(p.options.iter().any(|o| o.audio_only));
+    }
+
+    #[test]
     fn dubs_and_subtitles() {
         let json = r#"{"id":"f1","title":"Film","extractor_key":"Generic","duration":5400,
           "formats":[
@@ -1119,6 +1159,7 @@ mod tests {
             Path::new("/t"),
             None,
             &ctx,
+            "",
         );
         assert!(a
             .windows(2)
@@ -1127,6 +1168,19 @@ mod tests {
             .windows(2)
             .any(|w| w[0] == "--add-header" && w[1] == "Origin:https://site.example"));
         assert!(a.iter().any(|x| x.contains("%%100 Gerçek [%(id)s]")));
+        let b = download_args(
+            "https://x",
+            &generic_option("720"),
+            Path::new("/v"),
+            Path::new("/t"),
+            None,
+            &ctx,
+            "master-a1b2c3",
+        );
+        assert!(
+            b.iter().any(|x| x.contains("[master-a1b2c3]"))
+                && b.iter().any(|x| x.ends_with("master-a1b2c3.%(ext)s"))
+        );
         assert_eq!(a.last().unwrap(), "https://cdn.example/v.m3u8");
     }
 

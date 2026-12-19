@@ -745,12 +745,12 @@ impl Downloader {
     ) -> Result<u32, String> {
         let dir = app.state::<DataDir>();
         let db = app.state::<Db>();
-        let (site, subdir): (String, Option<String>) = db
+        let (site, subdir, video_id): (String, Option<String>, String) = db
             .conn()
             .query_row(
-                "SELECT site, subdir FROM downloads WHERE id = ?1",
+                "SELECT site, subdir, video_id FROM downloads WHERE id = ?1",
                 [id],
-                |r| Ok((r.get(0)?, r.get(1)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
             .unwrap_or_default();
         let out_dir = out_dir(&dir, &site, subdir.as_deref());
@@ -772,6 +772,7 @@ impl Downloader {
             &thumbs,
             cookie.as_deref(),
             ctx,
+            &video_id,
         ))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -917,6 +918,7 @@ impl Downloader {
                     )
                 });
                 if let (true, Some(f)) = (ok, file) {
+                    let f = mkv_to_mp4(dir.root(), &f);
                     let size = std::fs::metadata(&f).map(|m| m.len() as i64).ok();
                     let thumb = thumbs_dir(&dir).join(format!("{}.jpg", d.video_id));
                     let thumb = thumb
@@ -1198,6 +1200,47 @@ fn lossy_lines(r: impl Read) -> impl Iterator<Item = String> {
             ),
         }
     })
+}
+
+/// MKV uygulama içinde oynamaz. Ayrı ses parçalı yayınlarda (sesin türü bilinmediği için) yt-dlp
+/// birleştirmeyi MKV'ye yapıyor; görüntü ve ses MP4'e sığıyorsa yeniden kodlamadan (birkaç saniye) MP4
+/// yapılır. Sığmazsa MKV olduğu gibi kalır.
+fn mkv_to_mp4(root: &Path, file: &str) -> String {
+    let src = Path::new(file);
+    let dst = src.with_extension("mp4");
+    let tmp = src.with_extension("temp.mp4");
+    let is_mkv = src
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("mkv"));
+    let (true, false, Some(ff)) = (is_mkv, dst.exists(), thumbs::ffmpeg(root)) else {
+        return file.to_string();
+    };
+    let mut cmd = std::process::Command::new(ff);
+    cmd.args(["-nostdin", "-v", "error", "-y", "-i"])
+        .arg(src)
+        .args([
+            "-map",
+            "0:v:0",
+            "-map",
+            "0:a?",
+            "-c",
+            "copy",
+            "-movflags",
+            "+faststart",
+        ])
+        .arg(&tmp)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    crate::util::hide_console(&mut cmd);
+    let ok = cmd.status().is_ok_and(|s| s.success())
+        && std::fs::metadata(&tmp).is_ok_and(|m| m.len() > 0)
+        && std::fs::rename(&tmp, &dst).is_ok();
+    if !ok {
+        let _ = std::fs::remove_file(&tmp);
+        return file.to_string();
+    }
+    let _ = std::fs::remove_file(src);
+    dst.to_string_lossy().into_owned()
 }
 
 fn inside(path: &str, dir: &Path) -> bool {

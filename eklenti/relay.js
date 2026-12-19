@@ -4,7 +4,7 @@ window.addEventListener("message", (e) => {
   const type = e.data.__gmid === "hls" ? "found-media" : e.data.__gmid === "sub" ? "found-sub" : null;
   if (!type) return;
   try {
-    chrome.runtime.sendMessage({ type, url: e.data.url, master: !!e.data.master }, () => void chrome.runtime.lastError);
+    chrome.runtime.sendMessage({ type, url: e.data.url, master: !!e.data.master, children: Array.isArray(e.data.children) ? e.data.children.slice(0, 60) : [] }, () => void chrome.runtime.lastError);
   } catch {
     /* eklenti yeniden yüklendiyse sessizce geç */
   }
