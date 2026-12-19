@@ -289,6 +289,45 @@ async function tabInfo(msg, sender) {
   return { tabId: tab?.id, pageUrl: tab?.url, title: tab?.title, frameUrl: null };
 }
 
+// ---------------------------------------------------------------- altyazı çevirisi
+// Google Çeviri'nin herkese açık uç noktası; satırlar alt alta tek istekte gider, sonuç önbellekte kalır.
+const trCache = new Map();
+async function translate(texts, to) {
+  const out = texts.map((t) => trCache.get(`${to}|${t}`));
+  const todo = texts.map((t, i) => (out[i] === undefined && t.trim() ? i : -1)).filter((i) => i >= 0);
+  for (let k = 0; k < todo.length; ) {
+    const batch = [];
+    let len = 0;
+    while (k < todo.length && (batch.length === 0 || len + texts[todo[k]].length < 1800)) {
+      batch.push(todo[k]);
+      len += texts[todo[k]].length + 1;
+      k++;
+    }
+    const parts = batch.map((i) => texts[i].replace(/\s*\n\s*/g, " "));
+    let lines;
+    try {
+      const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${to}&dt=t&q=${encodeURIComponent(parts.join("\n"))}`);
+      if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) throw new Error(String(r.status));
+      const j = await r.json();
+      lines = (j[0] || []).map((x) => x[0] || "").join("").split("\n");
+    } catch {
+      // Yedek: Google'ın kendi Chrome çeviri eklentisinin kullandığı adres (satır başına bir q).
+      const r = await fetch(`https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=${to}&${parts.map((t) => `q=${encodeURIComponent(t)}`).join("&")}`);
+      if (!r.ok) throw new Error(`Çeviri yapılamadı (${r.status})`);
+      const j = await r.json();
+      const list = parts.length === 1 && !Array.isArray(j[0]) && typeof j[0] !== "string" ? [j] : j;
+      lines = list.map((x) => (Array.isArray(x) ? x[0] : typeof x === "string" ? x : (x && x.sentences ? x.sentences.map((y) => y.trans || "").join("") : "")));
+    }
+    batch.forEach((i, n) => {
+      const v = (lines[n] ?? "").trim();
+      out[i] = v;
+      if (trCache.size > 5000) trCache.clear();
+      trCache.set(`${to}|${texts[i]}`, v);
+    });
+  }
+  return out.map((v, i) => v ?? texts[i]);
+}
+
 async function handle(msg, sender) {
   switch (msg.type) {
     case "status":
@@ -357,6 +396,8 @@ async function handle(msg, sender) {
       return api("/v1/jobs");
     case "open":
       return api("/v1/open", {});
+    case "translate":
+      return translate(msg.texts || [], msg.to || "tr");
     default:
       throw new Error("Bilinmeyen istek");
   }

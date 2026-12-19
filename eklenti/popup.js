@@ -192,3 +192,8 @@ async function start() {
 
 document.getElementById("open").addEventListener("click", () => send({ type: "open" }).catch(() => {}));
 start();
+
+// Altyazı çevirisi aç/kapat (translate.js dinler).
+const ccBox = document.getElementById("cc");
+chrome.storage.local.get({ ccTranslate: true }, (s) => (ccBox.checked = s.ccTranslate !== false));
+ccBox.addEventListener("change", () => chrome.storage.local.set({ ccTranslate: ccBox.checked }));

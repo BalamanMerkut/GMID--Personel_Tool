@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "GMID Tool — Video İndirici",
   "short_name": "GMID",
-  "version": "1.6.3",
-  "description": "Açık sekmedeki videoyu kalitesini seçerek GMID Tool ile indir. Merkut Studios.",
+  "version": "1.7.0",
+  "description": "Açık sekmedeki videoyu GMID Tool ile indir; yabancı videoların altyazısını anında Türkçeye çevir. Merkut Studios.",
   "icons": {
     "16": "icons/16.png",
     "32": "icons/32.png",
@@ -62,6 +62,27 @@
         "content.js"
       ],
       "run_at": "document_idle",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "*://www.youtube.com/*",
+        "*://m.youtube.com/*"
+      ],
+      "js": [
+        "yt-cc.js"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "translate.js"
+      ],
+      "run_at": "document_start",
       "all_frames": true
     }
   ],

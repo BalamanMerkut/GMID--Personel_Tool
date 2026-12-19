@@ -37,6 +37,12 @@
     return fn;
   };
 
+  // YouTube altyazısı (çeviri şeridi için): oynatıcının kendi isteği okunur, değiştirilmez.
+  const CC = /\/api\/timedtext/;
+  const cc = (url, text) => {
+    if (typeof text === "string" && text.length < MAX) window.postMessage({ __gmid: "cc", url: String(url), text }, "*");
+  };
+
   // XMLHttpRequest (hls.js, video.js, JW Player…)
   const XHR = XMLHttpRequest.prototype;
   const open = XHR.open;
@@ -53,6 +59,10 @@
     this.addEventListener("load", function () {
       try {
         const url = this.responseURL || this.__gmidUrl;
+        if (CC.test(url)) {
+          if (this.responseType === "" || this.responseType === "text") cc(url, this.responseText);
+          return;
+        }
         if (SKIP.test((this.getResponseHeader("content-type") || "").toLowerCase())) return;
         if (this.responseType === "" || this.responseType === "text") {
           if (this.responseText.length < MAX) report(url, this.responseText);
@@ -74,6 +84,10 @@
       const p = origFetch.apply(this, arguments);
       p.then((r) => {
         try {
+          if (CC.test(r.url)) {
+            if (r.ok) r.clone().text().then((t) => cc(r.url, t), () => {});
+            return;
+          }
           const type = (r.headers.get("content-type") || "").toLowerCase();
           const len = Number(r.headers.get("content-length") || 0);
           // Yayın listesi olamayacak türler (JSON, sayfa, betik, yazı tipi…) kopyalanıp okunmaz.
