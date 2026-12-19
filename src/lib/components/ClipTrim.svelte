@@ -43,7 +43,11 @@
   let current = $state(0);
   let start = $state(0);
   let end = $state(0);
-  let looping = $state(false);
+  let loop = $state(false);
+  let playing = $state(false);
+  let muted = $state(false);
+  let track = $state<HTMLDivElement | null>(null);
+  let strip = $state<HTMLCanvasElement | null>(null);
   let choices = $state<FitChoice[]>([]);
   let progress = $state<number | null>(null);
   /** Bu pencerede hazırlananlar (karşılaştırmak için). */
@@ -99,22 +103,45 @@
     }
   }
 
+  // Oynatma hep seçili bölgede: seçimin dışındaysa ya da sonundaysa baştan başlar, sonunda durup başa döner
+  // (döngü açıksa yeniden oynar). Sürekli kare kontrolü: bitiş noktası taşmasın.
+  let raf = 0;
+  function frame() {
+    raf = 0;
+    if (!video || preview || video.paused) return;
+    current = video.currentTime;
+    if (current >= end) {
+      if (loop) video.currentTime = start;
+      else {
+        video.pause();
+        video.currentTime = start;
+        current = start;
+      }
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  function onplay() {
+    playing = true;
+    if (!raf) raf = requestAnimationFrame(frame);
+  }
   function tick() {
     if (!video || preview) return;
-    current = video.currentTime;
-    // "Seçimi oynat": seçimin sonunda başa dön.
-    if (looping && current >= end) video.currentTime = start;
+    if (video.paused) current = video.currentTime;
   }
 
-  function playSelection() {
+  function toggle() {
     if (!video) return;
-    preview = null;
-    looping = true;
-    queueMicrotask(() => {
-      if (!video) return;
+    if (preview) {
+      if (video.paused) void video.play();
+      else video.pause();
+      return;
+    }
+    if (!video.paused) return video.pause();
+    if (video.currentTime < start - 0.05 || video.currentTime >= end - 0.15) {
       video.currentTime = start;
-      void video.play();
-    });
+      current = start;
+    }
+    void video.play();
   }
 
   function setStart(t: number, scrub = false) {
@@ -128,11 +155,102 @@
   /** Tutamak sürüklenirken video o kareyi gösterir (nereden kestiğin görünsün). */
   function show(t: number) {
     if (!video || preview) return;
-    looping = false;
     video.pause();
     video.currentTime = t;
     current = t;
   }
+
+  // Zaman çizelgesi: tutamaklar, seçimi kaydırma, tıklayıp gitme.
+  const at = (e: PointerEvent) => {
+    const r = track!.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * duration;
+  };
+  function drag(e: PointerEvent, kind: "start" | "end" | "move" | "seek") {
+    if (!track || !duration || e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const t0 = at(e);
+    const [s0, e0] = [start, end];
+    const wasPlaying = !!video && !video.paused;
+    const apply = (t: number) => {
+      if (kind === "start") setStart(t, true);
+      else if (kind === "end") setEnd(t, true);
+      else if (kind === "move") {
+        const d = Math.max(-s0, Math.min(duration - e0, t - t0));
+        start = s0 + d;
+        end = e0 + d;
+        show(start);
+      } else if (video) {
+        video.currentTime = t;
+        current = t;
+      }
+    };
+    if (kind === "seek") {
+      apply(t0);
+      // Seçimin dışına tıklamak yalnız o kareyi gösterir; oynatma seçimin içinde kalır.
+      if (wasPlaying && (t0 < start || t0 >= end)) video?.pause();
+    }
+    const mv = (ev: PointerEvent) => apply(at(ev));
+    const up = () => {
+      el.removeEventListener("pointermove", mv);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+    };
+    el.addEventListener("pointermove", mv);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+  }
+
+  // Film şeridi: videodan eşit aralıklı kareler (gizli ikinci bir video ile; asıl oynatıcı kıpırdamaz).
+  let stripFor = "";
+  $effect(() => {
+    const cv = strip;
+    const path = clip.path;
+    if (!cv || !duration || stripFor === path) return;
+    stripFor = path;
+    let dead = false;
+    const v = document.createElement("video");
+    v.muted = true;
+    v.preload = "auto";
+    v.src = api.fileSrc(path);
+    const w = cv.clientWidth || 800;
+    const h = cv.clientHeight || 48;
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+    const ctx = cv.getContext("2d");
+    const n = Math.max(4, Math.min(16, Math.round(w / (h * 1.6))));
+    const seek = (t: number) =>
+      new Promise<void>((ok) => {
+        const done = () => (v.removeEventListener("seeked", done), ok());
+        v.addEventListener("seeked", done);
+        v.currentTime = t;
+        setTimeout(done, 2500);
+      });
+    v.addEventListener(
+      "loadeddata",
+      async () => {
+        const slot = cv.width / n;
+        for (let i = 0; i < n && !dead; i++) {
+          await seek(((i + 0.5) / n) * duration);
+          if (dead || !ctx || !v.videoWidth) break;
+          // Kare yuvayı doldurur (taşan kısmı kırpılır).
+          const scale = Math.max(slot / v.videoWidth, cv.height / v.videoHeight);
+          const sw = slot / scale;
+          const sh = cv.height / scale;
+          ctx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, i * slot, 0, slot + 1, cv.height);
+        }
+        v.removeAttribute("src");
+        v.load();
+      },
+      { once: true },
+    );
+    return () => {
+      dead = true;
+    };
+  });
   function lastSeconds(n: number) {
     start = Math.max(0, duration - n);
     end = duration;
@@ -223,19 +341,27 @@
   const res = (c: { height: number; fps: number }) => `${c.height}p${c.fps ? ` · ${c.fps} fps` : ""}`;
   const pct = (t: number) => (duration ? (t / duration) * 100 : 0);
 
-  function seekBar(e: MouseEvent) {
-    if (!video || !duration) return;
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    video.currentTime = ((e.clientX - r.left) / r.width) * duration;
-    looping = false;
-  }
-
   function onkey(e: KeyboardEvent) {
     if (e.key === "Escape" && progress === null) {
       e.stopPropagation();
       onclose();
+      return;
     }
+    const t = e.target as HTMLElement | null;
+    if (preview || progress !== null || t?.closest("input, textarea, [contenteditable='true']")) return;
+    const k = e.key.toLowerCase();
+    if (k === " " || k === "k") toggle();
+    else if (k === "i") setStart(current);
+    else if (k === "o") setEnd(current);
+    else if (k === "l") loop = !loop;
+    else if (k === "arrowleft" || k === "arrowright") {
+      const d = (k === "arrowleft" ? -1 : 1) * (e.shiftKey ? 5 : e.altKey ? 1 / 30 : 1);
+      show(Math.max(0, Math.min(duration, current + d)));
+    } else return;
+    e.preventDefault();
+    e.stopPropagation();
   }
+  $effect(() => () => cancelAnimationFrame(raf));
 </script>
 
 <svelte:window onkeydown={onkey} />
@@ -251,7 +377,18 @@
 
     <div class="stage">
       <!-- svelte-ignore a11y_media_has_caption -->
-      <video bind:this={video} {src} controls autoplay={!!preview} onloadedmetadata={loaded} ontimeupdate={tick} onpause={() => (looping = false)}></video>
+      <video
+        bind:this={video}
+        {src}
+        controls={!!preview}
+        autoplay={!!preview}
+        bind:muted
+        onloadedmetadata={loaded}
+        ontimeupdate={tick}
+        onplay={onplay}
+        onpause={() => (playing = false)}
+        onclick={() => !preview && toggle()}
+      ></video>
       {#if preview}
         <div class="pv">
           <span><b>Hazırlanan:</b> {preview.title} · {mb(preview.size)} · {res(preview)}</span>
@@ -263,22 +400,32 @@
     <!-- Video alanı sabit; alttaki bölüm (zaman çizelgesi, seçenekler, hazırlananlar) kendi içinde kayar. -->
     <div class="lower">
     {#if !preview}
-      <div class="timeline">
-        <div class="bar" role="presentation" onclick={seekBar}>
-          <span class="sel" style:left="{pct(start)}%" style:width="{pct(end) - pct(start)}%"></span>
+      <div class="trim">
+        <div class="track" bind:this={track} role="presentation" onpointerdown={(e) => drag(e, "seek")}>
+          <canvas class="strip" bind:this={strip}></canvas>
+          <span class="shade" style:left="0" style:width="{pct(start)}%"></span>
+          <span class="shade" style:left="{pct(end)}%" style:right="0"></span>
+          <div class="win" style:left="{pct(start)}%" style:width="{pct(end) - pct(start)}%" role="presentation" onpointerdown={(e) => drag(e, "move")} title="Seçimi kaydır">
+            <span class="h l" role="slider" tabindex="-1" aria-label="Başlangıç" aria-valuenow={start} onpointerdown={(e) => drag(e, "start")}><i></i></span>
+            <span class="h r" role="slider" tabindex="-1" aria-label="Bitiş" aria-valuenow={end} onpointerdown={(e) => drag(e, "end")}><i></i></span>
+          </div>
           <span class="head" style:left="{pct(current)}%"></span>
+          <span class="bub tnum" style:left="{pct(start)}%">{fmt(start)}</span>
+          <span class="bub tnum end" style:left="{pct(end)}%">{fmt(end)}</span>
         </div>
-        <span class="bub tnum" style:left="{pct(start)}%">{fmt(start)}</span>
-        <span class="bub tnum" style:left="{pct(end)}%">{fmt(end)}</span>
-        <input class="r start" type="range" min="0" max={duration || 1} step="0.1" value={start} oninput={(e) => setStart(Number(e.currentTarget.value), true)} aria-label="Başlangıç" />
-        <input class="r end" type="range" min="0" max={duration || 1} step="0.1" value={end} oninput={(e) => setEnd(Number(e.currentTarget.value), true)} aria-label="Bitiş" />
-      </div>
-      <div class="row times">
-        <button class="btn ghost sm" onclick={() => setStart(current)}>[ Başlangıç: şu an</button>
-        <span class="tnum sub">{fmt(start)} – {fmt(end)} · <b>{fmt(length)}</b></span>
-        <button class="btn ghost sm" onclick={() => setEnd(current)}>Bitiş: şu an ]</button>
-        <button class="btn ghost sm" onclick={playSelection}><Icon name="play" size={14} />Seçimi oynat</button>
-        {#if trimmed}<button class="btn ghost sm" onclick={() => ((start = 0), (end = duration))}>Tamamı</button>{/if}
+        <div class="ctl">
+          <button class="play" onclick={toggle} title={playing ? "Duraklat (Boşluk)" : "Seçimi oynat (Boşluk)"} aria-label={playing ? "Duraklat" : "Oynat"}>
+            <Icon name={playing ? "pause" : "play"} size={18} />
+          </button>
+          <span class="now tnum">{fmt(current)}</span>
+          <button class="ib" class:on={loop} onclick={() => (loop = !loop)} title="Döngü: seçim bitince başa dön (L)"><Icon name="repeat" size={16} /></button>
+          <button class="ib" onclick={() => (muted = !muted)} title={muted ? "Sesi aç" : "Sessiz"}><Icon name={muted ? "mute" : "speaker"} size={16} /></button>
+          <span class="len tnum"><b>{fmt(length)}</b> seçili</span>
+          <button class="btn ghost sm" onclick={() => setStart(current)} title="Başlangıcı oynatma çizgisine al (I)">[ Başlangıç buraya</button>
+          <button class="btn ghost sm" onclick={() => setEnd(current)} title="Bitişi oynatma çizgisine al (O)">Bitiş buraya ]</button>
+          {#if trimmed}<button class="btn ghost sm" onclick={() => ((start = 0), (end = duration))}>Tamamı</button>{/if}
+        </div>
+        <span class="keys">Boşluk oynat · I / O başlangıç / bitiş · ← → 1 sn (Shift 5 sn, Alt tek kare) · L döngü · seçimi ortasından tutup kaydırabilirsin</span>
       </div>
     {/if}
 
@@ -384,17 +531,33 @@
   .x:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); }
   .stage { flex: none; height: clamp(200px, 46vh, 520px); background: #000; border-radius: 12px; overflow: hidden; }
   .stage video { width: 100%; height: 100%; display: block; object-fit: contain; }
-  .timeline { position: relative; height: 34px; margin-top: 16px; }
-  .bub { position: absolute; top: -16px; transform: translateX(-50%); font-size: 11px; font-weight: 700; color: var(--gold-glow); pointer-events: none; white-space: nowrap; }
-  .bar { position: absolute; left: 0; right: 0; top: 11px; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); cursor: pointer; }
-  .sel { position: absolute; top: 0; bottom: 0; background: rgba(227, 194, 112, 0.45); border-left: 3px solid var(--gold); border-right: 3px solid var(--gold); border-radius: 4px; }
-  .head { position: absolute; top: -5px; bottom: -5px; width: 2px; background: #fff; transform: translateX(-1px); pointer-events: none; }
-  /* İki sürgü üst üste: yalnız tutamaklar tıklanır, çubuğa tıklamak oynatma yerini değiştirir. */
-  .r { position: absolute; left: 0; right: 0; top: 7px; width: 100%; margin: 0; background: none; pointer-events: none; appearance: none; height: 20px; }
-  .r::-webkit-slider-runnable-track { background: none; height: 20px; }
-  .r::-webkit-slider-thumb { appearance: none; pointer-events: auto; width: 14px; height: 26px; margin-top: -3px; border-radius: 5px; background: var(--gold); border: 2px solid #1b1608; cursor: ew-resize; }
-  .times { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .times .tnum { margin: 0 auto; }
+  .stage video { cursor: pointer; }
+  .trim { display: flex; flex-direction: column; gap: 8px; padding: 22px 16px 0; }
+  .track { position: relative; height: 52px; border-radius: 8px; background: rgba(255, 255, 255, 0.05); cursor: pointer; touch-action: none; user-select: none; }
+  .strip { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 8px; display: block; }
+  .shade { position: absolute; top: 0; bottom: 0; background: rgba(8, 9, 11, 0.72); pointer-events: none; }
+  .shade:first-of-type { border-radius: 8px 0 0 8px; }
+  .win { position: absolute; top: -3px; bottom: -3px; border-top: 3px solid var(--gold); border-bottom: 3px solid var(--gold); cursor: grab; box-sizing: border-box; }
+  .win:active { cursor: grabbing; }
+  .h { position: absolute; top: -3px; bottom: -3px; width: 14px; background: var(--gold); display: grid; place-items: center; cursor: ew-resize; }
+  .h.l { left: -14px; border-radius: 7px 0 0 7px; }
+  .h.r { right: -14px; border-radius: 0 7px 7px 0; }
+  .h i { width: 2px; height: 18px; border-radius: 2px; background: #1b1608; opacity: 0.7; }
+  .h:hover { background: var(--gold-glow); }
+  .head { position: absolute; top: -6px; bottom: -6px; width: 2px; background: #fff; transform: translateX(-1px); pointer-events: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); }
+  .head::before { content: ""; position: absolute; top: -4px; left: -4px; width: 10px; height: 10px; border-radius: 50%; background: #fff; }
+  .bub { position: absolute; top: -21px; transform: translateX(-100%); font-size: 11px; font-weight: 700; color: var(--gold-glow); pointer-events: none; white-space: nowrap; padding-right: 4px; }
+  .bub.end { transform: none; padding: 0 0 0 4px; }
+  .ctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .play { width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--gold); color: #1b1608; display: grid; place-items: center; flex: none; }
+  .play:hover { background: var(--gold-glow); }
+  .now { font-size: 13px; font-weight: 700; min-width: 52px; }
+  .ib { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line-2); background: none; color: var(--muted); display: grid; place-items: center; }
+  .ib:hover { color: var(--text); }
+  .ib.on { color: var(--gold); border-color: var(--gold-dim); background: rgba(227, 194, 112, 0.1); }
+  .len { margin: 0 auto 0 6px; font-size: 13px; color: var(--muted); }
+  .len b { color: var(--text); }
+  .keys { font-size: 11.5px; color: var(--dim); }
   .stage { position: relative; }
   .pv { position: absolute; left: 10px; right: 10px; top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px 6px 12px; border-radius: 10px; background: rgba(18, 20, 23, 0.86); font-size: 13px; }
   .tip { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(227, 194, 112, 0.08); border: 1px solid rgba(227, 194, 112, 0.35); font-size: 13px; color: var(--muted); flex-wrap: wrap; }
