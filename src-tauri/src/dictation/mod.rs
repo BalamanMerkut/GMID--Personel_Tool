@@ -932,7 +932,12 @@ fn run(
 /// Kısa bir sesi (ör. sesli hesap) sesle yazmanın Whisper'ıyla yazıya döker. Model kurulu değilse ya da
 /// seste konuşma yoksa hata.
 /// Video sesinden zamanlı satırlar (anlık altyazı çevirisi): sesle yazmanın Whisper ayarlarıyla.
-pub fn hear_timed(app: &AppHandle, wav: &[u8], language: &str) -> Result<engine::Timed, String> {
+pub fn hear_timed(
+    app: &AppHandle,
+    wav: &[u8],
+    language: &str,
+    prompt: &str,
+) -> Result<engine::Timed, String> {
     let (db, dir) = (app.state::<Db>(), app.state::<DataDir>());
     let s = settings(&db);
     app.state::<Dictation>().engine.transcribe_timed(
@@ -940,6 +945,7 @@ pub fn hear_timed(app: &AppHandle, wav: &[u8], language: &str) -> Result<engine:
         &for_dictation(dir.root(), &s.whisper),
         wav,
         language,
+        prompt,
     )
 }
 

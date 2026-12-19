@@ -427,6 +427,7 @@ impl Engine {
         cfg: &WhisperCfg,
         wav: &[u8],
         language: &str,
+        prompt: &str,
     ) -> Result<Timed, String> {
         self.touch();
         let (port, gpu, _) = self.whisper_port(root, cfg, true)?;
@@ -434,7 +435,7 @@ impl Engine {
         let v = post_inference_as(
             port,
             wav,
-            "",
+            prompt,
             limit,
             "verbose_json",
             false,

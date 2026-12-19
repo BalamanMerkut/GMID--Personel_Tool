@@ -129,11 +129,21 @@ fn noise(t: &str) -> bool {
     let t = t.trim();
     let bracket =
         (t.starts_with('[') && t.ends_with(']')) || (t.starts_with('(') && t.ends_with(')'));
-    bracket || t.chars().all(|c| !c.is_alphanumeric()) || t.contains('♪')
+    bracket || t.chars().all(|c| !c.is_alphanumeric())
+}
+
+/// Şarkı sözlerindeki nota işaretleri atılır (satırın kendisi kalır).
+fn tidy_line(t: &str) -> String {
+    t.replace(['♪', '♫'], " ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 struct Source {
     url: String,
+    /// Whisper'a ipucu: özel adlar, terimler (oyun, silah adları…) doğru yazılsın.
+    title: String,
     agent: String,
     duration_ms: Option<u64>,
 }
@@ -151,6 +161,8 @@ fn resolve(root: &std::path::Path, page: &str) -> Result<Source, String> {
         "--print",
         "%(http_headers.User-Agent)s",
         "--print",
+        "%(title)s",
+        "--print",
         "%(url)s",
         page,
     ])
@@ -166,8 +178,9 @@ fn resolve(root: &std::path::Path, page: &str) -> Result<Source, String> {
         .filter(|l| !l.is_empty())
         .collect();
     match lines.as_slice() {
-        [d, ua, u, ..] if u.starts_with("http") => Ok(Source {
+        [d, ua, title, u] if u.starts_with("http") => Ok(Source {
             url: u.to_string(),
+            title: title.to_string(),
             agent: if *ua == "NA" {
                 String::new()
             } else {
@@ -231,8 +244,12 @@ fn run(app: &AppHandle, s: &Session) {
     {
         let app = app.clone();
         std::thread::spawn(move || {
-            let _ =
-                crate::dictation::hear_timed(&app, &crate::dictation::to_wav(&[0i16; 8_000]), "en");
+            let _ = crate::dictation::hear_timed(
+                &app,
+                &crate::dictation::to_wav(&[0i16; 8_000]),
+                "en",
+                "",
+            );
         });
     }
     let started = Instant::now();
@@ -278,7 +295,7 @@ fn run(app: &AppHandle, s: &Session) {
         };
         retried = false;
         let t0 = Instant::now();
-        let (heard_lang, segs) = match crate::dictation::hear_timed(app, &wav, &lang) {
+        let (heard_lang, segs) = match crate::dictation::hear_timed(app, &wav, &lang, &src.title) {
             Ok(v) => v,
             Err(e) if e == "WHISPER_MISSING" => {
                 return fail(
@@ -300,11 +317,12 @@ fn run(app: &AppHandle, s: &Session) {
         // Parçanın sonunda yarım kalan satır bir sonraki parçaya bırakılır (cümle bölünmesin).
         let mut keep: Vec<Seg> = segs
             .iter()
+            .map(|(a, b, t)| (a, b, tidy_line(t)))
             .filter(|(_, _, t)| !noise(t))
             .map(|(a, b, t)| Seg {
                 s: from + (a * 1000.0) as u64,
                 e: from + (b * 1000.0) as u64,
-                t: t.clone(),
+                t,
             })
             .collect();
         let mut upto = from + len;
@@ -335,6 +353,10 @@ mod tests {
         assert_eq!(next_gap(&c, 5_000), 38_000);
         assert_eq!(next_gap(&c, 45_000), 45_000);
         assert_eq!(next_gap(&c, 59_800), 90_000);
-        assert!(noise("[Music]") && noise("♪ ♪") && !noise("Hello there."));
+        assert!(noise("[Music]") && noise(&tidy_line("♪ ♪")) && !noise("Hello there."));
+        assert_eq!(
+            tidy_line("♪ Never gonna give you up ♪"),
+            "Never gonna give you up"
+        );
     }
 }

@@ -63,6 +63,7 @@
   /** {s, e, t}[] (ms), başlangıca göre sıralı. */
   let cues = [];
   let cuesFor = "";
+  let cuesManual = false;
   function at(ms, list = cues) {
     const cues = list;
     let lo = 0;
@@ -157,7 +158,10 @@
     const v = u.searchParams.get("v") || new URLSearchParams(location.search).get("v") || "";
     const lang = (u.searchParams.get("lang") || "").toLowerCase();
     const tlang = (u.searchParams.get("tlang") || "").toLowerCase();
-    if (tlang.startsWith(TO)) return use(v, parse(text));
+    // Elle yazılmış altyazı (noktalamalı, doğru): YouTube'un çevirisi kusursuz; GMID'in yazmasına gerek yok.
+    const manual = (u.searchParams.get("kind") || "") !== "asr";
+    const mark = (list) => Object.assign(list, { manual });
+    if (tlang.startsWith(TO)) return use(v, mark(parse(text)));
     if (lang.startsWith(TO) && !tlang) return use(v, []); // video zaten Türkçe
     // Aynı altyazı yeniden indirildiyse (altyazıyı kapatıp açmak, sarmak…) eldeki çeviri kullanılır.
     const k = `${v}|${lang}|${u.searchParams.get("kind") || ""}`;
@@ -171,7 +175,7 @@
         const r = await fetch(u.href, { credentials: "include" });
         const list = r.ok ? parse(await r.text()) : [];
         if (list.length) {
-          store.set(k, list);
+          store.set(k, mark(list));
           return use(v, list);
         }
         if (r.ok && r.status !== 429) break;
@@ -182,7 +186,7 @@
     // 2) Satırları kendimiz çeviririz. Çevrilene kadar asıl yazı görünür; önce o anki yerden başlanır.
     const src = merge(parse(text));
     if (!src.length) return;
-    const list = src.map((c) => ({ ...c }));
+    const list = mark(src.map((c) => ({ ...c })));
     store.set(k, list);
     use(v, list);
     const video = document.querySelector("#movie_player video");
@@ -226,7 +230,7 @@
     live = null;
   }
   async function startLive(v) {
-    if (!on || (live && live.v === v)) return;
+    if (!on || (live && live.v === v) || (cuesFor === v && cuesManual)) return;
     stopLive();
     const L = { v, id: null, since: 0, cues: [], covered: [], dead: false, turkish: false };
     live = L;
@@ -268,6 +272,8 @@
   function use(v, list) {
     cues = list;
     cuesFor = v;
+    cuesManual = !!list.manual && list.length > 0;
+    if (cuesManual && live && live.v === v) stopLive();
     document.documentElement.classList.toggle("gmid-cc", list.length > 0 && on);
     loop();
   }
@@ -284,7 +290,8 @@
     h.style.setProperty("--fs", `${Math.round(Math.max(15, Math.min(30, p.clientWidth * 0.024)))}px`);
     const ms = video.currentTime * 1000;
     // GMID'in sesten yazdığı kısım hazırsa o (noktalamalı, daha doğru); değilse YouTube'un altyazısı.
-    if (L && L.covered.some((r) => r[0] <= ms && ms < r[1])) show(L.turkish ? "" : at(ms, L.cues));
+    if (cuesFor === v && cuesManual) show(at(ms));
+    else if (L && L.covered.some((r) => r[0] <= ms && ms < r[1])) show(L.turkish ? "" : at(ms, L.cues));
     else show(cuesFor === v ? at(ms) : "");
     return !video.paused;
   }
@@ -352,7 +359,7 @@
   window.addEventListener("message", (e) => {
     if (e.source !== window || !e.data) return;
     if (e.data.__gmid === "cc-ask") return window.postMessage({ __gmid: "cc-on", on }, "*");
-    if (e.data.__gmid === "cc-tracks" && YT && on) return e.data.manual ? stopLive() : void startLive(String(e.data.v || ""));
+    if (e.data.__gmid === "cc-tracks") return;
     if (e.data.__gmid !== "cc" || !on || !YT) return;
     fromYouTube(e.data.url, e.data.text).catch(() => {});
   });
@@ -365,6 +372,7 @@
     document.addEventListener("yt-navigate-finish", () => {
       hiddenFor = null;
       if (live && live.v !== new URLSearchParams(location.search).get("v")) stopLive();
+      kick();
       loop();
     });
   }
@@ -372,6 +380,14 @@
   function applyStyle(v) {
     boxed = v === "box";
     if (barEl) barEl.classList.toggle("box", boxed);
+  }
+  // Her videoda GMID'in kendi yazısı hemen başlar; YouTube'un altyazı çevirisi yalnız GMID'in henüz
+  // yazmadığı yerde (ilk saniyeler) ve GMID kapalıyken yedek olarak şeritte görünür.
+  function kick(tries = 0) {
+    if (!YT || !on) return;
+    const v = new URLSearchParams(location.search).get("v") || "";
+    if (v && document.querySelector("#movie_player video")) return void startLive(v);
+    if (tries < 30) setTimeout(() => kick(tries + 1), 400);
   }
   function apply(v) {
     on = v !== false;
@@ -381,7 +397,10 @@
       show("");
       stopLive();
     }
-    else loop();
+    else {
+      loop();
+      kick();
+    }
   }
   chrome.storage.local.get({ ccTranslate: true, ccStyle: "none" }, (s) => {
     applyStyle(s.ccStyle);
