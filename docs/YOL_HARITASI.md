@@ -3,11 +3,11 @@
 Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tema: Game Mansion (Discord) — koyu zemin, altın vurgu, kale silueti.
 
 ## Acil — hata
-- [ ] Sesli yazma (dikte) yazacak yer bulamayınca bilgisayarı donduruyor (Rust'ta raid kaybettirdi). Önce bu düzeltilecek.
+- [x] Sesli yazma (dikte) yazacak yer bulamayınca bilgisayarı donduruyor (Rust'ta raid kaybettirdi). Önce bu düzeltilecek.
 
 ## Faz 10 — Yeni araçlar (19 Aralık 2026 istekleri)
 - [x] Oynatıcıya tek tıkla "Kırp" düğmesi: video ve klipler oynatıcıda kırpılsın.
-- [ ] "Discord'a sığdır" görüntüyü bozmasın: çözünürlüğü ezmek yerine hedef boyuta göre yeniden kodlama (iki geçişli, bit hızı hesaplı).
+- [x] "Discord'a sığdır" görüntüyü bozmasın: çözünürlüğü ezmek yerine hedef boyuta göre yeniden kodlama (iki geçişli, bit hızı hesaplı).
 - [x] Sesli hesap makinesi: "hesapla" deyince dinlesin, "yirmi artı yirmi" gibi işlemleri anlasın, sonucu sağ altta bildirim olarak göstersin.
 - [ ] Anlatmak için çizim aracı: ekranın üstüne hızlıca ok, daire, kalem, yazı; tek tuşla aç/kapat/temizle (sanat programı değil).
 - [ ] Reklam engelleyici (GMID tarayıcı eklentisi üzerinden).
@@ -40,16 +40,16 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [ ] Kullanıcı her birine revizyon verir.
 
 ## Faz 1 — Uygulama kabuğu (her ekranı etkiler)
-- [ ] Sol menü sürüklenerek daraltılıp genişletilebilsin; daralınca yalnız ikonlar kalsın (durum hatırlansın).
+- [x] Sol menü sürüklenerek daraltılıp genişletilebilsin; daralınca yalnız ikonlar kalsın (durum hatırlansın).
 - [ ] Tek, profesyonel **sekme bileşeni** (Kütüphane/Oturumlar…, Tümü/Klipler/Ekran görüntüleri, Steam/Epic…) ve yumuşak sekme geçişi; tüm uygulamada aynı.
-- [ ] **Arkadaşlar** balonu: normalde küçük ikon, üzerine gelince animasyonla büyüsün; video/tam ekranda araya girmesin.
+- [x] **Arkadaşlar** balonu: normalde küçük ikon, üzerine gelince animasyonla büyüsün; video/tam ekranda araya girmesin.
 - [ ] Menü düzeni:
   - [ ] Yeni sol sekme **Araçlar**: Bağlantı testi (Sunucular'dan taşınır), **Format** (eski "Programlar": format sonrası kurulacak uygulamalar), Kaldırıcı, Dönüştürücü (Faz 5), Ses düzenleyici (Faz 5).
-  - [ ] **DNS** ayarı Kontrol Odası'nda ayrı bölüm.
-  - [ ] Sol menüdeki **Ses & Mikrofon**, Kontrol Odası'ndaki Ses ve Mikrofon ile birleşsin.
+  - [x] **DNS** ayarı Kontrol Odası'nda ayrı bölüm.
+  - [x] Sol menüdeki **Ses & Mikrofon**, Kontrol Odası'ndaki Ses ve Mikrofon ile birleşsin.
 
 ## Faz 2 — Video oynatıcı ve Medya (en öncelikli)
-- [ ] Video oynatıcı: akıcı, sade kontroller (oynat/duraklat, ileri-geri sarma, ses, hız, tam ekran, sürükleyince küçük önizleme, klavye kısayolları, kaldığı yerden devam).
+- [x] Video oynatıcı: akıcı, sade kontroller (oynat/duraklat, ileri-geri sarma, ses, hız, tam ekran, sürükleyince küçük önizleme, klavye kısayolları, kaldığı yerden devam).
 - [ ] Medya ekranı baştan tasarım: düğmelerin yeri belli olsun, her videonun kime ait olduğu (kanal/kaynak) net görünsün, kaliteli kartlar, düzgün listeler/filtreler.
 
 ## Faz 3 — Kliplerim ve Fırsatlar
@@ -65,7 +65,7 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [ ] Uygulamanın geri kalanı küçük ekranda (1366×768 ve altı) elden geçirilsin.
 
 ## Faz 4 — Ajanda
-- [ ] Sesli yazma GMID Tool penceresi öndeyken de çalışsın (şu an yalnız diğer uygulamalarda çalışıyor).
+- [x] Sesli yazma GMID Tool penceresi öndeyken de çalışsın (şu an yalnız diğer uygulamalarda çalışıyor).
 - [ ] Ajanda için yeniden tasarlanmış üst sekmeler.
 - [ ] **Yazdır**: arayüz değil, yalnız ajanda yazıları basılsın.
 - [ ] Ctrl+Shift+G panelindeki Notlar için "masaüstüne yapıştır" seçeneği ve basit, şık bir **opaklık kaydırıcısı**.
@@ -94,4 +94,4 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 ## Eskiden kalan
 - [ ] Dikte iyileştirmesi: Silero VAD, sessizken işlem yapmama, uzun duraklamaları koruma.
 - [ ] İsteğe bağlı oyun içi (hook) yakalama modu.
-- [ ] Sesli klip komutunun gerçek kullanımda denenip hassasiyetinin ayarlanması.
+- [ ] Sesli klip ve tuşsuz hesap komutlarının gerçek kullanımda denenip hassasiyetinin ayarlanması.
