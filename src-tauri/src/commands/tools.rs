@@ -112,6 +112,21 @@ pub fn open_quick_note(app: AppHandle) {
 }
 
 #[tauri::command]
+pub fn open_draw(app: AppHandle) {
+    window::open_draw(&app);
+}
+
+/// Çizim tahtasındaki resmi (PNG) panoya koyar: Discord'da Ctrl+V ile yapıştırılır.
+#[tauri::command]
+pub fn draw_copy(app: AppHandle, png: Vec<u8>) -> Result<(), String> {
+    use tauri_plugin_clipboard_manager::ClipboardExt;
+    let img = tauri::image::Image::from_bytes(&png).map_err(|e| format!("Resim okunamadı: {e}"))?;
+    app.clipboard()
+        .write_image(&img)
+        .map_err(|e| format!("Panoya kopyalanamadı: {e}"))
+}
+
+#[tauri::command]
 pub fn open_sticky(app: AppHandle, id: String) {
     window::open_sticky(&app, &id);
 }

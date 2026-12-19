@@ -23,6 +23,36 @@ const CALC_WORDS: [&str; 50] = [
     "yüzde", "virgül", "karekök", "karesi", "küpü", "parantez", "aç", "kapat", "kaç", "eder",
     "eşittir", "ile", "dörde", "ikiye", "üçe", "beşe", "ona",
 ];
+/// Çizim tahtasını açan cümleler (sohbette geçmeyecek kadar belirgin).
+const DRAW_PHRASES: [&str; 3] = ["çizim tahtası", "çizim tahtasını aç", "çizim tahtasını"];
+
+/// Çizim tahtası cümlesi duyuldu mu (dilbilgisinde kelimeler en az %75 güvenle).
+pub fn draw_heard(json: &str, grammar: bool) -> bool {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(json) else {
+        return false;
+    };
+    let text = v["text"].as_str().unwrap_or("").to_lowercase();
+    if !grammar {
+        return text.contains("çizim tahta");
+    }
+    if !DRAW_PHRASES.iter().any(|p| text.contains(p)) {
+        return false;
+    }
+    let confs: Vec<f64> = v["result"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter(|w| {
+                    let s = w["word"].as_str().unwrap_or("");
+                    s == "çizim" || s.starts_with("tahta")
+                })
+                .filter_map(|w| w["conf"].as_f64())
+                .collect()
+        })
+        .unwrap_or_default();
+    confs.is_empty() || confs.iter().sum::<f64>() / confs.len() as f64 >= CALC_CONF
+}
+
 /// "hesapla" sözcüğü en az bu güvenle duyulmalı (sohbette benzer sözler tetiklemesin).
 const CALC_CONF: f64 = 0.75;
 
@@ -171,8 +201,8 @@ impl Engine {
     }
 
     /// Kelimeler modelde varsa yalnız aranan sözleri tanıyan dilbilgisi (daha az yanlış tetikleme), yoksa serbest.
-    /// `clip`: klip cümlesi; `calc`: "hesapla" ve sayı/işlem sözcükleri.
-    pub fn recognizer(&self, clip: bool, calc: bool) -> Result<Recognizer<'_>, String> {
+    /// `clip`: klip cümlesi; `calc`: "hesapla" ve sayı/işlem sözcükleri; `draw`: çizim tahtası cümleleri.
+    pub fn recognizer(&self, clip: bool, calc: bool, draw: bool) -> Result<Recognizer<'_>, String> {
         unsafe {
             let mut phrases: Vec<String> = Vec::new();
             let mut known = true;
@@ -188,6 +218,15 @@ impl Engine {
                         .filter(|w| self.knows(w))
                         .map(|w| w.to_string()),
                 );
+            }
+            if draw {
+                let ok: Vec<&str> = DRAW_PHRASES
+                    .iter()
+                    .copied()
+                    .filter(|p| p.split(' ').all(|w| self.knows(w)))
+                    .collect();
+                known &= !ok.is_empty();
+                phrases.extend(ok.into_iter().map(String::from));
             }
             phrases.push("[unk]".into());
             let r = if known {
@@ -339,14 +378,12 @@ fn find_model(p: &Path, depth: u32) -> Option<PathBuf> {
         .find_map(|c| find_model(&c, depth - 1))
 }
 
-/// Hangi sesli komutlar dinlenmeli: (klip: sesli komut açık ve kayıt sürüyor, hesap makinesi açık).
-fn wanted(app: &AppHandle) -> (bool, bool) {
+/// Hangi sesli komutlar dinlenmeli: (klip: sesli komut açık ve kayıt sürüyor, hesap makinesi, çizim tahtası).
+fn wanted(app: &AppHandle) -> (bool, bool, bool) {
     let clip = settings(app).voice && app.state::<Replay>().lock().child.is_some();
-    let calc = app
-        .state::<crate::db::Db>()
-        .setting_json::<bool>("dictation.voiceCalc")
-        .unwrap_or(false);
-    (clip, calc)
+    let db = app.state::<crate::db::Db>();
+    let on = |k: &str| db.setting_json::<bool>(k).unwrap_or(false);
+    (clip, on("dictation.voiceCalc"), on("dictation.voiceDraw"))
 }
 
 /// Dilbilgisi sonucunda "hesapla" güvenle duyulduysa ondan sonraki sözler (boş olabilir: duraksadı).
@@ -395,7 +432,7 @@ fn run(app: &AppHandle) {
     let mut engine: Option<Engine> = None;
     let mut retry: Option<Instant> = None;
     loop {
-        if wanted(app) == (false, false) {
+        if wanted(app) == (false, false, false) {
             set(None);
             std::thread::sleep(Duration::from_secs(2));
             continue;
@@ -433,17 +470,25 @@ fn run(app: &AppHandle) {
 fn listen(app: &AppHandle, e: &Engine) -> Result<(), String> {
     let mic = super::audio::Mic::open().ok_or("Mikrofon açılamadı")?;
     let mode = wanted(app);
-    let (clip, calc) = mode;
-    let mut rec = e.recognizer(clip, calc)?;
+    let (clip, calc, draw) = mode;
+    let mut rec = e.recognizer(clip, calc, draw)?;
     crate::log!(
-        "Sesli komut dinliyor (klip: {clip}, hesap: {calc}, dilbilgisi: {})",
+        "Sesli komut dinliyor (klip: {clip}, hesap: {calc}, çizim: {draw}, dilbilgisi: {})",
         rec.grammar
     );
-    let ready = match mode {
-        (true, true) => "Dinliyor: \u{201c}Bana haset getir, sana kaset getirdim\u{201d} ve \u{201c}hesapla \u{2026}\u{201d}",
-        (true, false) => "Dinliyor: \u{201c}Bana haset getir, sana kaset getirdim\u{201d}",
-        _ => "Dinliyor: \u{201c}hesapla \u{2026}\u{201d}",
-    };
+    let names: Vec<&str> = [
+        (
+            clip,
+            "\u{201c}Bana haset getir, sana kaset getirdim\u{201d}",
+        ),
+        (calc, "\u{201c}hesapla \u{2026}\u{201d}"),
+        (draw, "\u{201c}çizim tahtası\u{201d}"),
+    ]
+    .into_iter()
+    .filter_map(|(on, n)| on.then_some(n))
+    .collect();
+    let ready = format!("Dinliyor: {}", names.join(", "));
+    let ready = ready.as_str();
     set(Some(ready.into()));
     // "hesapla" deyip duraksayınca işlem bir sonraki sözde gelir.
     let mut armed: Option<Instant> = None;
@@ -465,6 +510,10 @@ fn listen(app: &AppHandle, e: &Engine) -> Result<(), String> {
         if buf.len() >= 1600 {
             if let Some(r) = rec.feed(&buf) {
                 let ok = clip && heard(&r, rec.grammar);
+                if draw && draw_heard(&r, rec.grammar) {
+                    crate::log!("Sesli komut: çizim tahtası açılıyor");
+                    crate::window::open_draw(app);
+                }
                 if calc {
                     let text = said(&r).replace("[unk]", " ");
                     let part = calc_part(&r, rec.grammar).or_else(|| {
@@ -549,6 +598,22 @@ mod tests {
         assert!(!heard("bozuk", false));
         assert_eq!(said(r#"{"text":"[unk] kaset [unk]"}"#), "kaset");
         assert_eq!(said(r#"{"text":"[unk]"}"#), "");
+    }
+
+    #[test]
+    fn draw_phrase_is_heard() {
+        let j = |c: f64| {
+            format!(
+                r#"{{"text":"çizim tahtası","result":[{{"word":"çizim","conf":{c}}},{{"word":"tahtası","conf":{c}}}]}}"#
+            )
+        };
+        assert!(draw_heard(&j(0.9), true));
+        assert!(!draw_heard(&j(0.5), true));
+        assert!(!draw_heard(
+            r#"{"text":"tahta","result":[{"word":"tahta","conf":1.0}]}"#,
+            true
+        ));
+        assert!(draw_heard(r#"{"text":"bir çizim tahtası açsana"}"#, false));
     }
 
     #[test]

@@ -27,6 +27,7 @@
   let sounds = $state(getJson("dictation.sounds", true));
   let preload = $state(getJson("dictation.preload", true));
   let voiceCalc = $state(getJson("dictation.voiceCalc", false));
+  let voiceDraw = $state(getJson("dictation.voiceDraw", false));
   let calcState = $state<string | null>(null);
   function setCalc(v: boolean) {
     voiceCalc = v;
@@ -35,7 +36,7 @@
   }
   // Dinleyicinin durumu (indiriliyor, dinliyor, son duyduğu) açıkken birkaç saniyede bir yenilenir.
   $effect(() => {
-    if (!voiceCalc) return;
+    if (!voiceCalc && !voiceDraw) return;
     const tick = () => void api.replay.status().then((r) => (calcState = r.voice)).catch(() => {});
     tick();
     const t = setInterval(tick, 2500);
@@ -231,9 +232,19 @@
           "hesapla" her zamanki gibi yazılır. "Bana haset getir…" klip komutu gibi mikrofonu bu bilgisayarda dinler, sesi hiçbir yere göndermez; ilk
           açılışta küçük bir Türkçe model (~35 MB) indirilir.
         </span>
-        {#if voiceCalc && calcState}<span class="sub small calc">{calcState}</span>{/if}
+        {#if (voiceCalc || voiceDraw) && calcState}<span class="sub small calc">{calcState}</span>{/if}
       </div>
       <Switch label="Tuşsuz hesap makinesi" checked={voiceCalc} onchange={setCalc} />
+    </div>
+    <div class="line">
+      <div>
+        <b><Icon name="edit" size={15} /> Sesli çizim tahtası</b>
+        <span class="sub small">
+          Tuşa basmadan <b>"çizim tahtası"</b> de: boş bir tuval açılır. Ok, kutu, daire, kalem, yazı; <b>Ctrl+C</b> ile kopyala,
+          Discord'da <b>Ctrl+V</b>. <button class="link" onclick={() => api.notes.openDraw()}>Şimdi aç</button>
+        </span>
+      </div>
+      <Switch label="Sesli çizim tahtası" checked={voiceDraw} onchange={(v) => ((voiceDraw = v), void setJson("dictation.voiceDraw", v))} />
     </div>
     <div class="line">
       <div><b>Ses efekti</b><span class="sub small">Dinlemeye başlarken ve bırakınca kısa bir "tık" sesi.</span></div>

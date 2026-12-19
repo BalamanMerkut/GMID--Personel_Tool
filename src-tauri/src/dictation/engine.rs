@@ -136,6 +136,7 @@ fn warm_whisper(port: u16) {
         "json",
         false,
         false,
+        false,
     ) {
         Ok(_) => crate::log!(
             "Sesle yazma: Whisper ısındı ({:.1} sn)",
@@ -435,7 +436,10 @@ impl Engine {
             let (port, gpu, spare) = self.whisper_port(root, cfg, careful)?;
             let limit = inference_limit(wav.len(), careful, gpu);
             let started = Instant::now();
-            match post_inference(port, wav, prompt, limit, careful) {
+            // Ekran kartında kısa dikte de ışın aramasıyla: biraz daha yavaş ama "yapabilelim" →
+            // "yapabilirim" gibi yakın ama yanlış ekleri azaltır. İşlemcide (yedek sunucu) hızlı kalır.
+            let beam = careful || (gpu && !spare);
+            match post_inference(port, wav, prompt, limit, careful, beam) {
                 Ok(t) => {
                     // Ana sunucu yazdı: işlemcideki yedeğe gerek kalmadı (bellekte durmasın).
                     if !spare {
@@ -724,22 +728,35 @@ fn post_inference(
     prompt: &str,
     timeout: Duration,
     careful: bool,
+    beam: bool,
 ) -> Result<Heard, String> {
-    match post_inference_as(port, wav, prompt, timeout, "verbose_json", careful, true) {
+    match post_inference_as(
+        port,
+        wav,
+        prompt,
+        timeout,
+        "verbose_json",
+        careful,
+        beam,
+        true,
+    ) {
         Ok(v) => Ok(Heard {
             text: verbose_text(&v),
             words: heard_words(&v),
         }),
         Err(e) if e.starts_with("sunucu ") => {
-            post_inference_as(port, wav, prompt, timeout, "json", careful, true).map(|v| Heard {
-                text: v["text"].as_str().unwrap_or_default().to_string(),
-                words: Vec::new(),
+            post_inference_as(port, wav, prompt, timeout, "json", careful, beam, true).map(|v| {
+                Heard {
+                    text: v["text"].as_str().unwrap_or_default().to_string(),
+                    words: Vec::new(),
+                }
             })
         }
         Err(e) => Err(e),
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn post_inference_as(
     port: u16,
     wav: &[u8],
@@ -747,6 +764,7 @@ fn post_inference_as(
     timeout: Duration,
     format: &str,
     careful: bool,
+    beam: bool,
     fallback: bool,
 ) -> Result<serde_json::Value, String> {
     let boundary = format!("gmid{}", crate::util::new_id());
@@ -771,7 +789,7 @@ fn post_inference_as(
             (true, true) => "0.2",
         },
     );
-    if careful {
+    if beam {
         field("beam_size", "5");
         field("best_of", "5");
     }

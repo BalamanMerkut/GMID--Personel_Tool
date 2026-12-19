@@ -317,6 +317,8 @@ pub fn run() {
             commands::tools::note_image_import,
             commands::tools::notes_folder,
             commands::tools::open_quick_note,
+            commands::tools::open_draw,
+            commands::tools::draw_copy,
             commands::tools::open_sticky,
             commands::tools::close_sticky,
             commands::tools::reminders_list,

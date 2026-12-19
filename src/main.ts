@@ -40,6 +40,8 @@ async function root(): Promise<{ component: Component<any>; props: Record<string
       return { component: (await import("./lib/windows/Alerts.svelte")).default, props: {} };
     case "quicknote":
       return { component: (await import("./lib/windows/NoteWindow.svelte")).default, props: {} };
+    case "cizim":
+      return { component: (await import("./lib/windows/DrawBoard.svelte")).default, props: {} };
     case "sticky":
       return { component: (await import("./lib/windows/NoteWindow.svelte")).default, props: { id: view.id } };
     default:

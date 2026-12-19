@@ -5,6 +5,7 @@
   "windows": [
     "main",
     "quicknote",
+    "cizim",
     "sticky-*",
     "osd",
     "dikte",

@@ -113,6 +113,32 @@ fn open_quick_note_now(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+pub const DRAW: &str = "cizim";
+
+/// Çizim tahtası: arkadaşa bir şey anlatmak için boş tuval (sesli komutla ya da Araçlar'dan açılır).
+pub fn open_draw(app: &AppHandle) {
+    on_ui_thread(app, "Çizim tahtası", open_draw_now);
+}
+
+fn open_draw_now(app: &AppHandle) -> tauri::Result<()> {
+    if let Some(w) = app.get_webview_window(DRAW) {
+        w.unminimize()?;
+        w.show()?;
+        w.set_focus()?;
+        return Ok(());
+    }
+    let w = WebviewWindowBuilder::new(app, DRAW, WebviewUrl::App("index.html".into()))
+        .title("GMID Çizim")
+        .inner_size(1040.0, 660.0)
+        .min_inner_size(480.0, 320.0)
+        .decorations(false)
+        .always_on_top(true)
+        .center()
+        .build()?;
+    w.set_focus()?;
+    Ok(())
+}
+
 fn sticky_label(id: &str) -> String {
     format!("{STICKY_PREFIX}{id}")
 }

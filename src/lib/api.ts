@@ -205,6 +205,8 @@ export const api = {
     restore: (id: string) => call<void>("note_restore", { id }),
     remove: (id: string) => call<void>("note_delete", { id }),
     openQuick: () => call<void>("open_quick_note"),
+    openDraw: () => call<void>("open_draw"),
+    copyDrawing: (png: number[]) => call<void>("draw_copy", { png }),
     openSticky: (id: string) => call<void>("open_sticky", { id }),
     closeSticky: (id: string) => call<void>("close_sticky", { id }),
     /** Panodaki resim (base64 / data URL) kaydedilir; notta kullanılacak göreli yol döner. */
@@ -694,7 +696,7 @@ export const api = {
 };
 
 /** Bu pencerenin görevi: ana pencere, gösterge, uyarılar, hızlı not ya da yapışkan not. */
-export function currentView(): { kind: "main" | "osd" | "alerts" | "alarm" | "quicknote" | "sticky" | "dikte" | "panel"; id?: string } {
+export function currentView(): { kind: "main" | "osd" | "alerts" | "alarm" | "quicknote" | "sticky" | "dikte" | "panel" | "cizim"; id?: string } {
   let label = "main";
   if (inTauri) {
     const meta = (window as unknown as { __TAURI_INTERNALS__: { metadata?: { currentWindow?: { label?: string } } } })
@@ -704,7 +706,7 @@ export function currentView(): { kind: "main" | "osd" | "alerts" | "alarm" | "qu
     label = new URLSearchParams(location.search).get("view") ?? "main";
   }
   if (label.startsWith("sticky-")) return { kind: "sticky", id: label.slice(7) };
-  if (label === "osd" || label === "alerts" || label === "alarm" || label === "quicknote" || label === "dikte" || label === "panel") return { kind: label };
+  if (label === "osd" || label === "alerts" || label === "alarm" || label === "quicknote" || label === "dikte" || label === "panel" || label === "cizim") return { kind: label };
   return { kind: "main" };
 }
 
