@@ -6,7 +6,7 @@
   import { dragOut } from "../dragout";
   import ClipTrim from "../components/ClipTrim.svelte";
   import PlaylistEditor from "../components/PlaylistEditor.svelte";
-  import { downloads, formatDuration, siteLabel } from "../downloads.svelte";
+  import { downloadAsClip, downloads, formatDuration, siteLabel } from "../downloads.svelte";
   import { shuffle } from "../fun";
   import Icon from "../Icon.svelte";
   import type { IconName } from "../icons";
@@ -50,26 +50,6 @@
   let trimming: Clip | null = $state(null);
 
   /** İndirilen videoyu kırpma penceresinin anladığı biçime çevirir (kimlik "dl:…"). */
-  function asClip(d: Download): Clip {
-    const h = parseInt(d.quality, 10);
-    return {
-      id: `dl:${d.id}`,
-      path: d.filePath ?? "",
-      name: d.title,
-      kind: "clip",
-      source: "folder",
-      gameId: null,
-      gameHint: null,
-      title: d.title,
-      size: d.size ?? 0,
-      duration: d.duration ?? null,
-      width: null,
-      height: Number.isFinite(h) ? h : null,
-      thumb: null,
-      favorite: false,
-      createdAt: d.createdAt,
-    };
-  }
   /** Kendi çalma listelerim. */
   let myLists: UserPlaylist[] = $state([]);
   let editing: UserPlaylist | "new" | null = $state(null);
@@ -547,7 +527,7 @@
               <div class="spread">
                 <span class="sub small">{[d.uploader, siteLabel(d.site)].filter(Boolean).join(" · ")}{d.finishedAt ? ` · ${ago(d.finishedAt)}` : ""}</span>
                 <span class="sacts" class:open={armed === d.id}>
-                  <button class="mini" title="Kırp / Discord'a hazırla" onclick={() => (trimming = asClip(d))}><Icon name="clip" size={16} /></button>
+                  <button class="mini" title="Kırp / Discord'a hazırla" onclick={() => (trimming = downloadAsClip(d))}><Icon name="clip" size={16} /></button>
                   <button class="mini" title="Klasörde göster" onclick={() => act(api.videos.reveal(d.id))}><Icon name="folder" size={16} /></button>
                   <button class="mini" class:armed={armed === d.id} title="Videoyu sil" onclick={() => remove(d)}>
                     <Icon name="trash" size={16} />{#if armed === d.id}<span>Sil?</span>{/if}

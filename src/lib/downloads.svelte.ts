@@ -2,7 +2,7 @@
 // Video İndirici ekranı aynı listeyi kullanır.
 import { api } from "./api";
 import { on } from "./bus";
-import type { Download, Live } from "./types";
+import type { Clip, Download, Live } from "./types";
 
 export const downloads = $state({ list: [] as Download[], live: {} as Record<string, Live>, loaded: false });
 
@@ -81,4 +81,26 @@ export function siteLabel(site: string): string {
   if (s.startsWith("tiktok")) return "TikTok";
   if (s === "generic") return "Diğer";
   return site;
+}
+
+/** İndirilen videoyu kırpma penceresi (ClipTrim) için klip gibi gösterir (kimlik "dl:…"). */
+export function downloadAsClip(d: Download): Clip {
+  const h = parseInt(d.quality, 10);
+  return {
+    id: `dl:${d.id}`,
+    path: d.filePath ?? "",
+    name: d.title,
+    kind: "clip",
+    source: "folder",
+    gameId: null,
+    gameHint: null,
+    title: d.title,
+    size: d.size ?? 0,
+    duration: d.duration ?? null,
+    width: null,
+    height: Number.isFinite(h) ? h : null,
+    thumb: null,
+    favorite: false,
+    createdAt: d.createdAt,
+  };
 }

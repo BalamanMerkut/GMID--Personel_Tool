@@ -928,7 +928,7 @@ pub fn choices(
     add(
         "orijinal-cozunurluk",
         "Orijinal çözünürlük",
-        "Tek tık “Discord'a sığdır” böyle yapar · çözünürlük aynı kalır, gerekirse 30 kare",
+        "Çözünürlük aynı kalır, gerekirse 30 kare · yalnız görüntü bozulmayacaksa çıkar",
         10,
         Av1,
         Prefer {
@@ -939,7 +939,7 @@ pub fn choices(
     add(
         "net-10",
         "Net",
-        "Discord ücretsiz · AV1: aynı boyutta en net görüntü",
+        "Tek tık “Discord'a sığdır” böyle yapar · AV1, bloklanmayan en yüksek çözünürlük",
         10,
         Av1,
         sharp,
@@ -1009,7 +1009,7 @@ impl Default for FitOptions {
             limit_mb: default_limit(),
             codec: media::Codec::default(),
             smooth: false,
-            keep: true,
+            keep: false,
         }
     }
 }

@@ -227,7 +227,7 @@ pub struct Prefer {
 
 /// Çözünürlük korunurken inilebilecek en düşük piksel başına bit (kodeğin "iyi" eşiğinin oranı). Ölçümle
 /// seçildi: bunun altında aynı boyutta bir alt çözünürlük belirgin şekilde daha net.
-const KEEP_FLOOR: f64 = 0.5;
+const KEEP_FLOOR: f64 = 0.8;
 
 pub fn plan_with(
     duration: f64,
@@ -241,7 +241,7 @@ pub fn plan_with(
     let smooth = prefer.smooth;
     let total_kbps = (limit as f64 * 0.94 * 8.0 / 1000.0 / duration.max(1.0) * factor) as u32;
     let audio = match total_kbps {
-        k if k < 600 => 64,
+        k if k < 1600 => 64,
         k if k < 3000 => 96,
         _ => 128,
     };
@@ -428,10 +428,21 @@ pub fn encode(
             job.prefer,
         );
         last = Some(p);
-        let vf = format!("scale=-2:{},fps={}", p.height, p.fps);
-        let rate = |cmd: &mut Command| {
-            cmd.args(["-b:v", &format!("{}k", p.video)]);
+        // Önce kare hızı (daha az kare işlenir), sonra keskin (lanczos) küçültme. Bit az kaldığında hafif gürültü
+        // temizliği: oyun görüntüsündeki kum/gren bitleri yemez, aynı boyutta bloklanma belirgin azalır.
+        let denoise = if p.quality == "great" {
+            ""
+        } else {
+            ",hqdn3d=1.5:1.5:4:4"
         };
+        let vf = format!("fps={},scale=-2:{}:flags=lanczos{denoise}", p.fps, p.height);
+        // Anahtar kare 10 sn'de bir: sık anahtar kare kısa klipte bitin önemli kısmını yiyor.
+        let gop = (p.fps.max(1) * 10).to_string();
+        let rate = |cmd: &mut Command| {
+            cmd.args(["-b:v", &format!("{}k", p.video), "-g", &gop]);
+        };
+        // Kısa kliplerde daha yavaş (daha net) ön ayar; uzunlarda bekleme uzamasın.
+        let x264_preset = if duration <= 90.0 { "slow" } else { "medium" };
         // Her deneme ilerlemenin bir dilimi; deneme tekrarlanırsa çubuk geri gitmesin.
         let slice = |a: f32, b: f32| {
             let lo = attempt as f32 / (attempt as f32 + 1.0);
@@ -441,7 +452,7 @@ pub fn encode(
             Codec::H264 => {
                 // İki geçiş: aynı boyutta tek geçişten daha net, hedef boyuta da daha sadık.
                 let mut p1 = base(ffmpeg, input, job);
-                p1.args(["-c:v", "libx264", "-preset", "medium", "-vf", &vf]);
+                p1.args(["-c:v", "libx264", "-preset", x264_preset, "-vf", &vf]);
                 rate(&mut p1);
                 p1.args(["-pass", "1", "-passlogfile"]).arg(&passlog).args([
                     "-an",
@@ -451,7 +462,7 @@ pub fn encode(
                 ]);
                 run(p1, duration, &slice(0.0, 0.45))?;
                 let mut p2 = base(ffmpeg, input, job);
-                p2.args(["-c:v", "libx264", "-preset", "medium", "-vf", &vf]);
+                p2.args(["-c:v", "libx264", "-preset", x264_preset, "-vf", &vf]);
                 rate(&mut p2);
                 p2.args(["-pass", "2", "-passlogfile"]).arg(&passlog);
                 p2.args(["-c:a", "aac", "-b:a", &format!("{}k", p.audio), "-ac", "2"])
@@ -461,8 +472,12 @@ pub fn encode(
             }
             Codec::Av1 => {
                 let mut c = base(ffmpeg, input, job);
-                // Uzun kliplerde biraz daha hızlı ön ayar.
-                let preset = if duration > 180.0 { "9" } else { "7" };
+                // Kısa kliplerde yavaş ve net ön ayar (5), uzunlarda daha hızlı.
+                let preset = match duration {
+                    d if d <= 45.0 => "5",
+                    d if d <= 120.0 => "6",
+                    _ => "8",
+                };
                 c.args([
                     "-c:v",
                     "libsvtav1",

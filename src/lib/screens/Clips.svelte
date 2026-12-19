@@ -315,7 +315,7 @@
                   <button class="fav" class:on={c.favorite} onclick={(e) => (e.stopPropagation(), act(api.clips.setFavorite(c.id, !c.favorite)))} title={c.favorite ? "Favoriden çıkar" : "Favori"}>{c.favorite ? "★" : "☆"}</button>
                   {#if c.kind === "clip"}
                     <span class="dcs">
-                      <button class="dc" onclick={(e) => (e.stopPropagation(), fit(c))} title="Tek tık: çözünürlük korunarak küçültülür, panoya kopyalanır (Discord'da Ctrl+V)">Discord'a sığdır</button>
+                      <button class="dc" onclick={(e) => (e.stopPropagation(), fit(c))} title="Tek tık: bloklanmadan en net haliyle 10 MB'a sığdırılır, panoya kopyalanır (Discord'da Ctrl+V)">Discord'a sığdır</button>
                       <button class="dc more" onclick={(e) => (e.stopPropagation(), (trim = c))} title="Seçenekler: boyut, kırpma, önizleme"><Icon name="gear" size={13} /></button>
                       <button class="sos" onclick={(e) => (e.stopPropagation(), paylas(c))} title="GMID Sosyal akışında paylaş: kırp, ad ve açıklama yaz (7 gün sonra silinir, beğeniler profilinde kalır)"><Icon name="send" size={13} />Sosyal</button>
                     </span>

@@ -9,8 +9,10 @@
   import { onMount, tick, untrack } from "svelte";
   import { api, inTauri } from "../api";
   import { emitAll, on } from "../bus";
-  import { formatDuration, siteLabel } from "../downloads.svelte";
+  import { downloadAsClip, formatDuration, siteLabel } from "../downloads.svelte";
   import Icon from "../Icon.svelte";
+  import PlayIcon from "./PlayIcon.svelte";
+  import ClipTrim from "./ClipTrim.svelte";
   import { getJson, setJson } from "../settings.svelte";
   import { fill, wordsOf } from "../karaoke";
   import Karaoke from "./Karaoke.svelte";
@@ -390,7 +392,80 @@
   function wake() {
     idle = false;
     clearTimeout(idleTimer);
-    if (full) idleTimer = setTimeout(() => (idle = playing && !menuOpen && !overControls), 2500);
+    if (full) idleTimer = setTimeout(() => (idle = playing && !menuOpen && !overControls), 1800);
+  }
+  /** Fare oynatıcıdan (pencereden) çıkınca kontroller hemen gizlenir. */
+  function hideSoon() {
+    if (!full) return;
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => (idle = playing && !menuOpen), 100);
+  }
+
+  // Boşluk basılı tutulunca 2× hız (bırakınca eski hız); kısa basış oynat/duraklat.
+  let fast = $state(false);
+  let spaceHeld = false;
+  let spaceTimer: ReturnType<typeof setTimeout> | undefined;
+  function spaceDown() {
+    if (spaceHeld) return;
+    spaceHeld = true;
+    clearTimeout(spaceTimer);
+    spaceTimer = setTimeout(() => {
+      if (spaceHeld && playing && media && playable) {
+        fast = true;
+        media.playbackRate = 2;
+      }
+    }, 300);
+  }
+  function spaceUp(cancel = false) {
+    if (!spaceHeld) return;
+    spaceHeld = false;
+    clearTimeout(spaceTimer);
+    if (fast) {
+      fast = false;
+      applySpeed();
+    } else if (!cancel) toggle();
+  }
+  function onKeyUp(e: KeyboardEvent) {
+    if (e.key === " " && spaceHeld) {
+      e.preventDefault();
+      spaceUp();
+      wake();
+    }
+  }
+
+  // Videoya çift tık: kenarlarda 10 sn geri/ileri (dalga efektiyle), ortada tam ekran.
+  let ripple: { side: "l" | "r"; n: number } | null = $state(null);
+  let rippleTimer: ReturnType<typeof setTimeout> | undefined;
+  function onVideoDbl(e: MouseEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const x = (e.clientX - r.left) / Math.max(1, r.width);
+    if (x > 0.3 && x < 0.7) return toggleFull();
+    const side = x <= 0.3 ? "l" : "r";
+    seekTo(time + (side === "l" ? -10 : 10));
+    ripple = { side, n: (ripple?.n ?? 0) + 1 };
+    clearTimeout(rippleTimer);
+    rippleTimer = setTimeout(() => (ripple = null), 700);
+  }
+
+  // 3 sn duraklatılı kalınca görüntünün üstünde ne izlendiği yazar.
+  let pausedLong = $state(false);
+  $effect(() => {
+    pausedLong = false;
+    if (playing || mini || item.audioOnly || !playable) return;
+    const t = setTimeout(() => (pausedLong = true), 3000);
+    return () => clearTimeout(t);
+  });
+  // Her videonun ilk oynatılışında sağ üstte kısa "GMID" imzası.
+  let sting = $state(0);
+  let stungFor = "";
+
+  // Kırp: videoyu duraklatır, kırpma penceresini açar.
+  let trimming = $state(false);
+  function openTrim() {
+    if (item.audioOnly || !item.filePath) return;
+    media?.pause();
+    if (full) toggleFull();
+    trimming = true;
   }
   /** Fare alt çubuğun üstündeyken gizlenmez. */
   let overControls = $state(false);
@@ -468,7 +543,7 @@
 
   function onKey(e: KeyboardEvent) {
     // Küçültülmüşken uygulamanın geri kalanında yazı yazılabilsin: kısayollar yalnızca açıkken.
-    if (mini || karaoke) return;
+    if (mini || karaoke || trimming) return;
     const target = e.target as HTMLElement;
     if (target.isContentEditable || target.closest("input:not([type=range]):not([type=checkbox]), select, textarea, [contenteditable]")) return;
     if (e.ctrlKey || e.altKey || e.metaKey) return;
@@ -477,8 +552,11 @@
       if (menuOpen) menuOpen = false;
       else if (full) toggleFull();
       else onclose();
-    } else if (e.key === " " || k === "k") {
+    } else if (e.key === " ") {
       // Odaktaki düğmeye de "tıklanmasın" diye.
+      e.preventDefault();
+      if (!e.repeat) spaceDown();
+    } else if (k === "k") {
       e.preventDefault();
       toggle();
     } else if (e.key === "ArrowRight") {
@@ -497,6 +575,7 @@
     else if (k === "f") toggleFull();
     else if (k === "n") goNext();
     else if (k === "p") goPrev();
+    else if (k === "c" && !item.audioOnly) openTrim();
     else return;
     wake();
   }
@@ -594,7 +673,14 @@
   );
 
   // <audio> ve <video> aynı olayları dinler.
-  const onplay = () => ((playing = true), wake());
+  const onplay = () => {
+    playing = true;
+    wake();
+    if (stungFor !== item.id && !item.audioOnly) {
+      stungFor = item.id;
+      sting++;
+    }
+  };
   const onpause = () => ((playing = false), wake());
   const onloadedmetadata = () => {
     if (media && isFinite(media.duration)) duration = media.duration;
@@ -609,7 +695,15 @@
   };
 </script>
 
-<svelte:window onkeydown={onKey} onclick={onWindowClick} onpointermove={onWindowMove} onpointerdown={() => full && wake()} />
+<svelte:window
+  onkeydown={onKey}
+  onkeyup={onKeyUp}
+  onblur={() => spaceUp(true)}
+  onclick={onWindowClick}
+  onpointermove={onWindowMove}
+  onpointerdown={() => full && wake()}
+  onmouseout={(e) => !e.relatedTarget && hideSoon()}
+/>
 
 <div
   class="player"
@@ -675,7 +769,7 @@
         {#if item.audioOnly}
           <button class="cover" title={playing ? "Duraklat" : "Oynat"} onclick={toggle}>
             {#if item.thumbnail}<img src={thumb(item)} alt="" />{:else}<Icon name="headphones" size={64} />{/if}
-            <span class="bigplay" class:show={!playing}><Icon name={playing ? "pause" : "play"} size={40} /></span>
+            <span class="bigplay" class:show={!playing}><PlayIcon {playing} size={40} /></span>
           </button>
         {:else}
           <div class="vwrap">
@@ -689,7 +783,7 @@
               controlslist="nodownload noplaybackrate noremoteplayback nofullscreen"
               oncontextmenu={(e) => e.preventDefault()}
               onclick={toggle}
-              ondblclick={toggleFull}
+              ondblclick={onVideoDbl}
               {onplay}
               {onpause}
               onended={ended}
@@ -699,7 +793,15 @@
               {onerror}
             ></video>
             {#if cue}<div class="cue">{cue}</div>{/if}
-            {#if !playing && !mini}<button class="bigplay show" title="Oynat" onclick={toggle}><Icon name="play" size={40} /></button>{/if}
+            {#if !playing && !mini}<button class="bigplay show" title="Oynat (Boşluk)" onclick={toggle}><PlayIcon playing={false} size={40} /></button>{/if}
+            {#if ripple}
+              {#key ripple.n}<div class="ripple {ripple.side}"><span>{ripple.side === "l" ? "« 10 sn" : "10 sn »"}</span></div>{/key}
+            {/if}
+            {#if fast}<div class="fastb">2× <span>▸▸</span></div>{/if}
+            {#if pausedLong && !mini}
+              <div class="pinfo"><span class="k">Duraklatıldı</span><b>{item.title}</b>{#if item.uploader}<span>{item.uploader}</span>{/if}</div>
+            {/if}
+            {#if sting && !mini}{#key sting}<div class="sting"><i></i>GMID</div>{/key}{/if}
             {#if mini}
               <button class="minibtn close" title="Kapat" onclick={onstop}><Icon name="x" size={16} /></button>
               <button class="minibtn grow" title="Büyüt" onclick={onexpand}><Icon name="expand" size={16} /></button>
@@ -850,8 +952,8 @@
           <Icon name="shuffle" size={18} />
         </button>
         <button class="icon" title="Önceki (P)" disabled={!hasPrev && time <= 3} onclick={goPrev}><Icon name="prev" size={20} /></button>
-        <button class="play" title={playing ? "Duraklat (Boşluk)" : "Oynat (Boşluk)"} onclick={toggle}>
-          <Icon name={playing ? "pause" : "play"} size={22} />
+        <button class="play" title={playing ? "Duraklat (Boşluk · basılı tut: 2× hız)" : "Oynat (Boşluk)"} onclick={toggle}>
+          <PlayIcon {playing} size={22} />
         </button>
         <button class="icon" title="Sonraki (N)" disabled={!hasNext} onclick={goNext}><Icon name="next" size={20} /></button>
         <button class="icon rep" class:lit={repeat !== "off"} title={repeatTitle} onclick={cycleRepeat}>
@@ -862,7 +964,7 @@
         <span class="sub small tnum">{formatDuration(time) || "0:00"}</span>
         <input
           type="range"
-          class="range"
+          class="range seekr"
           min="0"
           max={total || 1}
           step="0.1"
@@ -903,6 +1005,11 @@
             </div>
           {/if}
         </div>
+      {/if}
+      {#if !item.audioOnly && !mini && item.filePath}
+        <button class="pill trim" title="Kırp: başlangıç ve bitişi seç, kırpılmış kopyayı kaydet ya da Discord'a hazırla (C)" onclick={openTrim}>
+          <Icon name="cut" size={15} />Kırp
+        </button>
       {/if}
       <div class="menuwrap">
         <button class="pill" class:lit={speed !== 1} title="Hız ve oynatma ayarları" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}>
@@ -950,6 +1057,9 @@
       {/if}
     </div>
   </footer>
+  {#if trimming}
+    <ClipTrim clip={downloadAsClip(item)} onclose={() => (trimming = false)} onsaved={() => {}} />
+  {/if}
   {#if karaoke && !mini}
     <Karaoke {item} {segments} start={time} onclose={(t) => ((karaoke = false), seekTo(t))} />
   {/if}
@@ -1097,6 +1207,33 @@
   .range::-webkit-slider-runnable-track { height: 4px; border-radius: 999px; background: linear-gradient(90deg, var(--gold) var(--p, 0%), rgba(255, 255, 255, 0.14) var(--p, 0%)); }
   .range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 999px; background: var(--text); opacity: 0; transition: opacity 0.15s; }
   .range:hover::-webkit-slider-thumb, .range:focus-visible::-webkit-slider-thumb { opacity: 1; }
+  /* İlerleme çubuğunda elmas tutamak */
+  .seekr::-webkit-slider-thumb { width: 11px; height: 11px; margin-top: -3.5px; border-radius: 2px; background: var(--gold); transform: rotate(45deg); box-shadow: 0 0 0 3px rgba(227, 194, 112, 0.22); transition: opacity 0.15s, transform 0.15s; }
+  .seek:hover .seekr::-webkit-slider-thumb { opacity: 1; transform: rotate(45deg) scale(1.2); }
+  .seekr::-webkit-slider-runnable-track { transition: height 0.15s; }
+
+  /* Video üstü: çift tık dalgası, 2× rozeti, duraklatma bilgisi, GMID imzası */
+  .ripple { position: absolute; top: 0; bottom: 0; width: 34%; display: grid; place-items: center; pointer-events: none; z-index: 3; overflow: hidden; }
+  .ripple.l { left: 0; border-radius: 0 50% 50% 0 / 0 50% 50% 0; }
+  .ripple.r { right: 0; border-radius: 50% 0 0 50% / 50% 0 0 50%; }
+  .ripple::before { content: ""; position: absolute; inset: 0; background: rgba(255, 255, 255, 0.12); animation: rip 0.7s ease-out forwards; }
+  .ripple span { position: relative; padding: 6px 14px; border-radius: 999px; background: rgba(0, 0, 0, 0.6); color: #fff; font-weight: 700; font-size: 14px; animation: ripTx 0.7s ease-out forwards; }
+  @keyframes rip { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes ripTx { 0% { opacity: 0; scale: 0.8; } 20% { opacity: 1; scale: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+  .fastb { position: absolute; top: 14px; left: 50%; translate: -50% 0; z-index: 3; padding: 5px 14px; border-radius: 999px; background: rgba(0, 0, 0, 0.65); color: #fff; font-weight: 700; font-size: 14px; pointer-events: none; animation: popIn 0.18s ease-out; }
+  .fastb span { color: var(--gold); letter-spacing: -2px; }
+  .pinfo { position: absolute; left: 0; right: 0; top: 0; z-index: 2; display: flex; flex-direction: column; gap: 4px; padding: 6% 6% 14%; background: linear-gradient(180deg, rgba(0, 0, 0, 0.78), rgba(0, 0, 0, 0)); color: #fff; pointer-events: none; animation: pinfo 0.6s ease-out; }
+  .pinfo .k { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); font-weight: 700; }
+  .pinfo b { font-family: var(--f-display); font-size: clamp(18px, 2.6vw, 38px); line-height: 1.15; max-width: 70%; }
+  .pinfo span:last-child:not(.k) { color: rgba(255, 255, 255, 0.75); font-size: 14px; }
+  @keyframes pinfo { from { opacity: 0; translate: 0 -10px; } }
+  @keyframes popIn { from { opacity: 0; scale: 0.85; } }
+  .sting { position: absolute; top: 16px; right: 18px; z-index: 3; display: flex; align-items: center; gap: 8px; color: #fff; font-family: var(--f-display); font-weight: 700; letter-spacing: 0.2em; font-size: 13px; pointer-events: none; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); animation: sting 2.2s ease-in-out forwards; }
+  .sting i { width: 26px; height: 2px; background: var(--gold); transform-origin: right; animation: stingL 2.2s ease-in-out forwards; }
+  @keyframes sting { 0% { opacity: 0; translate: 8px 0; } 15%, 75% { opacity: 0.9; translate: 0 0; } 100% { opacity: 0; } }
+  @keyframes stingL { 0% { scale: 0 1; } 25% { scale: 1 1; } }
+  .mini .ripple, .mini .fastb, .mini .pinfo, .mini .sting { display: none; }
+  .trim { display: inline-flex; align-items: center; gap: 5px; }
   .range::-moz-range-track { height: 4px; border-radius: 999px; background: linear-gradient(90deg, var(--gold) var(--p, 0%), rgba(255, 255, 255, 0.14) var(--p, 0%)); }
   .range::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 999px; background: var(--text); }
 
@@ -1120,11 +1257,15 @@
      saydam görünüyordu). Fare şeridin üstündeyken şerit kapanmaz. */
   .full.isvideo { background: #000; }
   .full.isvideo .text { display: none; }
-  .full.isvideo .vwrap { position: fixed; left: 0; right: 0; top: 0; bottom: var(--ctlh, 0px); width: auto; height: auto; z-index: 1; display: block; background: #000; }
+  .full.isvideo .vwrap { position: fixed; left: 0; right: 0; top: 0; bottom: var(--ctlh, 0px); width: auto; height: auto; z-index: 1; display: block; background: #000; transition: bottom 0.25s cubic-bezier(0.4, 0, 0.2, 1); animation: fsin 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  /* Tam ekrana girerken/çıkarken görüntü yumuşakça büyür/oturur (pencere boyutu değişirken sıçrama görünmez). */
+  .player:not(.full):not(.mini) .vwrap { animation: fsout 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @keyframes fsin { from { opacity: 0; scale: 0.94; } }
+  @keyframes fsout { from { opacity: 0; scale: 1.04; } }
   /* Kutu ekranın kendisi; görüntü oranı bozulmadan sığar (4:3 film yanlarda siyah bantla, hiçbir yeri kesilmez). */
   .full.isvideo video { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: contain; border-radius: 0; }
-  .full.isvideo .ctl { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; border-top: 1px solid rgba(255, 255, 255, 0.08); background: #0b0c0e; }
-  .full.isvideo.idle .ctl { display: none; }
+  .full.isvideo .ctl { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; border-top: 1px solid rgba(255, 255, 255, 0.08); background: #0b0c0e; transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s; }
+  .full.isvideo.idle .ctl { transform: translateY(100%); opacity: 0; pointer-events: none; }
   .hot { position: fixed; left: 0; right: 0; bottom: 0; height: 140px; z-index: 40; }
 
   /* Açık oynatıcı sol menüyü örtmez: menüden başka ekrana geçilince oynatıcı küçülür, çalmaya devam eder. */
