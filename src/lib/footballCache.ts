@@ -62,6 +62,7 @@ export const FRESH = {
   future: 30 * 60_000,
   table: 20 * 60_000,
   leaders: 60 * 60_000,
+  transfers: 3 * 3_600_000,
   team: 20 * 60_000,
 };
 

@@ -3,14 +3,15 @@
   // gol/asist krallığı. Takıma tıklayınca takım sayfası açılır: kadro (mevkiye göre), son maçlar ve fikstür.
   // Canlı maç varken skorlar 30 sn'de bir, yoksa 5 dk'da bir kendiliğinden yenilenir.
   import { onDestroy, onMount } from "svelte";
+  import { fly } from "svelte/transition";
   import { api } from "../api";
   import Icon from "../Icon.svelte";
   import Switch from "../components/Switch.svelte";
   import { FRESH, peek, store } from "../footballCache";
   import { getJson, setJson } from "../settings.svelte";
-  import type { FootballFav, FootballGroup, FootballLeaders, FootballMatch, FootballTeam, FootballTeamPage } from "../types";
+  import type { FootballFav, FootballGroup, FootballLeaders, FootballMatch, FootballTeam, FootballTeamPage, FootballTransfer } from "../types";
 
-  type Tab = "matches" | "table" | "leaders";
+  type Tab = "matches" | "table" | "leaders" | "transfers";
   const CATS: [string, string[]][] = [
     ["Türkiye", ["tur.1"]],
     ["Avrupa kupaları", ["uefa.champions", "uefa.europa", "uefa.europa.conf"]],
@@ -30,6 +31,9 @@
   let matches = $state<FootballMatch[]>([]);
   let groups = $state<FootballGroup[]>([]);
   let leaders = $state<FootballLeaders | null>(null);
+  let transfers = $state<[number, FootballTransfer[]] | null>(null);
+  let tq = $state("");
+  let tkind = $state<"all" | "fee" | "loan" | "free">("all");
   let teamPage = $state<FootballTeamPage | null>(null);
   /** Açık takım sayfası (yükleniyorken de). */
   let teamOpen = $state<{ league: string; team: FootballTeam } | null>(null);
@@ -165,7 +169,22 @@
     }
   }
 
-  function loadMatches(quiet = false) {
+  /** Haftanın istek bilgisi (önbellek anahtarı, aralık). */
+  function weekReq(w: number) {
+    const mon = monday(w);
+    const want = league === "all" ? leagues.map(([s]) => s) : [league];
+    const from = ymd(plus(mon, -1));
+    return { key: `w:${want.join(",")}:${from}`, want, from, to: ymd(plus(mon, 6)) };
+  }
+  /** Komşu haftalar arka planda önceden alınır: ok tuşuna basınca beklemeden açılsın. */
+  function prefetch() {
+    for (const w of [week - 1, week + 1]) {
+      const r = weekReq(w);
+      if (!peek(r.key)) void api.football.week(r.want, r.from, r.to).then((v) => store(r.key, v)).catch(() => {});
+    }
+  }
+
+  function loadMatches(quiet = false): Promise<void> {
     const mon = monday(week);
     const keys = new Set(Array.from({ length: 7 }, (_, i) => ymd(plus(mon, i))));
     // Yerel gün, sitenin gün sınırıyla tam örtüşmeyebilir: bir gün öncesi de istenir, yerel haftaya göre süzülür.
@@ -181,9 +200,25 @@
       (list) => (matches = list.filter((m) => keys.has(localKey(m.date)))),
       quiet,
       () => (matches = []),
-    ).then(schedule);
+    ).then((): Promise<void> | void => {
+      schedule();
+      // Maçsız hafta (milli ara, sezon arası) atlanır: aynı yönde en çok 6 hafta.
+      if (!matches.length && !error && hop.dir && hop.left > 0 && w === week) {
+        hop.left--;
+        week += hop.dir;
+        dayF = null;
+        return loadMatches();
+      }
+      hop = { dir: 0, left: 0 };
+      prefetch();
+    });
   }
+  let hop = { dir: 0, left: 0 };
+  /** Kayan şeridin yönü (animasyon). */
+  let slide = $state(1);
   const loadTable = () => guard(`t:${league}`, FRESH.table, () => api.football.standings(league), (g) => (groups = g), false, () => (groups = []));
+  const loadTransfers = () =>
+    guard(`tr:${league}`, FRESH.transfers, () => api.football.transfers(league), (t) => (transfers = t), false, () => (transfers = null));
   const loadLeaders = () => guard(`l:${league}`, FRESH.leaders, () => api.football.leaders(league), (l) => (leaders = l), false, () => (leaders = null));
 
   /** Canlı maç varken 30 sn, bugünse 5 dk; diğer günlerde kendiliğinden yenilenmez. */
@@ -203,6 +238,7 @@
     if (teamOpen) return void openTeam(teamOpen.league, teamOpen.team);
     if (tab === "matches" || league === "all") void loadMatches();
     else if (tab === "table") void loadTable();
+    else if (tab === "transfers") void loadTransfers();
     else void loadLeaders();
   }
 
@@ -232,6 +268,8 @@
     reload();
   }
   function setWeek(w: number) {
+    slide = w >= week ? 1 : -1;
+    hop = { dir: w === 0 ? 0 : slide, left: 6 };
     week = w;
     dayF = null;
     liveOnly = false;
@@ -286,8 +324,32 @@
       if (!g) d[1].push((g = [m.league, []]));
       g[1].push(m);
     }
-    for (const [, gs] of days) gs.sort(([a], [b]) => order.indexOf(a) - order.indexOf(b));
-    return days.sort(([a], [b]) => a.localeCompare(b));
+    // En yeni maç en üstte: günler yeniden eskiye, her ligde maçlar da (kupa ve lig maçları karışık gelse de).
+    for (const [, gs] of days) {
+      gs.sort(([a], [b]) => order.indexOf(a) - order.indexOf(b));
+      for (const [, list] of gs) list.sort((a, b) => b.date.localeCompare(a.date));
+    }
+    return days.sort(([a], [b]) => b.localeCompare(a));
+  });
+  const TRDAY = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short" });
+  const TRMONTH = new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric" });
+  const money = (n: number) =>
+    n >= 1e6 ? `${(n / 1e6).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} milyon` : n >= 1e3 ? `${Math.round(n / 1e3)} bin` : String(n);
+  const kindTr = (t: FootballTransfer) =>
+    t.kind === "fee" ? money(t.amount) : ({ loan: "Kiralık", free: "Bonservissiz", undisclosed: "Bedel açıklanmadı" } as Record<string, string>)[t.kind] ?? t.kind;
+  /** Aranan ve süzülen transferler, ay ay (yeniden eskiye). */
+  const trMonths = $derived.by(() => {
+    const q = tq.trim().toLocaleLowerCase("tr-TR");
+    const out: [string, FootballTransfer[]][] = [];
+    for (const t of transfers?.[1] ?? []) {
+      if (tkind !== "all" && t.kind !== tkind) continue;
+      if (q && ![t.player, t.from.name, t.to.name].some((x) => x.toLocaleLowerCase("tr-TR").includes(q))) continue;
+      const k = TRMONTH.format(new Date(t.date));
+      const g = out.find(([m]) => m === k);
+      if (g) g[1].push(t);
+      else out.push([k, [t]]);
+    }
+    return out;
   });
   const legend = $derived.by(() => {
     const seen = new Map<string, string>();
@@ -435,6 +497,7 @@
               <button aria-pressed={tab === "matches"} onclick={() => setTab("matches")}>Maçlar</button>
               <button aria-pressed={tab === "table"} disabled={league === "all"} title={league === "all" ? "Soldan bir lig seç" : undefined} onclick={() => setTab("table")}>Puan durumu</button>
               <button aria-pressed={tab === "leaders"} disabled={league === "all"} title={league === "all" ? "Soldan bir lig seç" : undefined} onclick={() => setTab("leaders")}>Krallık</button>
+              <button aria-pressed={tab === "transfers"} disabled={league === "all"} title={league === "all" ? "Soldan bir lig seç" : undefined} onclick={() => setTab("transfers")}>Transferler</button>
             </div>
             <button class="btn ghost sm" class:spin={loading || refreshing} onclick={() => ((force = true), reload())} disabled={loading || refreshing} title="Yenile"><Icon name="refresh" size={15} />{loading || refreshing ? "Güncelleniyor…" : "Yenile"}</button>
           </div>
@@ -459,9 +522,11 @@
               {/if}
             </div>
             {#if matches.length}
-              <div class="strip" role="group" aria-label="Gün">
+              {#key week}
+              <div class="strip" role="group" aria-label="Gün" in:fly={{ x: 60 * slide, duration: 220 }}>
                 <button class="dc all" class:on={!dayF} onclick={() => (dayF = null)}><span class="wd">Tümü</span><b class="tnum">{matches.length}</b><span class="n">maç</span></button>
-                {#each weekDays as k (k)}
+                <!-- Yalnız maçlı günler: boş günler takvimde yer kaplamasın. -->
+                {#each weekDays.filter((k) => perDay.get(k)) as k (k)}
                   {@const n = perDay.get(k) ?? 0}
                   {@const [wd] = chipDay(k)}
                   <button class="dc" class:on={dayF === k} class:today={k === todayKey} disabled={!n} onclick={() => (dayF = dayF === k ? null : k)} title={dayName(k)}>
@@ -471,6 +536,7 @@
                   </button>
                 {/each}
               </div>
+              {/key}
             {/if}
           </div>
           {#if error}
@@ -528,6 +594,44 @@
                 {#each legend as [n, c] (n)}<span><i style:background={c}></i>{noteTr(n)}</span>{/each}
               </div>
             {/if}
+          {/if}
+        </section>
+      {:else if tab === "transfers"}
+        <section class="panel">
+          {#if error}
+            {@render failed("Transferler alınamadı")}
+          {:else if loading && !transfers}
+            {@render skel("table")}
+          {:else if transfers && !transfers[1].length}
+            <p class="sub empty">Bu lig için transfer bilgisi yok.</p>
+          {:else if transfers}
+            <div class="trtools">
+              <input class="trq" type="search" placeholder="Oyuncu ya da takım ara…" bind:value={tq} />
+              <div class="seg">
+                {#each [["all", "Hepsi"], ["fee", "Bonservisli"], ["loan", "Kiralık"], ["free", "Bonservissiz"]] as [k, l] (k)}
+                  <button aria-pressed={tkind === k} onclick={() => (tkind = k as typeof tkind)}>{l}</button>
+                {/each}
+              </div>
+            </div>
+            {#if transfers[0] < new Date().getFullYear()}<p class="sub small">Bu yılın transferleri henüz yayımlanmadı; {transfers[0]} transferleri gösteriliyor.</p>{/if}
+            {#each trMonths as [mk, list] (mk)}
+              <div class="lgh">{mk} <span class="cnt">{list.length}</span></div>
+              <div class="trs">
+                {#each list as t, i (t.playerId + t.date + i)}
+                  <div class="trr">
+                    <span class="trd sub small tnum">{TRDAY.format(new Date(t.date))}</span>
+                    <b class="trp" title={t.player}>{t.player}</b>
+                    <span class="trt">{#if t.from.logo}<img src={t.from.logo} alt="" loading="lazy" />{/if}<span title={t.from.name}>{t.from.name || "—"}</span></span>
+                    <span class="tra"><Icon name="arrow" size={14} /></span>
+                    <span class="trt">{#if t.to.logo}<img src={t.to.logo} alt="" loading="lazy" />{/if}<span title={t.to.name}>{t.to.name || "—"}</span></span>
+                    <span class="trk {t.kind}">{kindTr(t)}</span>
+                  </div>
+                {/each}
+              </div>
+            {:else}
+              <p class="sub empty">Aramaya uyan transfer yok.</p>
+            {/each}
+            <p class="sub small upd">Kaynak: ESPN · bedeller sitenin verdiği para birimiyle</p>
           {/if}
         </section>
       {:else}
@@ -789,7 +893,8 @@
   .live-f { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-radius: 999px; border: 1px solid rgba(224, 106, 106, 0.4); background: rgba(224, 106, 106, 0.07); color: #ffb4b4; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
   .live-f b { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: rgba(224, 106, 106, 0.25); color: #ffe1e1; font-size: 11.5px; text-align: center; }
   .live-f:hover, .live-f.on { background: rgba(224, 106, 106, 0.2); border-color: rgba(224, 106, 106, 0.65); }
-  .strip { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px; background: rgba(0, 0, 0, 0.18); border: 1px solid var(--line); }
+  .strip { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(0, 0, 0, 0.18); border: 1px solid var(--line); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; }
+  .strip .dc { flex: 1 0 78px; scroll-snap-align: start; }
   .dc { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 4px 8px; border-radius: 10px; border: 1px solid transparent; background: none; color: var(--muted); font: inherit; cursor: pointer; transition: background 0.15s, color 0.15s; }
   .dc .wd { font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
   .dc b { font-size: 18px; font-weight: 700; line-height: 1.2; color: var(--text); }
@@ -865,4 +970,20 @@
   .sk-line.r { margin-left: auto; }
   @keyframes shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
   @media (prefers-reduced-motion: reduce) { .sk-line, .sk-dot, .pill .dot { animation: none; } }
+  .trtools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .trq { flex: 1 1 200px; min-width: 0; background: var(--coal-2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; color: var(--text); font: inherit; }
+  .trq:focus { outline: none; border-color: var(--gold-dim); }
+  .trs { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+  .trr { display: grid; grid-template-columns: 52px minmax(0, 1.2fr) minmax(0, 1fr) 18px minmax(0, 1fr) 132px; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 10px; }
+  .trr:hover { background: rgba(255, 255, 255, 0.04); }
+  .trp { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .trt { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--muted); font-size: 13px; }
+  .trt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .trt img { width: 20px; height: 20px; object-fit: contain; flex: none; }
+  .tra { color: var(--dim); display: grid; place-items: center; }
+  .trk { justify-self: end; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--muted); white-space: nowrap; }
+  .trk.fee { color: var(--gold); border-color: rgba(227, 194, 112, 0.45); background: rgba(227, 194, 112, 0.08); }
+  .trk.loan { color: #7cc4ff; border-color: rgba(124, 196, 255, 0.35); }
+  .trk.free { color: #6fd39a; border-color: rgba(111, 211, 154, 0.35); }
+  @media (max-width: 900px) { .trr { grid-template-columns: 46px minmax(0, 1fr) 120px; } .trt, .tra { display: none; } }
 </style>

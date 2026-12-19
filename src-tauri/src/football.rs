@@ -508,6 +508,79 @@ pub fn safe_ref(r: &str) -> Option<String> {
         .then_some(r)
 }
 
+/// Transfer: oyuncu, eski ve yeni takım, tür ("Loan", "Free", "Undisclosed" ya da bedel).
+#[derive(Serialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Transfer {
+    pub date: String,
+    pub player: String,
+    pub player_id: String,
+    pub from: Team,
+    pub to: Team,
+    /// loan | free | undisclosed | fee | diğer (ham tür)
+    pub kind: String,
+    /// Bedel (sitenin verdiği para birimiyle); bilinmiyorsa 0.
+    pub amount: f64,
+}
+
+fn transfer_team(v: &Value) -> Team {
+    let id = v["id"].as_str().unwrap_or("").to_string();
+    let logo = v["logos"][0]["href"]
+        .as_str()
+        .map(str::to_owned)
+        .unwrap_or_else(|| {
+            if id.is_empty() {
+                String::new()
+            } else {
+                format!("https://a.espncdn.com/i/teamlogos/soccer/500/{id}.png")
+            }
+        });
+    Team {
+        name: v["displayName"].as_str().unwrap_or("").to_string(),
+        short: v["abbreviation"].as_str().unwrap_or("").to_string(),
+        id,
+        logo,
+    }
+}
+
+/// Lig transferleri (yeniden eskiye).
+pub fn parse_transfers(v: &Value) -> Vec<Transfer> {
+    let mut out: Vec<Transfer> = v["transactions"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|t| {
+                    let player = t["athlete"]["displayName"].as_str()?.to_string();
+                    let amount = t["amount"].as_f64().unwrap_or(0.0);
+                    let raw = t["type"].as_str().unwrap_or("").to_lowercase();
+                    let kind = if amount > 0.0 {
+                        "fee".to_string()
+                    } else if raw.contains("loan") {
+                        "loan".into()
+                    } else if raw.contains("free") {
+                        "free".into()
+                    } else if raw.contains("undisclosed") || raw.is_empty() {
+                        "undisclosed".into()
+                    } else {
+                        raw
+                    };
+                    Some(Transfer {
+                        date: t["date"].as_str().unwrap_or("").to_string(),
+                        player,
+                        player_id: t["athlete"]["id"].as_str().unwrap_or("").to_string(),
+                        from: transfer_team(&t["from"]),
+                        to: transfer_team(&t["to"]),
+                        kind,
+                        amount,
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    out.sort_by(|a, b| b.date.cmp(&a.date));
+    out
+}
+
 const SITE: &str = "https://site.api.espn.com/apis/site/v2/sports/soccer";
 const V2: &str = "https://site.api.espn.com/apis/v2/sports/soccer";
 const CORE: &str = "https://sports.core.api.espn.com/v2/sports/soccer/leagues";
@@ -747,6 +820,48 @@ impl Football {
             }
         };
         Ok(parse_standings(&v))
+    }
+
+    /// Ligin en yeni transferleri (en çok 200). Liste eskiden yeniye sayfalı geldiği için son iki sayfa alınır.
+    /// Bu yılın listesi boşsa (site henüz doldurmadıysa) geçen yılınki.
+    pub fn transfers(&self, league: &str) -> Result<(i32, Vec<Transfer>), String> {
+        if !known(league) {
+            return Err("Bilinmeyen lig".into());
+        }
+        let year = chrono::Utc::now()
+            .format("%Y")
+            .to_string()
+            .parse::<i32>()
+            .unwrap_or(2026);
+        for y in [year, year - 1] {
+            let first = self.get_cached(
+                &format!("{SITE}/{league}/transactions?season={y}&limit=100"),
+                LONG,
+            )?;
+            let pages = first["pageCount"].as_u64().unwrap_or(0);
+            if pages == 0 {
+                continue;
+            }
+            let urls: Vec<String> = [pages.saturating_sub(1), pages]
+                .into_iter()
+                .filter(|p| *p >= 1)
+                .map(|p| format!("{SITE}/{league}/transactions?season={y}&limit=100&page={p}"))
+                .collect();
+            let mut all = Vec::new();
+            for v in self.get_all(&urls).into_iter().flatten() {
+                all.extend(parse_transfers(&v));
+            }
+            if all.is_empty() {
+                all = parse_transfers(&first);
+            }
+            all.sort_by(|a, b| b.date.cmp(&a.date));
+            all.dedup_by(|a, b| {
+                a.player_id == b.player_id && a.date == b.date && !a.player_id.is_empty()
+            });
+            all.truncate(200);
+            return Ok((y, all));
+        }
+        Ok((year, Vec::new()))
     }
 
     /// Adresleri aynı anda ister (önbellekli); sonuçlar aynı sırada.
@@ -1204,6 +1319,20 @@ pub fn refresh_now(app: &tauri::AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn transfers_are_parsed() {
+        let v: Value = serde_json::from_str(r#"{"transactions":[
+            {"date":"2025-01-22T08:00Z","athlete":{"id":"1","displayName":"Wilfried Zaha"},"from":{"id":"432","displayName":"Galatasaray","abbreviation":"GS"},"to":{"id":"9","displayName":"Charlotte FC"},"type":"Loan","amount":0.0},
+            {"date":"2025-02-05T08:00Z","athlete":{"id":"2","displayName":"Mario Lemina"},"from":{"displayName":"Wolves"},"to":{"id":"432","displayName":"Galatasaray"},"type":"Fee","amount":7500000.0}
+        ]}"#).unwrap();
+        let t = parse_transfers(&v);
+        assert_eq!(t[0].player, "Mario Lemina");
+        assert_eq!(t[0].kind, "fee");
+        assert_eq!(t[0].from.logo, "");
+        assert_eq!(t[1].kind, "loan");
+        assert!(t[1].from.logo.ends_with("/432.png"));
+    }
     use serde_json::json;
 
     fn sample() -> Value {

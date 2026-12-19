@@ -1015,6 +1015,16 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
           events: [{ kind: "goal", minute: "23'", player: "E. Dzeko", side: "home" }, { kind: "goal", minute: "41'", player: "V. Osimhen", side: "away" }, { kind: "goal", minute: "64'", player: "M. Icardi", side: "away" }] },
       ] };
     }
+    case "football_transfers": {
+      const tm = (id: string, name: string) => ({ id, name, short: "", logo: "" });
+      return [2025, [
+        { date: "2025-09-01T08:00Z", player: "Victor Osimhen", playerId: "1", from: tm("1", "Napoli"), to: tm("2", "Galatasaray"), kind: "fee", amount: 75000000 },
+        { date: "2025-08-20T08:00Z", player: "Milan Skriniar", playerId: "2", from: tm("3", "Paris Saint-Germain"), to: tm("4", "Fenerbahçe"), kind: "fee", amount: 9000000 },
+        { date: "2025-08-02T08:00Z", player: "Leroy Sané", playerId: "3", from: tm("5", "Bayern Münih"), to: tm("2", "Galatasaray"), kind: "free", amount: 0 },
+        { date: "2025-07-15T08:00Z", player: "Ciro Immobile", playerId: "4", from: tm("6", "Beşiktaş"), to: tm("7", "Bologna"), kind: "undisclosed", amount: 0 },
+        { date: "2025-07-03T08:00Z", player: "Wilfried Zaha", playerId: "5", from: tm("2", "Galatasaray"), to: tm("8", "Charlotte FC"), kind: "loan", amount: 0 },
+      ]];
+    }
     case "football_standings": {
       await wait(300);
       const names = ["Galatasaray", "Fenerbahçe", "Samsunspor", "Beşiktaş", "Göztepe", "Trabzonspor", "Başakşehir", "Kocaelispor", "Gaziantep FK", "Alanyaspor", "Rizespor", "Konyaspor", "Kasımpaşa", "Antalyaspor", "Eyüpspor", "Kayserispor", "Gençlerbirliği", "Karagümrük"];

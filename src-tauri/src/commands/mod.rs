@@ -138,6 +138,19 @@ pub async fn football_standings(
     .map_err(|e| e.to_string())?
 }
 
+/// Futbol: ligin en yeni transferleri (yıl, liste).
+#[tauri::command]
+pub async fn football_transfers(
+    app: AppHandle,
+    league: String,
+) -> CmdResult<(i32, Vec<crate::football::Transfer>)> {
+    tauri::async_runtime::spawn_blocking(move || {
+        tauri::Manager::state::<crate::football::Football>(&app).transfers(&league)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Futbol: takım sayfası (kadro, son maçlar, fikstür).
 #[tauri::command]
 pub async fn football_team(

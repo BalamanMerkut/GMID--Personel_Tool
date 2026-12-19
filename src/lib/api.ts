@@ -31,7 +31,7 @@ function browserStore(): Record<string, string> {
 }
 
 import type {
-  FootballGroup,
+  FootballGroup, FootballTransfer,
   FootballLeaders,
   FootballMatch,
   FootballTeamPage,
@@ -86,6 +86,7 @@ export const api = {
     /** İki tarih (YYYYMMDD) arası, en çok 10 gün. */
     week: (leagues: string[], from: string, to: string) => call<FootballMatch[]>("football_week", { leagues, from, to }),
     standings: (league: string) => call<FootballGroup[]>("football_standings", { league }),
+    transfers: (league: string) => call<[number, FootballTransfer[]]>("football_transfers", { league }),
     team: (league: string, id: string) => call<FootballTeamPage>("football_team", { league, id }),
     leaders: (league: string) => call<FootballLeaders>("football_leaders", { league }),
     /** Favorilerin canlı / bugünkü maçları; `show`: panelde gösterilsin mi. */

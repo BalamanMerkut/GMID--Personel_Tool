@@ -1183,6 +1183,17 @@ export interface CleanResult {
   backup: string;
 }
 
+export interface FootballTransfer {
+  date: string;
+  player: string;
+  playerId: string;
+  from: FootballTeam;
+  to: FootballTeam;
+  /** loan | free | undisclosed | fee | (ham tür) */
+  kind: string;
+  amount: number;
+}
+
 export interface FootballTeam {
   id: string;
   name: string;

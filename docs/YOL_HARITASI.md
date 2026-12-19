@@ -11,7 +11,7 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [x] Sesli hesap makinesi: "hesapla" deyince dinlesin, "yirmi artı yirmi" gibi işlemleri anlasın, sonucu sağ altta bildirim olarak göstersin.
 - [x] Anlatmak için çizim aracı: ekranın üstüne hızlıca ok, daire, kalem, yazı; tek tuşla aç/kapat/temizle (sanat programı değil).
 - [ ] Reklam engelleyici (GMID tarayıcı eklentisi üzerinden).
-- [ ] Futbol: Transferler sekmesi (hangi oyuncu, hangi takımdan hangisine, kaç bedelle).
+- [x] Futbol: Transferler sekmesi (hangi oyuncu, hangi takımdan hangisine, kaç bedelle).
 
 ## Faz 11 — Discord eklentileri (sunucudaki GMID botu; ana bağlantı uygulama)
 - [ ] Ses odası oluşturucu (Voice Master benzeri): "oda kur" kanalına girene özel oda açılır, boşalınca silinir. Çok önemli.
@@ -85,7 +85,7 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 
 ## Faz 8 — Ekran ekran görsel düzeltmeler
 - [ ] Film & Dizi arşivi: sağdaki filtre paneli yeniden tasarlansın; puan filtresi "en az X" eşiği olsun (10 alan film 9+, 8+, 7+ hepsinde görünür).
-- [ ] Futbol: maç olmayan gün/haftalar gizlensin; şık, hızlı, yatay kayan takvim; tüm liglerde en yeni maç üstte (Süper Lig'de şu an değil).
+- [x] Futbol: maç olmayan gün/haftalar gizlensin; şık, hızlı, yatay kayan takvim; tüm liglerde en yeni maç üstte (Süper Lig'de şu an değil).
 - [ ] Çark & Çekiliş: oranları simetrik, dengeli yeni yerleşim.
 
 ## Faz 9 — Genel kalite turu (en son)

@@ -250,6 +250,7 @@ pub fn run() {
             commands::football_live,
             commands::football_refresh_live,
             commands::football_standings,
+            commands::football_transfers,
             commands::football_team,
             commands::football_leaders,
             commands::open_log,
