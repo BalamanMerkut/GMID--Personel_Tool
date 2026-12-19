@@ -741,14 +741,14 @@
     </div>
     <div class="row">
       <div class="seg views" role="group" aria-label="Görünüm">
-        <button aria-pressed={view === "stage"} title="Sahne görünümü" onclick={() => setView("stage")}><Icon name="stage" size={16} />Sahne</button>
-        <button aria-pressed={view === "list"} title="Liste görünümü: solda parçalar, sağda yazılar" onclick={() => setView("list")}><Icon name="list" size={16} />Liste</button>
+        <button aria-pressed={view === "stage"} title="Sahne görünümü" onclick={() => setView("stage")}><Icon name="stage" size={16} /><span class="lbl">Sahne</span></button>
+        <button aria-pressed={view === "list"} title="Liste görünümü: solda parçalar, sağda yazılar" onclick={() => setView("list")}><Icon name="list" size={16} /><span class="lbl">Liste</span></button>
       </div>
-      <button class="btn ghost sm kbtn" title="Karaoke: şarkının sesi ayrılır, sözler akar, sen söyler ve kaydedersin" onclick={openKaraoke}><Icon name="mic" size={16} />Karaoke</button>
+      <button class="btn ghost sm kbtn" title="Karaoke: şarkının sesi ayrılır, sözler akar, sen söyler ve kaydedersin" onclick={openKaraoke}><Icon name="mic" size={16} /><span class="lbl">Karaoke</span></button>
       <button class="btn ghost sm" title="Sağdaki yazılar paneli: söz, altyazı, yazıya dökme (T)" onclick={toggleText}>
-        <Icon name="note" size={16} />{showText ? "Yazıları gizle" : "Yazıları göster"}
+        <Icon name="note" size={16} /><span class="lbl">{showText ? "Yazıları gizle" : "Yazıları göster"}</span>
       </button>
-      <button class="btn ghost sm" title="Varsayılan oynatıcıda aç" onclick={() => api.videos.open(item.id)}><Icon name="monitor" size={16} />Dışarıda aç</button>
+      <button class="btn ghost sm" title="Varsayılan oynatıcıda aç" onclick={() => api.videos.open(item.id)}><Icon name="monitor" size={16} /><span class="lbl">Dışarıda aç</span></button>
       <button class="icon" title="Çalmayı bitir ve kapat" onclick={onstop}><Icon name="x" size={20} /></button>
     </div>
   </header>
@@ -1002,7 +1002,7 @@
           title={birlikte.odaId ? "Bu parçayı içinde olduğun dinleme odasının sırasına ekle" : "Dinleme odası aç ve bu parçayı ilk şarkı yap"}
           onclick={() => item && ekleIndirilen(item)}
         >
-          <Icon name="headphones" size={15} />{birlikte.odaId ? "Odaya ekle" : "Oda aç"}
+          <Icon name="headphones" size={15} /><span class="lbl">{birlikte.odaId ? "Odaya ekle" : "Oda aç"}</span>
         </button>
       {/if}
       {#if !item.audioOnly && (tracks.length || segments.length)}
@@ -1024,12 +1024,12 @@
       {/if}
       {#if !item.audioOnly && !mini}
         <button class="pill trim" class:lit={showText} title="Yazılar paneli: söz, altyazı, yazıya dökme (T)" onclick={toggleText}>
-          <Icon name="note" size={15} />Yazılar
+          <Icon name="note" size={15} /><span class="lbl">Yazılar</span>
         </button>
       {/if}
       {#if !item.audioOnly && !mini && item.filePath}
         <button class="pill trim" title="Kırp: başlangıç ve bitişi seç, kırpılmış kopyayı kaydet ya da Discord'a hazırla (C)" onclick={openTrim}>
-          <Icon name="cut" size={15} />Kırp
+          <Icon name="cut" size={15} /><span class="lbl">Kırp</span>
         </button>
       {/if}
       <div class="menuwrap">
@@ -1087,7 +1087,7 @@
 </div>
 
 <style>
-  .player { position: fixed; inset: 0; z-index: 30; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--night); outline: none; }
+  .player { position: fixed; inset: 0; z-index: 30; container: gp / inline-size; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--night); outline: none; }
   .bar { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
   .ttl { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .ttl b { font-family: var(--f-display); font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1309,6 +1309,23 @@
   .minibtn:hover { background: rgba(227, 194, 112, 0.9); color: #1b1608; }
   .vwrap:hover .minibtn { opacity: 1; }
 
+  /* Oranlar oynatıcının genişliğine göre: yer daraldıkça yazılar simgeye döner, alt çubuk iki satıra iner. */
+  @container gp (max-width: 1400px) {
+    .ctl .lbl { display: none; }
+    .vpct { display: none; }
+    .vol .range { width: 80px; }
+  }
+  @container gp (max-width: 1150px) {
+    .bar .lbl { display: none; }
+    .ctl { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "now right" "mid mid"; row-gap: 6px; }
+    .playing-now { grid-area: now; }
+    .right { grid-area: right; }
+    .mid { grid-area: mid; }
+  }
+  @container gp (max-width: 620px) {
+    .ctl { grid-template-columns: minmax(0, 1fr); grid-template-areas: "now" "mid" "right"; }
+    .right { justify-content: center; flex-wrap: wrap; }
+  }
   @media (max-width: 1100px) {
     .mini, .player:not(.mini):not(.full) { left: 76px; }
   }
@@ -1320,7 +1337,5 @@
     .queue { max-height: 30vh; border-right: 0; }
     video { max-height: 40vh; }
     .cover { width: 180px; }
-    .ctl { grid-template-columns: minmax(0, 1fr); }
-    .right { justify-content: center; }
   }
 </style>

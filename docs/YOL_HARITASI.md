@@ -60,6 +60,10 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
   - [x] Kart rengi **veren mağazaya** göre (Steam, Epic, GOG, Fanatical…); "Al" yerine **oyunun etkinleştirileceği platformun logosu** (ör. Fanatical kartı, sağ altta Steam logosu).
   - [x] Hata: Fanatical'ın Steam anahtarı "Steam" diye etiketleniyor; mağaza ile platform ayrılmalı.
 
+## Faz 3b — Küçük ekran
+- [x] Oynatıcı alt/üst çubuğu genişliğe göre kendini ayarlar.
+- [ ] Uygulamanın geri kalanı küçük ekranda (1366×768 ve altı) elden geçirilsin.
+
 ## Faz 4 — Ajanda
 - [ ] Sesli yazma GMID Tool penceresi öndeyken de çalışsın (şu an yalnız diğer uygulamalarda çalışıyor).
 - [ ] Ajanda için yeniden tasarlanmış üst sekmeler.

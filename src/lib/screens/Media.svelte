@@ -9,6 +9,7 @@
   import { downloadAsClip, downloads, formatDuration, siteLabel } from "../downloads.svelte";
   import { shuffle } from "../fun";
   import Icon from "../Icon.svelte";
+  import HoverPreview from "../components/HoverPreview.svelte";
   import type { IconName } from "../icons";
   import { loadStats, stats, toggleFav } from "../library.svelte";
   import { controls, play, player, playQuiet } from "../player.svelte";
@@ -45,6 +46,16 @@
   let search = $state("");
   let armed: string | null = $state(null);
   let hovering: string | null = $state(null);
+  let hoverT: ReturnType<typeof setTimeout> | undefined;
+  /** Önizleme kısa bir gecikmeyle başlar; fare kartların üstünden geçerken her biri açılmasın. */
+  function hoverIn(id: string) {
+    clearTimeout(hoverT);
+    hoverT = setTimeout(() => (hovering = id), 400);
+  }
+  function hoverOut() {
+    clearTimeout(hoverT);
+    hovering = null;
+  }
   /** Kırpma / Discord'a hazırlama penceresi açık olan video. */
   let trimming: Clip | null = $state(null);
 
@@ -491,22 +502,20 @@
             class:on={isOn(d)}
             onclick={(e) => fromCard(e, () => play(d, shown))}
             use:dragOut={() => d.filePath}
-            onmouseenter={() => (hovering = d.id)}
-            onmouseleave={() => hovering === d.id && (hovering = null)}
+            onmouseenter={() => hoverIn(d.id)}
+            onmouseleave={hoverOut}
             title="Oynat · sürükleyip Discord'a ya da bir klasöre bırakabilirsin"
           >
             <div class="cthumb">
-              {#if hovering === d.id && previewable(d) && inTauri}
-                <!-- svelte-ignore a11y_media_has_caption -->
-                <video src={api.fileSrc(d.filePath ?? "")} autoplay muted loop playsinline></video>
-              {:else if thumbOf(d)}
+              {#if thumbOf(d)}
                 <img src={thumbOf(d)} alt="" loading="lazy" onerror={() => thumbFailed(d)} />
               {:else}
                 <span class="ph"><Icon name="film" size={34} /></span>
               {/if}
+              {#if hovering === d.id && previewable(d) && inTauri}<HoverPreview src={api.fileSrc(d.filePath ?? "")} />{/if}
               <span class="qual">{d.quality}</span>
               {#if d.duration}<span class="dur tnum">{formatDuration(d.duration)}</span>{/if}
-              <div class="hover">
+              <div class="hover" class:gone={hovering === d.id && previewable(d)}>
                 <button class="round big" title="Oynat" onclick={() => play(d, shown)}><Icon name="play" size={24} /></button>
               </div>
             </div>
@@ -696,7 +705,7 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 22px 18px; }
   .card { display: flex; flex-direction: column; gap: 10px; min-width: 0; cursor: pointer; }
   .cthumb { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: var(--coal-2); border: 1px solid var(--line); transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s; }
-  .cthumb img, .cthumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .card:hover .cthumb { border-color: var(--gold-dim); transform: translateY(-2px); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4); }
   .card.on .cthumb { border-color: var(--gold); box-shadow: 0 0 18px rgba(227, 194, 112, 0.25); }
   .ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); }
@@ -704,6 +713,7 @@
   .dur { position: absolute; right: 8px; bottom: 8px; background: rgba(0, 0, 0, 0.8); font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 6px; }
   .hover { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transition: opacity 0.15s; background: rgba(0, 0, 0, 0.2); }
   .card:hover .hover { opacity: 1; }
+  .card:hover .hover.gone { opacity: 0; }
   .round { width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(227, 194, 112, 0.94); color: #1b1608; display: grid; place-items: center; }
   .round.big { width: 56px; height: 56px; }
   .cbody { display: flex; flex-direction: column; gap: 4px; min-width: 0; }

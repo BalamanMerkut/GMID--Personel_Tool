@@ -8,6 +8,7 @@
   import { on } from "../bus";
   import ClipTrim from "../components/ClipTrim.svelte";
   import Icon from "../Icon.svelte";
+  import HoverPreview from "../components/HoverPreview.svelte";
   import type { IconName } from "../icons";
   import { ago } from "../time";
   import { notify } from "../toast.svelte";
@@ -324,10 +325,10 @@
               >
                 <div class="th">
                   {#if c.thumb && !broken[c.id]}<img src={src(c.thumb)} alt="" loading="lazy" onerror={() => (broken = { ...broken, [c.id]: true })} />{:else if c.kind === "shot" && !broken[c.id]}<img src={src(c.path)} alt="" loading="lazy" onerror={() => (broken = { ...broken, [c.id]: true })} />{:else if c.kind === "clip" && !broken[c.id]}<!-- Kapak henüz yoksa (klip yeni yazıldı) videonun bir karesi gösterilir. --><video class="still" src={`${src(c.path)}#t=1`} preload="metadata" muted playsinline onerror={() => (broken = { ...broken, [c.id]: true })}></video>{:else}<span class="noth"><Icon name="play" size={22} /></span>{/if}
-                  {#if hover === c.id}<video class="prev" src={src(c.path)} muted autoplay loop playsinline></video>{/if}
+                  {#if hover === c.id && c.kind === "clip"}<HoverPreview src={src(c.path)} />{/if}
                   <span class="srcb">{SOURCES[c.source]}</span>
                   <span class="shade"></span>
-                  {#if c.kind === "clip"}<span class="hplay"><Icon name="play" size={20} /></span>{/if}
+                  {#if c.kind === "clip" && hover !== c.id}<span class="hplay"><Icon name="play" size={20} /></span>{/if}
                   {#if c.kind === "clip" && c.duration}<span class="dur tnum">{dur(c.duration)}</span>{:else if c.kind === "shot"}<span class="dur"><Icon name="image" size={12} /></span>{/if}
                   <button class="fav" class:on={c.favorite} onclick={(e) => (e.stopPropagation(), act(api.clips.setFavorite(c.id, !c.favorite)))} title={c.favorite ? "Favoriden çıkar" : "Favori"}>{c.favorite ? "★" : "☆"}</button>
                   {#if c.kind === "clip"}
@@ -484,7 +485,7 @@
   .card { display: flex; flex-direction: column; gap: 3px; min-width: 0; cursor: pointer; outline: none; }
   .th { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--coal-2); border: 1px solid var(--line); transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s; }
   .card:hover .th, .card:focus-visible .th { border-color: var(--gold-dim); transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4); }
-  .th img, .prev, .still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .th img, .still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   .prev { background: #000; }
   .noth { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
   .srcb { position: absolute; left: 6px; top: 6px; background: rgba(12, 14, 17, 0.82); color: var(--muted); font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 5px; }
