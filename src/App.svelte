@@ -210,8 +210,8 @@
           <Reminders />
         {:else if route === "videos"}
           <Videos onnavigate={navigate} />
-        {:else if route === "media"}
-          <Media onnavigate={navigate} />
+        {:else if route === "media" || route === "mvideos"}
+          <Media section={route === "mvideos" ? "video" : "music"} onnavigate={navigate} />
         {:else if route === "library"}
           <Library />
         {:else if route === "films"}

@@ -1,7 +1,7 @@
 <script lang="ts">
   // Medya Oynatıcı: iki ayrı bölüm. Müzik (solda listeler, üstte "Şimdi çalan", şarkılar liste ya da kapak
   // görünümünde) ve Videolar (büyük kapaklı kartlar). Çalma, ekran değişse de sürer (alttaki mini oynatıcı).
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { api, formatSize, inTauri } from "../api";
   import { dragOut } from "../dragout";
   import ClipTrim from "../components/ClipTrim.svelte";
@@ -19,7 +19,7 @@
   import { notify } from "../toast.svelte";
   import type { Clip, Download, UserPlaylist } from "../types";
 
-  let { onnavigate }: { onnavigate: (id: string) => void } = $props();
+  let { section, onnavigate }: { section: Section; onnavigate: (id: string) => void } = $props();
 
   type Section = "music" | "video";
   type Site = "all" | "YouTube" | "X" | "Instagram" | "other";
@@ -36,7 +36,6 @@
   /** "Son eklenenler": en yeni bu kadar şarkı. */
   const RECENT = 30;
 
-  let section: Section = $state(getJson<Section>("media.section", "music"));
   /** Müzikte seçili liste: "all" | "favs" | "recent" | "top" | "my:<id>" | "dl:<ad>". */
   let view = $state("all");
   let sort: Sort = $state(getJson<Sort>("media.sort", "auto"));
@@ -174,11 +173,11 @@
   const sectionSize = $derived((section === "music" ? music : videos).reduce((s, d) => s + (d.size ?? 0), 0));
   const musicTime = $derived(totalTime(music));
 
-  function pick(s: Section) {
-    section = s;
-    vlist = null;
-    void setJson("media.section", s);
-  }
+  // Müzikler ⇄ Videolar geçişinde video listesi süzgeci sıfırlanır.
+  $effect(() => {
+    void section;
+    untrack(() => (vlist = null));
+  });
   function pickView(v: string) {
     view = v;
     armedList = false;
@@ -287,17 +286,6 @@
 {/snippet}
 
 <div class="md">
-  <div class="sections" role="tablist">
-    <button role="tab" aria-selected={section === "music"} class:on={section === "music"} onclick={() => pick("music")}>
-      <Icon name="headphones" size={22} />
-      <span><b>Müzik</b><span class="sub small tnum">{music.length} şarkı{musicTime ? ` · ${formatDuration(musicTime)}` : ""}</span></span>
-    </button>
-    <button role="tab" aria-selected={section === "video"} class:on={section === "video"} onclick={() => pick("video")}>
-      <Icon name="film" size={22} />
-      <span><b>Videolar</b><span class="sub small tnum">{videos.length} video · klipler, filmler, diziler</span></span>
-    </button>
-  </div>
-
   {#if section === "music"}
     <div class="mus">
       <aside class="side" aria-label="Listeler">
@@ -586,14 +574,6 @@
   .btn.danger { color: var(--bad); border-color: rgba(224, 106, 106, 0.5); }
   .nothing { grid-column: 1 / -1; margin: 10px 4px; }
   .r { text-align: right; justify-self: end; }
-
-  /* Müzik / Videolar */
-  .sections { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .sections button { display: flex; align-items: center; gap: 14px; text-align: left; padding: 12px 18px; border-radius: 16px; border: 1px solid var(--line-2); background: rgba(23, 26, 30, 0.7); color: var(--muted); transition: border-color 0.15s, background 0.15s, color 0.15s; }
-  .sections button:hover { border-color: var(--gold-dim); color: var(--text); }
-  .sections button.on { border-color: var(--gold); color: var(--gold-glow); background: linear-gradient(135deg, rgba(227, 194, 112, 0.14), rgba(227, 194, 112, 0.03)); box-shadow: 0 0 22px rgba(227, 194, 112, 0.1); }
-  .sections b { display: block; font-family: var(--f-display); font-size: 17px; color: var(--text); }
-  .sections .on b { color: var(--gold-glow); }
 
   /* Müzik: solda listeler, sağda içerik */
   .mus { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 16px; align-items: start; }

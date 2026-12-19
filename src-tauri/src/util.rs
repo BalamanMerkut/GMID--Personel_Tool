@@ -36,7 +36,7 @@ pub fn hide_console(cmd: &mut std::process::Command) {
     let _ = cmd;
 }
 
-/// Arka plan programını (Whisper, toparlayıcı) düşük öncelikle ve konsolsuz başlatır: oyun açıkken
+/// Arka plan programını (toparlayıcı) düşük öncelikle ve konsolsuz başlatır: oyun açıkken
 /// işlemciyi oyunla kavga etmeden kullanır, oyun takılmaz.
 pub fn background_process(cmd: &mut std::process::Command) {
     #[cfg(windows)]
@@ -48,14 +48,6 @@ pub fn background_process(cmd: &mut std::process::Command) {
     }
     #[cfg(not(windows))]
     let _ = cmd;
-}
-
-/// Arka plan işleri için iş parçacığı sayısı: çekirdeklerin yarısı (en çok 6), oyuna yer kalır.
-pub fn spare_threads() -> String {
-    std::thread::available_parallelism()
-        .map(|n| (n.get() / 2).clamp(1, 6))
-        .unwrap_or(2)
-        .to_string()
 }
 
 /// Bir programı ve başlattığı alt programları (yt-dlp → ffmpeg) kapatır.

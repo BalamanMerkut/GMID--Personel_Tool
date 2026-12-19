@@ -65,7 +65,14 @@
   let mode = $state("auto");
   let lang = $state("orig");
   let big = $state(getJson("player.bigLyrics", false));
-  let showText = $state(getJson("player.showText", true));
+  // Yazılar paneli: müzikte açık, videoda kapalı gelir (video izlerken odak görüntüde); ikisi ayrı hatırlanır.
+  let textMusic = $state(getJson("player.showText", true));
+  let textVideo = $state(getJson("player.showTextVideo", false));
+  const showText = $derived(item.audioOnly ? textMusic : textVideo);
+  function toggleText() {
+    if (item.audioOnly) void setJson("player.showText", (textMusic = !textMusic));
+    else void setJson("player.showTextVideo", (textVideo = !textVideo));
+  }
   let autoNext = $state(getJson("player.autoNext", true));
   let view: "stage" | "list" = $state(getJson<"stage" | "list">("player.view", "stage"));
   let repeat: Repeat = $state(getJson<Repeat>("player.repeat", "off"));
@@ -436,7 +443,15 @@
   // Videoya çift tık: kenarlarda 10 sn geri/ileri (dalga efektiyle), ortada tam ekran.
   let ripple: { side: "l" | "r"; n: number } | null = $state(null);
   let rippleTimer: ReturnType<typeof setTimeout> | undefined;
+  // Tek tık oynat/duraklat biraz bekletilir: çift tıkta (±10 sn, tam ekran) video bir an durup duraklatma
+  // görüntüsü gelip gitmesin.
+  let clickTimer: ReturnType<typeof setTimeout> | undefined;
+  function onVideoClick() {
+    clearTimeout(clickTimer);
+    clickTimer = setTimeout(toggle, 230);
+  }
   function onVideoDbl(e: MouseEvent) {
+    clearTimeout(clickTimer);
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const x = (e.clientX - r.left) / Math.max(1, r.width);
     if (x > 0.3 && x < 0.7) return toggleFull();
@@ -576,6 +591,7 @@
     else if (k === "n") goNext();
     else if (k === "p") goPrev();
     else if (k === "c" && !item.audioOnly) openTrim();
+    else if (k === "t") toggleText();
     else return;
     wake();
   }
@@ -729,7 +745,7 @@
         <button aria-pressed={view === "list"} title="Liste görünümü: solda parçalar, sağda yazılar" onclick={() => setView("list")}><Icon name="list" size={16} />Liste</button>
       </div>
       <button class="btn ghost sm kbtn" title="Karaoke: şarkının sesi ayrılır, sözler akar, sen söyler ve kaydedersin" onclick={openKaraoke}><Icon name="mic" size={16} />Karaoke</button>
-      <button class="btn ghost sm" onclick={() => ((showText = !showText), void setJson("player.showText", showText))}>
+      <button class="btn ghost sm" title="Sağdaki yazılar paneli: söz, altyazı, yazıya dökme (T)" onclick={toggleText}>
         <Icon name="note" size={16} />{showText ? "Yazıları gizle" : "Yazıları göster"}
       </button>
       <button class="btn ghost sm" title="Varsayılan oynatıcıda aç" onclick={() => api.videos.open(item.id)}><Icon name="monitor" size={16} />Dışarıda aç</button>
@@ -782,7 +798,7 @@
               disablepictureinpicture
               controlslist="nodownload noplaybackrate noremoteplayback nofullscreen"
               oncontextmenu={(e) => e.preventDefault()}
-              onclick={toggle}
+              onclick={onVideoClick}
               ondblclick={onVideoDbl}
               {onplay}
               {onpause}
@@ -1005,6 +1021,11 @@
             </div>
           {/if}
         </div>
+      {/if}
+      {#if !item.audioOnly && !mini}
+        <button class="pill trim" class:lit={showText} title="Yazılar paneli: söz, altyazı, yazıya dökme (T)" onclick={toggleText}>
+          <Icon name="note" size={15} />Yazılar
+        </button>
       {/if}
       {#if !item.audioOnly && !mini && item.filePath}
         <button class="pill trim" title="Kırp: başlangıç ve bitişi seç, kırpılmış kopyayı kaydet ya da Discord'a hazırla (C)" onclick={openTrim}>

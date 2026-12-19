@@ -213,7 +213,12 @@ impl Engine {
                 continue;
             }
             let port = free_port()?;
-            let threads = crate::util::spare_threads();
+            // Ses tanıma normal öncelikte açılır: düşük öncelikte, oyun işlemciyi doldururken açılışı dakikalarca
+            // sürüyor, "Hazırlanıyor"da kalıyordu. Kısa süreli bir iş; oyunu takıltan toparlayıcıydı (o düşük kalır).
+            let threads = std::thread::available_parallelism()
+                .map(|n| n.get().clamp(1, 8))
+                .unwrap_or(4)
+                .to_string();
             let mut cmd = Command::new(&program);
             cmd.arg("-m")
                 .arg(&model)
@@ -225,7 +230,7 @@ impl Engine {
             if let Some(d) = program.parent() {
                 cmd.current_dir(d);
             }
-            crate::util::background_process(&mut cmd);
+            crate::util::hide_console(&mut cmd);
             let mut child = match cmd.spawn() {
                 Ok(c) => c,
                 Err(e) => {
