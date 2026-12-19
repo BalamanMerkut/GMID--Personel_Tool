@@ -49,6 +49,7 @@
     return host;
   }
   function show(t) {
+    if (!/[\p{L}\p{N}]/u.test(t)) t = ""; // yalnız nokta, tire… yazılmaz
     if (t === shown && host) return;
     shown = t;
     bar();
@@ -161,6 +162,7 @@
     // Elle yazılmış altyazı (noktalamalı, doğru): YouTube'un çevirisi kusursuz; GMID'in yazmasına gerek yok.
     const manual = (u.searchParams.get("kind") || "") !== "asr";
     const mark = (list) => Object.assign(list, { manual });
+    if (!manual) return; // otomatik altyazı kullanılmaz: GMID sesten yazar
     if (tlang.startsWith(TO)) return use(v, mark(parse(text)));
     if (lang.startsWith(TO) && !tlang) return use(v, []); // video zaten Türkçe
     // Aynı altyazı yeniden indirildiyse (altyazıyı kapatıp açmak, sarmak…) eldeki çeviri kullanılır.
@@ -234,6 +236,7 @@
     stopLive();
     const L = { v, id: null, since: 0, cues: [], covered: [], dead: false, turkish: false };
     live = L;
+    document.documentElement.classList.add("gmid-cc"); // YouTube'un kendi altyazısı görünmesin
     try {
       L.id = (await send({ type: "cc-start", url: `https://www.youtube.com/watch?v=${v}`, at: ytTime() })).id;
     } catch {
@@ -286,13 +289,16 @@
     if (!p || !video || !on || (cuesFor !== v && !L) || hiddenFor === v || p.classList.contains("ad-showing")) return show(""), false;
     const h = bar();
     if (h.parentNode !== p) p.appendChild(h);
-    h.style.bottom = p.classList.contains("ytp-autohide") ? "0px" : "54px";
+    // Normal altyazı yüksekliği: alttan ~%9; denetimler görünürken onların üstünde.
+    const lift = Math.round(p.clientHeight * 0.09);
+    h.style.bottom = `${p.classList.contains("ytp-autohide") ? lift : lift + 44}px`;
     h.style.setProperty("--fs", `${Math.round(Math.max(15, Math.min(30, p.clientWidth * 0.024)))}px`);
     const ms = video.currentTime * 1000;
-    // GMID'in sesten yazdığı kısım hazırsa o (noktalamalı, daha doğru); değilse YouTube'un altyazısı.
+    // Elle yazılmış altyazı varsa YouTube'un çevirisi; yoksa yalnız GMID'in sesten yazdığı (YouTube'un otomatik
+    // altyazısı hiç kullanılmaz).
     if (cuesFor === v && cuesManual) show(at(ms));
-    else if (L && L.covered.some((r) => r[0] <= ms && ms < r[1])) show(L.turkish ? "" : at(ms, L.cues));
-    else show(cuesFor === v ? at(ms) : "");
+    else if (L && !L.turkish) show(at(ms, L.cues));
+    else show("");
     return !video.paused;
   }
 
@@ -328,7 +334,7 @@
     const parent = fs && fs.contains(video) ? fs : document.documentElement;
     const h = bar();
     if (h.parentNode !== parent) parent.appendChild(h);
-    Object.assign(h.style, { position: "fixed", left: `${r.left}px`, width: `${r.width}px`, right: "auto", top: "auto", bottom: `${innerHeight - r.bottom + r.height * 0.04}px` });
+    Object.assign(h.style, { position: "fixed", left: `${r.left}px`, width: `${r.width}px`, right: "auto", top: "auto", bottom: `${innerHeight - r.bottom + r.height * 0.09}px` });
     h.style.setProperty("--fs", `${Math.round(Math.max(14, Math.min(30, r.width * 0.024)))}px`);
     show(trackCue);
     return !video.paused;

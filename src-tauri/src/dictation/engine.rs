@@ -347,7 +347,13 @@ impl Engine {
     /// İşlemcideki yedek sunucu (ana sunucu o an yüklenirken dikte beklemesin).
     fn spare_port(&self, root: &Path, cfg: &WhisperCfg) -> Result<u16, String> {
         let mut guard = self.spare.lock().unwrap_or_else(|e| e.into_inner());
-        let model = whisper::model_path(root, whisper::find_model(&cfg.model));
+        // İşlemcide large-v3 çok yavaş: kuruluysa hızlı model.
+        let turbo = whisper::model_path(root, whisper::find_model("turbo"));
+        let model = if cfg.model == "large" && turbo.is_file() {
+            turbo
+        } else {
+            whisper::model_path(root, whisper::find_model(&cfg.model))
+        };
         if !model.is_file() {
             return Err("WHISPER_MISSING".into());
         }

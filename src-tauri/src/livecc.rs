@@ -124,6 +124,48 @@ fn add_range(covered: &mut Vec<(u64, u64)>, a: u64, b: u64) {
     *covered = out;
 }
 
+/// Satırlar cümle sınırından yeniden bölünür: Whisper bir sonraki cümlenin ilk sözcüğünü önceki satırın
+/// sonuna koyabiliyor ("... burada. Şimdi"). Satır içi süre yazı uzunluğuna göre paylaştırılır; nokta
+/// ile bitmeyen parça hemen ardından gelen parçayla birleşir.
+fn resplit(segs: Vec<Seg>) -> Vec<Seg> {
+    let mut pieces: Vec<Seg> = Vec::new();
+    for g in segs {
+        let chars: Vec<char> = g.t.chars().collect();
+        let total = chars.len().max(1) as f64;
+        let span = g.e.saturating_sub(g.s) as f64;
+        let mut start = 0;
+        for i in 0..chars.len() {
+            let boundary = matches!(chars[i], '.' | '?' | '!' | '…')
+                && chars.get(i + 1).is_some_and(|c| c.is_whitespace());
+            if boundary || i + 1 == chars.len() {
+                let text: String = chars[start..=i].iter().collect();
+                let text = text.trim().to_string();
+                if text.chars().any(char::is_alphanumeric) {
+                    pieces.push(Seg {
+                        s: g.s + (span * start as f64 / total) as u64,
+                        e: g.s + (span * (i + 1) as f64 / total) as u64,
+                        t: text,
+                    });
+                }
+                start = i + 1;
+            }
+        }
+    }
+    let mut out: Vec<Seg> = Vec::new();
+    for p in pieces {
+        if let Some(l) = out.last_mut() {
+            let open = !l.t.ends_with(['.', '?', '!', '…']);
+            if open && p.s.saturating_sub(l.e) < 1_500 && l.t.len() + p.t.len() < 140 {
+                l.t = format!("{} {}", l.t, p.t);
+                l.e = p.e;
+                continue;
+            }
+        }
+        out.push(p);
+    }
+    out
+}
+
 /// Müzik ve sessizlikte Whisper'ın uydurduğu satırlar.
 fn noise(t: &str) -> bool {
     let t = t.trim();
@@ -132,12 +174,20 @@ fn noise(t: &str) -> bool {
     bracket || t.chars().all(|c| !c.is_alphanumeric())
 }
 
-/// Şarkı sözlerindeki nota işaretleri atılır (satırın kendisi kalır).
+/// Şarkı sözlerindeki nota işaretleri ve araya giren "[Müzik]", "(alkış)" gibi notlar atılır.
 fn tidy_line(t: &str) -> String {
-    t.replace(['♪', '♫'], " ")
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
+    let mut out = String::new();
+    let mut depth = 0;
+    for c in t.chars() {
+        match c {
+            '[' | '(' | '{' => depth += 1,
+            ']' | ')' | '}' if depth > 0 => depth -= 1,
+            '♪' | '♫' | '*' => out.push(' '),
+            _ if depth == 0 => out.push(c),
+            _ => {}
+        }
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 struct Source {
@@ -315,7 +365,7 @@ fn run(app: &AppHandle, s: &Session) {
         }
         let last_chunk = from + len >= end;
         // Parçanın sonunda yarım kalan satır bir sonraki parçaya bırakılır (cümle bölünmesin).
-        let mut keep: Vec<Seg> = segs
+        let keep: Vec<Seg> = segs
             .iter()
             .map(|(a, b, t)| (a, b, tidy_line(t)))
             .filter(|(_, _, t)| !noise(t))
@@ -325,6 +375,7 @@ fn run(app: &AppHandle, s: &Session) {
                 t,
             })
             .collect();
+        let mut keep = resplit(keep);
         let mut upto = from + len;
         if !last_chunk && keep.len() > 1 && keep.last().is_some_and(|l| l.e + 1_500 > from + len) {
             upto = keep.pop().map(|l| l.s).unwrap_or(upto);
@@ -358,5 +409,17 @@ mod tests {
             tidy_line("♪ Never gonna give you up ♪"),
             "Never gonna give you up"
         );
+        assert_eq!(
+            tidy_line("Okay [Music] let's go (laughs)."),
+            "Okay let's go ."
+        );
+        let seg = |s, e, t: &str| Seg { s, e, t: t.into() };
+        let out = resplit(vec![
+            seg(0, 4_000, "We push the B site now. So"),
+            seg(4_100, 6_000, "what do we do here?"),
+        ]);
+        let texts: Vec<&str> = out.iter().map(|x| x.t.as_str()).collect();
+        assert_eq!(texts, ["We push the B site now.", "So what do we do here?"]);
+        assert!(out[1].s > 3_000);
     }
 }

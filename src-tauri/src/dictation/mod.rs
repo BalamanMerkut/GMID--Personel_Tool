@@ -519,10 +519,23 @@ fn warm_up_with(app: &AppHandle, patient: bool) {
     );
 }
 
-/// Sesle yazma her zaman hızlı modelle çalışır: "En doğru" (large-v3) kısa bir diktede bile dakikalar
-/// sürebiliyor (bas-konuş-bırak için olmaz). O model seçiliyse ve "Dengeli" kuruluysa dikte onunla yapılır;
-/// "En doğru" Ders Kaydı'nda kullanılır.
+/// Seçilen model kullanılır; yalnız ekran kartı yoksa "En doğru" (large-v3) yerine "Dengeli" (turbo):
+/// işlemcide kısa bir dikte bile dakikalar sürebiliyor. (Ekran kartında large-v3 birkaç saniyede yazar;
+/// işlemcideki yedek sunucu zaten hızlı modelle çalışır.)
 fn for_dictation(root: &std::path::Path, cfg: &WhisperCfg) -> WhisperCfg {
+    let gpu = cfg.gpu && crate::transcript::whisper::cuda_ready(root);
+    if gpu {
+        return WhisperCfg {
+            model: cfg.model.clone(),
+            lang: cfg.lang.clone(),
+            gpu: cfg.gpu,
+        };
+    }
+    fast_model(root, cfg)
+}
+
+/// "En doğru" seçiliyse ve "Dengeli" kuruluysa Dengeli (anlık altyazı, işlemci).
+fn fast_model(root: &std::path::Path, cfg: &WhisperCfg) -> WhisperCfg {
     use crate::transcript::whisper::{find_model, model_path};
     let fast = "turbo";
     let model = if cfg.model == "large" && model_path(root, find_model(fast)).is_file() {
@@ -940,9 +953,10 @@ pub fn hear_timed(
 ) -> Result<engine::Timed, String> {
     let (db, dir) = (app.state::<Db>(), app.state::<DataDir>());
     let s = settings(&db);
+    // Anlık altyazı hızlı modelle: ses oynatmanın önünde kalmalı.
     app.state::<Dictation>().engine.transcribe_timed(
         dir.root(),
-        &for_dictation(dir.root(), &s.whisper),
+        &fast_model(dir.root(), &s.whisper),
         wav,
         language,
         prompt,

@@ -36,7 +36,9 @@
       if (cur.languageCode) return; // altyazı zaten açık: oynatıcı indirdi/indirecek
       // Elle yazılmış altyazı (önce İngilizce), yoksa otomatik altyazı.
       const manual = list.filter((t) => t.kind !== "asr");
-      const pick = manual.find((t) => /^en/.test(t.languageCode)) || manual[0] || list[0];
+      // Yalnız elle yazılmış altyazı açılır (otomatik altyazı yerine GMID sesten yazar).
+      const pick = manual.find((t) => /^en/.test(t.languageCode)) || manual[0];
+      if (!pick) return;
       if (/^tr/.test(pick.languageCode)) return;
       p.setOption("captions", "track", { languageCode: pick.languageCode, kind: pick.kind });
     } catch {

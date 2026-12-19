@@ -53,8 +53,11 @@ pub fn draw_heard(json: &str, grammar: bool) -> bool {
     confs.is_empty() || confs.iter().sum::<f64>() / confs.len() as f64 >= CALC_CONF
 }
 
-/// "hesapla" sözcüğü en az bu güvenle duyulmalı (sohbette benzer sözler tetiklemesin).
+/// Çizim tahtası cümlesi en az bu güvenle duyulmalı (sohbette benzer sözler tetiklemesin).
 const CALC_CONF: f64 = 0.75;
+/// "hesapla" için daha düşük: kaçırmak (5-6 kez tekrar) yanlışlıkla tetiklenmekten (bir "Anlaşılmadı"
+/// bildirimi) daha can sıkıcı. İşlemi Whisper ayrıca anlıyor.
+const HESAPLA_CONF: f64 = 0.45;
 
 /// Söylenince klip kaydedilen cümle.
 pub const PHRASE: &str = "bana haset getir sana kaset getirdim";
@@ -394,7 +397,7 @@ pub fn calc_hit(json: &str, grammar: bool) -> Option<(String, f64)> {
     let at = words
         .iter()
         .position(|w| w["word"].as_str() == Some("hesapla"))?;
-    if grammar && words[at]["conf"].as_f64().unwrap_or(1.0) < CALC_CONF {
+    if grammar && words[at]["conf"].as_f64().unwrap_or(1.0) < HESAPLA_CONF {
         return None;
     }
     let end = words[at]["end"].as_f64().unwrap_or(0.0);
