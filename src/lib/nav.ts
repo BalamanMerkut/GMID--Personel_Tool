@@ -147,8 +147,8 @@ export const NAV: NavRoom[] = [
         label: "Medya",
         icon: "headphones",
         tabs: [
-          { id: "media", label: "Müzikler", icon: "headphones" },
           { id: "mvideos", label: "Videolar", icon: "film" },
+          { id: "media", label: "Müzikler", icon: "headphones" },
           { id: "videos", label: "İndirici", icon: "download" },
         ],
       },

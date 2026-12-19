@@ -503,12 +503,18 @@ fn paused_for_game(app: &AppHandle) -> bool {
 
 /// Modelleri önceden yükler (ayarlar ekranındaki "Hazırla" düğmesi).
 pub fn warm_up(app: &AppHandle) {
+    warm_up_with(app, true);
+}
+
+/// `patient`: ekran kartının ilk hazırlığını (dakikalar sürebilir) bekle; tuşa basınca yapılan beklemez.
+fn warm_up_with(app: &AppHandle, patient: bool) {
     let (db, dir) = (app.state::<Db>(), app.state::<DataDir>());
     let s = settings(&db);
     app.state::<Dictation>().engine.warm_up(
         dir.root(),
         &for_dictation(dir.root(), &s.whisper),
         s.tidy,
+        patient,
     );
 }
 
@@ -623,7 +629,7 @@ fn controller(app: AppHandle, rx: std::sync::mpsc::Receiver<win::KeyEvent>) {
                         let app2 = app.clone();
                         std::thread::spawn(move || {
                             std::thread::sleep(Duration::from_millis(350));
-                            warm_up(&app2);
+                            warm_up_with(&app2, false);
                         });
                         // Hangi GMID penceresinde konuşulduğu şimdi alınır: gösterge açılınca odak kayabiliyor.
                         Mode::Recording(rec, Instant::now(), 0, our_window_quick(&app))

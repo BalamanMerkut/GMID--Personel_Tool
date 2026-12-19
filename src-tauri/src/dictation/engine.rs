@@ -70,6 +70,8 @@ impl Server {
 #[derive(Default)]
 pub struct Engine {
     whisper: Mutex<Option<Server>>,
+    /// İşlemcideki yedek Whisper: ana sunucu (ekran kartı) o an hazırlanırken dikte bununla yazar.
+    spare: Mutex<Option<Server>>,
     llama: Mutex<Option<Server>>,
     last_used: Mutex<Option<Instant>>,
     /// NVIDIA sürümü bu oturumda çalışmadıysa nedeni (işlemciye geçildi).
@@ -143,6 +145,67 @@ fn warm_whisper(port: u16) {
     }
 }
 
+/// Whisper sunucusunu başlatır ve hazır olmasını bekler (en çok `limit`).
+fn spawn_whisper(
+    root: &Path,
+    model: &Path,
+    lang: &str,
+    gpu: bool,
+    limit: Duration,
+) -> Result<(Child, u16), String> {
+    let program = whisper::server_exe(root, gpu);
+    if !program.is_file() {
+        return Err("Whisper sunucusu kurulu değil".into());
+    }
+    let port = free_port()?;
+    // Normal öncelik: düşük öncelikte, işlemci doluyken açılışı dakikalarca sürüyordu.
+    let threads = std::thread::available_parallelism()
+        .map(|n| n.get().clamp(1, 8))
+        .unwrap_or(4)
+        .to_string();
+    let mut cmd = Command::new(&program);
+    cmd.arg("-m")
+        .arg(model)
+        .args(["-l", lang, "-t", &threads, "--host", "127.0.0.1"])
+        .args(["--port", &port.to_string()])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(log_file(
+            root,
+            if gpu {
+                "whisper-sunucu.log"
+            } else {
+                "whisper-sunucu-islemci.log"
+            },
+        ));
+    if let Some(d) = program.parent() {
+        cmd.current_dir(d);
+    }
+    crate::util::hide_console(&mut cmd);
+    let mut child = cmd.spawn().map_err(|e| format!("başlatılamadı: {e}"))?;
+    let started = Instant::now();
+    match wait_ready(&mut child, &format!("http://127.0.0.1:{port}/"), limit) {
+        Ok(()) => {
+            crate::log!(
+                "Sesle yazma: Whisper sunucusu hazır ({}, {:.1} sn)",
+                if gpu { "NVIDIA" } else { "işlemci" },
+                started.elapsed().as_secs_f64()
+            );
+            Ok((child, port))
+        }
+        Err(e) => {
+            kill_tree(child.id());
+            let _ = child.kill();
+            let _ = child.wait();
+            crate::log!(
+                "Sesle yazma: Whisper sunucusu açılamadı (gpu={gpu}, {:.0} sn): {e}",
+                started.elapsed().as_secs_f64()
+            );
+            Err(e)
+        }
+    }
+}
+
 impl Engine {
     pub fn touch(&self) {
         *self.last_used.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
@@ -169,15 +232,47 @@ impl Engine {
         {
             s.stop();
         }
+        if let Some(s) = self.spare.lock().unwrap_or_else(|e| e.into_inner()).take() {
+            s.stop();
+        }
         if let Some(s) = self.llama.lock().unwrap_or_else(|e| e.into_inner()).take() {
             s.stop();
         }
     }
 
-    /// Whisper sunucusunu (gerekirse) başlatır ve adresini döner. NVIDIA sürümü açılamazsa
-    /// işlemci sürümüne geçer.
-    fn whisper_port(&self, root: &Path, cfg: &WhisperCfg) -> Result<u16, String> {
-        let mut guard = self.whisper.lock().unwrap_or_else(|e| e.into_inner());
+    /// Whisper sunucusunu (gerekirse) başlatır; adresi, ekran kartında mı ve yedek (işlemci) sunucu mu.
+    ///
+    /// `patient`: arka plan hazırlığı ve ders kaydı. Ekran kartının ilk hazırlığı (CUDA çekirdeklerinin
+    /// derlenmesi) dakikalar sürebilir; bunu yalnız sabırlı çağrı bekler. Dikte beklemez: ekran kartı
+    /// ~20 sn'de açılmazsa ya da sunucu o an başka bir iş için hazırlanıyorsa işlemcideki yedek sunucuyla
+    /// yazar ("Hazırlanıyor"da kalmaz).
+    fn whisper_port(
+        &self,
+        root: &Path,
+        cfg: &WhisperCfg,
+        patient: bool,
+    ) -> Result<(u16, bool, bool), String> {
+        // Sunucu o an hazırlanıyorsa (tuşa basınca başlayan yükleme) dikte biraz bekler; uzun sürerse
+        // (ekran kartının ilk hazırlığı) işlemcideki yedekle yazar.
+        let waited = Instant::now();
+        let mut guard = loop {
+            match self.whisper.try_lock() {
+                Ok(g) => break g,
+                Err(std::sync::TryLockError::Poisoned(e)) => break e.into_inner(),
+                Err(std::sync::TryLockError::WouldBlock) if patient => {
+                    break self.whisper.lock().unwrap_or_else(|e| e.into_inner())
+                }
+                Err(std::sync::TryLockError::WouldBlock) if waited.elapsed() > SPARE_AFTER => {
+                    crate::log!(
+                        "Sesle yazma: ana sunucu hâlâ hazırlanıyor, işlemcideki yedek kullanılıyor"
+                    );
+                    return self.spare_port(root, cfg).map(|p| (p, false, true));
+                }
+                Err(std::sync::TryLockError::WouldBlock) => {
+                    std::thread::sleep(Duration::from_millis(100))
+                }
+            }
+        };
         let model = whisper::model_path(root, whisper::find_model(&cfg.model));
         if !model.is_file() {
             return Err("WHISPER_MISSING".into());
@@ -195,7 +290,7 @@ impl Engine {
         let key = format!("{}|{}|{use_gpu}", model.display(), cfg.lang);
         if let Some(s) = guard.as_mut() {
             if s.key == key && s.alive() {
-                return Ok(s.port);
+                return Ok((s.port, s.gpu, false));
             }
         }
         if let Some(s) = guard.take() {
@@ -207,48 +302,16 @@ impl Engine {
         }
         let mut last = String::new();
         for gpu in tries {
-            let program = whisper::server_exe(root, gpu);
-            if !program.is_file() {
-                last = "Whisper sunucusu kurulu değil".into();
-                continue;
-            }
-            let port = free_port()?;
-            // Ses tanıma normal öncelikte açılır: düşük öncelikte, oyun işlemciyi doldururken açılışı dakikalarca
-            // sürüyor, "Hazırlanıyor"da kalıyordu. Kısa süreli bir iş; oyunu takıltan toparlayıcıydı (o düşük kalır).
-            let threads = std::thread::available_parallelism()
-                .map(|n| n.get().clamp(1, 8))
-                .unwrap_or(4)
-                .to_string();
-            let mut cmd = Command::new(&program);
-            cmd.arg("-m")
-                .arg(&model)
-                .args(["-l", &cfg.lang, "-t", &threads, "--host", "127.0.0.1"])
-                .args(["--port", &port.to_string()])
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(log_file(root, "whisper-sunucu.log"));
-            if let Some(d) = program.parent() {
-                cmd.current_dir(d);
-            }
-            crate::util::hide_console(&mut cmd);
-            let mut child = match cmd.spawn() {
-                Ok(c) => c,
-                Err(e) => {
-                    last = format!("başlatılamadı: {e}");
-                    continue;
-                }
-            };
-            let started = Instant::now();
-            // Ekran kartı sürümünün ilk açılışı uzun sürebilir (büyük CUDA dosyaları taranır, yüklenir).
-            let limit = Duration::from_secs(if gpu { 240 } else { 90 });
-            match wait_ready(&mut child, &format!("http://127.0.0.1:{port}/"), limit) {
-                Ok(()) => {
-                    crate::log!(
-                        "Sesle yazma: Whisper sunucusu hazır ({}, {:.1} sn)",
-                        if gpu { "NVIDIA" } else { "işlemci" },
-                        started.elapsed().as_secs_f64()
-                    );
-                    if gpu {
+            // Ekran kartının ilk açılışı uzun sürebilir (CUDA dosyaları taranır, çekirdekler derlenir); dikte
+            // bunu beklemez, işlemciye geçer.
+            let limit = Duration::from_secs(match (gpu, patient) {
+                (true, true) => 240,
+                (true, false) => 20,
+                (false, _) => 90,
+            });
+            match spawn_whisper(root, &model, &cfg.lang, gpu, limit) {
+                Ok((child, port)) => {
+                    if gpu && patient {
                         warm_whisper(port);
                     }
                     *guard = Some(Server {
@@ -261,16 +324,12 @@ impl Engine {
                         },
                         gpu,
                     });
-                    return Ok(port);
+                    return Ok((port, gpu, false));
                 }
                 Err(e) => {
-                    kill_tree(child.id());
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    crate::log!("Sesle yazma: Whisper sunucusu açılamadı (gpu={gpu}): {e}");
-                    // Yalnızca program çöktüyse bu oturumda işlemciye geçilir; yavaş açıldıysa
-                    // sonraki dikte ekran kartını yeniden dener.
-                    if gpu && e != SLOW {
+                    // Program çöktüyse ya da dikte beklerken açılmadıysa bir süre işlemcide kalınır (her dikte
+                    // aynı bekleyişi yaşamasın); arka plan hazırlığı yavaş kaldıysa sonra yeniden denenir.
+                    if gpu && (e != SLOW || !patient) {
                         *self.gpu_failed.lock().unwrap_or_else(|e| e.into_inner()) =
                             Some(e.clone());
                         *self.gpu_failed_at.lock().unwrap_or_else(|e| e.into_inner()) =
@@ -281,6 +340,33 @@ impl Engine {
             }
         }
         Err(format!("Whisper sunucusu açılamadı: {last}"))
+    }
+
+    /// İşlemcideki yedek sunucu (ana sunucu o an yüklenirken dikte beklemesin).
+    fn spare_port(&self, root: &Path, cfg: &WhisperCfg) -> Result<u16, String> {
+        let mut guard = self.spare.lock().unwrap_or_else(|e| e.into_inner());
+        let model = whisper::model_path(root, whisper::find_model(&cfg.model));
+        if !model.is_file() {
+            return Err("WHISPER_MISSING".into());
+        }
+        let key = format!("{}|{}|false", model.display(), cfg.lang);
+        if let Some(s) = guard.as_mut() {
+            if s.key == key && s.alive() {
+                return Ok(s.port);
+            }
+        }
+        if let Some(s) = guard.take() {
+            s.stop();
+        }
+        let (child, port) = spawn_whisper(root, &model, &cfg.lang, false, Duration::from_secs(90))
+            .map_err(|e| format!("Whisper sunucusu açılamadı: {e}"))?;
+        *guard = Some(Server {
+            child,
+            port,
+            key,
+            gpu: false,
+        });
+        Ok(port)
     }
 
     /// Whisper sunucusu açık ve hazır mı? (Yükleniyorsa beklemeden `false`.)
@@ -305,9 +391,11 @@ impl Engine {
     }
 
     /// Modeli önceden yükler (tuşa basılınca konuşma sürerken).
-    pub fn warm_up(&self, root: &Path, cfg: &WhisperCfg, cleanup: bool) {
+    /// `patient`: açılıştaki ve "Hazırla" düğmesindeki hazırlık ekran kartının ilk hazırlığını bekler; tuşa
+    /// basınca yapılan beklemez.
+    pub fn warm_up(&self, root: &Path, cfg: &WhisperCfg, cleanup: bool, patient: bool) {
         self.touch();
-        if let Err(e) = self.whisper_port(root, cfg) {
+        if let Err(e) = self.whisper_port(root, cfg, patient) {
             crate::log!("Sesle yazma ısınma: {e}");
         }
         if cleanup && llm_ready(root) {
@@ -344,12 +432,19 @@ impl Engine {
         // Sunucu kapanmışsa (çökme, uyku) bir kez yeniden başlatıp dener. Yanıt vermiyorsa (takıldıysa)
         // beklemeye devam edilmez: sunucu kapatılır, sonraki dikte temiz bir sunucuyla başlar.
         for _ in 0..2 {
-            let port = self.whisper_port(root, cfg)?;
-            let gpu = self.running_on_gpu() == Some(true);
+            let (port, gpu, spare) = self.whisper_port(root, cfg, careful)?;
             let limit = inference_limit(wav.len(), careful, gpu);
             let started = Instant::now();
             match post_inference(port, wav, prompt, limit, careful) {
-                Ok(t) => return Ok(t),
+                Ok(t) => {
+                    // Ana sunucu yazdı: işlemcideki yedeğe gerek kalmadı (bellekte durmasın).
+                    if !spare {
+                        if let Some(s) = self.spare.try_lock().ok().and_then(|mut g| g.take()) {
+                            s.stop();
+                        }
+                    }
+                    return Ok(t);
+                }
                 Err(e) => {
                     let hung = started.elapsed() + Duration::from_secs(1) >= limit;
                     crate::log!(
@@ -358,12 +453,8 @@ impl Engine {
                         if hung { " (yanıt vermedi)" } else { "" }
                     );
                     last = e;
-                    if let Some(s) = self
-                        .whisper
-                        .lock()
-                        .unwrap_or_else(|e| e.into_inner())
-                        .take()
-                    {
+                    let slot = if spare { &self.spare } else { &self.whisper };
+                    if let Some(s) = slot.lock().unwrap_or_else(|e| e.into_inner()).take() {
                         s.stop();
                     }
                     if hung {
@@ -604,6 +695,9 @@ pub fn verbose_text(v: &serde_json::Value) -> String {
         .trim()
         .to_string()
 }
+
+/// Dikte, hazırlanmakta olan ana sunucuyu en çok bu kadar bekler; sonra işlemcideki yedekle yazar.
+const SPARE_AFTER: Duration = Duration::from_secs(12);
 
 /// İşlemciye geçildikten bu kadar sonra ekran kartı yeniden denenir.
 const GPU_RETRY: Duration = Duration::from_secs(10 * 60);
