@@ -472,6 +472,8 @@ export interface Game {
   lastPlayed: number | null;
   /** Şu an açıksa başlangıcı (ms). */
   runningSince: number | null;
+  /** GMID'in oyun algılaması ekledi (kullanıcı elle eklemedi). */
+  auto?: boolean;
 }
 
 /** Taramada bulunan oyun. */

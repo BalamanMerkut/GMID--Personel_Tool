@@ -186,7 +186,8 @@
     await load();
   }
 
-  const sourceLabel = (s: string) => ({ steam: "Steam", epic: "Epic", riot: "Riot", xbox: "Xbox", other: "Diğer" })[s] ?? "Elle eklendi";
+  const sourceLabel = (s: string, auto = false) =>
+    ({ steam: "Steam", epic: "Epic", riot: "Riot", xbox: "Xbox", other: "Diğer" })[s] ?? (auto ? "Otomatik eklendi" : "Elle eklendi");
   const fmtDate = (ms: number) =>
     new Date(ms).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 </script>
@@ -259,7 +260,7 @@
             <div class="cv">
               {#if cover(g)}<img src={cover(g)} alt="" loading="lazy" />{:else}<span class="ph">{g.name}</span>{/if}
               {#if g.runningSince}<span class="badge"><span class="dot"></span>Oynuyor</span>{/if}
-              <span class="src">{sourceLabel(g.source)}</span>
+              <span class="src">{sourceLabel(g.source, g.auto)}</span>
               {#if reviewOf(g)}{@const r = reviewOf(g)!}<span class={`score tone-${scoreTone(r.overall)}`}>{r.overall == null ? "İstiyorum" : fmtScore(r.overall)}</span>{/if}
             </div>
             <b class="nm">{g.name}</b>
@@ -359,7 +360,7 @@
             <h3>{g.name}</h3>
             <button class="x" onclick={() => (detail = null)} title="Kapat"><Icon name="x" size={18} /></button>
           </div>
-          <span class="sub small">{[g.developer, g.year, sourceLabel(g.source)].filter(Boolean).join(" · ")}</span>
+          <span class="sub small">{[g.developer, g.year, sourceLabel(g.source, g.auto)].filter(Boolean).join(" · ")}</span>
           {#if g.genres.length}<div class="tags">{#each g.genres as t (t)}<span class="chip">{t}</span>{/each}</div>{/if}
           {#if g.description}<p class="desc small">{g.description}</p>{/if}
           <div class="row">

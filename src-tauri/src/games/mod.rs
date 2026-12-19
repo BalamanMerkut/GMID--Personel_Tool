@@ -65,6 +65,8 @@ pub struct Game {
     pub last_played: Option<i64>,
     /// Şu an açık mı (açıksa ne zamandan beri, ms).
     pub running_since: Option<i64>,
+    /// Elle değil, GMID'in oyun algılaması bulup ekledi (kartta "Otomatik eklendi").
+    pub auto: bool,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -137,7 +139,8 @@ const COLUMNS: &str = "g.id, g.name, g.source, g.source_id, g.install_dir, g.exe
     g.steam_appid, g.cover, g.header, g.developer, g.publisher, g.year, g.description, g.genres,
     g.categories, g.platform_minutes, g.platform_last_played, g.hidden, g.added_at,
     COALESCE(SUM(s.seconds), 0), COUNT(s.id), MAX(COALESCE(s.ended_at, s.started_at)),
-    g.tags, g.in_library";
+    g.tags, g.in_library,
+    EXISTS(SELECT 1 FROM game_suggestions gs WHERE g.source = 'manual' AND gs.path = g.source_id)";
 
 fn from_row(r: &Row) -> rusqlite::Result<Game> {
     let platform_last: Option<i64> = r.get(17)?;
@@ -169,7 +172,104 @@ fn from_row(r: &Row) -> rusqlite::Result<Game> {
         sessions: r.get(21)?,
         last_played: ours.max(platform_last),
         running_since: None,
+        auto: r.get::<_, i64>(25)? != 0,
     })
+}
+
+/// Oyun adı karşılaştırması: harf ve rakamlar, küçük harf ("Unturned™" = "unturned").
+fn same_name(s: &str) -> String {
+    s.to_lowercase()
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .collect()
+}
+
+/// Kütüphanedeki aynı oyunun kopyalarını birleştirir (aynı Steam kimliği ya da aynı ad). Süreler, klipler
+/// ve puanlar kalan karta taşınır; Steam'den gelen kart tercih edilir. Dönen: kaldırılan kopya sayısı.
+pub(crate) fn dedupe(conn: &rusqlite::Connection) -> usize {
+    type Row = (String, String, String, Option<i64>, String);
+    let rows: Vec<Row> = match conn.prepare(
+        "SELECT id, name, source, steam_appid, exes FROM games WHERE in_library = 1
+         ORDER BY (source = 'steam') DESC, hidden ASC, added_at ASC",
+    ) {
+        Ok(mut st) => st
+            .query_map([], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+            })
+            .map(|it| it.filter_map(Result::ok).collect())
+            .unwrap_or_default(),
+        Err(_) => return 0,
+    };
+    let mut by_app: HashMap<i64, usize> = HashMap::new();
+    let mut by_name: HashMap<String, usize> = HashMap::new();
+    let mut exes: Vec<Vec<String>> = rows
+        .iter()
+        .map(|r| serde_json::from_str(&r.4).unwrap_or_default())
+        .collect();
+    let mut merged = 0;
+    for (i, (id, name, source, appid, _)) in rows.iter().enumerate() {
+        let key = same_name(name);
+        let keeper = appid.and_then(|a| by_app.get(&a).copied()).or_else(|| {
+            (!key.is_empty())
+                .then(|| by_name.get(&key).copied())
+                .flatten()
+        });
+        let Some(k) = keeper else {
+            if let Some(a) = appid {
+                by_app.insert(*a, i);
+            }
+            if !key.is_empty() {
+                by_name.entry(key).or_insert(i);
+            }
+            continue;
+        };
+        let kid = &rows[k].0;
+        let _ = conn.execute(
+            "UPDATE play_sessions SET game_id = ?2 WHERE game_id = ?1",
+            params![id, kid],
+        );
+        let _ = conn.execute(
+            "UPDATE captures SET game_id = ?2 WHERE game_id = ?1",
+            params![id, kid],
+        );
+        let _ = conn.execute(
+            "UPDATE OR IGNORE reviews SET subject_id = ?2 WHERE subject_kind = 'game' AND subject_id = ?1",
+            params![id, kid],
+        );
+        let _ = conn.execute(
+            "DELETE FROM reviews WHERE subject_kind = 'game' AND subject_id = ?1",
+            [id],
+        );
+        let extra = std::mem::take(&mut exes[i]);
+        for e in extra {
+            if !exes[k].contains(&e) {
+                exes[k].push(e);
+            }
+        }
+        let _ = conn.execute(
+            "UPDATE games SET exes = ?2,
+                platform_minutes = MAX(platform_minutes, (SELECT platform_minutes FROM games WHERE id = ?3))
+             WHERE id = ?1",
+            params![kid, serde_json::to_string(&exes[k]).unwrap_or_else(|_| "[]".into()), id],
+        );
+        // Elle eklenmiş kopya: o exe bir daha kendiliğinden ayrı oyun olarak önerilmesin.
+        if source == "manual" {
+            let _ = conn.execute(
+                "INSERT INTO game_suggestions (path, exe, name, reason, state, seen_at)
+                 SELECT source_id, '', name, 'merged', 'ignored', ?2 FROM games WHERE id = ?1
+                 ON CONFLICT(path) DO UPDATE SET state = 'ignored'",
+                params![id, now_ms()],
+            );
+        }
+        if conn
+            .execute("DELETE FROM games WHERE id = ?1", [id])
+            .is_ok()
+        {
+            merged += 1;
+            crate::log!("Kütüphane: çift oyun birleştirildi ({name})");
+        }
+    }
+    merged
 }
 
 impl Games {
@@ -239,6 +339,49 @@ impl Games {
         {
             let conn = db.conn();
             for f in found {
+                // Elle eklenen oyun kütüphanede aynı adla zaten varsa yenisi açılmaz; exe'si o karta eklenir.
+                if f.source == "manual" {
+                    let want = same_name(&f.name);
+                    let twin: Option<(String, String)> = conn
+                        .prepare("SELECT id, name, exes FROM games WHERE in_library = 1")
+                        .ok()
+                        .and_then(|mut st| {
+                            st.query_map([], |r| {
+                                Ok((
+                                    r.get::<_, String>(0)?,
+                                    r.get::<_, String>(1)?,
+                                    r.get::<_, String>(2)?,
+                                ))
+                            })
+                            .ok()
+                            .and_then(|mut it| {
+                                it.find_map(|r| {
+                                    r.ok()
+                                        .filter(|(_, n, _)| {
+                                            same_name(n) == want && !want.is_empty()
+                                        })
+                                        .map(|(id, _, ex)| (id, ex))
+                                })
+                            })
+                        });
+                    if let Some((id, ex)) = twin {
+                        let mut list: Vec<String> = serde_json::from_str(&ex).unwrap_or_default();
+                        for e in &f.exes {
+                            if !list.contains(e) {
+                                list.push(e.clone());
+                            }
+                        }
+                        conn.execute(
+                            "UPDATE games SET exes = ?2, hidden = 0 WHERE id = ?1",
+                            params![
+                                id,
+                                serde_json::to_string(&list).unwrap_or_else(|_| "[]".into())
+                            ],
+                        )
+                        .map_err(|e| e.to_string())?;
+                        continue;
+                    }
+                }
                 let n = conn
                     .execute(
                         "INSERT INTO games (id, name, source, source_id, install_dir, exes, launch,
@@ -266,6 +409,7 @@ impl Games {
                     .map_err(|e| e.to_string())?;
                 added += n;
             }
+            dedupe(&conn);
         }
         self.invalidate();
         let _ = app.emit("games-changed", ());
@@ -468,6 +612,11 @@ impl Games {
                     }
                 }
                 std::thread::sleep(Duration::from_millis(1200));
+            }
+            // Bilgisi gelince Steam kimliği belli olur: aynı oyunun elle eklenmiş kopyası artık birleştirilebilir.
+            if dedupe(&db.conn()) > 0 {
+                games.invalidate();
+                let _ = app.emit("games-changed", ());
             }
             games.meta_busy.store(false, Ordering::SeqCst);
         });
@@ -1065,6 +1214,7 @@ pub fn start(app: &AppHandle) {
             "DELETE FROM play_sessions WHERE seconds < ?1",
             [MIN_SESSION_SECS],
         );
+        dedupe(&conn);
     }
     app.state::<Games>().fetch_meta(app);
     // Bilinen oyunlar listesi (Discord) arka planda; gelene kadar yalnızca tam ekran ipucu çalışır.
@@ -1107,6 +1257,38 @@ pub fn start(app: &AppHandle) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn duplicate_games_are_merged() {
+        let dir = std::env::temp_dir().join(format!("gmid-dedupe-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = Db::open(&dir.join("gmid.db")).unwrap();
+        let conn = db.conn();
+        conn.execute_batch(
+            "INSERT INTO games (id, name, source, source_id, steam_appid, exes, added_at) VALUES
+               ('s', 'Unturned', 'steam', '304930', 304930, '[\"unturned.exe\"]', 1),
+               ('m1', 'Unturned', 'manual', 'c:\\a\\unturned.exe', NULL, '[\"unturned.exe\"]', 2),
+               ('m2', 'Unturned™', 'manual', 'd:\\b\\unturned_be.exe', 304930, '[\"unturned_be.exe\"]', 3),
+               ('x', 'Squad', 'manual', 'e:\\squad.exe', NULL, '[]', 4);
+             INSERT INTO play_sessions (id, game_id, started_at, ended_at, seconds) VALUES ('p', 'm1', 1, 2, 300);",
+        )
+        .unwrap();
+        assert_eq!(dedupe(&conn), 2);
+        let left: i64 = conn
+            .query_row("SELECT COUNT(*) FROM games", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(left, 2);
+        let owner: String = conn
+            .query_row("SELECT game_id FROM play_sessions", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(owner, "s");
+        let exes: String = conn
+            .query_row("SELECT exes FROM games WHERE id = 's'", [], |r| r.get(0))
+            .unwrap();
+        assert!(exes.contains("unturned_be.exe"));
+        assert_eq!(dedupe(&conn), 0);
+    }
+
     use super::*;
 
     #[test]
