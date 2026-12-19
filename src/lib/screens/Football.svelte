@@ -31,7 +31,8 @@
   let matches = $state<FootballMatch[]>([]);
   let groups = $state<FootballGroup[]>([]);
   let leaders = $state<FootballLeaders | null>(null);
-  let transfers = $state<[number, FootballTransfer[]] | null>(null);
+  /** Transferler; "Tümü"nde her satırın ligi de var. */
+  let transfers = $state<[number, (FootballTransfer & { league?: string })[]] | null>(null);
   let tq = $state("");
   let tkind = $state<"all" | "fee" | "loan" | "free">("all");
   let teamPage = $state<FootballTeamPage | null>(null);
@@ -217,8 +218,36 @@
   /** Kayan şeridin yönü (animasyon). */
   let slide = $state(1);
   const loadTable = () => guard(`t:${league}`, FRESH.table, () => api.football.standings(league), (g) => (groups = g), false, () => (groups = []));
+  /** "Tümü": bütün liglerin transferleri tek listede (iki izlenen lig arasındaki transfer bir kez). */
+  async function allTransfers(): Promise<[number, (FootballTransfer & { league?: string })[]]> {
+    const got = await Promise.allSettled(leagues.map(([id]) => api.football.transfers(id).then((r) => [id, r] as const)));
+    let year = 0;
+    const seen = new Set<string>();
+    const list: (FootballTransfer & { league?: string })[] = [];
+    for (const g of got) {
+      if (g.status !== "fulfilled") continue;
+      const [id, [y, rows]] = g.value;
+      year = Math.max(year, y);
+      for (const t of rows) {
+        const k = `${t.playerId}|${t.date.slice(0, 10)}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        list.push({ ...t, league: id });
+      }
+    }
+    if (!list.length && got.every((g) => g.status === "rejected")) throw new Error("Transferler alınamadı");
+    list.sort((a, b) => b.date.localeCompare(a.date));
+    return [year || new Date().getFullYear(), list];
+  }
   const loadTransfers = () =>
-    guard(`tr:${league}`, FRESH.transfers, () => api.football.transfers(league), (t) => (transfers = t), false, () => (transfers = null));
+    guard(
+      `tr:${league}`,
+      FRESH.transfers,
+      () => (league === "all" ? allTransfers() : api.football.transfers(league)),
+      (t) => (transfers = t),
+      false,
+      () => (transfers = null),
+    );
   const loadLeaders = () => guard(`l:${league}`, FRESH.leaders, () => api.football.leaders(league), (l) => (leaders = l), false, () => (leaders = null));
 
   /** Canlı maç varken 30 sn, bugünse 5 dk; diğer günlerde kendiliğinden yenilenmez. */
@@ -236,7 +265,7 @@
 
   function reload() {
     if (teamOpen) return void openTeam(teamOpen.league, teamOpen.team);
-    if (tab === "matches" || league === "all") void loadMatches();
+    if (tab === "matches" || (league === "all" && tab !== "transfers")) void loadMatches();
     else if (tab === "table") void loadTable();
     else if (tab === "transfers") void loadTransfers();
     else void loadLeaders();
@@ -247,7 +276,7 @@
     // Panelden × ile kapatılmış olabilir: anahtarın gerçek hâli.
     void api.football.live().then((r) => (inPanel = r.show)).catch(() => {});
     if (league !== "all" && !leagues.some(([s]) => s === league)) league = "all";
-    if (league === "all") tab = "matches";
+    if (league === "all" && tab !== "transfers") tab = "matches";
     reload();
   });
   onDestroy(() => clearTimeout(timer));
@@ -264,7 +293,7 @@
     void setJson("football.league", l);
     teamOpen = null;
     error = "";
-    if (l === "all" && tab !== "matches") tab = "matches";
+    if (l === "all" && tab !== "matches" && tab !== "transfers") tab = "matches";
     reload();
   }
   function setWeek(w: number) {
@@ -340,7 +369,7 @@
   /** Aranan ve süzülen transferler, ay ay (yeniden eskiye). */
   const trMonths = $derived.by(() => {
     const q = tq.trim().toLocaleLowerCase("tr-TR");
-    const out: [string, FootballTransfer[]][] = [];
+    const out: [string, (FootballTransfer & { league?: string })[]][] = [];
     for (const t of transfers?.[1] ?? []) {
       if (tkind !== "all" && t.kind !== tkind) continue;
       if (q && ![t.player, t.from.name, t.to.name].some((x) => x.toLocaleLowerCase("tr-TR").includes(q))) continue;
@@ -491,13 +520,13 @@
     {:else}
       <section class="panel head">
         <div class="spread">
-          <h2>{leagueName(league)}</h2>
+          <h2>{league === "all" && tab === "transfers" ? "Tüm ligler" : leagueName(league)}</h2>
           <div class="row">
             <div class="seg" role="tablist">
               <button aria-pressed={tab === "matches"} onclick={() => setTab("matches")}>Maçlar</button>
               <button aria-pressed={tab === "table"} disabled={league === "all"} title={league === "all" ? "Soldan bir lig seç" : undefined} onclick={() => setTab("table")}>Puan durumu</button>
               <button aria-pressed={tab === "leaders"} disabled={league === "all"} title={league === "all" ? "Soldan bir lig seç" : undefined} onclick={() => setTab("leaders")}>Krallık</button>
-              <button aria-pressed={tab === "transfers"} disabled={league === "all"} title={league === "all" ? "Soldan bir lig seç" : undefined} onclick={() => setTab("transfers")}>Transferler</button>
+              <button aria-pressed={tab === "transfers"} onclick={() => setTab("transfers")}>Transferler</button>
             </div>
             <button class="btn ghost sm" class:spin={loading || refreshing} onclick={() => ((force = true), reload())} disabled={loading || refreshing} title="Yenile"><Icon name="refresh" size={15} />{loading || refreshing ? "Güncelleniyor…" : "Yenile"}</button>
           </div>
@@ -605,6 +634,12 @@
           {:else if transfers && !transfers[1].length}
             <p class="sub empty">Bu lig için transfer bilgisi yok.</p>
           {:else if transfers}
+            <div class="trlg" role="tablist" aria-label="Lig">
+              <button class="chipb" aria-pressed={league === "all"} onclick={() => setLeague("all")}>Tüm ligler</button>
+              {#each leagues as [id, name] (id)}
+                <button class="chipb" aria-pressed={league === id} onclick={() => setLeague(id)}>{name}</button>
+              {/each}
+            </div>
             <div class="trtools">
               <input class="trq" type="search" placeholder="Oyuncu ya da takım ara…" bind:value={tq} />
               <div class="seg">
@@ -616,11 +651,15 @@
             {#if transfers[0] < new Date().getFullYear()}<p class="sub small">Bu yılın transferleri henüz yayımlanmadı; {transfers[0]} transferleri gösteriliyor.</p>{/if}
             {#each trMonths as [mk, list] (mk)}
               <div class="lgh">{mk} <span class="cnt">{list.length}</span></div>
-              <div class="trs">
+              <div class="trs" class:wl={league === "all"}>
+                <div class="trr trh">
+                  <span>Tarih</span><span>Oyuncu</span>{#if league === "all"}<span class="trl">Lig</span>{/if}<span class="trt">Eski takımı</span><span class="tra"></span><span class="trt">Yeni takımı</span><span class="trk0">Bedel</span>
+                </div>
                 {#each list as t, i (t.playerId + t.date + i)}
                   <div class="trr">
                     <span class="trd sub small tnum">{TRDAY.format(new Date(t.date))}</span>
                     <b class="trp" title={t.player}>{t.player}</b>
+                    {#if league === "all"}<span class="trl sub small" title={leagueName(t.league ?? "")}>{leagueName(t.league ?? "")}</span>{/if}
                     <span class="trt">{#if t.from.logo}<img src={t.from.logo} alt="" loading="lazy" />{/if}<span title={t.from.name}>{t.from.name || "—"}</span></span>
                     <span class="tra"><Icon name="arrow" size={14} /></span>
                     <span class="trt">{#if t.to.logo}<img src={t.to.logo} alt="" loading="lazy" />{/if}<span title={t.to.name}>{t.to.name || "—"}</span></span>
@@ -973,9 +1012,20 @@
   .trtools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
   .trq { flex: 1 1 200px; min-width: 0; background: var(--coal-2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; color: var(--text); font: inherit; }
   .trq:focus { outline: none; border-color: var(--gold-dim); }
-  .trs { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
-  .trr { display: grid; grid-template-columns: 52px minmax(0, 1.2fr) minmax(0, 1fr) 18px minmax(0, 1fr) 132px; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 10px; }
-  .trr:hover { background: rgba(255, 255, 255, 0.04); }
+  /* Tablo: başlık satırı, ince çizgiler ve sıra sıra açık/koyu zemin. */
+  .trs { display: flex; flex-direction: column; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .trr { display: grid; grid-template-columns: 52px minmax(0, 1.2fr) minmax(0, 1fr) 18px minmax(0, 1fr) 132px; align-items: center; gap: 10px; padding: 7px 10px; border-top: 1px solid rgba(255, 255, 255, 0.05); }
+  .trs.wl .trr { grid-template-columns: 52px minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(0, 1fr) 18px minmax(0, 1fr) 132px; }
+  .trr:nth-child(odd):not(.trh) { background: rgba(255, 255, 255, 0.025); }
+  .trr:not(.trh):hover { background: rgba(227, 194, 112, 0.06); }
+  .trh { border-top: 0; background: var(--coal-2); font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--dim); padding-top: 8px; padding-bottom: 8px; }
+  .trh .trt { color: var(--dim); font-size: 11.5px; }
+  .trk0 { justify-self: end; }
+  .trl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .trlg { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 8px; scrollbar-width: thin; }
+  .chipb { flex: none; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line-2); background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  .chipb:hover { color: var(--text); border-color: var(--gold-dim); }
+  .chipb[aria-pressed="true"] { color: var(--coal, #111); background: var(--gold); border-color: var(--gold); font-weight: 700; }
   .trp { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .trt { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--muted); font-size: 13px; }
   .trt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -985,5 +1035,5 @@
   .trk.fee { color: var(--gold); border-color: rgba(227, 194, 112, 0.45); background: rgba(227, 194, 112, 0.08); }
   .trk.loan { color: #7cc4ff; border-color: rgba(124, 196, 255, 0.35); }
   .trk.free { color: #6fd39a; border-color: rgba(111, 211, 154, 0.35); }
-  @media (max-width: 900px) { .trr { grid-template-columns: 46px minmax(0, 1fr) 120px; } .trt, .tra { display: none; } }
+  @media (max-width: 900px) { .trr, .trs.wl .trr { grid-template-columns: 46px minmax(0, 1fr) 120px; } .trt, .tra, .trl { display: none; } }
 </style>
