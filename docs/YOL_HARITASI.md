@@ -2,6 +2,32 @@
 
 Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tema: Game Mansion (Discord) — koyu zemin, altın vurgu, kale silueti.
 
+## Acil — hata
+- [ ] Sesli yazma (dikte) yazacak yer bulamayınca bilgisayarı donduruyor (Rust'ta raid kaybettirdi). Önce bu düzeltilecek.
+
+## Faz 10 — Yeni araçlar (19 Aralık 2026 istekleri)
+- [ ] Oynatıcıya tek tıkla "Kırp" düğmesi: video ve klipler oynatıcıda kırpılsın.
+- [ ] "Discord'a sığdır" görüntüyü bozmasın: çözünürlüğü ezmek yerine hedef boyuta göre yeniden kodlama (iki geçişli, bit hızı hesaplı).
+- [ ] Sesli hesap makinesi: "hesapla" deyince dinlesin, "yirmi artı yirmi" gibi işlemleri anlasın, sonucu sağ altta bildirim olarak göstersin.
+- [ ] Anlatmak için çizim aracı: ekranın üstüne hızlıca ok, daire, kalem, yazı; tek tuşla aç/kapat/temizle (sanat programı değil).
+- [ ] Reklam engelleyici (GMID tarayıcı eklentisi üzerinden).
+- [ ] Futbol: Transferler sekmesi (hangi oyuncu, hangi takımdan hangisine, kaç bedelle).
+
+## Faz 11 — Discord eklentileri (sunucudaki GMID botu; ana bağlantı uygulama)
+- [ ] Ses odası oluşturucu (Voice Master benzeri): "oda kur" kanalına girene özel oda açılır, boşalınca silinir. Çok önemli.
+- [ ] Kayıt botu: yasak, rol, kanal silme, taşıma vb. gizli bir kanala yazılır.
+- [ ] Oyuncu aranıyor (LFG): küçük kartlar, "+" ile kişi sesli odaya alınır; istek açmak için sesli odada olmak gerekir.
+- [ ] Müzik botu uygulamayla bağlantılı: indirilen şarkıları çalar, bulunduğun kanala gelir; aynı odadan iki kişi çağırınca iki kere girmez.
+- [ ] Ücretsiz oyun duyuruları, oyun yama notları (ör. CS), kendi oyun deposunun güncellemeleri ve yayıncı bildirimleri kanallara düşsün.
+- [ ] Destek talebi (ticket) botu: her talebe yeni kanal, kapanınca silinir ya da arşivlenir.
+- [ ] Bot komutları kanalı her gece 03:00'te temizlensin (kanal kalır).
+- [ ] Topluluk sunucusu düzeni: kanal önerileri, yetkili özel sohbeti, YouTuber ve yayıncılara kilitli odalar.
+
+## Faz 12 — Eğlence Salonu: "Oyun" sekmesi
+- [ ] Altın para birimi, saatlik/günlük/haftalık ödül; sunucuda veritabanı (gerçek para yok).
+- [ ] Blackjack, yazı tura, poker.
+- [ ] Sonra: küçük bir idle MMO; en son, yalnızca ücretsiz kotayla çalışan yapay zekâ uşak.
+
 ## Faz 0 — Tasarım araştırması ve örnekler
 - [ ] İyi bilinen uygulamaların (Discord, Steam, Medal, Spotify, Plex/Jellyfin, Notion, Arc) sekme, menü ve oynatıcı tasarımlarını incele.
 - [ ] Örnek görseller hazırla: sekme bileşeni, sekmeler arası geçiş animasyonu, sol menü (açık/daraltılmış), Arkadaşlar balonu, video oynatıcı, Medya, Kliplerim, Fırsatlar kartı, Film arşivi filtresi, Futbol takvimi, Çark.
