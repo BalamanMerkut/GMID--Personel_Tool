@@ -231,26 +231,41 @@
     if (live) live.dead = true;
     live = null;
   }
-  async function startLive(v) {
-    if (!on || (live && live.v === v) || (cuesFor === v && cuesManual)) return;
+  /** GMID'den gelen hata kısa süre şeritte görünür (neden altyazı yok, anlaşılsın). */
+  let note = "";
+  let noteUntil = 0;
+  function tellUser(t) {
+    note = t;
+    noteUntil = Date.now() + 8000;
+    shown = null;
+    loop();
+  }
+  async function startLive(v, attempt = 0) {
+    if (!on || (live && live.v === v && !live.dead) || (cuesFor === v && cuesManual)) return;
     stopLive();
     const L = { v, id: null, since: 0, cues: [], covered: [], dead: false, turkish: false };
     live = L;
     document.documentElement.classList.add("gmid-cc"); // YouTube'un kendi altyazısı görünmesin
+    // Geçici aksaklıkta (GMID meşgul, eklenti arka planı uyandı…) vazgeçilmez: birkaç kez yeniden denenir.
+    const retry = (why) => {
+      L.dead = true;
+      if (attempt === 1 || attempt === 4) tellUser(`GMID altyazı: ${why}`);
+      if (attempt < 6 && live === L) setTimeout(() => live === L && startLive(v, attempt + 1), 2500 * (attempt + 1));
+    };
     try {
       L.id = (await send({ type: "cc-start", url: `https://www.youtube.com/watch?v=${v}`, at: ytTime() })).id;
-    } catch {
-      L.dead = true;
-      return;
+    } catch (e) {
+      const m = String(e && e.message);
+      return retry(m === "APP_CLOSED" ? "GMID Tool kapalı" : m === "NOT_PAIRED" ? "eklenti GMID ile eşleşmemiş" : m);
     }
+    let fails = 0;
     while (live === L && !L.dead) {
       let wait = 1000;
       try {
         const r = await send({ type: "cc-poll", id: L.id, at: ytTime(), since: L.since });
-        if (r.status === "gone" || r.status === "error") {
-          L.dead = true;
-          break;
-        }
+        fails = 0;
+        if (r.status === "gone") return retry("yeniden başlatılıyor");
+        if (r.status === "error") return retry(r.error || "bilinmeyen hata");
         if (r.status === "loading") wait = 600;
         if (r.lang && r.lang.startsWith(TO)) L.turkish = true;
         if (r.segs && r.segs.length) {
@@ -265,9 +280,8 @@
         }
         L.covered = r.covered || [];
         loop();
-      } catch {
-        L.dead = true;
-        break;
+      } catch (e) {
+        if (++fails >= 5) return retry(String(e && e.message));
       }
       await sleep(wait);
     }
@@ -286,7 +300,7 @@
     const video = p && p.querySelector("video.html5-main-video, video");
     const v = new URLSearchParams(location.search).get("v") || "";
     const L = live && live.v === v && !live.dead ? live : null;
-    if (!p || !video || !on || (cuesFor !== v && !L) || hiddenFor === v || p.classList.contains("ad-showing")) return show(""), false;
+    if (!p || !video || !on || (cuesFor !== v && !L && Date.now() >= noteUntil) || hiddenFor === v || p.classList.contains("ad-showing")) return show(""), false;
     const h = bar();
     if (h.parentNode !== p) p.appendChild(h);
     // Normal altyazı yüksekliği: alttan ~%9; denetimler görünürken onların üstünde.
@@ -298,7 +312,7 @@
     // altyazısı hiç kullanılmaz).
     if (cuesFor === v && cuesManual) show(at(ms));
     else if (L && !L.turkish) show(at(ms, L.cues));
-    else show("");
+    else show(Date.now() < noteUntil ? note : "");
     return !video.paused;
   }
 
