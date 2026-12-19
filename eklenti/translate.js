@@ -135,6 +135,19 @@
     return out;
   }
 
+  /** Okunamayacak kadar kısa duran satır ardındakiyle tek seferde gösterilir (hızlı konuşmada yazı kaçmasın). */
+  function readable(list) {
+    const out = [];
+    for (const c of list) {
+      const last = out[out.length - 1];
+      if (last && last.e - last.s < Math.max(1500, last.t.length * 55) && c.s - last.e < 1500 && last.t.length + c.t.length <= 110) {
+        last.t += ` ${c.t}`;
+        last.e = Math.max(last.e, c.e);
+      } else out.push({ ...c });
+    }
+    return settle(out);
+  }
+
   function ask(texts) {
     return new Promise((ok, no) => {
       try {
@@ -243,7 +256,7 @@
   async function startLive(v, attempt = 0) {
     if (!on || (live && live.v === v && !live.dead) || (cuesFor === v && cuesManual)) return;
     stopLive();
-    const L = { v, id: null, since: 0, cues: [], covered: [], dead: false, turkish: false };
+    const L = { v, id: null, since: 0, cues: [], view: [], covered: [], dead: false, turkish: false };
     live = L;
     document.documentElement.classList.add("gmid-cc"); // YouTube'un kendi altyazısı görünmesin
     // Geçici aksaklıkta (GMID meşgul, eklenti arka planı uyandı…) vazgeçilmez: birkaç kez yeniden denenir.
@@ -253,7 +266,10 @@
       if (attempt < 6 && live === L) setTimeout(() => live === L && startLive(v, attempt + 1), 2500 * (attempt + 1));
     };
     try {
-      L.id = (await send({ type: "cc-start", url: `https://www.youtube.com/watch?v=${v}`, at: ytTime() })).id;
+      const video = document.querySelector("#movie_player video");
+      const title = (document.title || "").replace(/^\(\d+\)\s*/, "").replace(/\s*-\s*YouTube\s*$/, "");
+      const duration = video && isFinite(video.duration) ? video.duration : 0;
+      L.id = (await send({ type: "cc-start", url: `https://www.youtube.com/watch?v=${v}`, at: ytTime(), title, duration })).id;
     } catch (e) {
       const m = String(e && e.message);
       return retry(m === "APP_CLOSED" ? "GMID Tool kapalı" : m === "NOT_PAIRED" ? "eklenti GMID ile eşleşmemiş" : m);
@@ -280,7 +296,7 @@
           if (!L.turkish) tr = await ask(texts).catch(() => texts);
           r.segs.forEach((x, i) => L.cues.push({ s: x.s, e: x.e, t: tr[i] || x.t }));
           L.cues.sort((a, b) => a.s - b.s);
-          settle(L.cues);
+          L.view = readable(L.cues);
           shown = null;
         }
         L.covered = r.covered || [];
@@ -316,7 +332,7 @@
     // Elle yazılmış altyazı varsa YouTube'un çevirisi; yoksa yalnız GMID'in sesten yazdığı (YouTube'un otomatik
     // altyazısı hiç kullanılmaz).
     if (cuesFor === v && cuesManual) show(at(ms));
-    else if (L && !L.turkish) show(at(ms, L.cues) || (Date.now() < noteUntil ? note : ""));
+    else if (L && !L.turkish) show(at(ms, L.view) || (Date.now() < noteUntil ? note : ""));
     else show(Date.now() < noteUntil ? note : "");
     return !video.paused;
   }

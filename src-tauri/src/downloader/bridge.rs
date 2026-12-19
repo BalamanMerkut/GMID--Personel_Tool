@@ -178,6 +178,10 @@ struct CcBody {
     at: f64,
     #[serde(default)]
     since: usize,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    duration: f64,
 }
 
 #[derive(Deserialize)]
@@ -333,9 +337,17 @@ fn handle(app: &AppHandle, mut req: Request) {
             let cc = app.state::<crate::livecc::LiveCc>();
             let at = (b.at.max(0.0) * 1000.0) as u64;
             match path.as_str() {
-                "/v1/cc/start" if b.url.starts_with("http") => {
-                    reply(req, 200, json!({ "id": cc.start(app, &b.url, at) }))
-                }
+                "/v1/cc/start" if b.url.starts_with("http") => reply(
+                    req,
+                    200,
+                    json!({ "id": cc.start(
+                        app,
+                        &b.url,
+                        at,
+                        &b.title,
+                        (b.duration > 0.0).then_some((b.duration * 1000.0) as u64),
+                    ) }),
+                ),
                 "/v1/cc/poll" => reply(req, 200, cc.poll(&b.id, at, b.since)),
                 "/v1/cc/stop" => {
                     cc.stop(&b.id);

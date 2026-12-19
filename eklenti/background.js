@@ -397,7 +397,7 @@ async function handle(msg, sender) {
     case "open":
       return api("/v1/open", {});
     case "cc-start":
-      return api("/v1/cc/start", { url: msg.url, at: msg.at || 0 });
+      return api("/v1/cc/start", { url: msg.url, at: msg.at || 0, title: msg.title || "", duration: msg.duration || 0 });
     case "cc-poll":
       return api("/v1/cc/poll", { id: msg.id, at: msg.at || 0, since: msg.since || 0 });
     case "cc-stop":

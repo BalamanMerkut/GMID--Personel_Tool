@@ -1,7 +1,7 @@
-//! Anlık altyazı çevirisi için video sesinden yazı (eklenti istemi). Video indirilmez: yt-dlp sesin doğrudan
-//! adresini bulur, FFmpeg oynatma yerinin biraz ilerisinden küçük parçalar okur, Whisper (sesle yazmanın
-//! ayarlarıyla) noktalamalı, zamanlı satırlar çıkarır. Eklenti satırları çevirip videonun altında gösterir.
-//! İlk parça kısa (ilk yazı çabuk gelsin), sonrakiler 30 sn; oynatmanın en çok 90 sn ilerisine gidilir.
+//! Anlık altyazı çevirisi için video sesinden yazı (eklenti istemi). Video indirilmez: yt-dlp yalnız sesi
+//! boruya akıtır, FFmpeg çözer, oynatma yerinden başlayarak parça parça Whisper'a (sesle yazmanın
+//! ayarlarıyla) verilir; noktalamalı, zamanlı satırlar çıkar. Eklenti satırları çevirip videonun altında gösterir.
+//! İlk parça kısa (ilk yazı çabuk gelsin), ikincisi 15, sonrakiler 30 sn; oynatmanın en çok 90 sn ilerisine gidilir.
 //! Sarınca yeni yerden devam edilir. Eklenti 20 sn sormazsa iş biter.
 
 use serde::Serialize;
@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 
 const FIRST_MS: u64 = 8_000;
+const SECOND_MS: u64 = 15_000;
 const CHUNK_MS: u64 = 30_000;
 const AHEAD_MS: u64 = 90_000;
 const IDLE: Duration = Duration::from_secs(20);
@@ -36,6 +37,8 @@ struct State {
 struct Session {
     id: String,
     url: String,
+    title: String,
+    duration_ms: Option<u64>,
     want: AtomicU64,
     seen: Mutex<Instant>,
     stop: AtomicBool,
@@ -48,7 +51,14 @@ pub struct LiveCc {
 }
 
 impl LiveCc {
-    pub fn start(&self, app: &AppHandle, url: &str, at_ms: u64) -> String {
+    pub fn start(
+        &self,
+        app: &AppHandle,
+        url: &str,
+        at_ms: u64,
+        title: &str,
+        duration_ms: Option<u64>,
+    ) -> String {
         let mut cur = self.cur.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(s) = cur.as_ref() {
             if s.url == url && !s.stop.load(Ordering::SeqCst) {
@@ -61,6 +71,8 @@ impl LiveCc {
         let s = Arc::new(Session {
             id: crate::util::new_id(),
             url: url.to_string(),
+            title: title.to_string(),
+            duration_ms,
             want: AtomicU64::new(at_ms),
             seen: Mutex::new(Instant::now()),
             stop: AtomicBool::new(false),
@@ -190,125 +202,69 @@ fn tidy_line(t: &str) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Videonun sesi yt-dlp ile geçici bir dosyaya iner (YouTube doğrudan adrese FFmpeg ile gidilince 403
-/// veriyor; yt-dlp'nin kendi indiricisi kabul görüyor). WebM/Opus akış biçimi olduğu için dosya inerken
-/// inen kısımdan parça okunabilir; inme hızı oynatmadan çok yüksek.
+/// Videonun sesi diske yazılmaz: yt-dlp sesi boruya akıtır (YouTube doğrudan adrese FFmpeg ile gidilince
+/// 403 veriyor; yt-dlp'nin indiricisi kabul görüyor), FFmpeg çözüp 16 kHz ham örnek verir, okuyucu iş
+/// parçacığı örnekleri belleğe ekler. Böylece uzun videoda da ilk saniyeler hemen hazırdır; video
+/// değişince ya da iş bitince iki süreç kapanır, geride dosya kalmaz. İşlenmiş baştaki ses bellekten atılır.
 struct Source {
-    file: std::path::PathBuf,
-    title: String,
     duration_ms: Option<u64>,
-    total_bytes: Option<u64>,
-    /// İnerken okunabilir mi (WebM); değilse inme bitince okunur.
-    streamable: bool,
-    child: std::process::Child,
-    done: bool,
+    /// (atılan örnek sayısı, kalan örnekler)
+    pcm: Arc<Mutex<(usize, Vec<i16>)>>,
+    done: Arc<AtomicBool>,
+    err: Arc<Mutex<String>>,
+    yt: std::process::Child,
+    ff: std::process::Child,
 }
 
 impl Drop for Source {
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-        let _ = std::fs::remove_file(&self.file);
+        for c in [&mut self.yt, &mut self.ff] {
+            let _ = c.kill();
+            let _ = c.wait();
+        }
     }
 }
 
 impl Source {
-    /// Okunabilecek son an (ms). İnme bittiyse sonuna kadar.
-    fn available(&mut self) -> Result<u64, String> {
-        let end = self.duration_ms.unwrap_or(u64::MAX);
-        if !self.done {
-            if let Some(status) = self.child.try_wait().map_err(|e| e.to_string())? {
-                if !status.success() {
-                    let mut err = String::new();
-                    if let Some(mut e) = self.child.stderr.take() {
-                        let _ = std::io::Read::read_to_string(&mut e, &mut err);
-                    }
-                    return Err(err
-                        .lines()
-                        .rev()
-                        .find(|l| l.contains("ERROR"))
-                        .unwrap_or("Videonun sesi indirilemedi")
-                        .to_string());
-                }
-                self.done = true;
-            }
-        }
-        if self.done {
-            return Ok(end);
-        }
-        let (Some(total), Some(dur), true) = (self.total_bytes, self.duration_ms, self.streamable)
-        else {
-            return Ok(0);
-        };
-        let size = std::fs::metadata(&self.file).map(|m| m.len()).unwrap_or(0);
-        // Biraz pay: son yazılan bayt henüz tam bir kare olmayabilir.
-        Ok((size as f64 / total.max(1) as f64 * dur as f64) as u64).map(|t| t.saturating_sub(3_000))
+    /// Okunabilecek son an (ms) ve akışın bitip bitmediği.
+    fn available(&self) -> (u64, bool) {
+        let p = self.pcm.lock().unwrap_or_else(|e| e.into_inner());
+        (
+            ((p.0 + p.1.len()) / 16) as u64,
+            self.done.load(Ordering::SeqCst),
+        )
     }
-}
 
-fn fetch(root: &std::path::Path, page: &str, id: &str) -> Result<Source, String> {
-    use std::io::BufRead;
-    let dir = crate::downloader::tools::dir(root).join("tmp");
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let base = dir.join(format!("anlik-{id}"));
-    let mut cmd = crate::downloader::tools::ytdlp(root);
-    cmd.args([
-        "-f",
-        "bestaudio[ext=webm]/bestaudio/best",
-        "--no-playlist",
-        "--no-part",
-        "--no-mtime",
-        "--no-progress",
-        "--no-warnings",
-        "--no-simulate",
-        "--print",
-        "before_dl:%(duration)s\t%(filesize,filesize_approx)s\t%(ext)s\t%(title)s",
-        "-o",
-    ])
-    .arg(format!("{}.%(ext)s", base.display()))
-    .arg(page)
-    .stdout(Stdio::piped())
-    .stderr(Stdio::piped());
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| format!("yt-dlp başlatılamadı: {e}"))?;
-    let mut line = String::new();
-    if let Some(out) = child.stdout.take() {
-        let _ = std::io::BufReader::new(out).read_line(&mut line);
-    }
-    let parts: Vec<&str> = line.trim_end().split('\t').collect();
-    let [dur, size, ext, title @ ..] = parts.as_slice() else {
-        let _ = child.kill();
-        let _ = child.wait();
-        let mut err = String::new();
-        if let Some(mut e) = child.stderr.take() {
-            let _ = std::io::Read::read_to_string(&mut e, &mut err);
-        }
-        return Err(err
-            .lines()
+    fn error(&self) -> String {
+        let e = self.err.lock().unwrap_or_else(|e| e.into_inner());
+        e.lines()
             .rev()
             .find(|l| l.contains("ERROR"))
-            .unwrap_or("Videonun sesi bulunamadı")
-            .to_string());
-    };
-    let num = |v: &str| v.parse::<f64>().ok().filter(|v| *v > 0.0);
-    Ok(Source {
-        file: base.with_extension(ext),
-        title: title.join("\t"),
-        duration_ms: num(dur).map(|d| (d * 1000.0) as u64),
-        total_bytes: num(size).map(|b| b as u64),
-        streamable: *ext == "webm",
-        child,
-        done: false,
-    })
+            .unwrap_or("Videonun sesi alınamadı")
+            .to_string()
+    }
+
+    fn cut(&self, from_ms: u64, len_ms: u64) -> Vec<u8> {
+        let p = self.pcm.lock().unwrap_or_else(|e| e.into_inner());
+        let a = (from_ms as usize * 16).saturating_sub(p.0).min(p.1.len());
+        let b = ((from_ms + len_ms) as usize * 16)
+            .saturating_sub(p.0)
+            .clamp(a, p.1.len());
+        crate::dictation::to_wav(&p.1[a..b])
+    }
+
+    /// `upto_ms` öncesi artık gerekmiyor (baştan buraya kadar işlendi).
+    fn forget(&self, upto_ms: u64) {
+        let mut p = self.pcm.lock().unwrap_or_else(|e| e.into_inner());
+        let n = (upto_ms as usize * 16).saturating_sub(p.0).min(p.1.len());
+        if n > 16_000 * 60 {
+            p.1.drain(..n);
+            p.0 += n;
+        }
+    }
 }
 
-fn cut(
-    root: &std::path::Path,
-    file: &std::path::Path,
-    from_ms: u64,
-    len_ms: u64,
-) -> Result<Vec<u8>, String> {
+fn ffmpeg_cmd(root: &std::path::Path) -> std::process::Command {
     let ff = crate::downloader::tools::ffmpeg_dir(root)
         .map(|d| {
             d.join(if cfg!(windows) {
@@ -319,33 +275,113 @@ fn cut(
         })
         .unwrap_or_else(|| "ffmpeg".into());
     let mut cmd = std::process::Command::new(ff);
-    cmd.args(["-nostdin", "-loglevel", "error"])
-        .args(["-ss", &format!("{:.3}", from_ms as f64 / 1000.0)])
-        .args(["-t", &format!("{:.3}", len_ms as f64 / 1000.0)])
-        .arg("-i")
-        .arg(file)
-        // Ham örnekler: boruya yazılan WAV'ın başlığında uzunluk "bilinmiyor" (0xFFFFFFFF) kalıyor ve
-        // Whisper sesi boş okuyabiliyor; WAV başlığını kendimiz yazarız.
+    crate::util::hide_console(&mut cmd);
+    cmd
+}
+
+/// Eski sürümlerin geçici ses dosyaları (artık dosya yazılmıyor) silinir.
+fn clean_old(root: &std::path::Path) {
+    let dir = crate::downloader::tools::dir(root).join("tmp");
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        if e.file_name().to_string_lossy().starts_with("anlik-") {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
+fn fetch(root: &std::path::Path, page: &str, duration_ms: Option<u64>) -> Result<Source, String> {
+    use std::io::Read;
+    let mut yt = crate::downloader::tools::ytdlp(root);
+    yt.args([
+        "-f",
+        "bestaudio[ext=webm]/bestaudio/best",
+        "--no-playlist",
+        "--no-progress",
+        "--no-warnings",
+        "--no-part",
+        "-o",
+        "-",
+    ])
+    .arg(page)
+    .stdin(Stdio::null())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped());
+    let mut yt = yt
+        .spawn()
+        .map_err(|e| format!("yt-dlp başlatılamadı: {e}"))?;
+    let audio = yt.stdout.take().ok_or("yt-dlp çıkışı yok")?;
+    let mut ff = ffmpeg_cmd(root);
+    ff.args(["-nostdin", "-loglevel", "error", "-i", "pipe:0"])
+        // Ham örnekler; WAV başlığını parça başına kendimiz yazarız.
         .args(["-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", "pipe:1"])
+        .stdin(Stdio::from(audio))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    crate::util::hide_console(&mut cmd);
-    let out = cmd
-        .output()
-        .map_err(|e| format!("FFmpeg başlatılamadı: {e}"))?;
-    if !out.status.success() || out.stdout.len() < 1000 {
-        return Err(String::from_utf8_lossy(&out.stderr)
-            .lines()
-            .last()
-            .unwrap_or("Ses okunamadı")
-            .to_string());
+    let mut ff = match ff.spawn() {
+        Ok(c) => c,
+        Err(e) => {
+            let _ = yt.kill();
+            let _ = yt.wait();
+            return Err(format!("FFmpeg başlatılamadı: {e}"));
+        }
+    };
+    let err = Arc::new(Mutex::new(String::new()));
+    for pipe in [
+        yt.stderr
+            .take()
+            .map(|p| Box::new(p) as Box<dyn Read + Send>),
+        ff.stderr
+            .take()
+            .map(|p| Box::new(p) as Box<dyn Read + Send>),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        let err = err.clone();
+        std::thread::spawn(move || {
+            let mut text = String::new();
+            let _ = std::io::BufReader::new(pipe).read_to_string(&mut text);
+            err.lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push_str(&text);
+        });
     }
-    let samples: Vec<i16> = out
-        .stdout
-        .chunks_exact(2)
-        .map(|b| i16::from_le_bytes([b[0], b[1]]))
-        .collect();
-    Ok(crate::dictation::to_wav(&samples))
+    let pcm = Arc::new(Mutex::new((0usize, Vec::new())));
+    let done = Arc::new(AtomicBool::new(false));
+    let mut out = ff.stdout.take().ok_or("FFmpeg çıkışı yok")?;
+    {
+        let (pcm, done) = (pcm.clone(), done.clone());
+        std::thread::spawn(move || {
+            let mut buf = vec![0u8; 64 * 1024];
+            let mut odd: Option<u8> = None;
+            loop {
+                let n = match out.read(&mut buf) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => n,
+                };
+                let mut bytes: Vec<u8> = odd.take().into_iter().collect();
+                bytes.extend_from_slice(&buf[..n]);
+                if bytes.len() % 2 == 1 {
+                    odd = bytes.pop();
+                }
+                let mut p = pcm.lock().unwrap_or_else(|e| e.into_inner());
+                p.1.extend(
+                    bytes
+                        .chunks_exact(2)
+                        .map(|b| i16::from_le_bytes([b[0], b[1]])),
+                );
+            }
+            done.store(true, Ordering::SeqCst);
+        });
+    }
+    Ok(Source {
+        duration_ms,
+        pcm,
+        done,
+        err,
+        yt,
+        ff,
+    })
 }
 
 fn run(app: &AppHandle, s: &Session) {
@@ -368,48 +404,63 @@ fn run(app: &AppHandle, s: &Session) {
             );
         });
     }
+    clean_old(&root);
     let started = Instant::now();
-    let mut src = match fetch(&root, &s.url, &s.id) {
+    let src = match fetch(&root, &s.url, s.duration_ms) {
         Ok(v) => v,
         Err(e) => return fail(e),
     };
-    crate::log!(
-        "Anlık çeviri: ses inmeye başladı ({:.1} sn, {})",
-        started.elapsed().as_secs_f64(),
-        src.file.extension().and_then(|e| e.to_str()).unwrap_or("?")
-    );
     let mut lang = String::from("auto");
     let mut first = true;
+    let mut prev_len = 0;
     while !s.stop.load(Ordering::SeqCst) {
         if s.seen.lock().unwrap_or_else(|e| e.into_inner()).elapsed() > IDLE {
             break;
         }
         let want = s.want.load(Ordering::SeqCst);
-        let from = {
+        let (avail, done) = src.available();
+        if done && avail < 1_000 {
+            return fail(src.error());
+        }
+        let (from, fresh) = {
             let st = s.state.lock().unwrap_or_else(|e| e.into_inner());
-            next_gap(&st.covered, want.saturating_sub(1_000))
+            let from = next_gap(&st.covered, want.saturating_sub(1_000));
+            // Sarıldıysa (işlenmiş bir yerin devamı değilse) yine kısa parçayla başlanır.
+            let fresh = !st.covered.iter().any(|(_, b)| b.abs_diff(from) <= 1_000);
+            (from, fresh)
         };
-        let end = src.duration_ms.unwrap_or(u64::MAX);
+        let end = match (done, src.duration_ms) {
+            (true, _) => avail,
+            (false, Some(d)) => d,
+            (false, None) => u64::MAX,
+        };
         if from >= end || from > want + AHEAD_MS {
             std::thread::sleep(Duration::from_millis(300));
             continue;
         }
-        let len = (if first { FIRST_MS } else { CHUNK_MS }).min(end - from);
-        // Parça henüz inmediyse bekle (inme oynatmadan çok hızlı; sarınca kısa bir bekleme olur).
-        let avail = match src.available() {
-            Ok(a) => a,
-            Err(e) => return fail(e),
-        };
-        if avail < from + len {
-            std::thread::sleep(Duration::from_millis(250));
+        // İlk parça kısa (ilk yazı çabuk gelsin), ikincisi orta, sonrakiler uzun.
+        let len = if fresh {
+            FIRST_MS
+        } else if prev_len <= FIRST_MS {
+            SECOND_MS
+        } else {
+            CHUNK_MS
+        }
+        .min(end - from);
+        // Ses henüz o noktaya akmadıysa bekle (akış oynatmadan çok hızlı; ileri sarınca kısa bir bekleme olur).
+        if !done && avail < from + len {
+            std::thread::sleep(Duration::from_millis(200));
             continue;
         }
-        let wav = match cut(&root, &src.file, from, len) {
-            Ok(w) => w,
-            Err(e) => return fail(e),
-        };
+        let wav = src.cut(from, len);
+        if first {
+            crate::log!(
+                "Anlık çeviri: ilk ses {:.1} sn'de hazır",
+                started.elapsed().as_secs_f64()
+            );
+        }
         let t0 = Instant::now();
-        let (heard_lang, segs) = match crate::dictation::hear_timed(app, &wav, &lang, &src.title) {
+        let (heard_lang, segs) = match crate::dictation::hear_timed(app, &wav, &lang, &s.title) {
             Ok(v) => v,
             Err(e) if e == "WHISPER_MISSING" => {
                 return fail(
@@ -422,13 +473,6 @@ fn run(app: &AppHandle, s: &Session) {
             crate::log!(
                 "Anlık çeviri: ilk parça {:.1} sn'de yazıldı (dil: {heard_lang})",
                 t0.elapsed().as_secs_f64()
-            );
-        }
-        if first {
-            crate::log!(
-                "Anlık çeviri: ilk parçada {} satır, {} örnek",
-                segs.len(),
-                wav.len() / 2
             );
         }
         if lang == "auto" && !heard_lang.is_empty() {
@@ -461,7 +505,11 @@ fn run(app: &AppHandle, s: &Session) {
         add_range(&mut st.covered, from, upto.max(from + 1_000));
         st.status = "ready";
         st.lang = lang.clone();
+        let head = next_gap(&st.covered, 0);
+        drop(st);
+        src.forget(head.saturating_sub(5_000));
         first = false;
+        prev_len = len;
     }
     s.stop.store(true, Ordering::SeqCst);
 }
