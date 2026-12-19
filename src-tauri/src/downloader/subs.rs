@@ -23,7 +23,7 @@ pub struct Sidecar {
 
 /// Video indikten sonra altyazıları indirir (arka planda; hata indirmeyi bozmaz).
 pub fn fetch_after(root: PathBuf, url: String, video: PathBuf, ctx: Context) {
-    if ctx.sub_langs.is_empty() && ctx.extra_subs.is_empty() {
+    if ctx.sub_langs.is_empty() && ctx.extra_subs.is_empty() && ctx.extra_audio.is_empty() {
         return;
     }
     std::thread::spawn(move || {
@@ -49,6 +49,30 @@ pub fn fetch_after(root: PathBuf, url: String, video: PathBuf, ctx: Context) {
         for (i, sub) in ctx.extra_subs.iter().take(6).enumerate() {
             if let Err(e) = fetch_extra(&video, sub, i, &ctx) {
                 crate::log!("Yakalanan altyazı indirilemedi ({}): {e}", sub.url);
+            }
+        }
+        for lang in ctx
+            .extra_audio
+            .iter()
+            .filter(|l| ytdlp::valid_code(l))
+            .take(3)
+        {
+            let mut cmd = tools::ytdlp(&root);
+            cmd.args(dub_args(&url, &video, lang, &ctx))
+                .stdout(Stdio::null())
+                .stderr(Stdio::piped())
+                .stdin(Stdio::null());
+            hide_console(&mut cmd);
+            match cmd.output() {
+                Ok(o) if !o.status.success() => crate::log!(
+                    "Dublaj sesi indirilemedi ({lang}): {}",
+                    String::from_utf8_lossy(&o.stderr)
+                        .lines()
+                        .last()
+                        .unwrap_or("")
+                ),
+                Err(e) => crate::log!("Dublaj sesi indirilemedi ({lang}): {e}"),
+                _ => {}
             }
         }
     });
@@ -96,6 +120,67 @@ fn fetch_extra(video: &Path, sub: &ExtraSub, index: usize, ctx: &Context) -> Res
 }
 
 /// "Film [x] 1080p.mp4" + "tr.vtt" → "Film [x] 1080p.tr.vtt"
+/// Bir dublajın sesini `<video adı>.ses-<dil>.m4a` olarak indiren komut.
+fn dub_args(url: &str, video: &Path, lang: &str, ctx: &Context) -> Vec<String> {
+    let out = with_suffix(video, &format!("ses-{lang}.%(ext)s"));
+    let mut a: Vec<String> = vec![
+        "--no-playlist".into(),
+        "--no-warnings".into(),
+        "--no-mtime".into(),
+        "--concurrent-fragments".into(),
+        "4".into(),
+        "-f".into(),
+        format!("ba[language={lang}]"),
+        "-x".into(),
+        "--audio-format".into(),
+        "m4a".into(),
+        "-o".into(),
+        out.to_string_lossy()
+            .replace('%', "%%")
+            .replace("%%(ext)s", "%(ext)s"),
+    ];
+    a.extend(ctx.args());
+    a.push("--".into());
+    a.push(url.into());
+    a
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Dub {
+    pub path: String,
+    pub lang: String,
+    pub label: String,
+}
+
+/// Videonun yanındaki dublaj sesleri (`<video adı>.ses-<dil>.m4a`).
+pub fn dubs(video: &Path) -> Vec<Dub> {
+    let (Some(dir), Some(stem)) = (video.parent(), video.file_stem()) else {
+        return Vec::new();
+    };
+    let stem = stem.to_string_lossy().into_owned();
+    let mut out: Vec<Dub> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let lang = name
+                .strip_prefix(&stem)?
+                .strip_prefix(".ses-")?
+                .strip_suffix(".m4a")?
+                .to_string();
+            ytdlp::valid_code(&lang).then(|| Dub {
+                path: e.path().to_string_lossy().into_owned(),
+                label: ytdlp::lang_label(&lang),
+                lang,
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| a.label.cmp(&b.label));
+    out
+}
+
 fn with_suffix(video: &Path, suffix: &str) -> PathBuf {
     let stem = video
         .file_stem()
@@ -159,6 +244,9 @@ pub fn sidecar_path(video: &Path, file: &str) -> Option<PathBuf> {
 
 /// Video silinirken yanındaki altyazılar da silinir.
 pub fn remove_all(video: &Path) {
+    for d in dubs(video) {
+        let _ = std::fs::remove_file(d.path);
+    }
     for s in sidecars(video) {
         if let Some(dir) = video.parent() {
             let _ = std::fs::remove_file(dir.join(s.file));

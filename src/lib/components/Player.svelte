@@ -21,7 +21,7 @@
   import { notify } from "../toast.svelte";
   import { birlikte, ekleIndirilen } from "../birlikte.svelte";
   import { sosyal } from "../social.svelte";
-  import type { Download, GmidPlayerState, Segment, Sidecar, Transcript, TranscriptProgress, WhisperStatus } from "../types";
+  import type { Download, Dub, GmidPlayerState, Segment, Sidecar, Transcript, TranscriptProgress, WhisperStatus } from "../types";
 
   let {
     item,
@@ -88,6 +88,11 @@
   let sub = $state("off");
   let subSegs: Segment[] = $state([]);
   let ccOpen = $state(false);
+  /** Dublajlar: videoyla birleşen ses ("") ya da yanındaki ses dosyası (görüntü sessizde, ses ondan). */
+  let dubs: Dub[] = $state([]);
+  let dubMain: string | null = $state(null);
+  let dub = $state("");
+  let dubEl: HTMLAudioElement | undefined = $state();
   /** NVIDIA hızlandırma kurulu değilse Whisper beklerken öneri gösterilir. */
   let gpuMissing = $state(false);
   /** Karıştırırken "önceki" düğmesi için çalınanların sırası. */
@@ -200,8 +205,21 @@
     tracks = [];
     subSegs = [];
     sub = "off";
+    dubs = [];
+    dub = "";
     if (item.audioOnly) return;
     const id = item.id;
+    void api.videos
+      .dubs(id)
+      .then((r) => {
+        if (id !== item.id) return;
+        dubs = r.list;
+        dubMain = r.main;
+        const pref = getJson<string>("player.dubLang", "");
+        const pick = pref ? r.list.find((d) => d.lang.split(/[-_]/)[0] === pref) : undefined;
+        if (pick) dub = pick.path;
+      })
+      .catch(() => {});
     const found = await api.videos.tracks(id).catch(() => [] as Sidecar[]);
     if (id !== item.id) return;
     tracks = found;
@@ -209,6 +227,36 @@
     const pick = pref === "off" ? undefined : found.find((t) => t.lang.split(/[-_]/)[0].replace(/^tur$/, "tr").replace(/^eng$/, "en") === pref);
     if (pick) await chooseSub(pick.file, false);
   }
+
+  function chooseDub(path: string) {
+    ccOpen = false;
+    dub = path;
+    const d = dubs.find((x) => x.path === path);
+    void setJson("player.dubLang", d ? d.lang.split(/[-_]/)[0] : "");
+  }
+  // Seçilen dublaj görüntüyle birlikte çalar: oynat/duraklat/sar/hız aynı, kayma 0,3 sn'yi geçerse düzeltilir.
+  $effect(() => {
+    const a = dubEl;
+    const v = media;
+    if (!a || !v || !dub) return;
+    const sync = () => {
+      a.playbackRate = v.playbackRate;
+      if (Math.abs(a.currentTime - v.currentTime) > 0.3) a.currentTime = v.currentTime;
+      if (v.paused && !a.paused) a.pause();
+      else if (!v.paused && a.paused) void a.play().catch(() => {});
+    };
+    const evs = ["play", "pause", "seeked", "ratechange", "playing"];
+    for (const e of evs) v.addEventListener(e, sync);
+    a.addEventListener("loadedmetadata", sync);
+    const t = setInterval(sync, 500);
+    sync();
+    return () => {
+      for (const e of evs) v.removeEventListener(e, sync);
+      a.removeEventListener("loadedmetadata", sync);
+      clearInterval(t);
+      a.pause();
+    };
+  });
 
   async function chooseSub(value: string, remember = true) {
     ccOpen = false;
@@ -238,7 +286,11 @@
   $effect(() => {
     if (!media) return;
     media.volume = Math.min(1, Math.max(0, volume));
-    media.muted = muted;
+    media.muted = muted || !!dub;
+    if (dubEl) {
+      dubEl.volume = Math.min(1, Math.max(0, volume));
+      dubEl.muted = muted;
+    }
     media.loop = repeat === "one";
   });
   function applySpeed() {
@@ -808,6 +860,7 @@
               {onseeked}
               {onerror}
             ></video>
+            {#if dub}<audio bind:this={dubEl} src={api.fileSrc(dub)} preload="auto"></audio>{/if}
             {#if cue}<div class="cue">{cue}</div>{/if}
             {#if !playing && !mini}<button class="bigplay show" title="Oynat (Boşluk)" onclick={toggle}><PlayIcon playing={false} size={40} /></button>{/if}
             {#if ripple}
@@ -1005,11 +1058,18 @@
           <Icon name="headphones" size={15} /><span class="lbl">{birlikte.odaId ? "Odaya ekle" : "Oda aç"}</span>
         </button>
       {/if}
-      {#if !item.audioOnly && (tracks.length || segments.length)}
+      {#if !item.audioOnly && (tracks.length || segments.length || dubs.length)}
         <div class="ccwrap">
-          <button class="pill" class:lit={sub !== "off"} title="Altyazı" aria-expanded={ccOpen} onclick={() => (ccOpen = !ccOpen)}>CC</button>
+          <button class="pill" class:lit={sub !== "off"} title={dubs.length ? "Altyazı ve dublaj" : "Altyazı"} aria-expanded={ccOpen} onclick={() => (ccOpen = !ccOpen)}>CC</button>
           {#if ccOpen}
             <div class="menu">
+              {#if dubs.length}
+                <span class="mlabel">Ses</span>
+                <button class="mi" class:on={dub === ""} onclick={() => chooseDub("")}>{dubMain ?? "Asıl ses"}</button>
+                {#each dubs as d (d.path)}
+                  <button class="mi" class:on={dub === d.path} onclick={() => chooseDub(d.path)}>{d.label}</button>
+                {/each}
+              {/if}
               <span class="mlabel">Altyazı</span>
               <button class="mi" class:on={sub === "off"} onclick={() => chooseSub("off")}>Kapalı</button>
               {#each tracks as t (t.file)}

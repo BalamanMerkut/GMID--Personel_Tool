@@ -502,6 +502,14 @@ impl Downloader {
         };
         if option.audio_only {
             ctx.extra_subs.clear();
+        } else {
+            ctx.extra_audio = probe
+                .audio_langs
+                .iter()
+                .map(|t| t.code.clone())
+                .filter(|c| Some(c) != ctx.audio_lang.as_ref())
+                .take(3)
+                .collect();
         }
         ctx.extra_subs
             .retain(|s| s.url.starts_with("http://") || s.url.starts_with("https://"));

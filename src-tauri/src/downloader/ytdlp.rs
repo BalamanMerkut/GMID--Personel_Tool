@@ -692,6 +692,9 @@ pub struct Context {
     /// Eklentinin sayfada yakaladığı altyazı dosyaları (oynatıcı ayrı yüklüyorsa).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub extra_subs: Vec<ExtraSub>,
+    /// Videoyla birleşenin dışındaki dublajlar: yanına ayrı ses dosyası olarak iner, oynatıcıda seçilir.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extra_audio: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]

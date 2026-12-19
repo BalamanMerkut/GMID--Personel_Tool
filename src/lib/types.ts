@@ -292,6 +292,13 @@ export interface Langs {
   subs: string[];
 }
 
+/** Videonun yanındaki dublaj sesi (`… .ses-en.m4a`). */
+export interface Dub {
+  path: string;
+  lang: string;
+  label: string;
+}
+
 /** Videonun yanındaki altyazı dosyası. */
 export interface Sidecar {
   file: string;

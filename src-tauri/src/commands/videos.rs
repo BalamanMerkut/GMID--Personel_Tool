@@ -206,6 +206,22 @@ pub fn media_tracks(db: State<'_, Db>, id: String) -> CmdResult<Vec<Sidecar>> {
         .unwrap_or_default())
 }
 
+/// Videonun yanındaki dublaj sesleri ve videoyla birleşen sesin dili (biliniyorsa).
+#[tauri::command]
+pub fn media_dubs(db: State<'_, Db>, id: String) -> CmdResult<serde_json::Value> {
+    let d = downloader::get(&db, &id)
+        .map_err(|e| e.to_string())?
+        .ok_or("Video bulunamadı")?;
+    let list = d
+        .file_path
+        .map(|f| subs::dubs(Path::new(&f)))
+        .unwrap_or_default();
+    let main = downloader::context_of(&db, &id)
+        .audio_lang
+        .map(|l| downloader::ytdlp::lang_label(&l));
+    Ok(serde_json::json!({ "main": main, "list": list }))
+}
+
 /// Seçilen altyazının satırları.
 #[tauri::command]
 pub fn media_track(db: State<'_, Db>, id: String, file: String) -> CmdResult<Vec<Segment>> {
