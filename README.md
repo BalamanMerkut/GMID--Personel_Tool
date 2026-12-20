@@ -6,21 +6,20 @@
 indirdiğin videoları ve Windows'taki küçük can sıkıcı işleri tek bir şık pencerede toplayan
 kişisel Windows uygulaması.
 
-**GMID Discord:** [discord.gg/upu9VQwFrV](https://discord.gg/upu9VQwFrV)
+**[⬇️ İndir (Windows)](https://github.com/BalamanMerkut/GMID--Personel_Tool/releases/latest/download/GMID-Tool-Kurulum.exe)** · **GMID Discord:** [discord.gg/upu9VQwFrV](https://discord.gg/upu9VQwFrV)
 
 > **Durum:** Faz 1 (İskelet), Faz 2 (Günlük araçlar), Faz 3a (Sunucular), Faz 3b (Oyun: Kütüphanem, Oturum Geçmişi, Oyun Arşivi, Kliplerim), Faz 4 (Oyun Modu, Oyun İçi Panel), Faz 5 (Video İndirici) ve Faz 6 (Film & Dizi Arşivi, Format Sonrası Kurulum) kodlandı. Sonrası için bkz. [Yol haritası](docs/TASARIM.md#9-yol-haritası).
 
 ## Kurulum (Windows 10/11)
 
-1. GitHub'da bu deponun **Actions** sekmesine gir, en son başarılı **Derleme** çalışmasını aç.
-2. Sayfanın altındaki **Artifacts** bölümünden `GMID-Tool-Kurulum` dosyasını indir (zip içinde `.exe` var).
-3. `GMID Tool_x.y.z_x64-setup.exe` dosyasını çalıştır. Yönetici izni istemez; sadece senin kullanıcına kurulur.
+### ⬇️ [GMID Tool'u indir (GMID-Tool-Kurulum.exe)](https://github.com/BalamanMerkut/GMID--Personel_Tool/releases/latest/download/GMID-Tool-Kurulum.exe)
 
-Windows SmartScreen "tanınmayan uygulama" uyarısı verebilir (uygulama imzalı değil):
-**Ek bilgi → Yine de çalıştır**.
+1. Yukarıdaki bağlantıya tıkla; en son sürüm doğrudan iner.
+2. İnen `GMID-Tool-Kurulum.exe` dosyasını çalıştır. Yönetici izni istemez; sadece senin kullanıcına kurulur.
+3. Windows "tanınmayan uygulama" uyarısı verirse (uygulama imzalı değil): **Ek bilgi → Yine de çalıştır**.
 
-Kolay yol: deponun **Releases** sayfasındaki en son `GMID-Tool-Kurulum.exe`. Bir kez kurduktan sonra yeni
-sürümler uygulamanın içinden gelir: yan menüde **Güncelleme var** çıkar, Kontrol Odası → Hakkında → **Güncelle**.
+Bir kez kurduktan sonra yeni sürümler uygulamanın içinden gelir: yan menüde **Güncelleme var** çıkar,
+Kontrol Odası → Hakkında → **Güncelle**.
 
 İlk açılışta beş adımlık kısa bir **tanıtım turu** çıkar (Discord'a katıl, kısayollar, oyun içi panel ve FPS izni,
 klip klasörleri, Windows ile başlat); sonra Kontrol Odası → Hakkında → **Tanıtım turunu yeniden aç**. Bir sorun olursa
