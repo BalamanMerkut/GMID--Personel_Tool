@@ -49,3 +49,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 ## Film & Dizi (v0.208)
 - [ ] Sağdaki yeni filtre paneli: Hepsi/Film/Dizi, "En az puan" (9+ seçince 9 ve üstü, 7+ seçince 7 ve üstü hepsi), Durum/Tavsiye/Tür/Yönetmen/Oyuncu etiketleri anlaşılır mı?
+
+## Ajanda üst sekmeleri (v0.209)
+- [ ] Ajanda ekranlarında başlığın yanındaki sekmeler: Notlar · Ders Kaydı · Hatırlatıcılar · Sayaç arasında geçiş
+- [ ] Rozetler: zamanı gelen hatırlatıcı kırmızı sayı, yaklaşan mavi; çalışan sayaç sayısı; ders kaydı sürerken yanıp sönen kırmızı nokta
+- [ ] Küçük pencerede (1366 ve altı) seçili olmayan sekmeler yalnız simge olarak sığıyor mu?

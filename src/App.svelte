@@ -3,6 +3,7 @@
   import { api, type AppInfo } from "./lib/api";
   import Background from "./lib/components/Background.svelte";
   import Sidebar from "./lib/components/Sidebar.svelte";
+  import AgendaTabs from "./lib/components/AgendaTabs.svelte";
   import Splash from "./lib/components/Splash.svelte";
   import Toast from "./lib/components/Toast.svelte";
   import { findScreen, groupOf, NAV_ORDER, roomOf, SCREENS } from "./lib/nav";
@@ -187,6 +188,7 @@
           <span class="crumb">{group && group.tabs.length > 1 ? group.label : (roomOf(route) ?? "GMID Tool")}</span>
           <h1>{tabLabel}</h1>
         </div>
+        {#if group?.id === "agenda"}<AgendaTabs tabs={group.tabs} current={route} onnavigate={navigate} />{/if}
         <button class="find" onclick={() => (searchOpen = true)} title="Her şeyde ara (Ctrl+K)">
           <Icon name="search" size={15} /><span>Ara</span><kbd>Ctrl K</kbd>
         </button>

@@ -77,7 +77,7 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 
 ## Faz 4 — Ajanda
 - [x] Sesli yazma GMID Tool penceresi öndeyken de çalışsın (şu an yalnız diğer uygulamalarda çalışıyor).
-- [ ] Ajanda için yeniden tasarlanmış üst sekmeler.
+- [x] Ajanda için yeniden tasarlanmış üst sekmeler. (v0.209: başlığın yanında Notlar · Ders Kaydı · Hatırlatıcılar · Sayaç, canlı rozetli)
 - [x] **Yazdır**: arayüz değil, yalnız ajanda yazıları basılsın. (v0.207: Notlar → yazıcı düğmesi, beyaz kâğıda yalnız notun yazısı)
 - [x] Ctrl+Shift+G panelindeki Notlar için "masaüstüne yapıştır" seçeneği ve basit, şık bir **opaklık kaydırıcısı**. (v0.207: yapışkan not başlığında %30–100 kaydırıcı, not başına hatırlanır)
 
