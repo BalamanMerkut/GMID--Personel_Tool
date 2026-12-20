@@ -310,6 +310,11 @@
       if (gone(why)) return tellUser("GMID eklentisi güncellendi: altyazı için sayfayı yenile (F5)");
       if (attempt === 1 || attempt === 4) tellUser(`GMID altyazı: ${why}`);
       if (attempt < 6 && live === L) setTimeout(() => live === L && startLive(v, attempt + 1), 2500 * (attempt + 1));
+      else if (attempt >= 6) {
+        // Vazgeçildi: neden altyazı gelmediği şeritte bir süre kalır.
+        tellUser(`GMID altyazı: ${why}`);
+        noteUntil = Date.now() + 20000;
+      }
     };
     try {
       const video = document.querySelector("#movie_player video");

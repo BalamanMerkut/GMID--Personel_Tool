@@ -182,6 +182,8 @@ struct CcBody {
     title: String,
     #[serde(default)]
     duration: f64,
+    #[serde(default)]
+    cookies: String,
 }
 
 #[derive(Deserialize)]
@@ -346,6 +348,7 @@ fn handle(app: &AppHandle, mut req: Request) {
                         at,
                         &b.title,
                         (b.duration > 0.0).then_some((b.duration * 1000.0) as u64),
+                        &b.cookies,
                     ) }),
                 ),
                 "/v1/cc/poll" => reply(req, 200, cc.poll(&b.id, at, b.since)),

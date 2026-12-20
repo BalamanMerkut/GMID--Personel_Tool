@@ -39,6 +39,8 @@ struct Session {
     url: String,
     title: String,
     duration_ms: Option<u64>,
+    /// Eklentinin verdiği youtube.com çerezleri (Netscape): yaş sınırlı videonun sesi için.
+    cookies: String,
     /// Altyazının açıldığı yer (videonun ilk 5 sn'si ise baş). Ses hazırlanırken video ilerlese de buradan başlanır.
     origin: u64,
     want: AtomicU64,
@@ -60,10 +62,13 @@ impl LiveCc {
         at_ms: u64,
         title: &str,
         duration_ms: Option<u64>,
+        cookies: &str,
     ) -> String {
         let mut cur = self.cur.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(s) = cur.as_ref() {
-            if s.url == url && !s.stop.load(Ordering::SeqCst) {
+            // Hata vermiş oturum yeniden denenince gerçekten yeniden başlar (eskiden aynı hatayı döndürüp duruyordu).
+            let failed = s.state.lock().unwrap_or_else(|e| e.into_inner()).status == "error";
+            if s.url == url && !s.stop.load(Ordering::SeqCst) && !failed {
                 s.want.store(at_ms, Ordering::SeqCst);
                 *s.seen.lock().unwrap_or_else(|e| e.into_inner()) = Instant::now();
                 return s.id.clone();
@@ -75,6 +80,7 @@ impl LiveCc {
             url: url.to_string(),
             title: title.to_string(),
             duration_ms,
+            cookies: cookies.to_string(),
             origin: if at_ms < 5_000 { 0 } else { at_ms },
             want: AtomicU64::new(at_ms),
             seen: Mutex::new(Instant::now()),
@@ -213,12 +219,32 @@ fn noise(t: &str) -> bool {
 fn tidy_line(t: &str) -> String {
     let mut out = String::new();
     let mut depth = 0;
+    // Sözcüğün içindeki yıldız (Whisper'ın "f***", "sh*t" yazımı) korunur; "*gülüyor*" gibi süs yıldızı atılır.
+    let mut marker = false;
     for c in t.chars() {
         match c {
             '[' | '(' | '{' => depth += 1,
             ']' | ')' | '}' if depth > 0 => depth -= 1,
-            '♪' | '♫' | '*' => out.push(' '),
-            _ if depth == 0 => out.push(c),
+            '*' if depth == 0
+                && !marker
+                && out
+                    .chars()
+                    .last()
+                    .is_some_and(|p| p.is_alphanumeric() || p == '*') =>
+            {
+                out.push('*')
+            }
+            '*' => {
+                marker = !out.chars().last().is_some_and(char::is_alphanumeric);
+                out.push(' ');
+            }
+            '♪' | '♫' => out.push(' '),
+            _ if depth == 0 => {
+                if c.is_whitespace() {
+                    marker = false;
+                }
+                out.push(c)
+            }
             _ => {}
         }
     }
@@ -287,6 +313,31 @@ impl Source {
     }
 }
 
+/// Oturum bitince çerez dosyası silinir.
+struct JarGuard(Option<std::path::PathBuf>);
+impl Drop for JarGuard {
+    fn drop(&mut self) {
+        if let Some(p) = &self.0 {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+}
+
+/// yt-dlp hatasının anlaşılır hâli.
+fn friendly(e: &str) -> String {
+    let l = e.to_lowercase();
+    if l.contains("confirm your age") || l.contains("age-restricted") || l.contains("inappropriate")
+    {
+        "Yaş sınırlı video: Chrome'da YouTube hesabına giriş yapmış olman gerekiyor".into()
+    } else if l.contains("sign in to confirm you") && l.contains("bot") {
+        "YouTube bot denetimi istedi: Chrome'da YouTube hesabına giriş yapıp sayfayı yenile".into()
+    } else if l.contains("private video") || l.contains("unavailable") {
+        "Video kullanılamıyor (gizli ya da kaldırılmış)".into()
+    } else {
+        e.to_string()
+    }
+}
+
 fn ffmpeg_cmd(root: &std::path::Path) -> std::process::Command {
     let ff = crate::downloader::tools::ffmpeg_dir(root)
         .map(|d| {
@@ -310,11 +361,29 @@ fn clean_old(root: &std::path::Path) {
             let _ = std::fs::remove_file(e.path());
         }
     }
+    // Uygulama kapanırken kalmış canlı altyazı çerez dosyaları.
+    for e in std::fs::read_dir(crate::downloader::tools::dir(root))
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
+        if e.file_name().to_string_lossy().starts_with("cerez-cc-") {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
 }
 
-fn fetch(root: &std::path::Path, page: &str, duration_ms: Option<u64>) -> Result<Source, String> {
+fn fetch(
+    root: &std::path::Path,
+    page: &str,
+    duration_ms: Option<u64>,
+    cookies: Option<&std::path::Path>,
+) -> Result<Source, String> {
     use std::io::Read;
     let mut yt = crate::downloader::tools::ytdlp(root);
+    if let Some(c) = cookies {
+        yt.arg("--cookies").arg(c);
+    }
     yt.args([
         "-f",
         "bestaudio[ext=webm]/bestaudio/best",
@@ -429,10 +498,22 @@ fn run(app: &AppHandle, s: &Session) {
     }
     clean_old(&root);
     let started = Instant::now();
-    let src = match fetch(&root, &s.url, s.duration_ms) {
+    // Çerez dosyası yalnız yt-dlp açılırken gerekir; oturum bitince (ya da hemen sonra) silinir.
+    let jar = (!s.cookies.trim().is_empty())
+        .then(|| crate::downloader::tools::dir(&root).join(format!("cerez-cc-{}.txt", s.id)))
+        .filter(|p| std::fs::write(p, &s.cookies).is_ok());
+    let src = fetch(&root, &s.url, s.duration_ms, jar.as_deref());
+    let src = match src {
         Ok(v) => v,
-        Err(e) => return fail(e),
+        Err(e) => {
+            if let Some(p) = &jar {
+                let _ = std::fs::remove_file(p);
+            }
+            return fail(e);
+        }
     };
+    let _jar = JarGuard(jar);
+    let mut last_avail = (0u64, Instant::now());
     let mut lang = String::from("auto");
     let mut first = true;
     let mut prev_len = 0;
@@ -443,7 +524,16 @@ fn run(app: &AppHandle, s: &Session) {
         let want = s.want.load(Ordering::SeqCst);
         let (avail, done) = src.available();
         if done && avail < 1_000 {
-            return fail(src.error());
+            return fail(friendly(&src.error()));
+        }
+        // Ses hiç akmıyorsa (YouTube yanıt vermiyor) sonsuza dek "hazırlanıyor" denmez.
+        if avail != last_avail.0 {
+            last_avail = (avail, Instant::now());
+        } else if avail < 1_000 && last_avail.1.elapsed() > Duration::from_secs(45) {
+            return fail(format!(
+                "Videonun sesi alınamadı (YouTube yanıt vermiyor). {}",
+                friendly(&src.error())
+            ));
         }
         let (from, fresh) = {
             let st = s.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -572,6 +662,11 @@ mod tests {
             Some(2_000)
         );
         assert_eq!(next_start(&[(0, 38_000)], 38_000), None);
+        assert_eq!(
+            tidy_line("What the f*** is this sh*t"),
+            "What the f*** is this sh*t"
+        );
+        assert_eq!(tidy_line("*laughs* okay"), "laughs okay");
         assert!(noise("[Music]") && noise(&tidy_line("♪ ♪")) && !noise("Hello there."));
         assert_eq!(
             tidy_line("♪ Never gonna give you up ♪"),

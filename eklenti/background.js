@@ -412,8 +412,12 @@ async function handle(msg, sender) {
       return api("/v1/jobs");
     case "open":
       return api("/v1/open", {});
-    case "cc-start":
-      return api("/v1/cc/start", { url: msg.url, at: msg.at || 0, title: msg.title || "", duration: msg.duration || 0 });
+    case "cc-start": {
+      // Yaş sınırlı videonun sesini YouTube yalnız giriş yapmış hesaba verir: yalnız youtube.com çerezleri gider.
+      const list = await chrome.cookies.getAll({ domain: "youtube.com" }).catch(() => []);
+      const cookies = list.length ? netscape(list) : "";
+      return api("/v1/cc/start", { url: msg.url, at: msg.at || 0, title: msg.title || "", duration: msg.duration || 0, cookies });
+    }
     case "cc-poll":
       return api("/v1/cc/poll", { id: msg.id, at: msg.at || 0, since: msg.since || 0 });
     case "cc-stop":
