@@ -103,6 +103,8 @@ code, .path {
   background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line);
   border-radius: 8px; padding: 6px 10px; overflow-wrap: anywhere;
 }
+/* Yazı içindeki kod (adres, klasör adı): satırı şişirmesin. */
+code { font-size: 0.92em; border-radius: 5px; padding: 0 5px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

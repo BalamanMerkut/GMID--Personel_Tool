@@ -94,3 +94,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] "Bu sitede kapat"a basınca sayfa yenilenip reklamlar geri geliyor mu; "Bu sitede aç" ile tekrar gidiyor mu?
 - [ ] Bozulan site var mı (video oynamıyor, düğme çalışmıyor)? Varsa adını yaz; o sitede kapatmak geçici çözüm.
 
+## Kalite turu (v0.216)
+- [ ] Video İndirici → Tarayıcı eklentisi → "Kurulum adımları": adımların solunda 1-2-3-4 numaraları görünüyor mu? `chrome://extensions` satırı düzgün mü?
+- [ ] Kontrol Odası → Hakkında: "GMID Tool Sürüm N" yazıyor mu (yan menüdeki sürümle aynı)?
+- [ ] Wrapped kartında rozet açıklamaları kesilmeden iki satıra iniyor mu? PNG olarak kaydedince de öyle mi?
+

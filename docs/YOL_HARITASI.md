@@ -107,7 +107,7 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [x] Çark & Çekiliş: oranları simetrik, dengeli yeni yerleşim. (v0.210)
 
 ## Faz 9 — Genel kalite turu (en son)
-- [ ] Tüm uygulamada yazım hataları, taşan ya da kırılan yazılar, oran ve hizalama hataları (ör. tarayıcı eklentisi kartındaki `chrome://extensions` satırı) taranıp düzeltilsin.
+- [x] Tüm uygulamada yazım hataları, taşan ya da kırılan yazılar, oran ve hizalama hataları (ör. tarayıcı eklentisi kartındaki `chrome://extensions` satırı) taranıp düzeltilsin. (v0.216: 49 ekran 1366 ve 1024'te otomatik tarandı, ~5200 sözcük Türkçe sözlükle denetlendi)
 
 ## Eskiden kalan
 - [ ] Dikte iyileştirmesi: Silero VAD, sessizken işlem yapmama, uzun duraklamaları koruma.

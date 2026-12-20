@@ -573,7 +573,7 @@
       <h3 class="h2"><Icon name="play" />{needExe.game.name} nerede?</h3>
       <p>
         Oyna'nın oyunu açıp seni doğrudan sunucuya sokabilmesi için <b>{needExe.game.exe}</b> dosyasını bir kez göster.
-        Bir dahakine sormaz.
+        Bir daha sormaz.
       </p>
       <p class="sub small">Steam'den kurduysan genelde şu klasördedir:</p>
       <div class="path">C:\Program Files (x86)\Steam\steamapps\common\{needExe.game.name}</div>

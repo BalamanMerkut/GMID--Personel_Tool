@@ -88,6 +88,9 @@
   });
 
   // ---- Genel ----
+  /** Kullanıcının gördüğü sürüm numarası (yan menüdekiyle aynı; her güncellemede artar). */
+  let build = $state<number | null>(null);
+  void api.update.status().then((s) => (build = s.current)).catch(() => {});
   let autostart = $state(false);
   let autostartReady = $state(false);
   onMount(async () => {
@@ -361,7 +364,7 @@
       <section class="panel about">
         <img class="gmid" src={gmidLogo} alt="GMID" />
         <div class="abouttext">
-          <b>GMID Tool <span class="tnum">{info?.version ?? ""}</span></b>
+          <b>GMID Tool <span class="tnum">{build ? `Sürüm ${build}` : (info?.version ?? "")}</span></b>
           <span class="sub">Game Mansion In Discord'un alet çantası. Oyunların, film ve dizilerin, notların, kliplerin ve indirdiğin videolar tek bir pencerede.</span>
           <span class="sub small">Merkut Studios</span>
           {#if community.discord}

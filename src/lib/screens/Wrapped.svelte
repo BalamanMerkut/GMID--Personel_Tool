@@ -219,8 +219,16 @@
       });
       ctx.fillStyle = MUTED;
       ctx.font = `500 22px ${BODY}`;
-      ctx.fillText(fit(ctx, w.badges.map((b) => b.desc).join(" · "), W - 2 * X), X, y + 86);
-      y += 112;
+      // Açıklamalar en çok iki satır: parça parça dizilir, sığmayan ikinci satırda "…" ile kesilir.
+      const lines = [""];
+      for (const d of w.badges.map((b) => b.desc)) {
+        const cur = lines[lines.length - 1];
+        const next = cur ? `${cur} · ${d}` : d;
+        if (!cur || ctx.measureText(next).width <= W - 2 * X || lines.length === 2) lines[lines.length - 1] = next;
+        else lines.push(d);
+      }
+      lines.forEach((l, i) => ctx.fillText(fit(ctx, l, W - 2 * X), X, y + 84 + i * 28));
+      y += lines.length === 2 ? 126 : 112;
     }
 
     // Kutular (3 × 2)

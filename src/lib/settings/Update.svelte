@@ -54,7 +54,7 @@
   <div class="spread">
     <h3 class="h2"><Icon name="download" />Güncelleme</h3>
     <span class="sub small tnum">
-      {status?.current ? `Derleme ${status.current}` : "Geliştirme derlemesi"}{status?.checkedAt ? ` · son bakış ${ago(status.checkedAt, now)}` : ""}
+      {status?.current ? `Sürüm ${status.current}` : "Geliştirme derlemesi"}{status?.checkedAt ? ` · son bakış ${ago(status.checkedAt, now)}` : ""}
     </span>
   </div>
 

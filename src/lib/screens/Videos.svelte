@@ -506,7 +506,7 @@
             Her sitede bir videonun üstüne gelince sağ üstte <b>GMID ile indir</b> düğmesi çıkar. Videoya sağ tıklayıp
             <b>GMID Tool ile indir</b> menüsünden kalite seçebilir, eklenti simgesinden sayfadaki videoları görebilirsin.
           </p>
-          <p class="sub small">Uygulama güncellenince eklenti de güncellenir: <code>chrome://extensions</code> sayfasında GMID'nin ⟳ (yenile) düğmesine bir kez bas.</p>
+          <p class="sub small">Uygulama güncellenince eklenti de güncellenir: <code>chrome://extensions</code> sayfasında GMID'in ⟳ (yenile) düğmesine bir kez bas.</p>
           <div class="row">
             <button class="link" onclick={() => (showSteps = !showSteps)}>{showSteps ? "Adımları gizle" : "Kurulum adımları"}</button>
             <button class="link dangerlink" onclick={unpair}>Bağlantıyı kaldır</button>
@@ -667,9 +667,10 @@
   .state .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--dim); }
   .state.on { color: var(--good); }
   .state.on .dot { background: var(--good); box-shadow: 0 0 8px rgba(92, 192, 138, 0.6); }
-  .steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 12px; }
-  .steps li { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-  .steps li::marker { color: var(--gold); font-weight: 700; }
+  /* Esnek kutu liste numarasını gizler; numara rozet olarak çizilir ("1. adımdaki klasör" diye atıf var). */
+  .steps { margin: 0; padding: 0; list-style: none; counter-reset: adim; display: flex; flex-direction: column; gap: 12px; }
+  .steps li { counter-increment: adim; position: relative; padding-left: 30px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .steps li::before { content: counter(adim); position: absolute; left: 0; top: 0; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: rgba(227, 194, 112, 0.16); color: var(--gold); font-size: 12px; font-weight: 700; }
   .steps .path { align-self: stretch; }
   .chipbtn { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line-2); background: var(--coal-2); border-radius: 999px; padding: 4px 10px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--text); }
   .chipbtn:hover { border-color: var(--gold-dim); }

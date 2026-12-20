@@ -83,6 +83,8 @@
             Ses değiştirici yalnız Windows'ta çalışır.
           {:else if st && !st.devices.cable}
             Önce Ses Paneli'ndeki sanal ses kablosu (VB-CABLE) kurulumunu yap; ses değiştirici aynı kabloyu kullanır.
+          {:else if ready && voice?.preset === "off" && !voice?.pitch}
+            Hazır; şu an sesin değişmeden gidiyor. Aşağıdan bir sese bas.
           {:else if ready}
             Açık. Discord'da mikrofon olarak <b>{st?.devices.cableMic || "CABLE Output"}</b> seçiliyken karşı taraf sesini
             <b>{current?.name ?? "Kendi sesim"}</b> olarak duyar.
