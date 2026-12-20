@@ -366,3 +366,8 @@ dosya seçme gibi masaüstü işlemleri çalışmaz.
 - [Ek B — Teknik fizibilite araştırması](docs/ARASTIRMA-TEKNIK.md)
 - [Ek C — Oyun içi panel, otomatik bilgi ve galeri araştırması](docs/ARASTIRMA-OVERLAY-METADATA.md)
 - [Görsel taslak](docs/taslak/gmid-tool-taslak.html) — tıklanabilir prototip, tarayıcıda açılır
+
+## Lisans
+
+© Merkut Studios. **Tüm hakları saklıdır.** Kaynak kodu yalnızca görüntülenebilir; kopyalamak, değiştirmek,
+üzerine geliştirmek, başka projede kullanmak ya da dağıtmak yazılı izin olmadan yasaktır. Ayrıntılar: [LICENSE](LICENSE).

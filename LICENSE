@@ -1,0 +1,54 @@
+GMID Tool — Tescilli Yazılım Lisansı / Proprietary Software License
+
+Telif hakkı (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır.
+Copyright (c) 2025-2026 Merkut Studios. All rights reserved.
+
+TÜRKÇE
+
+Bu depodaki kaynak kodu, tasarımlar, görseller, metinler, derlenmiş dosyalar ve
+tarayıcı eklentisi (birlikte "Yazılım") Merkut Studios'un mülküdür ve 5846 sayılı
+Fikir ve Sanat Eserleri Kanunu ile uluslararası telif hakkı anlaşmalarıyla korunur.
+
+1. İzin verilen tek kullanım: Merkut Studios'un yayımladığı resmî kurulum dosyasını
+   indirip kendi bilgisayarında, kişisel ve ticari olmayan amaçla çalıştırmak.
+2. Merkut Studios'un önceden verilmiş yazılı izni olmadan aşağıdakiler YASAKTIR:
+   a) Yazılımı ya da herhangi bir parçasını kopyalamak, çoğaltmak, yeniden yayımlamak,
+      dağıtmak, satmak, kiralamak ya da başkasına vermek;
+   b) Yazılımı değiştirmek, uyarlamak, çevirmek, üzerine geliştirme yapmak ya da ondan
+      türetilmiş bir eser (fork dahil) oluşturup kullanmak veya yayımlamak;
+   c) Kaynak kodunu başka bir projede kullanmak;
+   d) Tersine mühendislik, kaynak koda dönüştürme ya da parçalarına ayırma (yasanın
+      açıkça izin verdiği haller dışında);
+   e) Telif, marka ve lisans bildirimlerini kaldırmak ya da değiştirmek;
+   f) "GMID", "GMID Tool", "Game Mansion In Discord" ve "Merkut Studios" adlarını ya da
+      logolarını kullanmak.
+3. Kaynak kodunun herkese açık görüntülenebilmesi, yukarıdakilerden herhangi biri için
+   izin anlamına GELMEZ. GitHub'ın kendi hizmet şartlarının zorunlu kıldığı görüntüleme
+   ve GitHub içinde çatallama (fork) dışında hiçbir hak tanınmaz; çatallanan kopya da bu
+   lisansa bağlıdır ve kullanılamaz, değiştirilemez, dağıtılamaz.
+4. Bu lisansa aykırı her kullanım, izin verilen kullanım hakkını kendiliğinden sona
+   erdirir ve Merkut Studios'un yasal yollara başvurma hakkı saklıdır.
+5. Yazılım "OLDUĞU GİBİ" sunulur; hiçbir garanti verilmez. Merkut Studios, Yazılımın
+   kullanımından doğan hiçbir zarardan sorumlu değildir.
+
+Üçüncü taraf bileşenler: Yazılımla birlikte gelen ya da indirilen üçüncü taraf
+bileşenler (ör. eklentideki AdGuard filtre kuralları ve yerine konan dosyalar —
+GPL-3.0; yt-dlp, ffmpeg ve diğer kütüphaneler) kendi lisanslarına tabidir; bu lisans
+onlar üzerinde hak iddia etmez ve onların lisans haklarını kısıtlamaz.
+
+İzin talepleri için: GMID Discord sunucusu — https://discord.gg/upu9VQwFrV
+
+ENGLISH (summary; the Turkish text prevails)
+
+This software, including its source code, designs, assets, binaries and browser
+extension, is proprietary to Merkut Studios. The only permitted use is downloading
+the official installer published by Merkut Studios and running it for personal,
+non-commercial purposes. Without prior written permission you may NOT copy,
+reproduce, redistribute, sell, sublicense, modify, adapt, translate, build upon,
+create or publish derivative works (including forks), reuse the source code in other
+projects, reverse engineer, remove notices, or use the GMID / Merkut Studios names
+and logos. Public visibility of the source code grants no license. Forks created
+under GitHub's Terms of Service remain subject to this license and may not be used,
+modified or distributed. Any violation terminates your rights automatically.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. Third-party
+components remain under their own licenses.

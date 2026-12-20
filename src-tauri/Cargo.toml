@@ -1,4 +1,6 @@
 [package]
+license-file = "../LICENSE"
+publish = false
 name = "gmid-tool"
 version = "0.1.0"
 description = "GMID Tool — Game Mansion In Discord'un alet çantası"
