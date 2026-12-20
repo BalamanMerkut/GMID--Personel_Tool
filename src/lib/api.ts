@@ -610,6 +610,7 @@ export const api = {
     clear: () => call<void>("belge_clear"),
     reveal: (id: string) => call<void>("belge_reveal", { id }),
     open: (id: string) => call<void>("belge_open", { id }),
+    thumbs: (path: string) => call<string[]>("belge_thumbs", { path }),
     pick: async (): Promise<string[]> => {
       if (!inTauri) return ["C:\\Belgeler\\ekstre.pdf", "C:\\Belgeler\\rapor.docx", "C:\\Belgeler\\bütçe.xlsx", "C:\\Belgeler\\sözleşme.pdf"];
       const { open } = await import("@tauri-apps/plugin-dialog");

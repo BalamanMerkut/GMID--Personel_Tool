@@ -106,3 +106,27 @@ pub fn belge_open(app: AppHandle, b: State<'_, Belge>, id: String) -> CmdResult<
         .open_path(p.to_string_lossy(), None::<&str>)
         .map_err(|e| e.to_string())
 }
+
+/// Sayfa sıralama için küçük resimler (data URL). PDF motoru yoksa önce indirilir (~4 MB).
+#[tauri::command]
+pub async fn belge_thumbs(dir: State<'_, DataDir>, path: String) -> CmdResult<Vec<String>> {
+    use base64::Engine;
+    let root = dir.root().to_path_buf();
+    tauri::async_runtime::spawn_blocking(move || {
+        if !belge::pdf::ready(&root) {
+            belge::pdf::ensure(&root, |_, _| {})?;
+        }
+        let imgs = belge::pdf::thumbs(&root, Path::new(&path), 180)?;
+        Ok(imgs
+            .into_iter()
+            .map(|b| {
+                format!(
+                    "data:image/jpeg;base64,{}",
+                    base64::engine::general_purpose::STANDARD.encode(b)
+                )
+            })
+            .collect())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}

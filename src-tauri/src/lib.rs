@@ -410,6 +410,7 @@ pub fn run() {
             commands::belge::belge_clear,
             commands::belge::belge_reveal,
             commands::belge::belge_open,
+            commands::belge::belge_thumbs,
             commands::uninstall::uninstall_icons,
             commands::uninstall::uninstall_open_folder,
             commands::uninstall::uninstall_run,

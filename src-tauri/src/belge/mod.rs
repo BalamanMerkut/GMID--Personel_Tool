@@ -112,6 +112,8 @@ pub struct Opts {
     pub dpi: u32,
     /// Sıkıştırma düzeyi: "az" | "orta" | "cok".
     pub level: String,
+    /// Sayfa sıralama: yeni sıradaki sayfalar (0 tabanlı); listede olmayan sayfa atılır.
+    pub order: Vec<i32>,
     /// Şifre koy / kaldır. İş bitince bellekten silinir; listede gösterilmez.
     pub password: String,
 }
@@ -119,7 +121,7 @@ pub struct Opts {
 #[derive(Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Item {
-    /// "convert" | "merge" | "images" | "split" | "extract" | "rotate" | "delete" | "compress" | "protect" | "unlock"
+    /// "convert" | "merge" | "images" | "split" | "extract" | "rotate" | "delete" | "compress" | "protect" | "unlock" | "reorder"
     pub op: String,
     pub paths: Vec<String>,
     #[serde(default)]
@@ -174,6 +176,7 @@ fn label(it: &Item) -> String {
         "rotate" => format!("Döndür {}°", it.opts.deg),
         "delete" => format!("Sayfa sil ({})", it.opts.pages),
         "compress" => "Sıkıştır".into(),
+        "reorder" => "Sayfaları sırala".into(),
         "protect" => "Şifre koy".into(),
         "unlock" => "Şifreyi kaldır".into(),
         _ => format!("{} → {}", up(&src), up(&it.target)),
@@ -402,6 +405,27 @@ impl Belge {
                 let out = with_suffix(&input, "düzenlenmiş", "pdf");
                 pdf::delete(root, &input, &pages, &out)?;
                 Ok((out, format!("{} sayfa silindi", pages.len())))
+            }
+            "reorder" => {
+                let n = pdf::page_count(root, &input)?;
+                let order = &it.opts.order;
+                if order.is_empty() {
+                    return Err("En az bir sayfa kalmalı.".into());
+                }
+                if order.iter().any(|i| *i < 0 || *i >= n) {
+                    return Err("Sayfa sırası geçersiz (PDF değişmiş olabilir; yeniden aç).".into());
+                }
+                let out = with_suffix(&input, "sıralı", "pdf");
+                pdf::extract(root, &input, order, &out)?;
+                let gone = n as usize - order.len();
+                Ok((
+                    out,
+                    if gone > 0 {
+                        format!("{} sayfa, {gone} sayfa çıkarıldı", order.len())
+                    } else {
+                        format!("{} sayfa", order.len())
+                    },
+                ))
             }
             "compress" => {
                 let out = with_suffix(&input, "küçük", "pdf");
@@ -648,6 +672,23 @@ mod live {
                 })
             })
             .collect())
+    }
+
+    #[test]
+    #[ignore]
+    fn reorder_pages() {
+        let base = PathBuf::from(std::env::var("GMID_BELGE").expect("GMID_BELGE"));
+        let root = base.join("root");
+        let input = base.join("ekstre.pdf");
+        let th = pdf::thumbs(&root, &input, 180).unwrap();
+        assert_eq!(th.len(), 3);
+        let (orig, _) = pdf::text_lines(&root, &input, None, &|_| {}).unwrap();
+        let out = base.join("sirali.pdf");
+        pdf::extract(&root, &input, &[2, 0], &out).unwrap();
+        let (got, _) = pdf::text_lines(&root, &out, None, &|_| {}).unwrap();
+        assert_eq!(got.len(), 2);
+        assert_eq!(got[0], orig[2]);
+        assert_eq!(got[1], orig[0]);
     }
 
     #[test]

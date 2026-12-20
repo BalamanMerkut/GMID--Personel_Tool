@@ -928,6 +928,8 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
         const targets = { pdf: ["xlsx", "docx", "pdf", "txt", "png", "jpg"], word: ["pdf", "odt", "md", "html", "txt"], excel: ["pdf", "csv"], csv: ["xlsx"], slides: ["pdf"], image: ["pdf"], text: ["docx", "odt", "html", "txt"], unknown: [] }[kind];
         return { path: p, name, size: 840_000, ext, kind, targets };
       });
+    case "belge_thumbs":
+      return Array.from({ length: 7 }, (_, i) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="180" height="254"><rect width="180" height="254" fill="#fff"/><rect x="20" y="30" width="140" height="10" fill="#bbb"/><rect x="20" y="50" width="110" height="8" fill="#ddd"/><text x="90" y="160" font-size="64" text-anchor="middle" fill="#888" font-family="sans-serif">${i + 1}</text></svg>`)}`);
     case "belge_status":
       return { pdfium: false, pandoc: false, pandocMb: 38, ocr: true, office: { word: true, excel: true, powerpoint: false, libreoffice: false } };
     case "belge_list":

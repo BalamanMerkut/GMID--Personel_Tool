@@ -3,6 +3,7 @@
   // Dosyalar sürüklenir ya da seçilir; her dosya için hedef seçilir; işler arka planda sırayla yürür.
   // Çıktı kaynağın yanına yazılır. Gereken parçalar (PDF motoru, pandoc) yalnız ilk gerektiğinde iner; ekranda yazar.
   import { onMount } from "svelte";
+  import { flip } from "svelte/animate";
   import { api, inTauri } from "../api";
   import { on } from "../bus";
   import Icon from "../Icon.svelte";
@@ -46,6 +47,14 @@
   let pass2 = $state("");
   let showPass = $state(false);
 
+  // Sayfa sıralama: order = yeni sıradaki asıl sayfa numaraları (0 tabanlı).
+  let sortPdf = $state("");
+  let thumbs = $state<string[]>([]);
+  let order = $state<number[]>([]);
+  let loadingThumbs = $state(false);
+  let dragFrom = $state<number | null>(null);
+  const changed = $derived(order.length !== thumbs.length || order.some((v, i) => v !== i));
+
   const pdfs = $derived(rows.filter((r) => r.kind === "pdf"));
   const images = $derived(rows.filter((r) => r.kind === "image"));
   const active = $derived(jobs.filter((j) => j.status === "queued" || j.status === "running").length);
@@ -55,6 +64,71 @@
   $effect(() => {
     if (!pdfs.some((r) => r.path === toolPdf)) toolPdf = pdfs[0]?.path ?? "";
   });
+  $effect(() => {
+    if (sortPdf && sortPdf !== toolPdf) closeSorter();
+  });
+
+  async function openSorter() {
+    if (!toolPdf) return;
+    sortPdf = toolPdf;
+    loadingThumbs = true;
+    thumbs = [];
+    order = [];
+    try {
+      const t = await api.belge.thumbs(toolPdf);
+      if (sortPdf !== toolPdf) return;
+      thumbs = t;
+      order = t.map((_, i) => i);
+    } catch (e) {
+      notify(String(e), "info");
+      sortPdf = "";
+    } finally {
+      loadingThumbs = false;
+    }
+  }
+
+  function closeSorter() {
+    sortPdf = "";
+    thumbs = [];
+    order = [];
+    dragFrom = null;
+  }
+
+  function shift(pos: number, d: number) {
+    const to = pos + d;
+    if (to < 0 || to >= order.length) return;
+    const o = [...order];
+    [o[pos], o[to]] = [o[to], o[pos]];
+    order = o;
+  }
+
+  // Sürükleme işaretçiyle yapılır (Windows'ta tarayıcının sürükle-bırakı dosya bırakmayla çakışır).
+  function pDown(e: PointerEvent, pos: number) {
+    if ((e.target as HTMLElement).closest("button") || e.button !== 0) return;
+    dragFrom = pos;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  }
+  function pMove(e: PointerEvent) {
+    if (dragFrom === null) return;
+    const el = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>("[data-pos]");
+    if (!el) return;
+    const to = Number(el.dataset.pos);
+    if (to === dragFrom || Number.isNaN(to)) return;
+    const o = [...order];
+    const [x] = o.splice(dragFrom, 1);
+    o.splice(to, 0, x);
+    order = o;
+    dragFrom = to;
+  }
+  function pUp() {
+    dragFrom = null;
+  }
+
+  async function saveOrder() {
+    if (!order.length) return notify("En az bir sayfa kalmalı.", "info");
+    await send([{ op: "reorder", paths: [sortPdf], opts: { order } }]);
+    closeSorter();
+  }
 
   function defaultTarget(p: DocProbe) {
     return p.targets[0] ?? "";
@@ -348,6 +422,7 @@
                 <button class="btn ghost sm" onclick={() => tool("extract")} title="Yazdığın sayfalardan yeni PDF">Bu sayfaları al</button>
                 <button class="btn ghost sm" onclick={() => tool("delete")} title="Yazdığın sayfalar olmadan yeni PDF">Bu sayfaları sil</button>
                 <button class="btn ghost sm" onclick={() => tool("split")} title="Her sayfa ayrı PDF">Her sayfayı ayır</button>
+                <button class="btn ghost sm" onclick={openSorter} title="Sayfaları sürükleyerek yeniden sırala"><Icon name="grid" size={13} />Sayfaları sırala…</button>
                 <span class="rot">
                   <span class="seg">
                     {#each [90, 180, 270] as d (d)}<button class:on={deg === d} onclick={() => (deg = d)}>{d}°</button>{/each}
@@ -382,6 +457,53 @@
             </div>
           {/if}
         </div>
+      </section>
+    {/if}
+
+    {#if sortPdf}
+      <section class="panel sorter">
+        <div class="head">
+          <h3 class="h2">Sayfa sırası <span class="sub small">{rows.find((r) => r.path === sortPdf)?.name}</span></h3>
+          <span class="acts">
+            <button class="btn ghost sm" onclick={() => (order = [...order].reverse())} disabled={order.length < 2}>Ters çevir</button>
+            <button class="btn ghost sm" onclick={() => (order = thumbs.map((_, i) => i))} disabled={!changed}><Icon name="undo" size={13} />Baştan</button>
+            <button class="btn ghost sm" onclick={closeSorter}>Vazgeç</button>
+            <button class="btn sm" onclick={saveOrder} disabled={!changed || !order.length}><Icon name="check" size={13} />Yeni PDF olarak kaydet</button>
+          </span>
+        </div>
+        {#if loadingThumbs}
+          <p class="sub small">Sayfalar hazırlanıyor…</p>
+        {:else}
+          <p class="sub small">Sayfayı tutup istediğin yere sürükle. Küçük oklarla da kaydırabilir, ✕ ile sayfayı çıkarabilirsin. Asıl dosya değişmez.</p>
+          <div class="thumbs" class:dragging={dragFrom !== null}>
+            {#each order as pg, pos (pg)}
+              <div
+                class="th"
+                class:held={dragFrom === pos}
+                data-pos={pos}
+                role="listitem"
+                animate:flip={{ duration: dragFrom === null ? 160 : 0 }}
+                onpointerdown={(e) => pDown(e, pos)}
+                onpointermove={pMove}
+                onpointerup={pUp}
+                onpointercancel={pUp}
+              >
+                <img src={thumbs[pg]} alt="Sayfa {pg + 1}" draggable="false" />
+                <span class="no">{pos + 1}{#if pg !== pos}<i> · asıl {pg + 1}</i>{/if}</span>
+                <span class="tb">
+                  <button class="icon-btn" title="Sola" disabled={pos === 0} onclick={() => shift(pos, -1)}><Icon name="chevl" size={13} /></button>
+                  <button class="icon-btn" title="Sayfayı çıkar" onclick={() => (order = order.filter((_, i) => i !== pos))}><Icon name="x" size={13} /></button>
+                  <button class="icon-btn" title="Sağa" disabled={pos === order.length - 1} onclick={() => shift(pos, 1)}><Icon name="chevr" size={13} /></button>
+                </span>
+              </div>
+            {/each}
+          </div>
+          {#if order.length < thumbs.length}
+            <p class="sub small">{thumbs.length - order.length} sayfa çıkarılacak.
+              <button class="link" onclick={() => (order = [...order, ...thumbs.map((_, i) => i).filter((i) => !order.includes(i))])}>Geri al</button>
+            </p>
+          {/if}
+        {/if}
       </section>
     {/if}
   {/if}
@@ -498,6 +620,18 @@
   .job.running .st { color: var(--teal); }
   .job.cancelled { opacity: 0.6; }
   .foot { line-height: 1.55; }
+  .sorter .head { flex-wrap: wrap; }
+  .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; margin-top: 10px; user-select: none; }
+  .th { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border-radius: 12px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.03); cursor: grab; touch-action: none; }
+  .th:hover { border-color: rgba(227, 194, 112, 0.4); }
+  .th.held { cursor: grabbing; border-color: var(--gold); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); transform: scale(1.03); z-index: 2; }
+  .thumbs.dragging .th:not(.held) { opacity: 0.85; }
+  .th img { width: 100%; height: auto; max-height: 180px; object-fit: contain; border-radius: 4px; background: #fff; pointer-events: none; }
+  .no { font-size: 12px; font-weight: 600; }
+  .no i { font-style: normal; font-weight: 400; color: var(--muted); }
+  .tb { display: flex; gap: 2px; }
+  .tb .icon-btn { width: 26px; height: 26px; }
+  .link { background: none; border: 0; padding: 0; color: var(--gold); cursor: pointer; font: inherit; text-decoration: underline; }
   @media (max-width: 760px) {
     .row { grid-template-columns: 34px minmax(0, 1fr) auto; }
     .row > :global(svg) { display: none; }

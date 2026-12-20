@@ -1352,10 +1352,10 @@ export interface DocProbe {
 }
 
 export interface DocItem {
-  op: "convert" | "merge" | "images" | "split" | "extract" | "rotate" | "delete" | "compress" | "protect" | "unlock";
+  op: "convert" | "merge" | "images" | "split" | "extract" | "rotate" | "delete" | "compress" | "protect" | "unlock" | "reorder";
   paths: string[];
   target?: string;
-  opts?: { pages?: string; deg?: number; oneSheet?: boolean; a4?: boolean; dpi?: number; level?: string; password?: string };
+  opts?: { pages?: string; deg?: number; oneSheet?: boolean; a4?: boolean; dpi?: number; level?: string; password?: string; order?: number[] };
 }
 
 export interface DocJob {

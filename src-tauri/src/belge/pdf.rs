@@ -279,13 +279,45 @@ pub fn extract(root: &Path, input: &Path, pages: &[i32], out: &Path) -> Result<(
     let p = engine(root)?;
     let src = open(p, input)?;
     let mut doc = p.create_new_pdf().map_err(|e| e.to_string())?;
-    for (k, i) in pages.iter().enumerate() {
-        doc.pages_mut()
-            .copy_page_from_document(&src, *i, k as i32)
-            .map_err(|e| e.to_string())?;
-    }
+    // Tek seferde, verilen sırayla (ortak yazı tipi/resimler bir kez kopyalanır).
+    let list = pages
+        .iter()
+        .map(|i| (i + 1).to_string())
+        .collect::<Vec<_>>()
+        .join(",");
+    doc.pages_mut()
+        .copy_pages_from_document(&src, &list, 0)
+        .map_err(|e| e.to_string())?;
     doc.save_to_file(out)
         .map_err(|e| format!("PDF yazılamadı: {e}"))
+}
+
+/// Sayfa sıralama ekranı için küçük resimler (JPEG).
+pub const THUMB_MAX_PAGES: i32 = 600;
+
+pub fn thumbs(root: &Path, input: &Path, width: i32) -> Result<Vec<Vec<u8>>, String> {
+    let p = engine(root)?;
+    let doc = open(p, input)?;
+    let n = doc.pages().len();
+    if n > THUMB_MAX_PAGES {
+        return Err(format!(
+            "{n} sayfa var; sıralama en çok {THUMB_MAX_PAGES} sayfaya kadar."
+        ));
+    }
+    let cfg = PdfRenderConfig::new().set_target_width(width);
+    let mut out = vec![];
+    for page in doc.pages().iter() {
+        let img = page
+            .render_with_config(&cfg)
+            .and_then(|b| b.as_image())
+            .map_err(|e| format!("Sayfa çizilemedi: {e}"))?;
+        let mut buf = vec![];
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut buf, 70)
+            .encode_image(&img.to_rgb8())
+            .map_err(|e| e.to_string())?;
+        out.push(buf);
+    }
+    Ok(out)
 }
 
 /// Her sayfayı ayrı PDF olarak klasöre yazar.
