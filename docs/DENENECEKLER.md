@@ -46,3 +46,6 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Notlar'da bir not açıkken yazıcı düğmesi → yalnız notun yazısı (resimler, onay kutuları dahil) beyaz kâğıda basılıyor mu? "PDF olarak kaydet" de seçilebilir
 - [ ] Oyundayken Ctrl+Shift+G → oyun notunda "Masaüstüne yapıştır" → not oyunun üstünde yapışkan not olarak açılıyor mu?
 - [ ] Yapışkan notun başlığındaki küçük kaydırıcıyla saydamlık (arkası görünüyor mu?); not kapatılıp açılınca aynı saydamlık kalıyor mu?
+
+## Film & Dizi (v0.208)
+- [ ] Sağdaki yeni filtre paneli: Hepsi/Film/Dizi, "En az puan" (9+ seçince 9 ve üstü, 7+ seçince 7 ve üstü hepsi), Durum/Tavsiye/Tür/Yönetmen/Oyuncu etiketleri anlaşılır mı?

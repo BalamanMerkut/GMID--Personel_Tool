@@ -14,7 +14,7 @@
 
   type Sort = "score" | "rated" | "year" | "name";
   const SORTS: [Sort, string][] = [["score", "Puana göre"], ["rated", "Son eklenen"], ["year", "Çıkış yılı"], ["name", "Ada göre"]];
-  const SCORES = [7, 8, 9];
+  const SCORES = [6, 7, 8, 9];
   const KINDS: [string, string][] = [["movie", "Film"], ["series", "Dizi"]];
 
   interface Item {
@@ -341,94 +341,96 @@
 
     {#if drawer}<div class="shade" role="presentation" onclick={() => (drawer = false)}></div>{/if}
     <aside class="panel filters" class:open={drawer} aria-label="Filtreler">
-      <div class="spread">
-        <h3 class="fh">Filtrele</h3>
-        {#if active}<button class="link" onclick={clearAll}>Temizle</button>{/if}
+      <div class="spread fhead">
+        <h3 class="fh"><Icon name="filter" size={17} />Filtrele</h3>
+        {#if active}<button class="link sm" onclick={clearAll}>Temizle ({active})</button>{/if}
       </div>
+
       <div class="grp">
-        <span class="gl">Film / dizi</span>
-        {#each KINDS as [k, label] (k)}
-          {@const n = countFor("kind", (i) => i.t.kind === k)}
-          <label class="opt" class:dim={!n && !kinds.includes(k)}>
-            <input type="checkbox" checked={kinds.includes(k)} onchange={() => (kinds = toggle(kinds, k))} />
-            <span>{label}</span><span class="cnt tnum">{n}</span>
-          </label>
-        {/each}
+        <span class="gl">Ne izledin?</span>
+        <div class="seg" role="radiogroup" aria-label="Film ya da dizi">
+          <button role="radio" aria-checked={!kinds.length} onclick={() => (kinds = [])}>Hepsi</button>
+          {#each KINDS as [k, label] (k)}
+            {@const n = countFor("kind", (i) => i.t.kind === k)}
+            <button role="radio" aria-checked={kinds.length === 1 && kinds[0] === k} disabled={!n && !kinds.includes(k)} onclick={() => (kinds = kinds.length === 1 && kinds[0] === k ? [] : [k])}>{label} <span class="tnum">{n}</span></button>
+          {/each}
+        </div>
       </div>
+
       <div class="grp">
-        <span class="gl">Tür</span>
-        {#each genreList as [g, n] (g)}
-          <label class="opt" class:dim={!n && !genres.includes(g)}>
-            <input type="checkbox" checked={genres.includes(g)} onchange={() => (genres = toggle(genres, g))} />
-            <span>{g}</span><span class="cnt tnum">{n}</span>
-          </label>
-        {:else}
-          <span class="sub small">Ekledikçe türler burada çıkar.</span>
-        {/each}
+        <span class="gl">En az puan</span>
+        <div class="seg" role="radiogroup" aria-label="En az puan">
+          <button role="radio" aria-checked={!minScore} onclick={() => (minScore = 0)}>Hepsi</button>
+          {#each SCORES as sc (sc)}
+            <button role="radio" aria-checked={minScore === sc} onclick={() => (minScore = minScore === sc ? 0 : sc)}>{sc}+</button>
+          {/each}
+        </div>
+        <span class="hint">{minScore ? `${minScore} ve üstü puan verdiklerin: ${countFor("score", (i) => (i.r.overall ?? 0) >= minScore)} kayıt` : "Bir eşik seç: 9+ seçince 9 ve üstü, 7+ seçince 7 ve üstü hepsi görünür."}</span>
+      </div>
+
+      <div class="grp">
+        <span class="gl">Durum</span>
+        <div class="chips">
+          {#each TITLE_STATUS as st (st.id)}
+            {@const n = countFor("status", (i) => i.r.status === st.id)}
+            <button class="chip" aria-pressed={statuses.includes(st.id)} disabled={!n && !statuses.includes(st.id)} onclick={() => (statuses = toggle(statuses, st.id))}>{st.label} <span class="tnum">{n}</span></button>
+          {/each}
+        </div>
+      </div>
+
+      <div class="grp">
+        <span class="gl">Tavsiye</span>
+        <div class="chips">
+          {#each RECOMMEND as r (r.id)}
+            {@const n = countFor("rec", (i) => i.r.recommend === r.id)}
+            <button class="chip" aria-pressed={recs.includes(r.id)} disabled={!n && !recs.includes(r.id)} onclick={() => (recs = toggle(recs, r.id))}>{r.icon} {recommendLabel(r.id, "title")} <span class="tnum">{n}</span></button>
+          {/each}
+        </div>
+      </div>
+
+      <div class="grp">
+        <span class="gl">Tür <em>birden çok seçilebilir</em></span>
+        <div class="chips">
+          {#each genreList as [g, n] (g)}
+            <button class="chip" aria-pressed={genres.includes(g)} disabled={!n && !genres.includes(g)} onclick={() => (genres = toggle(genres, g))}>{g} <span class="tnum">{n}</span></button>
+          {:else}
+            <span class="hint">Ekledikçe türler burada çıkar.</span>
+          {/each}
+        </div>
         {#if genreCounts.length > 8}
           <button class="link sm" onclick={() => (allGenres = !allGenres)}>{allGenres ? "Daha az göster" : `Tümünü göster (${genreCounts.length})`}</button>
         {/if}
       </div>
+
       {#if directorList.length}
         <div class="grp">
           <span class="gl">Yönetmen</span>
-          {#each directorList as d (d)}
-            {@const n = countFor("people", (i) => [...people, d].every((x) => i.t.directors.includes(x) || i.t.cast.includes(x)))}
-            <label class="opt" class:dim={!n && !people.includes(d)}>
-              <input type="checkbox" checked={people.includes(d)} onchange={() => (people = toggle(people, d))} />
-              <span>{d}</span><span class="cnt tnum">{n}</span>
-            </label>
-          {/each}
+          <div class="chips">
+            {#each directorList as d (d)}
+              {@const n = countFor("people", (i) => [...people, d].every((x) => i.t.directors.includes(x) || i.t.cast.includes(x)))}
+              <button class="chip" aria-pressed={people.includes(d)} disabled={!n && !people.includes(d)} onclick={() => (people = toggle(people, d))}>{d} <span class="tnum">{n}</span></button>
+            {/each}
+          </div>
         </div>
       {/if}
+
       {#if actorCounts.length}
         <div class="grp">
           <span class="gl">Oyuncu</span>
           <input class="aq" type="search" placeholder="Oyuncu ara…" bind:value={actorQ} />
-          {#each actorList as a (a)}
-            {@const n = countFor("people", (i) => [...people, a].every((x) => i.t.directors.includes(x) || i.t.cast.includes(x)))}
-            <label class="opt" class:dim={!n && !people.includes(a)}>
-              <input type="checkbox" checked={people.includes(a)} onchange={() => (people = toggle(people, a))} />
-              <span>{a}</span><span class="cnt tnum">{n}</span>
-            </label>
-          {:else}
-            <span class="sub small">{actorQ.trim() ? "Bu adla oyuncu yok." : "Birden çok kayıtta geçen oyuncu yok; adını arayabilirsin."}</span>
-          {/each}
+          <div class="chips">
+            {#each actorList as a (a)}
+              {@const n = countFor("people", (i) => [...people, a].every((x) => i.t.directors.includes(x) || i.t.cast.includes(x)))}
+              <button class="chip" aria-pressed={people.includes(a)} disabled={!n && !people.includes(a)} onclick={() => (people = toggle(people, a))}>{a} <span class="tnum">{n}</span></button>
+            {:else}
+              <span class="hint">{actorQ.trim() ? "Bu adla oyuncu yok." : "Birden çok kayıtta geçen oyuncu yok; adını arayabilirsin."}</span>
+            {/each}
+          </div>
           {#if !actorQ.trim() && actorCounts.filter(([, n]) => n >= 2).length > 8}
             <button class="link sm" onclick={() => (allActors = !allActors)}>{allActors ? "Daha az göster" : "Tümünü göster"}</button>
           {/if}
         </div>
       {/if}
-      <div class="grp">
-        <span class="gl">Puan</span>
-        {#each SCORES as s (s)}
-          {@const n = countFor("score", (i) => (i.r.overall ?? 0) >= s)}
-          <label class="opt" class:dim={!n && minScore !== s}>
-            <input type="radio" name="fscore" checked={minScore === s} onclick={() => (minScore = minScore === s ? 0 : s)} />
-            <span>{s}+</span><span class="cnt tnum">{n}</span>
-          </label>
-        {/each}
-      </div>
-      <div class="grp">
-        <span class="gl">Durum</span>
-        {#each TITLE_STATUS as s (s.id)}
-          {@const n = countFor("status", (i) => i.r.status === s.id)}
-          <label class="opt" class:dim={!n && !statuses.includes(s.id)}>
-            <input type="checkbox" checked={statuses.includes(s.id)} onchange={() => (statuses = toggle(statuses, s.id))} />
-            <span>{s.label}</span><span class="cnt tnum">{n}</span>
-          </label>
-        {/each}
-      </div>
-      <div class="grp">
-        <span class="gl">Tavsiye</span>
-        {#each RECOMMEND as r (r.id)}
-          {@const n = countFor("rec", (i) => i.r.recommend === r.id)}
-          <label class="opt" class:dim={!n && !recs.includes(r.id)}>
-            <input type="checkbox" checked={recs.includes(r.id)} onchange={() => (recs = toggle(recs, r.id))} />
-            <span>{r.icon} {recommendLabel(r.id, "title")}</span><span class="cnt tnum">{n}</span>
-          </label>
-        {/each}
-      </div>
       <button class="btn show" onclick={() => (drawer = false)}>{shown.length} kaydı göster</button>
     </aside>
   </div>
@@ -618,15 +620,27 @@
   .link:hover { color: var(--neon); }
   .link.sm { font-size: 13px; }
 
-  .filters { position: sticky; top: 0; gap: 16px; max-height: calc(100vh - 140px); overflow: auto; }
-  .fh { margin: 0; font-family: var(--f-display); font-size: 17px; }
-  .grp { display: flex; flex-direction: column; gap: 2px; }
-  .gl { font-size: 11.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--dim); margin-bottom: 4px; }
-  .opt { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 8px; cursor: pointer; font-size: 14px; }
-  .opt:hover { background: rgba(255, 255, 255, 0.04); }
-  .opt input { accent-color: var(--gold); width: 15px; height: 15px; margin: 0; }
-  .opt.dim { opacity: 0.38; }
-  .cnt { color: var(--dim); font-size: 12.5px; }
+  .filters { position: sticky; top: 0; gap: 18px; max-height: calc(100vh - 140px); overflow: auto; }
+  .fhead { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .fh { margin: 0; font-family: var(--f-display); font-size: 17px; display: inline-flex; align-items: center; gap: 8px; }
+  .grp { display: flex; flex-direction: column; gap: 8px; }
+  .gl { font-size: 11.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--dim); }
+  .gl em { font-style: normal; text-transform: none; letter-spacing: 0; font-weight: 500; margin-left: 4px; }
+  .hint { font-size: 12px; color: var(--dim); line-height: 1.4; }
+  .seg { display: flex; padding: 3px; gap: 2px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); }
+  .seg button { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; padding: 6px 4px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+  .seg button span { font-size: 11px; color: var(--dim); }
+  .seg button:hover:not(:disabled) { color: var(--text); }
+  .seg button[aria-checked="true"] { background: var(--gold); color: #1a1408; }
+  .seg button[aria-checked="true"] span { color: rgba(26, 20, 8, 0.65); }
+  .seg button:disabled { opacity: 0.35; cursor: default; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--coal-2); color: var(--muted); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip span { font-size: 11px; color: var(--dim); font-weight: 700; }
+  .chip:hover:not(:disabled) { color: var(--text); border-color: var(--gold-dim); }
+  .chip[aria-pressed="true"] { border-color: var(--gold); color: var(--gold-glow); background: rgba(227, 194, 112, 0.12); }
+  .chip[aria-pressed="true"] span { color: var(--gold-dim); }
+  .chip:disabled { opacity: 0.35; cursor: default; }
   .show { display: none; }
   .shade { display: none; }
 

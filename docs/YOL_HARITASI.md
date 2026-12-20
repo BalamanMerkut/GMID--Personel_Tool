@@ -100,7 +100,7 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [ ] Bilinmeyen sitelerde ses gelmiyor, yanında dağınık dosyalar iniyor: ses birleşsin; Türkçe/İngilizce altyazı ve dublaj seçilebilsin ya da videoya gömülsün. *(v0.179'da düzeltildi; gerçek sitede denenecek)*
 
 ## Faz 8 — Ekran ekran görsel düzeltmeler
-- [ ] Film & Dizi arşivi: sağdaki filtre paneli yeniden tasarlansın; puan filtresi "en az X" eşiği olsun (10 alan film 9+, 8+, 7+ hepsinde görünür).
+- [x] Film & Dizi arşivi: sağdaki filtre paneli yeniden tasarlansın; puan filtresi "en az X" eşiği olsun (10 alan film 9+, 8+, 7+ hepsinde görünür). (v0.208)
 - [x] Futbol: maç olmayan gün/haftalar gizlensin; şık, hızlı, yatay kayan takvim; tüm liglerde en yeni maç üstte (Süper Lig'de şu an değil).
 - [ ] Çark & Çekiliş: oranları simetrik, dengeli yeni yerleşim.
 
