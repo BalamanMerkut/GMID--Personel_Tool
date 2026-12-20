@@ -41,6 +41,10 @@
   let toolPdf = $state("");
   let pages = $state("");
   let deg = $state(90);
+  let level = $state<"az" | "orta" | "cok">("orta");
+  let pass = $state("");
+  let pass2 = $state("");
+  let showPass = $state(false);
 
   const pdfs = $derived(rows.filter((r) => r.kind === "pdf"));
   const images = $derived(rows.filter((r) => r.kind === "image"));
@@ -144,6 +148,19 @@
     }
     if (!toolPdf) return;
     if ((op === "extract" || op === "delete") && !pages.trim()) return notify("Sayfa numaralarını yaz (ör. 1-3, 5).", "info");
+    if (op === "compress") return send([{ op, paths: [toolPdf], opts: { level } }]);
+    if (op === "protect") {
+      if (pass.length < 4) return notify("Şifre en az 4 karakter olmalı.", "info");
+      if (pass !== pass2) return notify("İki şifre aynı değil.", "info");
+      await send([{ op, paths: [toolPdf], opts: { password: pass } }]);
+      pass = pass2 = "";
+      return;
+    }
+    if (op === "unlock") {
+      await send([{ op, paths: [toolPdf], opts: { password: pass } }]);
+      pass = pass2 = "";
+      return;
+    }
     await send([{ op, paths: [toolPdf], opts: { pages: pages.trim(), deg } }]);
   }
 
@@ -291,7 +308,14 @@
 
     {#if pdfs.length || images.length >= 2}
       <section class="panel tools">
-        <h3 class="h2">PDF araçları</h3>
+        <div class="thead">
+          <h3 class="h2">PDF araçları</h3>
+          {#if pdfs.length > 1}
+            <select bind:value={toolPdf} aria-label="Hangi PDF">
+              {#each pdfs as p (p.path)}<option value={p.path}>{p.name}</option>{/each}
+            </select>
+          {:else if pdfs.length}<span class="sub small">{pdfs[0].name}</span>{/if}
+        </div>
         <div class="tgrid">
           {#if pdfs.length >= 2}
             <div class="tool">
@@ -309,14 +333,7 @@
           {/if}
           {#if pdfs.length}
             <div class="tool wide">
-              <div class="trow">
-                <b>Sayfa işleri</b>
-                {#if pdfs.length > 1}
-                  <select bind:value={toolPdf} aria-label="Hangi PDF">
-                    {#each pdfs as p (p.path)}<option value={p.path}>{p.name}</option>{/each}
-                  </select>
-                {:else}<span class="sub small">{pdfs[0].name}</span>{/if}
-              </div>
+              <b>Sayfa işleri</b>
               <label class="pg">
                 <span class="sub small">Sayfalar</span>
                 <input bind:value={pages} placeholder="ör. 1-3, 5, 8-" />
@@ -333,6 +350,29 @@
                 </span>
               </div>
               <span class="sub small">Asıl dosyaya dokunulmaz; sonuç yanına yeni dosya olarak yazılır.</span>
+            </div>
+            <div class="tool">
+              <b>Küçült (sıkıştır)</b>
+              <span class="sub small">Büyük resimler küçültülür, gereksiz veri atılır. Yazılar aynı kalır; e-posta ve WhatsApp için.</span>
+              <div class="seg">
+                <button class:on={level === "az"} onclick={() => (level = "az")} title="Resimler net kalır">Az</button>
+                <button class:on={level === "orta"} onclick={() => (level = "orta")} title="Çoğu belge için iyi denge">Orta</button>
+                <button class:on={level === "cok"} onclick={() => (level = "cok")} title="En küçük dosya; resimler biraz bulanıklaşır">Çok</button>
+              </div>
+              <button class="btn sm" onclick={() => tool("compress")}><Icon name="shrink" size={13} />Küçült</button>
+            </div>
+            <div class="tool">
+              <b>Şifre</b>
+              <span class="sub small">Koyarsan PDF açılırken şifre sorulur (AES-256). Şifreyi unutursan dosya açılamaz.</span>
+              <div class="pw">
+                <input type={showPass ? "text" : "password"} bind:value={pass} placeholder="Şifre" autocomplete="new-password" />
+                <button class="icon-btn" title={showPass ? "Gizle" : "Göster"} onclick={() => (showPass = !showPass)}><Icon name={showPass ? "lock" : "eye"} size={14} /></button>
+              </div>
+              <input type={showPass ? "text" : "password"} bind:value={pass2} placeholder="Şifre (tekrar, yalnız koyarken)" autocomplete="new-password" />
+              <div class="acts">
+                <button class="btn sm" onclick={() => tool("protect")} disabled={!pass}><Icon name="lock" size={13} />Şifre koy</button>
+                <button class="btn ghost sm" onclick={() => tool("unlock")} title="Şifreli PDF'nin şifresini yaz">Şifreyi kaldır</button>
+              </div>
             </div>
           {/if}
         </div>
@@ -431,12 +471,14 @@
   .ask { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin-top: 6px; border-radius: 10px; background: rgba(227, 194, 112, 0.08); border: 1px solid rgba(227, 194, 112, 0.3); font-size: 13px; }
   .ask span { flex: 1 1 260px; }
   .go { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--line); }
-  .tools .h2 { margin-bottom: 10px; }
+  .thead { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+  .thead select { max-width: 340px; width: auto; }
+  .pw { display: flex; align-items: center; gap: 4px; width: 100%; }
+  .pw input { flex: 1; }
+  .tool > input { width: 100%; }
   .tgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
   .tool { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 12px; border-radius: 12px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.02); }
   .tool.wide { grid-column: 1 / -1; }
-  .trow { display: flex; align-items: center; gap: 10px; width: 100%; }
-  .trow select { max-width: 320px; }
   .pg { display: flex; align-items: center; gap: 8px; }
   .pg input { width: 200px; }
   .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

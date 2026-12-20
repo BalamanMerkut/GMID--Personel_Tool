@@ -8,6 +8,7 @@ pub mod ocr;
 pub mod office;
 pub mod pandoc;
 pub mod pdf;
+pub mod secure;
 pub mod sheet;
 pub mod table;
 
@@ -109,12 +110,16 @@ pub struct Opts {
     pub a4: bool,
     /// PDF → resim çözünürlüğü.
     pub dpi: u32,
+    /// Sıkıştırma düzeyi: "az" | "orta" | "cok".
+    pub level: String,
+    /// Şifre koy / kaldır. İş bitince bellekten silinir; listede gösterilmez.
+    pub password: String,
 }
 
 #[derive(Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Item {
-    /// "convert" | "merge" | "images" | "split" | "extract" | "rotate" | "delete"
+    /// "convert" | "merge" | "images" | "split" | "extract" | "rotate" | "delete" | "compress" | "protect" | "unlock"
     pub op: String,
     pub paths: Vec<String>,
     #[serde(default)]
@@ -168,6 +173,9 @@ fn label(it: &Item) -> String {
         "extract" => format!("Sayfa al ({})", it.opts.pages),
         "rotate" => format!("Döndür {}°", it.opts.deg),
         "delete" => format!("Sayfa sil ({})", it.opts.pages),
+        "compress" => "Sıkıştır".into(),
+        "protect" => "Şifre koy".into(),
+        "unlock" => "Şifreyi kaldır".into(),
         _ => format!("{} → {}", up(&src), up(&it.target)),
     }
 }
@@ -273,17 +281,23 @@ impl Belge {
                 let t0 = Instant::now();
                 let res = me.run(&app, &root, &job);
                 let secs = t0.elapsed().as_secs_f32();
-                me.set(&job.id, |j| match res {
-                    Ok((out, note)) => {
-                        j.status = "done".into();
-                        j.progress = 1.0;
-                        j.output = out.to_string_lossy().into_owned();
-                        j.note = note;
+                me.set(&job.id, |j| {
+                    // Şifre işi bitince bellekte tutulmaz.
+                    if let Some(it) = j.item.as_mut() {
+                        it.opts.password.clear();
                     }
-                    Err(e) => {
-                        j.status = "error".into();
-                        j.error = e;
-                        j.note.clear();
+                    match res {
+                        Ok((out, note)) => {
+                            j.status = "done".into();
+                            j.progress = 1.0;
+                            j.output = out.to_string_lossy().into_owned();
+                            j.note = note;
+                        }
+                        Err(e) => {
+                            j.status = "error".into();
+                            j.error = e;
+                            j.note.clear();
+                        }
                     }
                 });
                 crate::log::write(&format!(
@@ -322,6 +336,7 @@ impl Belge {
         let src = ext(&input);
         let need = match it.op.as_str() {
             "convert" => needs(&src, &it.target),
+            "compress" | "protect" | "unlock" => "",
             _ => "pdfium",
         };
         if need == "pdfium" && !pdf::ready(root) {
@@ -387,6 +402,26 @@ impl Belge {
                 let out = with_suffix(&input, "düzenlenmiş", "pdf");
                 pdf::delete(root, &input, &pages, &out)?;
                 Ok((out, format!("{} sayfa silindi", pages.len())))
+            }
+            "compress" => {
+                let out = with_suffix(&input, "küçük", "pdf");
+                note("Resimler küçültülüyor…");
+                let (a, b) = secure::compress(&input, &out, &it.opts.level, &tick)?;
+                let pct = 100 - (b * 100 / a.max(1));
+                Ok((
+                    out,
+                    format!("{} → {} (%{pct} küçüldü)", secure::mb(a), secure::mb(b)),
+                ))
+            }
+            "protect" => {
+                let out = with_suffix(&input, "şifreli", "pdf");
+                secure::protect(&input, &out, &it.opts.password)?;
+                Ok((out, "AES-256 ile şifrelendi".into()))
+            }
+            "unlock" => {
+                let out = with_suffix(&input, "şifresiz", "pdf");
+                secure::unlock(&input, &out, &it.opts.password)?;
+                Ok((out, String::new()))
             }
             _ => self.convert(root, &input, &src, &it, &tick, &note),
         }
@@ -545,6 +580,32 @@ mod tests {
 #[cfg(test)]
 mod live {
     use super::*;
+
+    #[test]
+    #[ignore]
+    fn secure_pipeline() {
+        let base = PathBuf::from(std::env::var("GMID_BELGE").expect("GMID_BELGE"));
+        let root = base.join("root");
+        let big = base.join("big.pdf");
+        for l in ["az", "orta", "cok"] {
+            let out = base.join(format!("small-{l}.pdf"));
+            let (a, b) = secure::compress(&big, &out, l, &|_| {}).unwrap();
+            println!("{l}: {} -> {}", secure::mb(a), secure::mb(b));
+            assert_eq!(pdf::page_count(&root, &out).unwrap(), 3);
+        }
+        let locked = base.join("locked.pdf");
+        secure::protect(&big, &locked, "gizli123").unwrap();
+        assert!(pdf::page_count(&root, &locked).is_err());
+        assert!(secure::compress(&locked, &base.join("x.pdf"), "orta", &|_| {}).is_err());
+        assert_eq!(
+            secure::unlock(&locked, &base.join("u.pdf"), "yanlis").unwrap_err(),
+            "Şifre yanlış."
+        );
+        let open = base.join("open.pdf");
+        secure::unlock(&locked, &open, "gizli123").unwrap();
+        assert_eq!(pdf::page_count(&root, &open).unwrap(), 3);
+        assert!(secure::unlock(&open, &base.join("u.pdf"), "").is_err());
+    }
 
     #[test]
     #[ignore]

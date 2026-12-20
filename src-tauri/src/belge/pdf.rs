@@ -83,7 +83,7 @@ fn engine(root: &Path) -> Result<&'static Pdfium, String> {
 fn open<'a>(p: &'a Pdfium, path: &Path) -> Result<PdfDocument<'a>, String> {
     p.load_pdf_from_file(path, None).map_err(|e| match e {
         PdfiumError::PdfiumLibraryInternalError(PdfiumInternalError::PasswordError) => {
-            "PDF şifreli: önce şifresini kaldır.".to_string()
+            "PDF şifreli: önce PDF araçlarındaki \"Şifreyi kaldır\" ile aç.".to_string()
         }
         e => format!("PDF açılamadı: {e}"),
     })
