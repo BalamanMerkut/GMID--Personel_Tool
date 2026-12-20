@@ -39,6 +39,8 @@ struct Session {
     url: String,
     title: String,
     duration_ms: Option<u64>,
+    /// Altyazının açıldığı yer (videonun ilk 5 sn'si ise baş). Ses hazırlanırken video ilerlese de buradan başlanır.
+    origin: u64,
     want: AtomicU64,
     seen: Mutex<Instant>,
     stop: AtomicBool,
@@ -73,6 +75,7 @@ impl LiveCc {
             url: url.to_string(),
             title: title.to_string(),
             duration_ms,
+            origin: if at_ms < 5_000 { 0 } else { at_ms },
             want: AtomicU64::new(at_ms),
             seen: Mutex::new(Instant::now()),
             stop: AtomicBool::new(false),
@@ -117,6 +120,20 @@ impl LiveCc {
             s.stop.store(true, Ordering::SeqCst);
         }
     }
+}
+
+/// Sıradaki parçanın başı. Henüz hiçbir şey yazılmadıysa altyazının açıldığı yer (ses hazırlanırken video
+/// birkaç saniye ilerlemiş olabilir; baş atlanmasın), izleyici oradan çok uzağa sarmadıysa.
+fn pick_from(covered: &[(u64, u64)], want: u64, origin: u64) -> u64 {
+    if covered.is_empty() && want.saturating_sub(origin) < 20_000 {
+        return origin.min(want);
+    }
+    next_gap(covered, want.saturating_sub(1_000))
+}
+
+/// `from`dan sonra başlayan ilk işlenmiş aralığın başı: parça oraya kadar kesilir, yazılmış yer yeniden yazılmaz.
+fn next_start(covered: &[(u64, u64)], from: u64) -> Option<u64> {
+    covered.iter().map(|(a, _)| *a).filter(|a| *a > from).min()
 }
 
 /// `at` bir işlenmiş aralığın içindeyse o aralığın sonu (zincirleme), değilse kendisi.
@@ -430,7 +447,7 @@ fn run(app: &AppHandle, s: &Session) {
         }
         let (from, fresh) = {
             let st = s.state.lock().unwrap_or_else(|e| e.into_inner());
-            let from = next_gap(&st.covered, want.saturating_sub(1_000));
+            let from = pick_from(&st.covered, want, s.origin);
             // Sarıldıysa (işlenmiş bir yerin devamı değilse) yine kısa parçayla başlanır.
             let fresh = !st.covered.iter().any(|(_, b)| b.abs_diff(from) <= 1_000);
             (from, fresh)
@@ -440,6 +457,18 @@ fn run(app: &AppHandle, s: &Session) {
             (false, Some(d)) => d,
             (false, None) => u64::MAX,
         };
+        // Geri sarınca boşluk yalnız bir sonraki yazılmış yere kadar doldurulur.
+        let ahead = next_start(
+            &s.state.lock().unwrap_or_else(|e| e.into_inner()).covered,
+            from,
+        );
+        let end = ahead.map_or(end, |a| a.min(end));
+        if ahead.is_some_and(|a| a == end) && end.saturating_sub(from) < 1_500 {
+            // Yazılacak kadar ses yok (bir iki sözcük): aralık işlenmiş sayılır, bitişik yerler birleşir.
+            let mut st = s.state.lock().unwrap_or_else(|e| e.into_inner());
+            add_range(&mut st.covered, from, end);
+            continue;
+        }
         if from >= end || from > want + AHEAD_MS {
             std::thread::sleep(Duration::from_millis(300));
             continue;
@@ -489,6 +518,7 @@ fn run(app: &AppHandle, s: &Session) {
                 l => l.to_string(),
             };
         }
+        // Parça bir sonraki yazılmış yere dayanıyorsa sonundaki satır da tutulur (orası zaten yazılmış).
         let last_chunk = from + len >= end;
         // Parçanın sonunda yarım kalan satır bir sonraki parçaya bırakılır (cümle bölünmesin).
         let keep: Vec<Seg> = segs
@@ -534,6 +564,14 @@ mod tests {
         assert_eq!(next_gap(&c, 5_000), 38_000);
         assert_eq!(next_gap(&c, 45_000), 45_000);
         assert_eq!(next_gap(&c, 59_800), 90_000);
+        assert_eq!(pick_from(&[], 4_000, 0), 0); // ses hazırlanırken video 4 sn ilerledi: baştan
+        assert_eq!(pick_from(&[], 60_000, 0), 59_000); // izleyici ileri sardı
+        assert_eq!(pick_from(&[(0, 38_000)], 5_000, 0), 38_000);
+        assert_eq!(
+            next_start(&[(2_000, 38_000), (60_000, 90_000)], 0),
+            Some(2_000)
+        );
+        assert_eq!(next_start(&[(0, 38_000)], 38_000), None);
         assert!(noise("[Music]") && noise(&tidy_line("♪ ♪")) && !noise("Hello there."));
         assert_eq!(
             tidy_line("♪ Never gonna give you up ♪"),
