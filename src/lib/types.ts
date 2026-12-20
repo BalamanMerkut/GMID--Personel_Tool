@@ -1298,7 +1298,10 @@ export interface SoundpadConfig {
   micId: string;
   stopKey: string;
   overlap: boolean;
+  voice: VoiceConfig;
 }
+export interface VoiceConfig { preset: string; pitch: number; hearSelf: boolean; keys: boolean }
+export interface VoicePreset { id: string; name: string; desc: string; key: string; shifts: boolean }
 export interface SoundEndpoint { id: string; name: string; isDefault: boolean; virtualCable: boolean }
 export interface SoundpadStatus {
   supported: boolean;
@@ -1318,6 +1321,7 @@ export interface SoundpadStatus {
   /** Ses kimliği ("stop": durdurma tuşu) → neden kaydedilemedi. */
   keyErrors: Record<string, string>;
   ffmpeg: boolean;
+  voices: VoicePreset[];
 }
 
 /** Ders kaydı: dakika işaretli yazı parçası. */

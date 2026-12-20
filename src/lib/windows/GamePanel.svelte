@@ -11,7 +11,7 @@
   import Icon from "../Icon.svelte";
   import { msText, summary, tone } from "../ping";
   import { clock, playtime } from "../time";
-  import type { AppVolume, FootballMatch, GmidPlayerState, NetReport, NowPlaying, AudioState, Clip, Countdown, Game, GameModeStatus, NoteSummary, PanelOpen, PerfSample, Reminder } from "../types";
+  import type { AppVolume, FootballMatch, GmidPlayerState, NetReport, NowPlaying, AudioState, Clip, Countdown, Game, GameModeStatus, NoteSummary, PanelOpen, PerfSample, Reminder, SoundpadStatus } from "../types";
 
   let audio = $state<AudioState | null>(null);
   let game = $state<Game | null>(null);
@@ -149,6 +149,19 @@
   }
   const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 
+  /** Ses değiştirici kartı: Ses Paneli açık ve mikrofon kabloya gidiyorsa görünür. */
+  let sp = $state<SoundpadStatus | null>(null);
+  const loadVoice = () => void api.soundpad.status().then((s) => (sp = s)).catch(() => {});
+  async function setVoice(id: string) {
+    if (!sp) return;
+    sp = { ...sp, config: { ...sp.config, voice: { ...sp.config.voice, preset: id } } };
+    sp = await api.soundpad.voice(sp.config.voice).catch((e) => (flash(String(e)), sp));
+  }
+  onMount(() => {
+    const stop = on("soundpad-changed", () => acik && loadVoice());
+    return () => void stop.then((f) => f());
+  });
+
   /** Panel ekranda: ölçümler ve ses karıştırıcısı yalnız bu sırada çalışır. */
   let acik = $state(false);
   function startPerf() {
@@ -159,6 +172,7 @@
     perfTimer = setInterval(tick, 1000);
     loadMedia();
     mediaTimer = setInterval(loadMedia, 2000);
+    loadVoice();
   }
   function stopPerf() {
     acik = false;
@@ -560,6 +574,17 @@
           <p class="sub small">Mikrofon bulunamadı.</p>
         {/if}
       </section>
+
+      {#if sp?.running && sp.config.passthrough}
+        <section class="card" class:lit={sp.config.voice.preset !== "off"}>
+          <h3><Icon name="wave" size={17} />Ses Değiştirici</h3>
+          <div class="quick">
+            {#each sp.voices as v (v.id)}
+              <button class="dev" class:on={sp.config.voice.preset === v.id} onclick={() => setVoice(v.id)}>{v.name}</button>
+            {/each}
+          </div>
+        </section>
+      {/if}
 
       <section class="card" class:lit={gm.active}>
         <h3><Icon name="bolt" size={17} />Oyun Modu</h3>

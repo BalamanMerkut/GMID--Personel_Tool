@@ -56,6 +56,7 @@ mod tray;
 mod uninstall;
 mod updater;
 mod util;
+mod voicefx;
 mod window;
 mod wrapped;
 
@@ -306,6 +307,7 @@ pub fn run() {
             commands::soundpad::soundpad_add,
             commands::soundpad::soundpad_toggle,
             commands::soundpad::soundpad_stop,
+            commands::soundpad::soundpad_voice,
             commands::soundpad::soundpad_cable_page,
             commands::sound::audio_set_default,
             commands::sound::audio_set_volume,

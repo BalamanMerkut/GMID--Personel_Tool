@@ -40,7 +40,7 @@ import type {
   ConvItem, ConvJob, ConvProbe,
   KaraokeHit, KaraokeMix, KaraokeRecording, KaraokeStatus,
   Alerts, AppVolume, AudioState, BackupManifest, DealsSnapshot, FpsStatus, FpsTest, ServerWatch, PerfSample, SearchHit, Wrapped, FitOptions, FitPlan, FitResult, FitChoice, UpdateStatus, InstallHit, InstallItem, InstallRun, KitRequest, KitResult, BridgeStatus, DictationStatus, DictRule, PowerPlan, Specs, NetReport, DriverStatus, NowPlaying, Clip, ClipRoot, ReplaySettings, ReplayStatus, FoundGame, GameModeStatus, GameSuggestion, Title, TitleHit, Game, PlaySession, RunningApp, Review, ReviewInput, StoreHit, Download, Langs, Segment, Sidecar, Dub, UserPlaylist, GameInfo, Live, Parsed, ToolsState, Transcript, WhisperStatus, HotkeyStatus, JoinResult, MicStatus, Note, NoteInput, NoteSummary, OsdMessage,
-  Reminder, ReminderInput, Server, ServerInput, ServerStatus, SyncResult, TimersSnapshot, DnsBench, DnsStatus, SoundpadConfig, SoundpadStatus, LectureStatus, DocItem, DocJob, DocProbe, DocStatus
+  Reminder, ReminderInput, Server, ServerInput, ServerStatus, SyncResult, TimersSnapshot, DnsBench, DnsStatus, SoundpadConfig, SoundpadStatus, VoiceConfig, LectureStatus, DocItem, DocJob, DocProbe, DocStatus
 } from "./types";
 
 /** Bir Rust komutunu çağırır; tarayıcıda taklit katmana gider. */
@@ -167,6 +167,7 @@ export const api = {
     toggle: (id: string) => call<void>("soundpad_toggle", { id }),
     stop: () => call<void>("soundpad_stop"),
     cablePage: () => call<void>("soundpad_cable_page"),
+    voice: (voice: VoiceConfig) => call<SoundpadStatus>("soundpad_voice", { voice }),
     /** Ses dosyaları seçtirir (birden çok). Vazgeçilirse boş. */
     pick: async (): Promise<string[]> => {
       if (!inTauri) return [];

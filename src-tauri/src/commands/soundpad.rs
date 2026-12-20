@@ -89,3 +89,14 @@ pub fn soundpad_cable_page(app: AppHandle) -> CmdResult<()> {
         .open_url(soundpad::CABLE_URL, None::<&str>)
         .map_err(|e| e.to_string())
 }
+
+/// Ses değiştirici: hazır ses, ton, kendimi duy, kısayollar.
+#[tauri::command]
+pub async fn soundpad_voice(app: AppHandle, voice: soundpad::VoiceConfig) -> CmdResult<Status> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        app.state::<Soundpad>().set_voice(&app, voice)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}

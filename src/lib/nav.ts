@@ -88,6 +88,8 @@ export const ROOMS: Room[] = [
         description: "Kulaklık ve hoparlör arasında tek tık geçiş, mikrofon seviyesi kilidi ve oyundan çıkmadan çalışan kısayollar." },
       { id: "soundpad", label: "Ses Paneli", icon: "mic", phase: null,
         description: "Soundpad gibi: numpad tuşlarına ses ya da şarkı ata, tuşa basınca mikrofondan çalsın; Discord'daki herkes duysun, sen de kulaklıktan duy." },
+      { id: "voice", label: "Ses Değiştirici", icon: "wave", phase: null,
+        description: "Discord'da sesini değiştir: kalın, ince, robot, telsiz, mağara… Karta bas, hemen geçer; tonu ayarla, kendini kulaklıktan duy." },
       { id: "install", label: "Format Sonrası Kurulum", icon: "install", phase: null,
         description: "Formattan sonra kurulacak programların listesi: tek tıkla hepsini kur ya da USB'ye bir Format Kiti çıkar: formattan sonra programlar ve GMID'in kendisi, ayarları ve geçmişiyle geri gelir." },
       { id: "photo", label: "Fotoğraf Düzenleyici", icon: "image", phase: null,
@@ -190,7 +192,15 @@ export const NAV: NavRoom[] = [
           { id: "timer", label: "Sayaç", icon: "timer" },
         ],
       },
-      one("soundpad", "Ses Paneli", "keyboard"),
+      {
+        id: "sesgrup",
+        label: "Ses Paneli",
+        icon: "keyboard",
+        tabs: [
+          { id: "soundpad", label: "Ses Paneli", icon: "keyboard" },
+          { id: "voice", label: "Ses Değiştirici", icon: "wave" },
+        ],
+      },
       {
         id: "tools",
         label: "Araçlar",

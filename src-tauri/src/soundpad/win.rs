@@ -244,6 +244,10 @@ unsafe fn engine(
     let mut mic_q: VecDeque<f32> = VecDeque::with_capacity(frames(MIC_MAX_MS) * 2);
     let mut last_playing: Vec<String> = Vec::new();
     let mut buf: Vec<f32> = Vec::with_capacity(frames(TARGET_MS));
+    // Ses değiştirici: mikrofon kabloya gitmeden bundan geçer; "kendimi duy" açıksa kulaklığa da gider.
+    let mut fx = crate::voicefx::VoiceFx::new(levels.voice);
+    let mut self_q: VecDeque<f32> = VecDeque::with_capacity(frames(MIC_MAX_MS) * 2);
+    let mut packet: Vec<f32> = Vec::new();
     loop {
         // Komutlar.
         loop {
@@ -268,7 +272,10 @@ unsafe fn engine(
                 }
                 Ok(Cmd::Stop(None)) => voices.clear(),
                 Ok(Cmd::Stop(Some(id))) => voices.retain(|v| v.id != id),
-                Ok(Cmd::Levels(l)) => levels = l,
+                Ok(Cmd::Levels(l)) => {
+                    levels = l;
+                    fx.set(l.voice);
+                }
                 Ok(Cmd::Quit) | Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     let _ = cable.client.Stop();
                     if let Some((s, _)) = &monitor {
@@ -291,11 +298,17 @@ unsafe fn engine(
                 let mut flags = 0u32;
                 cap.GetBuffer(&mut data, &mut n, &mut flags, None, None)?;
                 if levels.passthrough {
+                    packet.clear();
                     if flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32 != 0 || data.is_null() {
-                        mic_q.extend(std::iter::repeat(0.0).take(n as usize));
+                        packet.resize(n as usize, 0.0);
                     } else {
                         let s = std::slice::from_raw_parts(data as *const i16, n as usize);
-                        mic_q.extend(s.iter().map(|v| *v as f32 / 32768.0));
+                        packet.extend(s.iter().map(|v| *v as f32 / 32768.0));
+                    }
+                    fx.process(&mut packet);
+                    mic_q.extend(packet.iter().copied());
+                    if levels.hear_self && monitor.is_some() {
+                        self_q.extend(packet.iter().map(|v| v * levels.mic));
                     }
                 }
                 cap.ReleaseBuffer(n)?;
@@ -304,8 +317,15 @@ unsafe fn engine(
                 let extra = mic_q.len() - frames(MIC_KEEP_MS);
                 mic_q.drain(..extra);
             }
+            if self_q.len() > frames(MIC_MAX_MS) {
+                let extra = self_q.len() - frames(MIC_KEEP_MS);
+                self_q.drain(..extra);
+            }
             if !levels.passthrough {
                 mic_q.clear();
+            }
+            if !levels.passthrough || !levels.hear_self {
+                self_q.clear();
             }
         }
 
@@ -333,6 +353,11 @@ unsafe fn engine(
                 };
                 for v in voices.iter_mut() {
                     v.mix_into(1, &mut buf, gain);
+                }
+                // Kendi (değişmiş) sesim: kulaklık seviyesiyle.
+                let take = n.min(self_q.len());
+                for (o, x) in buf.iter_mut().zip(self_q.drain(..take)) {
+                    *o += x * levels.monitor_volume;
                 }
                 write(r, &buf)?;
             }

@@ -80,6 +80,75 @@ pub struct Config {
     pub stop_key: String,
     /// Yeni ses çalan sesi kesmesin, üstüne binsin.
     pub overlap: bool,
+    /// Ses değiştirici.
+    pub voice: VoiceConfig,
+}
+
+/// Ses değiştirici ayarları: mikrofon kabloya giderken bu efektten geçer.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct VoiceConfig {
+    /// Hazır ses kimliği (`voicefx::PRESETS`).
+    pub preset: String,
+    /// Ek ton (yarım ton, −12…12).
+    pub pitch: f32,
+    /// Değişmiş sesimi kulaklıktan da duyayım.
+    pub hear_self: bool,
+    /// Ctrl+Shift+0…9 ile ses seçilsin.
+    pub keys: bool,
+}
+
+impl Default for VoiceConfig {
+    fn default() -> Self {
+        VoiceConfig {
+            preset: "off".into(),
+            pitch: 0.0,
+            hear_self: false,
+            keys: false,
+        }
+    }
+}
+
+impl VoiceConfig {
+    fn clamp(mut self) -> Self {
+        self.pitch = (self.pitch.clamp(-12.0, 12.0) * 2.0).round() / 2.0;
+        if !crate::voicefx::PRESETS.iter().any(|p| p.0 == self.preset) {
+            self.preset = "off".into();
+        }
+        self
+    }
+}
+
+/// Ses kartı için kısayol: sıradaki hazır sesin tuşu (Kendi sesim 0, ötekiler 1…9).
+pub fn voice_key(index: usize) -> Option<String> {
+    (index < 10).then(|| format!("Ctrl+Shift+{index}"))
+}
+
+/// Arayüzdeki ses kartları.
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct VoicePreset {
+    pub id: String,
+    pub name: String,
+    pub desc: String,
+    pub key: String,
+    /// Ses perdesi değişiyor mu (gecikme ~20 ms ekler).
+    pub shifts: bool,
+}
+
+pub fn voice_presets() -> Vec<VoicePreset> {
+    crate::voicefx::PRESETS
+        .iter()
+        .enumerate()
+        .map(|(i, (id, name, desc))| VoicePreset {
+            id: id.to_string(),
+            name: name.to_string(),
+            desc: desc.to_string(),
+            key: voice_key(i).unwrap_or_default(),
+            shifts: crate::voicefx::VoiceFx::new(crate::voicefx::Params::new(id, 0.0)).latency_ms()
+                > 0,
+        })
+        .collect()
 }
 
 impl Default for Config {
@@ -95,6 +164,7 @@ impl Default for Config {
             mic_id: String::new(),
             stop_key: "Numpad0".into(),
             overlap: false,
+            voice: VoiceConfig::default(),
         }
     }
 }
@@ -110,6 +180,7 @@ impl Config {
             p.key = p.key.trim().to_string();
         }
         self.stop_key = self.stop_key.trim().to_string();
+        self.voice = self.voice.clamp();
         self
     }
 
@@ -185,6 +256,7 @@ pub struct Status {
     /// Tuşu kaydedilemeyen sesler (başka program kullanıyor).
     pub key_errors: HashMap<String, String>,
     pub ffmpeg: bool,
+    pub voices: Vec<VoicePreset>,
 }
 
 /// Belleğe çözülen ses: 48 kHz tek kanal. Çözme sürerken çalmaya başlanabilir; okuyucu yetişirse bekler.
@@ -230,6 +302,8 @@ pub struct Levels {
     pub passthrough: bool,
     pub monitor: bool,
     pub monitor_volume: f32,
+    pub voice: crate::voicefx::Params,
+    pub hear_self: bool,
 }
 
 impl Levels {
@@ -240,6 +314,8 @@ impl Levels {
             passthrough: c.passthrough,
             monitor: c.monitor,
             monitor_volume: c.monitor_volume,
+            voice: crate::voicefx::Params::new(&c.voice.preset, c.voice.pitch),
+            hear_self: c.voice.hear_self,
         }
     }
 }
@@ -321,6 +397,7 @@ impl Soundpad {
             missing,
             key_errors: inner.key_errors.clone(),
             ffmpeg: crate::karaoke::ffmpeg_path(app).is_ok(),
+            voices: voice_presets(),
             config,
             devices,
             running,
@@ -342,6 +419,25 @@ impl Soundpad {
             .set_setting(SETTING, &json)
             .map_err(|e| e.to_string())?;
         self.apply(app, &config);
+        Ok(self.status(app))
+    }
+
+    /// Yalnız ses değiştirici ayarı: kaydedilir ve çalışan motora iletilir (tuşlar gerekirse yeniden kaydedilir).
+    pub fn set_voice(&self, app: &AppHandle, voice: VoiceConfig) -> Result<Status, String> {
+        let mut config = config(app);
+        let keys_changed = config.voice.keys != voice.keys;
+        config.voice = voice.clamp();
+        let json = serde_json::to_string(&config).map_err(|e| e.to_string())?;
+        app.state::<crate::db::Db>()
+            .set_setting(SETTING, &json)
+            .map_err(|e| e.to_string())?;
+        if keys_changed {
+            self.bind_keys(app, &config);
+        }
+        if let Some(e) = &self.lock().engine {
+            let _ = e.tx.send(Cmd::Levels(Levels::of(&config)));
+        }
+        let _ = app.emit("soundpad-changed", ());
         Ok(self.status(app))
     }
 
@@ -399,17 +495,32 @@ impl Soundpad {
             .map(|h| h.accel.to_ascii_lowercase())
             .filter(|a| !a.is_empty())
             .collect();
-        let wanted = config
+        let mut wanted: Vec<(String, String)> = config
             .pads
             .iter()
             .map(|p| (p.key.clone(), p.id.clone()))
-            .chain([(config.stop_key.clone(), String::new())]);
-        for (key, id) in wanted.filter(|(k, _)| !k.is_empty()) {
+            .chain([(config.stop_key.clone(), String::new())])
+            .collect();
+        let pad_keys: Vec<String> = wanted.iter().map(|(k, _)| k.to_ascii_lowercase()).collect();
+        if config.voice.keys {
+            for (i, (id, _, _)) in crate::voicefx::PRESETS.iter().enumerate() {
+                if let Some(k) = voice_key(i) {
+                    wanted.push((k, format!("voice:{id}")));
+                }
+            }
+        }
+        for (key, id) in wanted.into_iter().filter(|(k, _)| !k.is_empty()) {
             let label = if id.is_empty() {
                 "stop".to_string()
             } else {
                 id.clone()
             };
+            if id.starts_with("voice:") && pad_keys.contains(&key.to_ascii_lowercase()) {
+                inner
+                    .key_errors
+                    .insert(label, "Bu tuş Ses Paneli'nde bir sese atanmış.".into());
+                continue;
+            }
             if taken.contains(&key.to_ascii_lowercase()) {
                 inner.key_errors.insert(
                     label,
@@ -445,7 +556,18 @@ impl Soundpad {
         let app = app.clone();
         std::thread::spawn(move || {
             let pad = app.state::<Soundpad>();
-            if id.is_empty() {
+            if let Some(v) = id.strip_prefix("voice:") {
+                let mut voice = config(&app).voice;
+                voice.preset = v.to_string();
+                let name = crate::voicefx::PRESETS
+                    .iter()
+                    .find(|p| p.0 == v)
+                    .map_or(v, |p| p.1);
+                match pad.set_voice(&app, voice) {
+                    Ok(_) => crate::overlay::show_osd(&app, "mic", format!("Ses: {name}")),
+                    Err(e) => crate::overlay::show_osd(&app, "mic", &e),
+                }
+            } else if id.is_empty() {
                 pad.stop(&app, None);
             } else if let Err(e) = pad.toggle(&app, &id, true) {
                 crate::overlay::show_osd(&app, "speaker", &e);

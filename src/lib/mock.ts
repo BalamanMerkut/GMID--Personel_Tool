@@ -429,6 +429,7 @@ let updateStatus = { current: 29 as number | null, latest: null as unknown, avai
 const soundpad = {
   config: {
     enabled: true, soundVolume: 0.5, micVolume: 1, passthrough: true, monitor: true, monitorVolume: 0.5, micId: "", stopKey: "Numpad0", overlap: false,
+    voice: { preset: "off", pitch: 0, hearSelf: false, keys: false },
     pads: [
       { id: "p1", key: "Numpad1", path: "C:\\Müzik\\Tarkan - Şımarık.mp3", name: "Tarkan - Şımarık", volume: 1 },
       { id: "p2", key: "Numpad2", path: "C:\\Sesler\\bruh.wav", name: "bruh", volume: 1.4 },
@@ -502,15 +503,23 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
       lecture = null;
       return lectureIdle;
     case "soundpad_status":
+    case "soundpad_voice":
     case "soundpad_save":
     case "soundpad_add": {
       if (cmd === "soundpad_save") soundpad.config = a.config as typeof soundpad.config;
+      if (cmd === "soundpad_voice") soundpad.config.voice = a.voice as typeof soundpad.config.voice;
       if (cmd === "soundpad_add")
         for (const p of a.paths as string[])
           soundpad.config.pads.push({ id: String(Date.now()), key: "Numpad5", path: p, name: p.split(/[\\/]/).pop() ?? p, volume: 1 });
       return {
         supported: true, config: structuredClone(soundpad.config), running: soundpad.config.enabled, error: null, playing: [...soundpad.playing],
         missing: ["p4"], keyErrors: {}, ffmpeg: true,
+        voices: [
+          ["off", "Kendi sesim", "Değiştirmeden", false], ["deep", "Kalın", "Daha tok, derin bir ses", true], ["high", "İnce", "Daha genç, ince bir ses", true],
+          ["chipmunk", "Sincap", "Çizgi film gibi tiz", true], ["giant", "Dev", "Çok kalın, yankılı", true], ["robot", "Robot", "Metalik, makine sesi", false],
+          ["radio", "Telsiz", "Asker telsizi gibi cızırtılı", false], ["phone", "Telefon", "Eski telefon hattı", false], ["cave", "Mağara", "Geniş yankılı salon", false],
+          ["alien", "Uzaylı", "Dalgalanan, garip", true],
+        ].map(([id, name, desc, shifts], i) => ({ id, name, desc, shifts, key: `Ctrl+Shift+${i}` })),
         devices: {
           cable: { id: "cable", name: "CABLE Input (VB-Audio Virtual Cable)", isDefault: false, virtualCable: true }, cableMic: "CABLE Output",
           inputs: [

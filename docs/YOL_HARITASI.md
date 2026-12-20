@@ -43,7 +43,8 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [ ] **Kablo:** VB-CABLE tek tıkla kurulsun (YAPILACAKLAR 1.1). Ses Paneli ile aynı yol: mikrofon → ses değiştirici → panel sesleri → "CABLE Input"; Discord'da bir kez "CABLE Output" seçilir. (Kendi sanal mikrofon sürücümüz imzalı çekirdek sürücüsü ister; yapılmaz.)
 - [ ] **Motor denemesi:** eğitimsiz ya da kısa ayarlı, gerçek zamanlı ses dönüştürme (Seed-VC / MeanVC2 / RVC hızlı eğitim) kullanıcının bilgisayarında gecikme ve benzerlik açısından denenir; en iyisi seçilir. Whisper gibi isteğe bağlı iner, yerel sunucu olarak çalışır. NVIDIA ekran kartı gerekir.
 - [ ] **Ses oluşturma penceresi:** karakterin 3-4 videosu ya da bağlantısı atılır → ses çıkarılır → müzik ve gürültü ayrılır (karaoke ayırıcısı) → konuşma parçaları kesilir → ses profili kaydedilir (birkaç dakika; 60 dk eğitim yok).
-- [ ] **Ses paneli arayüzü (Araçlar → Ses Değiştirici):** sesler kart olarak (resim, ad), tıkla anında geç; "Kendi sesim" kartı; her sese kısayol (Ctrl+Alt+1-9); ton ayarı; "kendimi duy"; gecikme göstergesi; oyun içi panelde ses seçme kartı.
+- [x] **Ses paneli arayüzü (Ses Paneli → Ses Değiştirici):** sesler kart olarak, tıkla anında geç; "Kendi sesim" kartı; kısayollar (Ctrl+Shift+0-9; Ctrl+Alt Türkçe klavyede AltGr olduğu için kullanılmadı); ton ayarı; "kendimi duy"; gecikme göstergesi; oyun içi panelde ses seçme kartı. (v0.213)
+- [x] **Yapay zekâsız sesler:** Kalın, İnce, Sincap, Dev, Robot, Telsiz, Telefon, Mağara, Uzaylı; gerçek zamanlı, Ses Paneli'nin mikrofon yolunda (v0.213). Yapay zekâ ile karakter sesleri yukarıdaki motor denemesinden sonra kartlara eklenecek.
 
 ## Faz 0 — Tasarım araştırması ve örnekler
 - [ ] İyi bilinen uygulamaların (Discord, Steam, Medal, Spotify, Plex/Jellyfin, Notion, Arc) sekme, menü ve oynatıcı tasarımlarını incele.

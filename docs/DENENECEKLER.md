@@ -71,3 +71,12 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Video oynarken dili değiştirince şerit sayfa yenilemeden yeni dile geçiyor mu?
 - [ ] İngilizce videoda çeviri dili İngilizceyken şerit çıkmıyor (video zaten o dilde) mu?
 - [ ] Yabancı videonun elle yazılmış Türkçe altyazısı varsa (çeviri dili Türkçe) makine çevirisi yerine o gösteriliyor mu?
+
+## Ses değiştirici (v0.213; Ses Paneli → Ses Değiştirici)
+- [ ] Ses Paneli açıkken "Robot", "Kalın", "Telsiz" kartına bas: Discord'daki arkadaşın sesini değişmiş duyuyor mu? Cızırtı, kesilme var mı?
+- [ ] "Kendimi duy" açınca değişmiş sesini kulaklıktan duyuyor musun? Gecikme rahatsız edici mi?
+- [ ] Ton kaydırıcısı (−12…+12) "Kendi sesim"de de sesini kalınlaştırıp inceltiyor mu?
+- [ ] Kısayollar açıkken oyunda Ctrl+Shift+5 → Robot, Ctrl+Shift+0 → kendi sesin; köşede adı görünüyor mu?
+- [ ] Oyun içi panelde (Ses Paneli açıkken) "Ses Değiştirici" kartından ses seçince geçiyor mu?
+- [ ] Ses değiştirici açıkken Ses Paneli'nin sesleri (numpad) değişmeden çalıyor mu?
+
