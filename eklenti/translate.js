@@ -346,10 +346,12 @@
           const texts = r.segs.map((x) => x.t);
           let tr = texts;
           if (!L.turkish) tr = await ask(texts).catch(() => texts);
-          // Yeniden başlayan oturum aynı yerleri yeniden yazabilir: üst üste binen eski satırlar atılır.
+          // Yeniden başlayan oturum aynı yerleri yeniden yazabilir: yalnız yeni aralığın içinde başlayan eski satırlar
+          // atılır. (Önceki parçanın yeni parçaya taşan son satırı kalır; eskiden o da siliniyor, parça aralarında
+          // yazı kayboluyordu.)
           const lo = r.segs[0].s - 300;
           const hi = r.segs[r.segs.length - 1].e;
-          L.cues = L.cues.filter((c) => c.e <= lo || c.s >= hi);
+          L.cues = L.cues.filter((c) => c.s < lo || c.s >= hi);
           r.segs.forEach((x, i) => L.cues.push({ s: x.s, e: x.e, t: tr[i] || x.t }));
           L.cues.sort((a, b) => a.s - b.s);
           L.view = readable(L.cues);
