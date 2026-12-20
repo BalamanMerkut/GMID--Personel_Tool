@@ -203,6 +203,23 @@ selBox.addEventListener("change", () => chrome.storage.local.set({ selTranslate:
 const ccBg = document.getElementById("ccbox");
 chrome.storage.local.get({ ccStyle: "none" }, (s) => (ccBg.checked = s.ccStyle === "box"));
 ccBg.addEventListener("change", () => chrome.storage.local.set({ ccStyle: ccBg.checked ? "box" : "none" }));
+// Çeviri dili (translate.js ve yt-cc.js dinler).
+const ccLang = document.getElementById("cclang");
+const langName = () => ccLang.options[ccLang.selectedIndex]?.text.split(" (")[0] || "Türkçe";
+function langText() {
+  const n = langName();
+  document.getElementById("ccdualinfo").textContent = `Üstte asıl dil, altta ${n}`;
+  document.getElementById("ccinfo").textContent = `Yabancı videolarda altta ince bir ${n} şeridi`;
+}
+chrome.storage.local.get({ ccLang: "tr" }, (s) => {
+  ccLang.value = s.ccLang || "tr";
+  if (!ccLang.value) ccLang.value = "tr";
+  langText();
+});
+ccLang.addEventListener("change", () => {
+  chrome.storage.local.set({ ccLang: ccLang.value });
+  langText();
+});
 const ccDual = document.getElementById("ccdual");
 chrome.storage.local.get({ ccDual: true }, (s) => (ccDual.checked = s.ccDual !== false));
 ccDual.addEventListener("change", () => chrome.storage.local.set({ ccDual: ccDual.checked }));

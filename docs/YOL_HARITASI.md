@@ -7,7 +7,7 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 2. Dönüştürücü ve basit ses düzenleyici (Faz 5)
 3. Ajanda ekleri (yazdır, opaklık kaydırıcısı)
 4. Görsel düzeltmeler (Faz 8, küçük ekran düzeni)
-5. Altyazı çeviri dili seçimi (Türkçe videoda İngilizce altyazı vb.)
+5. ~~Altyazı çeviri dili seçimi (Türkçe videoda İngilizce altyazı vb.)~~ ✅ v0.212
 6. Ses değiştirici (Faz 13)
 7. Oyun takibi ve Oyun modu profilleri (Faz 6)
 8. Genel kalite turu (Faz 9)

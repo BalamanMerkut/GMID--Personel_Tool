@@ -130,6 +130,36 @@ impl LiveCc {
 
 /// Sıradaki parçanın başı. Henüz hiçbir şey yazılmadıysa altyazının açıldığı yer (ses hazırlanırken video
 /// birkaç saniye ilerlemiş olabilir; baş atlanmasın), izleyici oradan çok uzağa sarmadıysa.
+/// Whisper'ın duyduğu dil adı ("german") → eklentinin baktığı kısa kod ("de"); video çeviri diliyle
+/// aynı dildeyse eklenti şerit göstermez. Zaten kısa kodsa olduğu gibi kalır.
+fn lang_code(name: &str) -> String {
+    let n = name.trim().to_lowercase();
+    let code = match n.as_str() {
+        "turkish" => "tr",
+        "english" => "en",
+        "german" => "de",
+        "french" => "fr",
+        "spanish" => "es",
+        "italian" => "it",
+        "portuguese" => "pt",
+        "dutch" => "nl",
+        "polish" => "pl",
+        "russian" => "ru",
+        "ukrainian" => "uk",
+        "azerbaijani" => "az",
+        "arabic" => "ar",
+        "persian" => "fa",
+        "japanese" => "ja",
+        "korean" => "ko",
+        "chinese" => "zh",
+        "hindi" => "hi",
+        "swedish" => "sv",
+        "greek" => "el",
+        _ => return n,
+    };
+    code.to_string()
+}
+
 fn pick_from(covered: &[(u64, u64)], want: u64, origin: u64) -> u64 {
     if covered.is_empty() && want.saturating_sub(origin) < 20_000 {
         return origin.min(want);
@@ -602,11 +632,7 @@ fn run(app: &AppHandle, s: &Session) {
         }
         if lang == "auto" && !heard_lang.is_empty() {
             // Sunucu dili tam adıyla verebiliyor ("english", "turkish"): eklenti kısa kodla bakar.
-            lang = match heard_lang.as_str() {
-                "turkish" => "tr".into(),
-                "english" => "en".into(),
-                l => l.to_string(),
-            };
+            lang = lang_code(&heard_lang);
         }
         // Parça bir sonraki yazılmış yere dayanıyorsa sonundaki satır da tutulur (orası zaten yazılmış).
         let last_chunk = from + len >= end;
@@ -643,6 +669,14 @@ fn run(app: &AppHandle, s: &Session) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn heard_language_to_code() {
+        assert_eq!(lang_code("turkish"), "tr");
+        assert_eq!(lang_code("German"), "de");
+        assert_eq!(lang_code("en"), "en");
+        assert_eq!(lang_code("klingon"), "klingon");
+    }
 
     #[test]
     fn ranges_merge_and_gaps_skip() {

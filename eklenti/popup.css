@@ -39,3 +39,6 @@ ol { margin: 0; padding-left: 18px; color: var(--muted); }
 .cc span { display: flex; flex-direction: column; font-weight: 600; }
 .cc small { font-weight: 400; font-size: 11px; color: var(--muted); }
 .cc.sub { border-top: 0; padding-top: 0; }
+.cc.lang { justify-content: space-between; padding-left: 40px; cursor: default; }
+.cc.lang select { flex: none; max-width: 150px; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05); color: inherit; font: inherit; font-size: 12px; }
+.cc.lang select option { background: #1b1e22; color: #e8e8e8; }

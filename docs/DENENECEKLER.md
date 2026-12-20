@@ -65,3 +65,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Ajanda'da dar pencerede sağ üstteki Ara / Sesle yazma / İndirme yalnız simgeye dönüyor, sekmelerle çakışmıyor mu?
 - [ ] Puanlarım (Oyun Arşivi) filtre paneli Film & Dizi'deki gibi yeni görünümde mi?
 - [ ] Çark & Çekiliş'te sayfanın altında yatay kaydırma çubuğu artık çıkmıyor mu?
+
+## Altyazı çeviri dili (v0.212, eklenti 1.11.0: chrome://extensions → yenile + F5)
+- [ ] Eklenti penceresinde "Çeviri dili" → İngilizce seç; Türkçe bir YouTube videosunda CC'ye bas: altta İngilizce şerit (üstte Türkçe asıl dil) çıkıyor mu?
+- [ ] Video oynarken dili değiştirince şerit sayfa yenilemeden yeni dile geçiyor mu?
+- [ ] İngilizce videoda çeviri dili İngilizceyken şerit çıkmıyor (video zaten o dilde) mu?
+- [ ] Yabancı videonun elle yazılmış Türkçe altyazısı varsa (çeviri dili Türkçe) makine çevirisi yerine o gösteriliyor mu?

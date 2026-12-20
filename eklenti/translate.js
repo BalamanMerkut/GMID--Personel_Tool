@@ -1,12 +1,13 @@
-// GMID Tool eklentisi — anlık altyazı çevirisi. Yabancı dildeki videonun altyazısı Türkçeye çevrilip videonun
-// altında ince, kalın yazılı tek bir şeritte gösterilir.
+// GMID Tool eklentisi — anlık altyazı çevirisi. Yabancı dildeki videonun altyazısı seçilen dile (varsayılan Türkçe;
+// eklenti penceresinde "Çeviri dili") çevrilip videonun altında ince, kalın yazılı tek bir şeritte gösterilir.
 // YouTube: oynatıcının indirdiği altyazı (sniff.js yakalar) önce YouTube'un kendi çevirisiyle (tlang=tr) istenir,
 // olmazsa satırlar Google Çeviri ile çevrilir. Diğer siteler: videonun kendi altyazı izi (<track>) varsa o çevrilir.
 // Açıp kapatmak: eklenti penceresindeki "Altyazıyı Türkçeye çevir".
 (() => {
   if (window.__gmidTr) return;
   window.__gmidTr = true;
-  const TO = "tr";
+  /** Hedef dil (ISO kodu): eklenti penceresindeki "Çeviri dili" (ccLang). */
+  let TO = "tr";
   const YT = /(^|\.)youtube\.com$/.test(location.hostname);
   let on = true;
   /** YouTube'da altyazı yalnız kullanıcı CC düğmesine basınca (ya da C tuşu) çalışır. */
@@ -247,7 +248,9 @@
     const mark = (list) => Object.assign(list, { manual });
     if (!manual) return; // otomatik altyazı kullanılmaz: GMID sesten yazar
     if (tlang.startsWith(TO)) return use(v, mark(parse(text)));
-    if (lang.startsWith(TO) && !tlang) return use(v, []); // video zaten Türkçe
+    // Altyazı zaten hedef dilde: yabancı bir videonun elle çevrilmiş altyazısıysa (yt-cc.js seçti) doğrudan gösterilir,
+    // değilse video zaten o dilde, şerit gerekmez.
+    if (lang.startsWith(TO) && !tlang) return use(v, direct.has(v) ? mark(parse(text)) : []);
     // Aynı altyazı yeniden indirildiyse (altyazıyı kapatıp açmak, sarmak…) eldeki çeviri kullanılır.
     const k = `${v}|${lang}|${u.searchParams.get("kind") || ""}`;
     const have = store.get(k);
@@ -291,6 +294,10 @@
     }
   }
   const store = new Map();
+  /** Hedef dildeki elle yazılmış altyazısı doğrudan gösterilecek videolar (yt-cc.js bildirir). */
+  const direct = new Set();
+  /** Son indirilen YouTube altyazısı: dil değişince yeniden çevrilir. */
+  let lastSub = null;
   /** YouTube'un çevirisindeki her satıra, ortası o satıra düşen asıl dil satırları eklenir (iki dil için). */
   function withOrig(list, orig) {
     for (const c of list) {
@@ -342,7 +349,7 @@
     // Aynı videoda yeniden başlatılıyorsa eldeki satırlar korunur (yazı bir anda kaybolmasın).
     const old = live && live.v === v ? live : null;
     stopLive();
-    const L = { v, id: null, since: 0, cues: old ? old.cues : [], view: old ? old.view : [], covered: old ? old.covered : [], prev: old ? old.covered : [], dead: false, turkish: old ? old.turkish : false };
+    const L = { v, id: null, since: 0, cues: old ? old.cues : [], view: old ? old.view : [], covered: old ? old.covered : [], prev: old ? old.covered : [], dead: false, same: old ? old.same : false };
     live = L;
     document.documentElement.classList.add("gmid-cc"); // YouTube'un kendi altyazısı görünmesin
     // Geçici aksaklıkta (GMID meşgul, eklenti arka planı uyandı…) vazgeçilmez: birkaç kez yeniden denenir.
@@ -383,19 +390,19 @@
           note = "GMID altyazıyı hazırlıyor…";
           noteUntil = Date.now() + 1500;
         }
-        if (r.lang && r.lang.startsWith(TO)) L.turkish = true;
+        if (r.lang && r.lang.startsWith(TO)) L.same = true;
         if (r.segs && r.segs.length) {
           L.since += r.segs.length;
           const texts = r.segs.map((x) => x.t);
           let tr = texts;
-          if (!L.turkish) tr = await ask(texts).catch(() => texts);
+          if (!L.same) tr = await ask(texts).catch(() => texts);
           // Yeniden başlayan oturum aynı yerleri yeniden yazabilir: yalnız yeni aralığın içinde başlayan eski satırlar
           // atılır. (Önceki parçanın yeni parçaya taşan son satırı kalır; eskiden o da siliniyor, parça aralarında
           // yazı kayboluyordu.)
           const lo = r.segs[0].s - 300;
           const hi = r.segs[r.segs.length - 1].e;
           L.cues = L.cues.filter((c) => c.s < lo || c.s >= hi);
-          r.segs.forEach((x, i) => L.cues.push({ s: x.s, e: x.e, t: tr[i] || x.t, o: L.turkish ? "" : x.t }));
+          r.segs.forEach((x, i) => L.cues.push({ s: x.s, e: x.e, t: tr[i] || x.t, o: L.same ? "" : x.t }));
           L.cues.sort((a, b) => a.s - b.s);
           L.view = readable(L.cues);
           shown = null;
@@ -433,7 +440,7 @@
     // Elle yazılmış altyazı varsa YouTube'un çevirisi; yoksa yalnız GMID'in sesten yazdığı (YouTube'un otomatik
     // altyazısı hiç kullanılmaz).
     if (cuesFor === v && cuesManual) show(...both(ms));
-    else if (L && !L.turkish) {
+    else if (L && !L.same) {
       // Bu yer henüz yazılmadıysa (GMID geride kaldı, ileri sarıldı) şerit boş kalmaz: neden yok, söylenir.
       const behind = L.covered.length > 0 && !L.covered.some(([a, b]) => ms >= a - 500 && ms < b + 500);
       const [t, o] = both(ms, L.view);
@@ -452,7 +459,8 @@
     const tracks = [...video.textTracks].filter((t) => t.kind === "subtitles" || t.kind === "captions");
     if (!tracks.length) return;
     video.__gmidTr = true;
-    const pick = tracks.find((t) => t.mode === "showing" && !/^tr/i.test(t.language)) || tracks.find((t) => !/^tr/i.test(t.language));
+    const foreign = (t) => !(t.language || "").toLowerCase().startsWith(TO);
+    const pick = tracks.find((t) => t.mode === "showing" && foreign(t)) || tracks.find(foreign);
     if (!pick) return;
     pick.mode = "hidden"; // sitenin kendi altyazısı yerine şerit
     pick.addEventListener("cuechange", async () => {
@@ -507,10 +515,17 @@
 
   window.addEventListener("message", (e) => {
     if (e.source !== window || !e.data) return;
-    if (e.data.__gmid === "cc-ask") return window.postMessage({ __gmid: "cc-on", on: on && (userOn || !YT) }, "*");
+    if (e.data.__gmid === "cc-ask") return ccOn(on && (userOn || !YT));
     if (e.data.__gmid === "cc-tracks") return;
-    if (e.data.__gmid !== "cc" || !on || !YT) return;
-    fromYouTube(e.data.url, e.data.text).catch(() => {});
+    if (e.data.__gmid === "cc-direct") {
+      direct.add(e.data.v);
+      // Altyazı bu bildirimden önce indirildiyse yeniden değerlendirilir.
+      if (on && lastSub) fromYouTube(lastSub.url, lastSub.text).catch(() => {});
+      return;
+    }
+    if (e.data.__gmid !== "cc" || !YT) return;
+    lastSub = { url: e.data.url, text: e.data.text };
+    if (on) fromYouTube(e.data.url, e.data.text).catch(() => {});
   });
 
   // YouTube'un kendi altyazı görüntüsü şerit açıkken gizli (aynı yazı iki kez görünmesin).
@@ -525,7 +540,7 @@
       const want = on && (pressed() || manualOn);
       if (want === userOn) return;
       userOn = want;
-      window.postMessage({ __gmid: "cc-on", on: userOn }, "*");
+      ccOn(userOn);
       if (userOn) kick();
       else {
         stopLive();
@@ -559,6 +574,30 @@
     });
   }
 
+  /** YouTube dünyasındaki yt-cc.js'e: şerit açık mı ve hedef dil. */
+  function ccOn(v) {
+    window.postMessage({ __gmid: "cc-on", on: v, lang: TO }, "*");
+  }
+  /** Çeviri dili değişti: eldeki çeviriler atılır, altyazı ve GMID'in sesten yazısı yeni dille baştan alınır. */
+  function setLang(l) {
+    l = (l || "tr").toLowerCase();
+    if (l === TO) return;
+    TO = l;
+    store.clear();
+    direct.clear();
+    cues = [];
+    cuesFor = null;
+    cuesManual = false;
+    trackCue = "";
+    shown = null;
+    if (window === top || YT) ccOn(on && (userOn || !YT));
+    if (YT && lastSub && on) fromYouTube(lastSub.url, lastSub.text).catch(() => {});
+    if (live) {
+      stopLive();
+      kick();
+    }
+    loop();
+  }
   function applyStyle(v) {
     boxed = v === "box";
     if (barEl) barEl.classList.toggle("box", boxed);
@@ -573,7 +612,7 @@
   }
   function apply(v) {
     on = v !== false;
-    if (window === top || YT) window.postMessage({ __gmid: "cc-on", on: on && (userOn || !YT) }, "*");
+    if (window === top || YT) ccOn(on && (userOn || !YT));
     document.documentElement.classList.toggle("gmid-cc", on && (userOn || !YT) && cues.length > 0);
     if (!on) {
       show("");
@@ -584,8 +623,9 @@
       kick();
     }
   }
-  chrome.storage.local.get({ ccTranslate: true, ccStyle: "none", ccDual: true }, (s) => {
+  chrome.storage.local.get({ ccTranslate: true, ccStyle: "none", ccDual: true, ccLang: "tr" }, (s) => {
     dual = s.ccDual !== false;
+    TO = (s.ccLang || "tr").toLowerCase();
     applyStyle(s.ccStyle);
     apply(s.ccTranslate);
   });
@@ -597,5 +637,6 @@
       loop();
     }
     if (c.ccTranslate) apply(c.ccTranslate.newValue);
+    if (c.ccLang) setLang(c.ccLang.newValue);
   });
 })();

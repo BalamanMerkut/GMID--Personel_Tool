@@ -11,8 +11,29 @@
     <div><b>GMID Tool</b><span>Video İndirici</span></div>
   </header>
   <main id="view"><p class="muted">Bağlanıyor…</p></main>
-  <label class="cc"><input type="checkbox" id="cc" /><span>Altyazıyı Türkçeye çevir<small>Yabancı videolarda altta ince bir çeviri şeridi</small></span></label>
-  <label class="cc sub"><input type="checkbox" id="ccdual" /><span>Asıl dili de göster<small>Üstte asıl dil (ör. İngilizce), altta Türkçe</small></span></label>
+  <label class="cc"><input type="checkbox" id="cc" /><span>Altyazıyı çevir<small id="ccinfo">Yabancı videolarda altta ince bir çeviri şeridi</small></span></label>
+  <label class="cc sub lang"><span>Çeviri dili<small>Altyazı bu dile çevrilir; video zaten bu dildeyse şerit çıkmaz</small></span>
+    <select id="cclang">
+      <option value="tr">Türkçe</option>
+      <option value="en">İngilizce (English)</option>
+      <option value="de">Almanca (Deutsch)</option>
+      <option value="fr">Fransızca (Français)</option>
+      <option value="es">İspanyolca (Español)</option>
+      <option value="it">İtalyanca (Italiano)</option>
+      <option value="pt">Portekizce (Português)</option>
+      <option value="nl">Felemenkçe (Nederlands)</option>
+      <option value="pl">Lehçe (Polski)</option>
+      <option value="ru">Rusça (Русский)</option>
+      <option value="uk">Ukraynaca (Українська)</option>
+      <option value="az">Azerbaycanca (Azərbaycan)</option>
+      <option value="ar">Arapça (العربية)</option>
+      <option value="fa">Farsça (فارسی)</option>
+      <option value="ja">Japonca (日本語)</option>
+      <option value="ko">Korece (한국어)</option>
+      <option value="zh">Çince (中文)</option>
+    </select>
+  </label>
+  <label class="cc sub"><input type="checkbox" id="ccdual" /><span>Asıl dili de göster<small id="ccdualinfo">Üstte asıl dil (ör. İngilizce), altta Türkçe</small></span></label>
   <label class="cc sub"><input type="checkbox" id="ccbox" /><span>Yazının arkasına koyu zemin<small>Kapalıyken yazı zeminsiz, ince konturlu</small></span></label>
   <label class="cc"><input type="checkbox" id="sel" /><span>Seçince çevir<small>Seçtiğin yazının yanında GMID noktası; üstüne gelince Türkçesi</small></span></label>
   <footer><button id="open" class="link">GMID Tool'da aç</button></footer>
