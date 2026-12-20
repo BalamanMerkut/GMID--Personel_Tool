@@ -745,28 +745,30 @@
           {/if}
 
           {#if !live.length}
-            <p class="sub">Önce listeye en az iki şey ekle.</p>
+            <p class="sub">Önce soldaki listeye en az iki şey ekle.</p>
           {:else if mode === "elim" && live.length === 1}
             {#if !result}<p class="sub">Tek seçenek var.</p>{/if}
           {:else}
-            <button class="btn go" disabled={busy || (mode === "elim" && live.length < 2)} onclick={() => void spin()}>
+            <button class="btn go" disabled={busy || (mode === "elim" && live.length < 2)} onclick={() => void spin()} title="Boşluk tuşu da çevirir">
               <Icon name="wheel" size={18} />{busy ? "Dönüyor…" : mode === "elim" ? (out.length ? "Sıradakini ele" : "Elemeye başla") : "Çevir"}
             </button>
-            <span class="sub small">Boşluk tuşu da çevirir.</span>
           {/if}
 
-          {#if mode === "wheel"}
-            <label class="opt"><input type="checkbox" bind:checked={removeWinner} onchange={() => void setJson("fun.removeWinner", removeWinner)} />Çıkan, sonraki çevirişte listeden çıksın</label>
-          {:else}
-            <label class="opt"><input type="checkbox" bind:checked={auto} onchange={() => auto && !busy && live.length > 1 && !result && void spin()} />Otomatik: son kalana kadar kendisi çevirsin</label>
-            {#if out.length && !result}
-              <button class="link" disabled={busy} onclick={restartElim}>Baştan başla</button>
+          <div class="ctrl">
+            {#if mode === "wheel"}
+              <label class="opt"><input type="checkbox" bind:checked={removeWinner} onchange={() => void setJson("fun.removeWinner", removeWinner)} />Çıkan, sonraki çevirişte listeden çıksın</label>
+            {:else}
+              <label class="opt"><input type="checkbox" bind:checked={auto} onchange={() => auto && !busy && live.length > 1 && !result && void spin()} />Otomatik: son kalana kadar kendisi çevirsin</label>
+              {#if out.length && !result}
+                <button class="link" disabled={busy} onclick={restartElim}>Baştan başla</button>
+              {/if}
             {/if}
-            {#if outNames.length}
-              <ol class="outs">
-                {#each outNames as n, i (i)}<li><span class="tnum">{i + 1}.</span> {n}</li>{/each}
-              </ol>
-            {/if}
+            {#if live.length > 1}<span class="sub small">Boşluk tuşu da çevirir.</span>{/if}
+          </div>
+          {#if mode === "elim" && outNames.length}
+            <ol class="outs">
+              {#each outNames as n, i (i)}<li><span class="tnum">{i + 1}.</span> {n}</li>{/each}
+            </ol>
           {/if}
         </div>
       </div>
@@ -882,6 +884,8 @@
             {/if}
             <div class="row"><button class="btn sm" onclick={() => copy(result!.text)}><Icon name="discord" size={15} />Discord'a kopyala</button></div>
           </div>
+        {:else}
+          <div class="slot idle"><span>{drawKind === "pick" ? "Kazanan burada çıkacak" : drawKind === "order" ? "Sıra burada çıkacak" : "Takımlar burada çıkacak"}</span></div>
         {/if}
       </div>
     {:else}
@@ -977,9 +981,11 @@
 {/snippet}
 
 <style>
-  .fun { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 16px; max-width: 1500px; margin: 0 auto; align-items: start; }
+  /* İki sütun aynı boyda: liste solda, sahne sağda; ikisi de pencere yüksekliğini doldurur. */
+  .fun { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 16px; max-width: 1500px; margin: 0 auto; align-items: stretch; min-height: calc(100vh - 150px); }
   .fun.big { grid-template-columns: minmax(0, 1fr); }
   .side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .side .list { flex: 1; min-height: 0; }
   .panel { display: flex; flex-direction: column; gap: 12px; }
   .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .count { font-size: 12px; color: var(--dim); font-weight: 600; }
@@ -1009,7 +1015,7 @@
   .chip:hover:not(:disabled) { color: var(--gold-glow); border-color: var(--gold-dim); }
   .lst { padding: 0 4px 0 0; gap: 0; }
   .lst .ln { background: none; border: 0; color: inherit; padding: 4px 6px 4px 10px; font-size: 12px; }
-  .items { list-style: none; margin: 0; padding: 6px 0 0; display: flex; flex-direction: column; gap: 1px; max-height: 380px; overflow: auto; border-top: 1px solid var(--line); }
+  .items { list-style: none; margin: 0; padding: 6px 0 0; display: flex; flex-direction: column; gap: 1px; flex: 1 1 0; min-height: 140px; max-height: 520px; overflow: auto; border-top: 1px solid var(--line); }
   .items li { display: flex; align-items: center; gap: 9px; padding: 6px 6px 6px 4px; border-radius: 8px; font-size: 13.5px; }
   .items li:hover { background: rgba(255, 255, 255, 0.04); }
   .items li.out { opacity: 0.45; }
@@ -1022,14 +1028,26 @@
   .items li:hover .x, .items li .x:focus-visible { opacity: 1; }
   .x:hover:not(:disabled) { color: var(--bad); background: rgba(224, 106, 106, 0.1); }
   .empty { line-height: 1.5; }
+  .link { border: 0; background: none; padding: 0; color: var(--teal); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .link:hover:not(:disabled) { color: var(--neon); }
+  .link:disabled { opacity: 0.4; }
   .hist ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow: auto; }
   .hist li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 4px 0; border-top: 1px solid rgba(68, 74, 81, 0.4); }
   .hist li:first-child { border-top: 0; }
   .hist .t { color: var(--dim); flex: none; }
   .ht { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  .stage { gap: 10px; min-height: 520px; }
-  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .stage { gap: 10px; min-height: 520px; container-type: inline-size; }
+  /* Üst satır simetrik: mod sekmeleri ortada, ses ve Büyük göster sağda; dar sahnede alt alta, ortalı. */
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; }
+  .top::before { content: ""; }
+  .top > .row { justify-self: end; }
+  .stage > .hint { text-align: center; }
+  @container (max-width: 980px) {
+    .top { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+    .top::before { display: none; }
+    .top > .row { justify-self: center; }
+  }
   /* Sekmeler: koyu bir ray üzerinde; seçili olan altın. Her sekmede "i": üzerine gelince açıklama balonu. */
   .tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(0, 0, 0, 0.28); border: 1px solid var(--line); }
   .tab {
@@ -1053,14 +1071,21 @@
   }
   .bubble::before { content: ""; position: absolute; top: -6px; left: 50%; width: 10px; height: 10px; transform: translateX(-50%) rotate(45deg); background: #0d0f12; border-left: 1px solid var(--gold-dim); border-top: 1px solid var(--gold-dim); }
   .inf:hover .bubble { opacity: 1; transform: translateX(-50%) translateY(0); }
-  .cupname { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-left: auto; }
+  .cupname { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
   .cupname input { width: 220px; }
   .hint { margin-top: -2px; }
-  .wheelbox { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(220px, 1fr); gap: 24px; align-items: center; padding: 8px 0; }
-  .big .wheelbox { grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); }
-  .wheelwrap { padding-top: 10px; }
-  .big .wheelwrap :global(.wheel) { max-width: min(78vh, 820px); }
-  .info { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+  /* Çark ortada, boyu pencere yüksekliğine göre; düğme, seçenek ve sonuç altında ortalı. */
+  .wheelbox { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 4px 0 8px; }
+  .wheelwrap { width: min(100%, max(300px, calc(100vh - 450px)), 560px); padding-top: 6px; }
+  .big .wheelwrap { width: min(100%, max(320px, calc(100vh - 330px)), 820px); }
+  .big .wheelwrap :global(.wheel) { max-width: none; }
+  .info { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 18px; text-align: center; width: min(100%, 680px); }
+  .info > .result, .info > .outs, .info > p { flex-basis: 100%; }
+  .ctrl { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
+  /* Sonuç tek satır: çark küçülmeden düğme ekranda kalır. */
+  .info .result { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 16px; padding: 10px 16px; }
+  .info .result .win { font-size: clamp(20px, 2.2vw, 28px); }
+  .info .result .row { justify-content: center; }
   .go { padding: 12px 22px; font-size: 16px; }
   .opt { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
   .opt input { accent-color: var(--gold); width: 16px; height: 16px; }
@@ -1074,12 +1099,18 @@
   .out .kind { color: var(--bad); }
   .win { font-family: var(--f-display); font-size: clamp(22px, 3vw, 34px); line-height: 1.15; overflow-wrap: anywhere; animation: pop 0.4s ease-out both; }
   .win.small { font-size: 20px; }
-  .outs { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); max-height: 220px; overflow: auto; }
+  .outs { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-size: 13px; color: var(--muted); max-height: 120px; overflow: auto; }
   .outs span { color: var(--dim); }
 
   .draw { display: flex; flex-direction: column; gap: 14px; padding: 6px 0; }
+  .draw > .tabs.sub { align-self: center; }
+  .draw > .row, .cup > .row { justify-content: center; }
+  .draw > .sub, .cup > .sub { text-align: center; }
   .num { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
   .num input { width: 76px; }
+  .draw { flex: 1; }
+  .draw > .slot { flex: 1; max-height: 420px; }
+  .slot.idle span { color: var(--dim); font-size: 14px; }
   .slot { display: grid; place-items: center; min-height: 180px; border-radius: var(--r-lg); border: 1px dashed var(--line-2); }
   .slot b { font-family: var(--f-display); font-size: clamp(26px, 4vw, 44px); color: var(--gold-glow); text-align: center; padding: 0 12px; }
   .wins { display: flex; flex-wrap: wrap; gap: 8px 22px; }
@@ -1089,7 +1120,7 @@
   .team { border-radius: 12px; padding: 10px 12px; border: 1px solid var(--line); border-top: 3px solid var(--c); background: rgba(255, 255, 255, 0.03); animation: pop 0.3s ease-out both; }
   .team ul { margin: 6px 0 0; padding-left: 18px; font-size: 14px; display: flex; flex-direction: column; gap: 3px; }
 
-  .picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; padding: 6px 0; }
+  .picker { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); align-content: center; gap: 14px; padding: 6px 0; }
   .pick {
     display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 26px 18px 22px; text-align: center;
     border-radius: var(--r-lg); border: 1px solid var(--line); background: rgba(255, 255, 255, 0.02); color: var(--text);
@@ -1105,7 +1136,7 @@
   }
   .mininum { font-family: var(--f-display); font-weight: 800; font-size: 54px; color: var(--gold-glow); }
 
-  .focus { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; min-height: 480px; padding: 20px 0; }
+  .focus { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; min-height: 480px; padding: 20px 0; }
   .back { position: absolute; left: 0; top: 0; }
   .go { padding: 12px 24px; font-size: 16px; }
   .center { justify-content: center; }
@@ -1205,6 +1236,5 @@
   .confetti i { position: absolute; top: -12px; border-radius: 2px; animation: fall linear forwards; }
   @keyframes fall { to { transform: translateY(105vh) rotate(var(--spin)); opacity: 0.9; } }
   @keyframes pop { from { opacity: 0; transform: scale(0.94); } }
-  @media (max-width: 1100px) { .wheelbox { grid-template-columns: minmax(0, 1fr); } .info { align-items: stretch; } }
-  @media (max-width: 900px) { .fun { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 900px) { .fun { grid-template-columns: minmax(0, 1fr); min-height: 0; } }
 </style>

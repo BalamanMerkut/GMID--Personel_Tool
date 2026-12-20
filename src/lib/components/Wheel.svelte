@@ -141,7 +141,7 @@
 
 <style>
   .wheel { position: relative; width: 100%; aspect-ratio: 1; max-width: 560px; margin: 0 auto; }
-  svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 14px 30px rgba(0, 0, 0, 0.45)); will-change: transform; }
+  svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 14px 30px rgba(0, 0, 0, 0.45)); will-change: transform; pointer-events: none; /* döndürülünce köşeleri alttaki düğmeleri örtmesin */ }
   .rim { fill: #15171a; stroke: rgba(227, 194, 112, 0.7); stroke-width: 3; }
   .empty { fill: var(--coal-2); }
   .sep { stroke: rgba(18, 20, 23, 0.55); stroke-width: 2; }

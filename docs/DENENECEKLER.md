@@ -54,3 +54,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Ajanda ekranlarında başlığın yanındaki sekmeler: Notlar · Ders Kaydı · Hatırlatıcılar · Sayaç arasında geçiş
 - [ ] Rozetler: zamanı gelen hatırlatıcı kırmızı sayı, yaklaşan mavi; çalışan sayaç sayısı; ders kaydı sürerken yanıp sönen kırmızı nokta
 - [ ] Küçük pencerede (1366 ve altı) seçili olmayan sekmeler yalnız simge olarak sığıyor mu?
+
+## Çark & Çekiliş (v0.210)
+- [ ] Yeni yerleşim: mod sekmeleri ortada, çark ortada ve pencere boyuna göre büyüyor, Çevir düğmesi altında; sol liste ile sağ sahne aynı boyda
+- [ ] Çevirince sonuç tek satır kartta çıkıyor, Çevir düğmesi ekranda kalıyor mu? (Eleme ve Büyük göster de)
+- [ ] Kura'da sonuç yeri boşken "Kazanan burada çıkacak" kutusu; Zar & Yazı-tura kartları ortada

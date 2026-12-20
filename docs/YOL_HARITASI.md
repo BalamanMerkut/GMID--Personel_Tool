@@ -102,7 +102,7 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 ## Faz 8 — Ekran ekran görsel düzeltmeler
 - [x] Film & Dizi arşivi: sağdaki filtre paneli yeniden tasarlansın; puan filtresi "en az X" eşiği olsun (10 alan film 9+, 8+, 7+ hepsinde görünür). (v0.208)
 - [x] Futbol: maç olmayan gün/haftalar gizlensin; şık, hızlı, yatay kayan takvim; tüm liglerde en yeni maç üstte (Süper Lig'de şu an değil).
-- [ ] Çark & Çekiliş: oranları simetrik, dengeli yeni yerleşim.
+- [x] Çark & Çekiliş: oranları simetrik, dengeli yeni yerleşim. (v0.210)
 
 ## Faz 9 — Genel kalite turu (en son)
 - [ ] Tüm uygulamada yazım hataları, taşan ya da kırılan yazılar, oran ve hizalama hataları (ör. tarayıcı eklentisi kartındaki `chrome://extensions` satırı) taranıp düzeltilsin.
