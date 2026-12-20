@@ -9,6 +9,10 @@
   const TO = "tr";
   const YT = /(^|\.)youtube\.com$/.test(location.hostname);
   let on = true;
+  /** YouTube'da altyazı yalnız kullanıcı CC düğmesine basınca (ya da C tuşu) çalışır. */
+  let userOn = false;
+  /** Altyazısı hiç olmayan videoda CC düğmesi basılı kalmaz: tıklama yine de bizim altyazıyı açar/kapatır. */
+  let manualOn = false;
 
   // ------------------------------------------------------------ şerit
   let host = null;
@@ -257,7 +261,7 @@
     loop();
   }
   async function startLive(v, attempt = 0) {
-    if (!on || (live && live.v === v && !live.dead) || (cuesFor === v && cuesManual)) return;
+    if (!on || !userOn || (live && live.v === v && !live.dead) || (cuesFor === v && cuesManual)) return;
     stopLive();
     const L = { v, id: null, since: 0, cues: [], view: [], covered: [], dead: false, turkish: false };
     live = L;
@@ -317,7 +321,7 @@
     cuesFor = v;
     cuesManual = !!list.manual && list.length > 0;
     if (cuesManual && live && live.v === v) stopLive();
-    document.documentElement.classList.toggle("gmid-cc", list.length > 0 && on);
+    document.documentElement.classList.toggle("gmid-cc", list.length > 0 && on && (userOn || !YT));
     loop();
   }
 
@@ -326,7 +330,7 @@
     const video = p && p.querySelector("video.html5-main-video, video");
     const v = new URLSearchParams(location.search).get("v") || "";
     const L = live && live.v === v && !live.dead ? live : null;
-    if (!p || !video || !on || (cuesFor !== v && !L && Date.now() >= noteUntil) || hiddenFor === v || p.classList.contains("ad-showing")) return show(""), false;
+    if (!p || !video || !on || !userOn || (cuesFor !== v && !L && Date.now() >= noteUntil) || hiddenFor === v || p.classList.contains("ad-showing")) return show(""), false;
     const h = bar();
     if (h.parentNode !== p) p.appendChild(h);
     // Normal altyazı yüksekliği: alttan ~%9; denetimler görünürken onların üstünde.
@@ -404,7 +408,7 @@
 
   window.addEventListener("message", (e) => {
     if (e.source !== window || !e.data) return;
-    if (e.data.__gmid === "cc-ask") return window.postMessage({ __gmid: "cc-on", on }, "*");
+    if (e.data.__gmid === "cc-ask") return window.postMessage({ __gmid: "cc-on", on: on && (userOn || !YT) }, "*");
     if (e.data.__gmid === "cc-tracks") return;
     if (e.data.__gmid !== "cc" || !on || !YT) return;
     fromYouTube(e.data.url, e.data.text).catch(() => {});
@@ -415,7 +419,40 @@
     const st = document.createElement("style");
     st.textContent = "html.gmid-cc .ytp-caption-window-container{display:none!important}";
     (document.head || document.documentElement).appendChild(st);
+    // CC düğmesinin durumu izlenir; basılıysa (ya da altyazısız videoda tıklandıysa) sistem çalışır.
+    const ccBtn = () => document.querySelector("#movie_player .ytp-subtitles-button");
+    const pressed = () => ccBtn()?.getAttribute("aria-pressed") === "true";
+    const syncCC = () => {
+      const want = on && (pressed() || manualOn);
+      if (want === userOn) return;
+      userOn = want;
+      window.postMessage({ __gmid: "cc-on", on: userOn }, "*");
+      if (userOn) kick();
+      else {
+        stopLive();
+        show("");
+        document.documentElement.classList.remove("gmid-cc");
+      }
+      loop();
+    };
+    setInterval(syncCC, 700);
+    const flip = () => {
+      const before = pressed();
+      setTimeout(() => {
+        // Düğme durumunu değiştirmediyse (altyazısı yok) tıklamayı biz karşılarız.
+        if (pressed() === before) manualOn = !manualOn;
+        else manualOn = false;
+        syncCC();
+      }, 300);
+    };
+    document.addEventListener("click", (e) => e.target instanceof Element && e.target.closest(".ytp-subtitles-button") && flip(), true);
+    document.addEventListener("keydown", (e) => {
+      const t = e.target;
+      const typing = t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+      if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "c" || e.key === "C")) flip();
+    }, true);
     document.addEventListener("yt-navigate-finish", () => {
+      manualOn = false;
       hiddenFor = null;
       if (live && live.v !== new URLSearchParams(location.search).get("v")) stopLive();
       kick();
@@ -437,8 +474,8 @@
   }
   function apply(v) {
     on = v !== false;
-    if (window === top || YT) window.postMessage({ __gmid: "cc-on", on }, "*");
-    document.documentElement.classList.toggle("gmid-cc", on && cues.length > 0);
+    if (window === top || YT) window.postMessage({ __gmid: "cc-on", on: on && (userOn || !YT) }, "*");
+    document.documentElement.classList.toggle("gmid-cc", on && (userOn || !YT) && cues.length > 0);
     if (!on) {
       show("");
       stopLive();

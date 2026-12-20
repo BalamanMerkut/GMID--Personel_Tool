@@ -1,4 +1,4 @@
-// GMID Tool eklentisi — YouTube'un kendi dünyasında: çeviri şeridi açıkken videonun altyazısını açar ki oynatıcı
+// GMID Tool eklentisi — YouTube'un kendi dünyasında: kullanıcı CC'ye basınca (çeviri açıkken) videonun elle yazılmış altyazısını açar ki oynatıcı
 // altyazıyı indirsin (sniff.js yakalar, translate.js çevirip şeritte gösterir). YouTube'un kendi altyazı görüntüsü
 // şerit açıkken gizlenir. Türkçe altyazılı videoya dokunulmaz.
 (() => {
@@ -33,9 +33,9 @@
       // Elle yazılmış altyazı yoksa (yalnız otomatik ya da hiç) GMID sesten yazar.
       tell(id, list.some((t) => t.kind !== "asr"));
       const cur = p.getOption("captions", "track") || {};
-      if (cur.languageCode) return; // altyazı zaten açık: oynatıcı indirdi/indirecek
-      // Elle yazılmış altyazı (önce İngilizce), yoksa otomatik altyazı.
       const manual = list.filter((t) => t.kind !== "asr");
+      // Elle yazılmış bir altyazı zaten açık: oynatıcı indirdi/indirecek. Otomatik altyazı açıksa elle yazılmışa geçilir.
+      if (cur.languageCode && (cur.kind !== "asr" || !manual.length)) return;
       // Yalnız elle yazılmış altyazı açılır (otomatik altyazı yerine GMID sesten yazar).
       const pick = manual.find((t) => /^en/.test(t.languageCode)) || manual[0];
       if (!pick) return;

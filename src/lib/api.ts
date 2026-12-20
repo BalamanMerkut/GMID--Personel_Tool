@@ -302,7 +302,7 @@ export const api = {
     deletePlaylist: (id: string) => call<void>("playlist_delete", { id }),
     /** Videonun yanındaki altyazılar ve seçilenin satırları (oynatıcı için). */
     tracks: (id: string) => call<Sidecar[]>("media_tracks", { id }),
-    dubs: (id: string) => call<{ main: string | null; list: Dub[] }>("media_dubs", { id }),
+    dubs: (id: string) => call<{ main: string | null; list: Dub[]; missing?: string[] }>("media_dubs", { id }),
     track: (id: string, file: string) => call<Segment[]>("media_track", { id, file }),
     list: () => call<Download[]>("videos_list"),
     live: () => call<Live[]>("videos_live"),

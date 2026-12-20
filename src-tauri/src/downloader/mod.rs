@@ -1226,6 +1226,13 @@ fn finalize(root: &Path, file: &str, rest: &[String]) -> String {
         .is_some_and(|e| e.eq_ignore_ascii_case("mkv"));
     let audio = audio_streams(&ff, src);
     let split = rest.len().min(audio.saturating_sub(1));
+    if !rest.is_empty() {
+        crate::log!(
+            "Dublaj: dosyada {audio} ses var, {} ayrı ses istendi ({})",
+            rest.len(),
+            rest.join(", ")
+        );
+    }
     let dst = if is_mkv {
         src.with_extension("mp4")
     } else {

@@ -216,10 +216,15 @@ pub fn media_dubs(db: State<'_, Db>, id: String) -> CmdResult<serde_json::Value>
         .file_path
         .map(|f| subs::dubs(Path::new(&f)))
         .unwrap_or_default();
-    let main = downloader::ytdlp::dub_plan(&downloader::context_of(&db, &id))
-        .0
-        .map(|l| downloader::ytdlp::lang_label(&l));
-    Ok(serde_json::json!({ "main": main, "list": list }))
+    let (main, rest) = downloader::ytdlp::dub_plan(&downloader::context_of(&db, &id));
+    let main = main.map(|l| downloader::ytdlp::lang_label(&l));
+    // İndirilmesi istenip yanında bulunmayan dublajlar (menüde "inmedi" diye görünür).
+    let missing: Vec<String> = rest
+        .iter()
+        .filter(|l| !list.iter().any(|d| &d.lang == *l))
+        .map(|l| downloader::ytdlp::lang_label(l))
+        .collect();
+    Ok(serde_json::json!({ "main": main, "list": list, "missing": missing }))
 }
 
 /// Seçilen altyazının satırları.

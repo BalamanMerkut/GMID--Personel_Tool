@@ -91,6 +91,7 @@
   /** Dublajlar: videoyla birleşen ses ("") ya da yanındaki ses dosyası (görüntü sessizde, ses ondan). */
   let dubs: Dub[] = $state([]);
   let dubMain: string | null = $state(null);
+  let dubMissing: string[] = $state([]);
   let dub = $state("");
   let dubEl: HTMLAudioElement | undefined = $state();
   /** NVIDIA hızlandırma kurulu değilse Whisper beklerken öneri gösterilir. */
@@ -206,6 +207,7 @@
     subSegs = [];
     sub = "off";
     dubs = [];
+    dubMissing = [];
     dub = "";
     if (item.audioOnly) return;
     const id = item.id;
@@ -215,6 +217,7 @@
         if (id !== item.id) return;
         dubs = r.list;
         dubMain = r.main;
+        dubMissing = r.missing ?? [];
         const pref = getJson<string>("player.dubLang", "");
         const pick = pref ? r.list.find((d) => d.lang.split(/[-_]/)[0] === pref) : undefined;
         if (pick) dub = pick.path;
@@ -237,6 +240,7 @@
         if (id !== item.id) return;
         dubs = r.list;
         dubMain = r.main;
+        dubMissing = r.missing ?? [];
       })
       .catch(() => {});
   }
@@ -1070,16 +1074,19 @@
           <Icon name="headphones" size={15} /><span class="lbl">{birlikte.odaId ? "Odaya ekle" : "Oda aç"}</span>
         </button>
       {/if}
-      {#if !item.audioOnly && (tracks.length || segments.length || dubs.length)}
+      {#if !item.audioOnly && (tracks.length || segments.length || dubs.length || dubMissing.length)}
         <div class="ccwrap">
           <button class="pill" class:lit={sub !== "off"} title={dubs.length ? "Altyazı ve dublaj" : "Altyazı"} aria-expanded={ccOpen} onclick={() => ((ccOpen = !ccOpen), ccOpen && refreshDubs())}>CC</button>
           {#if ccOpen}
             <div class="menu">
-              {#if dubs.length}
+              {#if dubs.length || dubMissing.length}
                 <span class="mlabel">Ses</span>
                 <button class="mi" class:on={dub === ""} onclick={() => chooseDub("")}>{dubMain ?? "Asıl ses"}</button>
                 {#each dubs as d (d.path)}
                   <button class="mi" class:on={dub === d.path} onclick={() => chooseDub(d.path)}>{d.label}</button>
+                {/each}
+                {#each dubMissing as m (m)}
+                  <button class="mi" disabled title="Bu dublaj indirilemedi; ayrıntı Kontrol Odası günlüğünde">{m} · inmedi</button>
                 {/each}
               {/if}
               <span class="mlabel">Altyazı</span>
