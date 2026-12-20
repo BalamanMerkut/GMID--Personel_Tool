@@ -37,6 +37,7 @@ import type {
   FootballTeamPage,
   CleanResult, InstalledProgram,
   ProgramList, LeftoverScan, UninstallState,
+  ConvItem, ConvJob, ConvProbe,
   KaraokeHit, KaraokeMix, KaraokeRecording, KaraokeStatus,
   Alerts, AppVolume, AudioState, BackupManifest, DealsSnapshot, FpsStatus, FpsTest, ServerWatch, PerfSample, SearchHit, Wrapped, FitOptions, FitPlan, FitResult, FitChoice, UpdateStatus, InstallHit, InstallItem, InstallRun, KitRequest, KitResult, BridgeStatus, DictationStatus, DictRule, PowerPlan, Specs, NetReport, DriverStatus, NowPlaying, Clip, ClipRoot, ReplaySettings, ReplayStatus, FoundGame, GameModeStatus, GameSuggestion, Title, TitleHit, Game, PlaySession, RunningApp, Review, ReviewInput, StoreHit, Download, Langs, Segment, Sidecar, Dub, UserPlaylist, GameInfo, Live, Parsed, ToolsState, Transcript, WhisperStatus, HotkeyStatus, JoinResult, MicStatus, Note, NoteInput, NoteSummary, OsdMessage,
   Reminder, ReminderInput, Server, ServerInput, ServerStatus, SyncResult, TimersSnapshot, DnsBench, DnsStatus, SoundpadConfig, SoundpadStatus, LectureStatus } from "./types";
@@ -597,6 +598,22 @@ export const api = {
     learn: (id: number, accept: boolean) => call<void>("dictation_learn", { id, accept }),
     /** Son diktelerden birini düzelt: öğrenilecek [eski, yeni] çiftleri. */
     correct: (at: number, text: string) => call<[string, string][]>("dictation_correct", { at, text }),
+  },
+
+  convert: {
+    probe: (paths: string[]) => call<ConvProbe[]>("convert_probe", { paths }),
+    start: (items: ConvItem[]) => call<string[]>("convert_start", { items }),
+    list: () => call<ConvJob[]>("convert_list"),
+    cancel: (id: string) => call<void>("convert_cancel", { id }),
+    clear: () => call<void>("convert_clear"),
+    reveal: (id: string) => call<void>("convert_reveal", { id }),
+    /** Dosya seçtirir (birden çok). Vazgeçilirse boş liste. */
+    pick: async (): Promise<string[]> => {
+      if (!inTauri) return ["C:\\Videolar\\tatil.mp4", "C:\\Müzik\\şarkı.flac", "C:\\Resimler\\ekran.png"];
+      const { open } = await import("@tauri-apps/plugin-dialog");
+      const picked = await open({ multiple: true, directory: false, title: "Dönüştürülecek dosyaları seç" });
+      return Array.isArray(picked) ? picked : typeof picked === "string" ? [picked] : [];
+    },
   },
 
   uninstall: {

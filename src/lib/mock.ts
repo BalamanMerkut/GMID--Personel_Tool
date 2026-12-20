@@ -449,6 +449,9 @@ const LECTURE_LINES = [
   "Ödev olarak kitabın 42. sayfasındaki ilk on soruyu çözün, perşembe kontrol edeceğim.",
 ];
 
+let convJobs: Record<string, unknown>[] = [];
+let convTimer: ReturnType<typeof setInterval> | undefined;
+
 export async function handle(cmd: string, a: Record<string, unknown>): Promise<unknown> {
   switch (cmd) {
     case "lecture_status":
@@ -908,6 +911,48 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
         segments: ["Merhaba, malikâneye hoş geldin.", "Bugün yeni bir oyuna bakıyoruz.", "Önce ayarları açalım.", "Grafikler gerçekten çok güzel."].map((t, i) => lyric(0.5 + i * 3.4, t)) };
       return transcripts[a.id as string];
     }
+    case "convert_probe":
+      return (a.paths as string[]).map((p) => {
+        const name = p.split("\\").pop() ?? p;
+        const ext = name.split(".").pop()!.toLowerCase();
+        const kind = ["png", "jpg", "webp"].includes(ext) ? "image" : ["mp3", "flac", "wav", "m4a"].includes(ext) ? "audio" : "video";
+        const targets = kind === "image" ? ["png", "jpg", "webp", "bmp", "ico", "tiff"] : kind === "audio" ? ["mp3", "m4a", "wav", "flac", "ogg", "opus"] : ["mp4", "mkv", "webm", "mov", "avi", "gif", "mp3", "m4a", "wav", "flac", "ogg", "opus"];
+        return { path: p, name, size: kind === "video" ? 84_000_000 : kind === "audio" ? 31_000_000 : 1_200_000, kind, duration: kind === "image" ? 0 : kind === "audio" ? 214 : 96, width: kind === "audio" ? 0 : 1920, height: kind === "audio" ? 0 : 1080, vcodec: kind === "audio" ? "" : "h264", acodec: kind === "image" ? "" : "aac", targets };
+      });
+    case "convert_list":
+      return convJobs;
+    case "convert_start": {
+      const ids: string[] = [];
+      for (const it of a.items as { path: string; target: string }[]) {
+        const id = String(Math.random()).slice(2);
+        const name = it.path.split("\\").pop() ?? it.path;
+        convJobs.push({ id, input: it.path, name, output: it.path.replace(/\.[^.]+$/, "." + it.target), target: it.target, status: "queued", progress: 0, fast: it.target === "mkv", error: "", size: 0 });
+        ids.push(id);
+      }
+      clearInterval(convTimer);
+      convTimer = setInterval(() => {
+        const j = convJobs.find((x) => x.status === "running") ?? convJobs.find((x) => x.status === "queued");
+        if (!j) return clearInterval(convTimer);
+        j.status = "running";
+        j.progress = Math.min(1, (j.progress as number) + (j.fast ? 0.5 : 0.12));
+        if ((j.progress as number) >= 1) { j.status = "done"; j.size = 12_400_000; }
+        emit("convert-progress", convJobs.map((x) => ({ ...x })));
+      }, 400);
+      emit("convert-progress", convJobs.map((x) => ({ ...x })));
+      return ids;
+    }
+    case "convert_cancel": {
+      const j = convJobs.find((x) => x.id === a.id);
+      if (j && (j.status === "queued" || j.status === "running")) j.status = "cancelled";
+      emit("convert-progress", convJobs.map((x) => ({ ...x })));
+      return;
+    }
+    case "convert_clear":
+      convJobs = convJobs.filter((x) => x.status === "queued" || x.status === "running");
+      emit("convert-progress", convJobs.map((x) => ({ ...x })));
+      return;
+    case "convert_reveal":
+      return;
     case "uninstall_list":
       await wait(400);
       return { programs: mockPrograms, hidden: 37 };

@@ -14,6 +14,7 @@ export type AppEvent =
   | "osd"
   | "downloads-changed"
   | "downloads-progress"
+  | "convert-progress"
   | "tools-progress"
   | "bridge-changed"
   | "transcript-progress"

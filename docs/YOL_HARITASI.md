@@ -82,7 +82,8 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [ ] Ctrl+Shift+G panelindeki Notlar için "masaüstüne yapıştır" seçeneği ve basit, şık bir **opaklık kaydırıcısı**.
 
 ## Faz 5 — Araçlar: dönüştürücü ve ses düzenleyici (ffmpeg arka planda, harici büyük uygulama yok)
-- [ ] Format dönüştürücü: ffmpeg'in desteklediği tüm video, ses ve görsel dönüşümleri (mp4→mp3 vb.); sürükle-bırak.
+- [x] Format dönüştürücü: video, ses ve görsel dönüşümleri (mp4→mp3, video→gif vb.); sürükle-bırak, kalite ve boyut seçimi (v0.189).
+- [ ] Otomatik sticker ve kesilmiş gif: fotoğraftan arka planı silip şeffaf PNG/WEBP sticker; videoda her karede yalnız nesneyi (ör. kedi) bırakıp şeffaf gif/webp. Yerel yapay zekâ modeli bir kez indirilir (~40–170 MB). Dönüştürücüden sonra.
 - [ ] Basit ses düzenleyici: dalga formu, kes/kırp, ses seviyesi, ekolayzer, ses inceltme/kalınlaştırma (pitch); Soundpad'e ekleme. Klip m4a dosyalarından (Discord sesi) doğrudan açılabilsin.
 
 ## Faz 6 — Oyun takibi ve Oyun modu

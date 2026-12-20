@@ -1,6 +1,7 @@
 //! Arayüzün çağırdığı komutlar.
 
 pub mod clips;
+pub mod convert;
 pub mod dictation;
 pub mod games;
 pub mod install;

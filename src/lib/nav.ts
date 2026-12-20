@@ -90,6 +90,8 @@ export const ROOMS: Room[] = [
         description: "Soundpad gibi: numpad tuşlarına ses ya da şarkı ata, tuşa basınca mikrofondan çalsın; Discord'daki herkes duysun, sen de kulaklıktan duy." },
       { id: "install", label: "Format Sonrası Kurulum", icon: "install", phase: null,
         description: "Formattan sonra kurulacak programların listesi: tek tıkla hepsini kur ya da USB'ye bir Format Kiti çıkar: formattan sonra programlar ve GMID'in kendisi, ayarları ve geçmişiyle geri gelir." },
+      { id: "convert", label: "Dönüştürücü", icon: "convert", phase: null,
+        description: "Video, ses ve görselleri başka biçime çevir: MP4→MP3, MKV→MP4, video→GIF, PNG→WEBP… Sürükle bırak, birden çok dosya, kalite ve boyut seçimi." },
       { id: "uninstall", label: "Program Kaldırıcı", icon: "trash", phase: null,
         description: "Programı kendi kaldırıcısıyla kaldır, sonra geride kalan klasör ve kayıt defteri artıklarını katı kurallarla bul ve temizle. Dosyalar Geri Dönüşüm Kutusu'na gider, kayıtlar önce yedeklenir." },
     ],
@@ -190,6 +192,7 @@ export const NAV: NavRoom[] = [
         tabs: [
           { id: "ping", label: "Bağlantı Testi", icon: "network" },
           { id: "install", label: "Format", icon: "install" },
+          { id: "convert", label: "Dönüştürücü", icon: "convert" },
           { id: "uninstall", label: "Kaldırıcı", icon: "trash" },
         ],
       },

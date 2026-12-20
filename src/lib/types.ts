@@ -1340,3 +1340,37 @@ export interface LectureStatus {
   noteId: string | null;
   audio: string | null;
 }
+
+/** Dönüştürücü: okunan dosya. */
+export interface ConvProbe {
+  path: string;
+  name: string;
+  size: number;
+  kind: "video" | "audio" | "image" | "unknown";
+  duration: number;
+  width: number;
+  height: number;
+  vcodec: string;
+  acodec: string;
+  targets: string[];
+}
+
+export interface ConvItem {
+  path: string;
+  target: string;
+  quality: "high" | "medium" | "small";
+  height: number;
+}
+
+export interface ConvJob {
+  id: string;
+  input: string;
+  name: string;
+  output: string;
+  target: string;
+  status: "queued" | "running" | "done" | "error" | "cancelled";
+  progress: number;
+  fast: boolean;
+  error: string;
+  size: number;
+}

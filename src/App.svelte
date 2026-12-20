@@ -33,6 +33,7 @@
   import Fun from "./lib/screens/Fun.svelte";
   import Draw from "./lib/screens/Draw.svelte";
   import Ping from "./lib/screens/Ping.svelte";
+  import Convert from "./lib/screens/Convert.svelte";
   import Install from "./lib/screens/Install.svelte";
   import Uninstall from "./lib/screens/Uninstall.svelte";
   import Deals from "./lib/screens/Deals.svelte";
@@ -228,6 +229,8 @@
           <Fun />
         {:else if route === "draw"}
           <Draw />
+        {:else if route === "convert"}
+          <Convert />
         {:else if route === "ping"}
           <Ping />
         {:else if route === "wrapped"}

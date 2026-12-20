@@ -5,6 +5,7 @@ mod borderless;
 mod chime;
 mod clips;
 mod commands;
+mod convert;
 mod db;
 mod deals;
 mod dictation;
@@ -148,6 +149,7 @@ pub fn run() {
             app.manage(db);
             app.manage(dir);
             app.manage(overlay::Overlay::default());
+            app.manage(convert::Converter::default());
             app.manage(timers::Timers::default());
             app.manage(livecc::LiveCc::default());
             app.manage(scheduler::Scheduler::default());
@@ -381,6 +383,12 @@ pub fn run() {
             commands::videos::bridge_unpair,
             commands::videos::extension_install,
             commands::uninstall::uninstall_list,
+            commands::convert::convert_probe,
+            commands::convert::convert_start,
+            commands::convert::convert_list,
+            commands::convert::convert_cancel,
+            commands::convert::convert_clear,
+            commands::convert::convert_reveal,
             commands::uninstall::uninstall_icons,
             commands::uninstall::uninstall_open_folder,
             commands::uninstall::uninstall_run,
