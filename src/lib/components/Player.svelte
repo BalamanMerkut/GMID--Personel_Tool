@@ -119,7 +119,8 @@
     }
     return found;
   });
-  const shownView: "stage" | "list" = $derived(full || mini ? "stage" : view);
+  // Videoda yalnız oynatıcı: sıra listesi yok (önceki/sonraki düğmeleri sırayı yine izler).
+  const shownView: "stage" | "list" = $derived(full || mini || !item.audioOnly ? "stage" : view);
   /** Görüntünün üstündeki altyazı satırı. */
   const cue = $derived.by(() => {
     const segs = sub === "transcript" ? segments : subSegs;
@@ -808,15 +809,17 @@
       <span class="sub small">{[item.uploader, item.playlist, item.quality].filter(Boolean).join(" · ")}</span>
     </div>
     <div class="row">
-      <div class="seg views" role="group" aria-label="Görünüm">
-        <button aria-pressed={view === "stage"} title="Sahne görünümü" onclick={() => setView("stage")}><Icon name="stage" size={16} /><span class="lbl">Sahne</span></button>
-        <button aria-pressed={view === "list"} title="Liste görünümü: solda parçalar, sağda yazılar" onclick={() => setView("list")}><Icon name="list" size={16} /><span class="lbl">Liste</span></button>
-      </div>
-      <button class="btn ghost sm kbtn" title="Karaoke: şarkının sesi ayrılır, sözler akar, sen söyler ve kaydedersin" onclick={openKaraoke}><Icon name="mic" size={16} /><span class="lbl">Karaoke</span></button>
-      <button class="btn ghost sm" title="Sağdaki yazılar paneli: söz, altyazı, yazıya dökme (T)" onclick={toggleText}>
-        <Icon name="note" size={16} /><span class="lbl">{showText ? "Yazıları gizle" : "Yazıları göster"}</span>
-      </button>
-      <button class="btn ghost sm" title="Varsayılan oynatıcıda aç" onclick={() => api.videos.open(item.id)}><Icon name="monitor" size={16} /><span class="lbl">Dışarıda aç</span></button>
+      {#if item.audioOnly}
+        <div class="seg views" role="group" aria-label="Görünüm">
+          <button aria-pressed={view === "stage"} title="Sahne görünümü" onclick={() => setView("stage")}><Icon name="stage" size={16} /><span class="lbl">Sahne</span></button>
+          <button aria-pressed={view === "list"} title="Liste görünümü: solda parçalar, sağda yazılar" onclick={() => setView("list")}><Icon name="list" size={16} /><span class="lbl">Liste</span></button>
+        </div>
+        <button class="btn ghost sm kbtn" title="Karaoke: şarkının sesi ayrılır, sözler akar, sen söyler ve kaydedersin" onclick={openKaraoke}><Icon name="mic" size={16} /><span class="lbl">Karaoke</span></button>
+        <button class="btn ghost sm" title="Sağdaki yazılar paneli: söz, altyazı, yazıya dökme (T)" onclick={toggleText}>
+          <Icon name="note" size={16} /><span class="lbl">{showText ? "Yazıları gizle" : "Yazıları göster"}</span>
+        </button>
+      {/if}
+      <button class="icon" title="Varsayılan oynatıcıda aç" onclick={() => api.videos.open(item.id)}><Icon name="monitor" size={18} /></button>
       <button class="icon" title="Çalmayı bitir ve kapat" onclick={onstop}><Icon name="x" size={20} /></button>
     </div>
   </header>
@@ -1014,8 +1017,9 @@
     <!-- Kontroller gizliyken alt kenara gelen fare onları geri getirir. -->
     <div class="hot" role="presentation" onpointermove={wake} onpointerenter={wake}></div>
   {/if}
-  <footer class="ctl" bind:offsetHeight={ctlH} onpointerenter={() => (overControls = true)} onpointerleave={() => (overControls = false)}>
+  <footer class="ctl" class:vonly={!item.audioOnly && !mini} bind:offsetHeight={ctlH} onpointerenter={() => (overControls = true)} onpointerleave={() => (overControls = false)}>
     <div class="playing-now">
+      {#if item.audioOnly || mini}
       <button class="nthumb" title={mini ? "Oynatıcıyı aç" : playing ? "Duraklat" : "Oynat"} onclick={() => (mini ? onexpand() : toggle())}>
         {#if item.thumbnail}<img src={thumb(item)} alt="" />{:else}<Icon name={item.audioOnly ? "headphones" : "film"} size={20} />{/if}
       </button>
@@ -1023,6 +1027,7 @@
         <b title={item.title}>{item.title}</b>
         <span class="sub small" title={item.uploader}>{item.uploader}</span>
       </div>
+      {/if}
     </div>
 
     <div class="mid">
@@ -1401,8 +1406,13 @@
     .right { grid-area: right; }
     .mid { grid-area: mid; }
   }
+  @container gp (max-width: 1150px) {
+    /* Videoda sol bilgi yok: denetimler ve sağdaki düğmeler tek satırda. */
+    .ctl.vonly { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "mid right"; }
+    .ctl.vonly .playing-now { display: none; }
+  }
   @container gp (max-width: 620px) {
-    .ctl { grid-template-columns: minmax(0, 1fr); grid-template-areas: "now" "mid" "right"; }
+    .ctl, .ctl.vonly { grid-template-columns: minmax(0, 1fr); grid-template-areas: "now" "mid" "right"; }
     .right { justify-content: center; flex-wrap: wrap; }
   }
   @media (max-width: 1100px) {
