@@ -38,6 +38,14 @@ export function startDownloadsSync(): () => void {
   if (started) return () => {};
   started = true;
   void reload();
+  // Pencereye dönünce (ör. Gezgin'de dosya silindikten sonra) liste tazelenir; dosyası silinen video kalkar.
+  let last = Date.now();
+  const onFocus = () => {
+    if (Date.now() - last < 3000) return;
+    last = Date.now();
+    void reload();
+  };
+  window.addEventListener("focus", onFocus);
   const stops = [
     on("downloads-changed", () => void reload()),
     on<Live[]>("downloads-progress", (live) => {
@@ -46,6 +54,7 @@ export function startDownloadsSync(): () => void {
   ];
   return () => {
     started = false;
+    window.removeEventListener("focus", onFocus);
     stops.forEach((s) => void s.then((f) => f()));
   };
 }

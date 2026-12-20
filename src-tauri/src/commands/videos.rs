@@ -115,7 +115,8 @@ pub async fn videos_download_playlist(
 }
 
 #[tauri::command]
-pub fn videos_list(db: State<'_, Db>) -> CmdResult<Vec<Download>> {
+pub fn videos_list(app: AppHandle, db: State<'_, Db>) -> CmdResult<Vec<Download>> {
+    app.state::<Downloader>().prune_missing(&app);
     downloader::list(&db).map_err(|e| e.to_string())
 }
 

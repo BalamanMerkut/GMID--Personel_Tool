@@ -305,7 +305,7 @@
     transition: opacity 0.6s ease, transform 0.6s ease, grid-template-columns 0.3s cubic-bezier(0.3, 0.7, 0.2, 1);
   }
   .app.pre { opacity: 0; transform: scale(0.99); }
-  .app.withmini main { padding-bottom: 96px; }
+  .app.withmini main { padding-bottom: calc(var(--mini-h, 140px) + 24px); scroll-padding-bottom: var(--mini-h, 140px); }
   .content { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; }
   .topbar {
     display: flex; justify-content: space-between; align-items: center; gap: 16px;

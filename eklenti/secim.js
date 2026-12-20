@@ -20,9 +20,9 @@
     root = host.attachShadow({ mode: "closed" });
     root.innerHTML = `<style>
       :host { all: initial; }
-      .dot { position: absolute; width: 18px; height: 18px; border-radius: 50%; cursor: pointer; display: none;
-        background: #e3c270 url("${chrome.runtime.getURL("icons/32.png")}") center / 14px no-repeat;
-        box-shadow: 0 0 0 2px rgba(20, 21, 24, 0.85), 0 2px 8px rgba(0, 0, 0, 0.45); transition: transform 0.12s; }
+      .dot { position: absolute; width: 16px; height: 16px; cursor: pointer; display: none; border-radius: 50%;
+        background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23e3c270%22%20stroke-width%3D%221.3%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2210.6%22/%3E%3Cpath%20d%3D%22M6.2%2017.6V10h3v7.4M6.2%2010V8.6h1v1.4h1V8.6h1V10%22/%3E%3Cpath%20d%3D%22M14.8%2017.4V10h3v7.6M14.8%2010V8.6h1v1.4h1V8.6h1V10%22/%3E%3Cpath%20d%3D%22M9.2%2017.2v-5.6h5.6v5.6M10%2011.6V8.6h4v3M9.6%208.6%2012%205.2l2.4%203.4%22/%3E%3Cpath%20d%3D%22M11%2017.2v-1.6a1%201%200%200%201%202%200v1.6M5%2018.2q7-2%2014%200%22/%3E%3C/svg%3E") center / 16px no-repeat;
+        filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.55)); transition: transform 0.12s; }
       .dot:hover { transform: scale(1.18); }
       .box { position: absolute; display: none; width: max-content; max-width: 380px; min-width: 120px; padding: 10px 13px; border-radius: 10px;
         background: #1d1f23; color: #f1efe9; border: 1px solid rgba(227, 194, 112, 0.45); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
@@ -68,8 +68,9 @@
     const R = ui();
     const dot = R.querySelector(".dot");
     R.querySelector(".box").style.display = "none";
-    const x = Math.min(r.right + 4, document.documentElement.clientWidth - 22) + scrollX;
-    const y = r.bottom - 3 + scrollY;
+    // Seçimin son satırının sağ üst köşesinde (üs gibi): sonraki yazının üstüne binmez.
+    const x = Math.min(r.right + 1, document.documentElement.clientWidth - 20) + scrollX;
+    const y = r.top - 11 + scrollY;
     Object.assign(dot.style, { left: `${x}px`, top: `${y}px`, display: "block" });
   }
 
@@ -79,7 +80,7 @@
     const dot = root.querySelector(".dot");
     const left = parseFloat(dot.style.left);
     const maxLeft = document.documentElement.clientWidth + scrollX - 392;
-    Object.assign(box.style, { left: `${Math.max(scrollX + 8, Math.min(left - 10, maxLeft))}px`, top: `${parseFloat(dot.style.top) + 24}px`, display: "block" });
+    Object.assign(box.style, { left: `${Math.max(scrollX + 8, Math.min(left - 10, maxLeft))}px`, top: `${parseFloat(dot.style.top) + 18 + 16}px`, display: "block" });
     if (shownFor === text) return;
     const want = text;
     shownFor = want;

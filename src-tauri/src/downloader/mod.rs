@@ -1128,6 +1128,35 @@ impl Downloader {
     }
 
     /// Videolarım'dan kaldırır; `delete_file` ise dosyayı da siler.
+    /// Dosyası elle silinmiş (bilgisayardan) videolar listeden de kalkar. Klasörü de yoksa (çıkarılmış disk,
+    /// taşınmış klasör) dokunulmaz: disk takılınca video yine görünür.
+    pub fn prune_missing(&self, app: &AppHandle) {
+        let gone: Vec<String> = {
+            let db = app.state::<Db>();
+            let conn = db.conn();
+            let Ok(mut st) = conn
+                .prepare("SELECT id, file_path FROM downloads WHERE status = 'done' AND file_path IS NOT NULL")
+            else {
+                return;
+            };
+            st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+                .map(|rows| {
+                    rows.filter_map(Result::ok)
+                        .filter(|(_, f)| {
+                            let p = Path::new(f);
+                            !p.exists() && p.parent().is_some_and(|d| d.is_dir())
+                        })
+                        .map(|(id, _)| id)
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        for id in gone {
+            crate::log!("Dosyası silinmiş video listeden kaldırıldı ({id})");
+            let _ = self.remove(app, &id, false);
+        }
+    }
+
     pub fn remove(&self, app: &AppHandle, id: &str, delete_file: bool) -> Result<(), String> {
         let (db, dir) = (app.state::<Db>(), app.state::<DataDir>());
         let Some(d) = get(&db, id).map_err(|e| e.to_string())? else {

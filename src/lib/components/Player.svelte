@@ -778,6 +778,15 @@
     playable = false;
     startDemo();
   };
+
+  // Küçük oynatıcı açıkken sayfaların alt kısmı onun altında kalmasın:
+  // gerçek yüksekliği CSS değişkenine yaz, App.svelte alt boşluğu buna göre verir.
+  let boxH = $state(0);
+  $effect(() => {
+    const root = document.documentElement.style;
+    if (mini && boxH) root.setProperty("--mini-h", `${boxH}px`);
+    return () => root.removeProperty("--mini-h");
+  });
 </script>
 
 <svelte:window
@@ -796,6 +805,7 @@
   class:idle
   class:mini
   class:isvideo={!item.audioOnly}
+  bind:clientHeight={boxH}
   style:--ctlh={`${full && !idle ? ctlH : 0}px`}
   role={mini ? "region" : "dialog"}
   aria-label="Oynatıcı"
@@ -1381,7 +1391,7 @@
   .mini .bar, .mini .queue, .mini .text { display: none; }
   .mini .body { display: block; height: 0; }
   .mini .stage { display: none; }
-  .mini.isvideo .stage { display: block; position: fixed; right: 16px; bottom: 90px; width: 360px; padding: 0; z-index: 21; border-radius: 12px; overflow: hidden; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6); border: 1px solid var(--line-2); }
+  .mini.isvideo .stage { display: block; position: fixed; right: 16px; bottom: calc(var(--mini-h, 78px) + 12px); width: 360px; padding: 0; z-index: 21; border-radius: 12px; overflow: hidden; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6); border: 1px solid var(--line-2); }
   .mini.isvideo .stage.broken { display: none; }
   .mini video { max-height: none; border-radius: 0; }
   .mini .cue { font-size: 13px; bottom: 6%; }

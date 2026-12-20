@@ -91,12 +91,11 @@
     }
   }
 
-  const altBosluk = $derived(player.item && !player.open ? 92 : 14);
 </script>
 
 <!-- Oynatıcı açıkken (video izlerken, tam ekranda) görünmez: kontrolleri ve görüntüyü örtmesin; küçültülünce döner. -->
 {#if sosyal.anahtar && !player.open}
-  <div class="dock" style:bottom="{altBosluk}px" style:--alt="{altBosluk}px">
+  <div class="dock" style:bottom="calc(var(--mini-h, 0px) + 14px)" style:--alt="calc(var(--mini-h, 0px) + 14px)">
     <div class="pencereler">
     {#if sosyal.sohbetAcik && aktif}
       <section class="sohbet" aria-label="Sohbet">

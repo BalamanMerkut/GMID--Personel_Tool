@@ -232,7 +232,7 @@
 {/if}
 
 <style>
-  .panel-oda { position: fixed; right: 18px; bottom: 76px; z-index: 65; width: 400px; max-height: calc(100vh - 120px); display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 18px; border: 1px solid rgba(227, 194, 112, 0.35); background: #14161a; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55); overflow: hidden; }
+  .panel-oda { position: fixed; right: 18px; bottom: calc(var(--mini-h, 0px) + 76px); z-index: 65; width: 400px; max-height: calc(100vh - 120px); display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 18px; border: 1px solid rgba(227, 194, 112, 0.35); background: #14161a; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55); overflow: hidden; }
   header { display: flex; align-items: center; gap: 6px; }
   .baslik { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 7px; color: var(--gold-glow); }
   .baslik b { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
