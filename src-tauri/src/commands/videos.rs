@@ -216,8 +216,8 @@ pub fn media_dubs(db: State<'_, Db>, id: String) -> CmdResult<serde_json::Value>
         .file_path
         .map(|f| subs::dubs(Path::new(&f)))
         .unwrap_or_default();
-    let main = downloader::context_of(&db, &id)
-        .audio_lang
+    let main = downloader::ytdlp::dub_plan(&downloader::context_of(&db, &id))
+        .0
         .map(|l| downloader::ytdlp::lang_label(&l));
     Ok(serde_json::json!({ "main": main, "list": list }))
 }

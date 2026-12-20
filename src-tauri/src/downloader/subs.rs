@@ -51,10 +51,12 @@ pub fn fetch_after(root: PathBuf, url: String, video: PathBuf, ctx: Context) {
                 crate::log!("Yakalanan altyazı indirilemedi ({}): {e}", sub.url);
             }
         }
-        for lang in ctx
-            .extra_audio
+        // Yedek: aynı indirmede gelmeyen dublaj (site tek ses verdiyse) ayrıca denenir.
+        let have = dubs(&video);
+        for lang in ytdlp::dub_plan(&ctx)
+            .1
             .iter()
-            .filter(|l| ytdlp::valid_code(l))
+            .filter(|l| !have.iter().any(|d| &d.lang == *l))
             .take(3)
         {
             let mut cmd = tools::ytdlp(&root);

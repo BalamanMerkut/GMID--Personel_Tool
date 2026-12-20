@@ -148,6 +148,9 @@
     return settle(out);
   }
 
+  /** Eklenti yenilendikten sonra bu sayfada kalan eski kodun hatası. */
+  const gone = (m) => /context invalidated/i.test(String(m || "")) || !chrome.runtime?.id;
+
   function ask(texts) {
     return new Promise((ok, no) => {
       try {
@@ -262,6 +265,8 @@
     // Geçici aksaklıkta (GMID meşgul, eklenti arka planı uyandı…) vazgeçilmez: birkaç kez yeniden denenir.
     const retry = (why) => {
       L.dead = true;
+      // Eklenti güncellendi/yenilendi: bu sekmedeki eski kod artık eklentiyle konuşamaz; yalnız sayfa yenilenince düzelir.
+      if (gone(why)) return tellUser("GMID eklentisi güncellendi: altyazı için sayfayı yenile (F5)");
       if (attempt === 1 || attempt === 4) tellUser(`GMID altyazı: ${why}`);
       if (attempt < 6 && live === L) setTimeout(() => live === L && startLive(v, attempt + 1), 2500 * (attempt + 1));
     };

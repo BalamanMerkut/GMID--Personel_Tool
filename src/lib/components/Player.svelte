@@ -228,6 +228,18 @@
     if (pick) await chooseSub(pick.file, false);
   }
 
+  /** Dublaj dosyaları indirme bittikten biraz sonra ayrılır/iner: menü açılınca yeniden bakılır. */
+  function refreshDubs() {
+    const id = item.id;
+    void api.videos
+      .dubs(id)
+      .then((r) => {
+        if (id !== item.id) return;
+        dubs = r.list;
+        dubMain = r.main;
+      })
+      .catch(() => {});
+  }
   function chooseDub(path: string) {
     ccOpen = false;
     dub = path;
@@ -1060,7 +1072,7 @@
       {/if}
       {#if !item.audioOnly && (tracks.length || segments.length || dubs.length)}
         <div class="ccwrap">
-          <button class="pill" class:lit={sub !== "off"} title={dubs.length ? "Altyazı ve dublaj" : "Altyazı"} aria-expanded={ccOpen} onclick={() => (ccOpen = !ccOpen)}>CC</button>
+          <button class="pill" class:lit={sub !== "off"} title={dubs.length ? "Altyazı ve dublaj" : "Altyazı"} aria-expanded={ccOpen} onclick={() => ((ccOpen = !ccOpen), ccOpen && refreshDubs())}>CC</button>
           {#if ccOpen}
             <div class="menu">
               {#if dubs.length}

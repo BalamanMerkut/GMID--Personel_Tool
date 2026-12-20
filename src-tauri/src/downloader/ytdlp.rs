@@ -645,6 +645,43 @@ fn format_for(option: &QualityOption, audio_lang: Option<&str>) -> String {
     )
 }
 
+/// Dublajlar: videoyla birleşecek ana ses ve ayrı ses dosyasına ayrılacaklar (sırasıyla).
+pub fn dub_plan(ctx: &Context) -> (Option<String>, Vec<String>) {
+    let extra: Vec<String> = ctx
+        .extra_audio
+        .iter()
+        .filter(|l| valid_code(l))
+        .cloned()
+        .collect();
+    match ctx.audio_lang.as_deref().filter(|l| valid_code(l)) {
+        Some(l) => (Some(l.to_string()), extra),
+        None => {
+            let mut it = extra.into_iter();
+            (it.next(), it.collect())
+        }
+    }
+}
+
+/// Bütün dublajlar aynı indirmede gelir (sitenin çerezi/oturumu geçerliyken): görüntü + ana ses + diğer
+/// sesler. İndirme bitince diğer sesler dosyadan ayrılıp yanına yazılır.
+fn multi_format(option: &QualityOption, ctx: &Context) -> Option<String> {
+    let (main, rest) = dub_plan(ctx);
+    if option.audio_only || rest.is_empty() {
+        return None;
+    }
+    let h = option
+        .id
+        .parse::<u32>()
+        .map(|h| format!("[height<={h}]"))
+        .unwrap_or_default();
+    let auds: String = main
+        .iter()
+        .chain(&rest)
+        .map(|l| format!("+ba[language={l}]"))
+        .collect();
+    Some(format!("bv*{h}{auds}"))
+}
+
 /// Yalnızca altyazıları indiren komutun argümanları; dosyalar videonun yanına
 /// `<video adı>.<dil>.vtt` olarak yazılır.
 pub fn subtitle_args(url: &str, video_file: &Path, langs: &[String], ctx: &Context) -> Vec<String> {
@@ -788,7 +825,10 @@ pub fn download_args(
         "--retry-sleep".into(),
         "fragment:exp=1:15".into(),
         "-f".into(),
-        format_for(option, ctx.audio_lang.as_deref()),
+        match multi_format(option, ctx) {
+            Some(m) => format!("{m}/{}", format_for(option, ctx.audio_lang.as_deref())),
+            None => format_for(option, ctx.audio_lang.as_deref()),
+        },
         "-o".into(),
         out_dir
             .join(if option.audio_only {
@@ -825,6 +865,9 @@ pub fn download_args(
     } else {
         // MP4 ya da WebM: ikisi de uygulama içinde oynar; uymazsa MKV.
         a.extend(["--merge-output-format".into(), "mp4/webm/mkv".into()]);
+    }
+    if multi_format(option, ctx).is_some() {
+        a.push("--audio-multistreams".into());
     }
     if let Some(c) = cookies {
         a.push("--cookies".into());
@@ -1132,6 +1175,32 @@ mod tests {
         let o = choose(&p.options, "1080").unwrap();
         assert!(format_for(&o, Some("tur")).starts_with("bv*[height<=1080]+ba[language=tur]/"));
         assert_eq!(format_for(&o, Some("bad]code")), o.format);
+        let ctx = Context {
+            audio_lang: Some("tur".into()),
+            extra_audio: vec!["eng".into()],
+            ..Default::default()
+        };
+        let a = download_args(
+            "https://x",
+            &o,
+            Path::new("/v"),
+            Path::new("/t"),
+            None,
+            &ctx,
+            "f1",
+        );
+        assert!(a.contains(&"--audio-multistreams".to_string()));
+        assert!(a
+            .iter()
+            .any(|x| x.starts_with("bv*[height<=1080]+ba[language=tur]+ba[language=eng]/bv*[height<=1080]+ba[language=tur]/")));
+        let only = Context {
+            extra_audio: vec!["eng".into(), "tur".into()],
+            ..Default::default()
+        };
+        assert_eq!(
+            dub_plan(&only),
+            (Some("eng".into()), vec!["tur".to_string()])
+        );
         assert_eq!(lang_base("tr-TR"), "tr");
         assert_eq!(lang_label("en-US"), "İngilizce (US)");
         let a = subtitle_args(

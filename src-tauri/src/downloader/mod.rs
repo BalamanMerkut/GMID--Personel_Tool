@@ -926,7 +926,7 @@ impl Downloader {
                     )
                 });
                 if let (true, Some(f)) = (ok, file) {
-                    let f = mkv_to_mp4(dir.root(), &f);
+                    let f = finalize(dir.root(), &f, &ytdlp::dub_plan(&context_of(&db, id)).1);
                     let size = std::fs::metadata(&f).map(|m| m.len() as i64).ok();
                     let thumb = thumbs_dir(&dir).join(format!("{}.jpg", d.video_id));
                     let thumb = thumb
@@ -1210,45 +1210,97 @@ fn lossy_lines(r: impl Read) -> impl Iterator<Item = String> {
     })
 }
 
-/// MKV uygulama içinde oynamaz. Ayrı ses parçalı yayınlarda (sesin türü bilinmediği için) yt-dlp
-/// birleştirmeyi MKV'ye yapıyor; görüntü ve ses MP4'e sığıyorsa yeniden kodlamadan (birkaç saniye) MP4
-/// yapılır. Sığmazsa MKV olduğu gibi kalır.
-fn mkv_to_mp4(root: &Path, file: &str) -> String {
+/// İndirme bittikten sonra dosyayı uygulamaya hazırlar:
+/// - MKV uygulama içinde oynamaz: görüntü ve ses MP4'e sığıyorsa yeniden kodlamadan MP4 yapılır.
+/// - Birden çok ses (dublaj) varsa ilki dosyada kalır, diğerleri `<video>.ses-<dil>.m4a` olarak ayrılır
+///   (oynatıcı dublajı bunlardan seçer). `rest`: ayrılacak seslerin dilleri, indirme sırasıyla.
+///
+/// Olmazsa dosya olduğu gibi kalır.
+fn finalize(root: &Path, file: &str, rest: &[String]) -> String {
     let src = Path::new(file);
-    let dst = src.with_extension("mp4");
-    let tmp = src.with_extension("temp.mp4");
+    let Some(ff) = thumbs::ffmpeg(root) else {
+        return file.to_string();
+    };
     let is_mkv = src
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("mkv"));
-    let (true, false, Some(ff)) = (is_mkv, dst.exists(), thumbs::ffmpeg(root)) else {
-        return file.to_string();
+    let audio = audio_streams(&ff, src);
+    let split = rest.len().min(audio.saturating_sub(1));
+    let dst = if is_mkv {
+        src.with_extension("mp4")
+    } else {
+        src.to_path_buf()
     };
-    let mut cmd = std::process::Command::new(ff);
-    cmd.args(["-nostdin", "-v", "error", "-y", "-i"])
-        .arg(src)
-        .args([
-            "-map",
-            "0:v:0",
-            "-map",
-            "0:a?",
-            "-c",
-            "copy",
-            "-movflags",
-            "+faststart",
-        ])
-        .arg(&tmp)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    crate::util::hide_console(&mut cmd);
-    let ok = cmd.status().is_ok_and(|s| s.success())
-        && std::fs::metadata(&tmp).is_ok_and(|m| m.len() > 0)
-        && std::fs::rename(&tmp, &dst).is_ok();
-    if !ok {
+    if (!is_mkv && split == 0) || (is_mkv && dst.exists()) {
+        return file.to_string();
+    }
+    let tmp = src.with_extension("temp.mp4");
+    let dub = |lang: &str| {
+        let stem = dst
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        dst.with_file_name(format!("{stem}.ses-{lang}.m4a"))
+    };
+    let run = |with_dubs: bool| -> bool {
+        let mut cmd = std::process::Command::new(&ff);
+        cmd.args(["-nostdin", "-v", "error", "-y", "-i"])
+            .arg(src)
+            .args([
+                "-map",
+                "0:v:0",
+                "-map",
+                "0:a:0?",
+                "-c",
+                "copy",
+                "-movflags",
+                "+faststart",
+            ]);
+        cmd.arg(&tmp);
+        if with_dubs {
+            for (k, lang) in rest.iter().take(split).enumerate() {
+                cmd.args(["-map", &format!("0:a:{}", k + 1), "-c", "copy", "-vn"])
+                    .arg(dub(lang));
+            }
+        }
+        cmd.stdout(Stdio::null()).stderr(Stdio::null());
+        crate::util::hide_console(&mut cmd);
+        cmd.status().is_ok_and(|s| s.success())
+            && std::fs::metadata(&tmp).is_ok_and(|m| m.len() > 0)
+    };
+    // Önce dublajları ayırarak; olmazsa (ses biçimi M4A'ya sığmıyorsa) yalnız MP4'e çevirerek.
+    let ok = run(split > 0) || {
+        for lang in rest {
+            let _ = std::fs::remove_file(dub(lang));
+        }
+        is_mkv && run(false)
+    };
+    if !ok || std::fs::rename(&tmp, &dst).is_err() {
         let _ = std::fs::remove_file(&tmp);
         return file.to_string();
     }
-    let _ = std::fs::remove_file(src);
+    if is_mkv {
+        let _ = std::fs::remove_file(src);
+    }
     dst.to_string_lossy().into_owned()
+}
+
+/// Dosyadaki ses akışlarının sayısı (FFmpeg'in dosya bilgisinden).
+fn audio_streams(ff: &Path, file: &Path) -> usize {
+    let mut cmd = std::process::Command::new(ff);
+    cmd.args(["-hide_banner", "-nostdin", "-i"])
+        .arg(file)
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    crate::util::hide_console(&mut cmd);
+    cmd.output()
+        .map(|o| {
+            String::from_utf8_lossy(&o.stderr)
+                .lines()
+                .filter(|l| l.trim_start().starts_with("Stream #0:") && l.contains(": Audio:"))
+                .count()
+        })
+        .unwrap_or(0)
 }
 
 fn inside(path: &str, dir: &Path) -> bool {
