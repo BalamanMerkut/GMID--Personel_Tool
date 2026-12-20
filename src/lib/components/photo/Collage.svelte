@@ -294,7 +294,10 @@
 
   function down(e: PointerEvent) {
     const i = cellAt(e.clientX, e.clientY);
-    if (i < 0) return;
+    if (i < 0) {
+      active = -1;
+      return;
+    }
     const p = slots[i];
     if (!p) {
       // Boş kutu: seç; Ctrl+V ile yapıştır ya da üstteki düğmeyle fotoğraf seç. Seçiliyse ikinci tıklama dosya seçtirir.
@@ -389,10 +392,22 @@
     onedit?.(await createImageBitmap(full()), `kolaj-${new Date().toISOString().slice(0, 10)}`);
   }
 
+  /** Kolajın dışına (çubuk ve bekleyen fotoğraflar hariç) tıklayınca ya da Esc'ye basınca seçim kalkar. */
+  function outside(e: PointerEvent) {
+    const t = e.target as HTMLElement | null;
+    if (active < 0 || !t || t === cv || t.closest(".cellbar, .tray")) return;
+    active = -1;
+  }
+  function esc(e: KeyboardEvent) {
+    if (e.key === "Escape" && active >= 0) active = -1;
+  }
+
   function thumbCells(t: Template) {
     return t.cells.map(([x, y, w, h]) => ({ x: x * 40 + 1, y: y * 40 + 1, w: w * 40 - 2, h: h * 40 - 2 }));
   }
 </script>
+
+<svelte:window onpointerdown={outside} onkeydown={esc} />
 
 <div class="col">
   <div class="top">
