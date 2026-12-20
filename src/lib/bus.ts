@@ -15,6 +15,7 @@ export type AppEvent =
   | "downloads-changed"
   | "downloads-progress"
   | "convert-progress"
+  | "sticker-download"
   | "tools-progress"
   | "bridge-changed"
   | "transcript-progress"

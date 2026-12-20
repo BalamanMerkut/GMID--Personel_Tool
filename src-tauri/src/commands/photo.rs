@@ -69,7 +69,7 @@ pub fn photo_save(request: Request<'_>) -> CmdResult<()> {
         .get("path")
         .and_then(|v| v.to_str().ok())
         .ok_or("Yol yok")?;
-    let path = urlencoding_decode(raw);
+    let path = uri_decode(raw);
     let p = Path::new(&path);
     if !SAVE.contains(&ext(p).as_str()) {
         return Err("Yalnız PNG, JPG ya da WEBP kaydedilebilir.".into());
@@ -81,7 +81,7 @@ pub fn photo_save(request: Request<'_>) -> CmdResult<()> {
 }
 
 /// `encodeURIComponent` ile kodlanmış yolu çözer.
-fn urlencoding_decode(s: &str) -> String {
+pub(crate) fn uri_decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
@@ -104,7 +104,7 @@ mod tests {
     #[test]
     fn decodes_uri_paths() {
         assert_eq!(
-            super::urlencoding_decode("C%3A%5CResimler%5C%C5%9Fehir%20foto.png"),
+            super::uri_decode("C%3A%5CResimler%5C%C5%9Fehir%20foto.png"),
             "C:\\Resimler\\şehir foto.png"
         );
     }

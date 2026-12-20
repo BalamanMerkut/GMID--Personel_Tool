@@ -45,6 +45,7 @@ mod search;
 mod servers;
 mod social;
 mod soundpad;
+mod sticker;
 mod sysinfo;
 mod timers;
 mod titles;
@@ -391,6 +392,14 @@ pub fn run() {
             commands::convert::convert_reveal,
             commands::photo::photo_read,
             commands::photo::photo_save,
+            commands::sticker::sticker_status,
+            commands::sticker::sticker_download,
+            commands::sticker::sticker_asset,
+            commands::sticker::sticker_frames,
+            commands::sticker::sticker_frame,
+            commands::sticker::sticker_put,
+            commands::sticker::sticker_encode,
+            commands::sticker::sticker_cleanup,
             commands::uninstall::uninstall_icons,
             commands::uninstall::uninstall_open_folder,
             commands::uninstall::uninstall_run,

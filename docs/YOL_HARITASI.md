@@ -87,7 +87,7 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [x] Kolaj (v0.190): 2–9 fotoğraf, 38 şablon, 6 boyut; kutulara sürükle bırak, kutuda kaydır/yakınlaştır, kutular arası yer değiştir, boşluk/köşe/arka plan, düzenleyicide açma.
 - [ ] GMID ekran görüntülerini ve kliplerini doğrudan düzenleyicide açma.
 - [ ] Belge dönüştürme (onaylandı): PDF→Excel (tablolar, taranmışsa Windows OCR), PDF→Word, Word/Excel/PowerPoint→PDF (Office varsa onunla, yoksa isteğe bağlı LibreOffice), PDF araçları (birleştir, böl, sayfa sil/sırala/döndür, sıkıştır, şifre), resim↔PDF, Excel↔CSV, Word↔ODT/Markdown/HTML/TXT.
-- [ ] Otomatik sticker ve kesilmiş gif (onaylandı; tıklayarak seçme, sticker düzenleyici, Discord/WhatsApp/Telegram boyutları dahil): fotoğraftan arka planı silip şeffaf PNG/WEBP sticker; videoda her karede yalnız nesneyi (ör. kedi) bırakıp şeffaf gif/webp. Yerel yapay zekâ modeli bir kez indirilir (~40–170 MB). Dönüştürücüden sonra.
+- [x] Sticker yapıcı (v0.194): fotoğraftan otomatik arka plan silme (Hızlı 44 MB / Kaliteli 178 MB model, ilk kullanımda bir kez iner; ekran kartı varsa onu, yoksa işlemciyi kullanır), tıklayarak seçme yerine "Kutu içine al" (ek model gerektirmez), silgi/geri getir fırçası, kontur, gölge, döndürme, alt yazı; videodan şeffaf gif/webp/webm; Discord emoji/sticker, WhatsApp, Telegram hazır boyutları.
 - [ ] Basit ses düzenleyici: dalga formu, kes/kırp, ses seviyesi, ekolayzer, ses inceltme/kalınlaştırma (pitch); Soundpad'e ekleme. Klip m4a dosyalarından (Discord sesi) doğrudan açılabilsin.
 
 ## Faz 6 — Oyun takibi ve Oyun modu
