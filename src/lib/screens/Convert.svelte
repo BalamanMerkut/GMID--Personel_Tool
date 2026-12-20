@@ -2,6 +2,7 @@
   // Dönüştürücü: dosyaları sürükle ya da seç, biçimi seç, Dönüştür. FFmpeg arka planda, sırayla çalışır.
   // Çıktı kaynağın yanına yazılır; mümkünse yeniden kodlamadan (kalite kaybı olmadan) yalnız kap değişir.
   import { onMount } from "svelte";
+  import { takeHandoff } from "../handoff";
   import { api, inTauri } from "../api";
   import { on } from "../bus";
   import Icon from "../Icon.svelte";
@@ -113,6 +114,8 @@
   }
 
   onMount(() => {
+    const h = takeHandoff("convert");
+    if (h?.path) void add([h.path]);
     void api.convert.list().then((l) => (jobs = l));
     const offs: (() => void)[] = [];
     void on<ConvJob[]>("convert-progress", (l) => (jobs = l)).then((u) => offs.push(u));

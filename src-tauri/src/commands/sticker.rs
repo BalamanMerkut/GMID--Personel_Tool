@@ -144,3 +144,14 @@ pub fn sticker_cleanup(dir: State<'_, DataDir>, work: String) {
         let _ = std::fs::remove_dir_all(w);
     }
 }
+
+/// Videonun tek karesi (PNG). Kliplerim → "Bu kareyi düzenle".
+#[tauri::command]
+pub async fn video_still(app: AppHandle, path: String, t: f64) -> CmdResult<Response> {
+    let ff = crate::karaoke::ffmpeg_path(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        sticker::still(&ff, &PathBuf::from(path), t).map(Response::new)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}

@@ -115,9 +115,10 @@
     frames = null;
     video = null;
   }
-  export async function openPath(p: string) {
+  /** `start`: video için başlangıç saniyesi (ör. Kliplerim'de durdurulan yer). */
+  export async function openPath(p: string, start = 0) {
     const ext = p.split(".").pop()?.toLowerCase() ?? "";
-    if (VIDEO_EXT.includes(ext) && ext !== "gif") return openVideo(p);
+    if (VIDEO_EXT.includes(ext) && ext !== "gif") return openVideo(p, start);
     try {
       const b = await loadImage(p);
       reset();
@@ -145,7 +146,7 @@
     const p = await open({ multiple: false, directory: false, title: "Video seç", filters: [{ name: "Video", extensions: VIDEO_EXT }] });
     if (typeof p === "string") await openVideo(p);
   }
-  async function openVideo(p: string) {
+  async function openVideo(p: string, start = 0) {
     if (!inTauri) return;
     reset();
     try {
@@ -153,9 +154,11 @@
       if (!probe || probe.kind !== "video") return notify("Bu dosya bir video değil.", "info");
       video = { path: p, duration: probe.duration };
       name = stem(p);
-      vStart = 0;
-      // Kısa videonun tamamı, uzununun ilk 6 sn'si (en çok 10 sn seçilebilir).
-      vDur = Math.max(0.5, Math.min(6, Math.floor((probe.duration || 3) * 2) / 2));
+      // Başlangıç: verildiyse orası (sondan en az yarım saniye önce), yoksa baş.
+      const total = probe.duration || 3;
+      vStart = Math.max(0, Math.min(Math.floor(start * 2) / 2, Math.max(0, total - 0.5)));
+      // Kısa videonun tamamı, uzununun 6 sn'si (en çok 10 sn seçilebilir).
+      vDur = Math.max(0.5, Math.min(6, Math.floor((total - vStart) * 2) / 2));
       await grabFrames();
     } catch (e) {
       notify(String(e), "info");

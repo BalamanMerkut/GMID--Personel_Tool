@@ -928,6 +928,21 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
         const targets = { pdf: ["xlsx", "docx", "pdf", "txt", "png", "jpg"], word: ["pdf", "odt", "md", "html", "txt"], excel: ["pdf", "csv"], csv: ["xlsx"], slides: ["pdf"], image: ["pdf"], text: ["docx", "odt", "html", "txt"], unknown: [] }[kind];
         return { path: p, name, size: 840_000, ext, kind, targets };
       });
+    case "video_still": {
+      const cv = document.createElement("canvas");
+      cv.width = 960;
+      cv.height = 540;
+      const g = cv.getContext("2d")!;
+      const gr = g.createLinearGradient(0, 0, 960, 540);
+      gr.addColorStop(0, "#c9a04a");
+      gr.addColorStop(1, "#1d2430");
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 960, 540);
+      g.fillStyle = "#fff";
+      g.font = "bold 72px sans-serif";
+      g.fillText(`Kare ${Number(a.t).toFixed(1)} sn`, 60, 300);
+      return new Promise<ArrayBuffer>((ok) => cv.toBlob((b) => void b!.arrayBuffer().then(ok), "image/png"));
+    }
     case "belge_thumbs":
       return Array.from({ length: 7 }, (_, i) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="180" height="254"><rect width="180" height="254" fill="#fff"/><rect x="20" y="30" width="140" height="10" fill="#bbb"/><rect x="20" y="50" width="110" height="8" fill="#ddd"/><text x="90" y="160" font-size="64" text-anchor="middle" fill="#888" font-family="sans-serif">${i + 1}</text></svg>`)}`);
     case "belge_status":

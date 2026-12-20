@@ -14,6 +14,7 @@
   import { notify } from "../toast.svelte";
   import { sosyal } from "../social.svelte";
   import type { Clip, ClipRoot, Game } from "../types";
+  import { handOff } from "../handoff";
 
   interface Props {
     onnavigate: (route: string) => void;
@@ -55,6 +56,34 @@
 
   // Büyük görünüm
   let view: Clip | null = $state(null);
+  let vid: HTMLVideoElement | undefined = $state();
+  let grabbing = $state(false);
+
+  /** Ekran görüntüsünü ya da klipten bir kareyi Fotoğraf düzenleyicide, klibi Sticker'da / Dönüştürücü'de açar. */
+  function sendShot(c: Clip, to: "edit" | "sticker") {
+    handOff({ to, path: c.path });
+    onnavigate("photo");
+  }
+  async function editFrame(c: Clip) {
+    if (grabbing) return;
+    const t = vid?.currentTime ?? 0;
+    vid?.pause();
+    grabbing = true;
+    try {
+      const buf = await api.clips.still(c.path, t);
+      const bmp = await createImageBitmap(new Blob([buf], { type: "image/png" }));
+      handOff({ to: "edit", bitmap: bmp, name: `${label(c)} ${dur(t)}`.replace(/[:\\/]/g, "-") });
+      onnavigate("photo");
+    } catch (e) {
+      notify(`Kare alınamadı: ${e}`, "info");
+    } finally {
+      grabbing = false;
+    }
+  }
+  function clipTo(c: Clip, to: "sticker" | "convert") {
+    handOff({ to, path: c.path, start: to === "sticker" ? (vid?.currentTime ?? 0) : undefined });
+    onnavigate(to === "sticker" ? "photo" : "convert");
+  }
   let titleDraft = $state("");
   let armedDelete = $state(false);
   /** Kırp ve hazırla penceresi. */
@@ -364,6 +393,7 @@
                   <span class="sub small tnum">{ago(c.createdAt, now)} · {mb(c.size)}</span>
                   <span class="cacts">
                     {#if c.kind === "clip"}<button class="mini" title="Sıkıştır: görüntü ve ses bozulmadan dosyayı küçültür (ör. 3 GB → birkaç yüz MB). Kopya klibin yanına kaydedilir, orijinal silinmez." onclick={(e) => (e.stopPropagation(), compress(c))}><Icon name="shrink" size={16} /></button>{/if}
+                    {#if c.kind === "shot"}<button class="mini" title="Fotoğraf düzenleyicide aç" onclick={(e) => (e.stopPropagation(), sendShot(c, "edit"))}><Icon name="edit" size={16} /></button>{/if}
                     <button class="mini" title="Klasörde göster" onclick={(e) => (e.stopPropagation(), act(api.clips.reveal(c.id)))}><Icon name="folder" size={16} /></button>
                     <button class="mini" class:armed={armed === c.id} title="Sil (Geri Dönüşüm Kutusu'na)" onclick={(e) => (e.stopPropagation(), removeQuick(c))}>
                       <Icon name="trash" size={16} />{#if armed === c.id}<span>Sil?</span>{/if}
@@ -399,7 +429,7 @@
         {#key c.id}
           {#if c.kind === "clip"}
             <!-- svelte-ignore a11y_media_has_caption -->
-            <video src={src(c.path)} controls autoplay poster={c.thumb ? src(c.thumb) : undefined}></video>
+            <video bind:this={vid} src={src(c.path)} controls autoplay poster={c.thumb ? src(c.thumb) : undefined}></video>
           {:else}
             <img src={src(c.path)} alt={label(c)} />
           {/if}
@@ -436,6 +466,15 @@
           </button>
         </div>
         <div class="tools">
+          {#if c.kind === "shot"}
+            <button class="ib" onclick={() => sendShot(c, "edit")} title="Fotoğraf düzenleyicide aç: kırp, yazı ekle, filtre, bulanıklaştır…"><Icon name="edit" size={17} /><span>Düzenle</span></button>
+            <button class="ib" onclick={() => sendShot(c, "sticker")} title="Sticker yapıcıda aç: arka planı sil, Discord/WhatsApp sticker'ı yap"><Icon name="sparkle" size={17} /><span>Sticker yap</span></button>
+          {:else}
+            <button class="ib" disabled={grabbing} onclick={() => editFrame(c)} title="Videonun şu an durduğu kareyi Fotoğraf düzenleyicide açar"><Icon name="camera" size={17} /><span>{grabbing ? "Kare alınıyor…" : "Bu kareyi düzenle"}</span></button>
+            <button class="ib" onclick={() => clipTo(c, "sticker")} title="Videonun durduğu yerden başlayarak hareketli sticker yap"><Icon name="sparkle" size={17} /><span>Sticker yap</span></button>
+            <button class="ib" onclick={() => clipTo(c, "convert")} title="Dönüştürücüde aç: MP3'e, GIF'e ya da başka biçime çevir"><Icon name="convert" size={17} /><span>Dönüştür</span></button>
+          {/if}
+          <i class="sep"></i>
           <button class="ib" onclick={() => act(api.clips.open(c.id))} title="Windows'un oynatıcısında aç"><Icon name="play" size={17} /><span>Oynatıcıda aç</span></button>
           <button class="ib" onclick={() => act(api.clips.reveal(c.id))} title="Dosyanın durduğu klasörü aç"><Icon name="folder" size={17} /><span>Klasörü aç</span></button>
           <i class="sep"></i>

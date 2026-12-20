@@ -381,6 +381,8 @@ export const api = {
   },
 
   clips: {
+    /** Videonun `t` saniyesindeki kare (PNG baytları). */
+    still: (path: string, t: number) => call<ArrayBuffer>("video_still", { path, t }),
     list: () => call<Clip[]>("clips_list"),
     roots: () => call<ClipRoot[]>("clips_roots"),
     rescan: () => call<void>("clips_rescan"),

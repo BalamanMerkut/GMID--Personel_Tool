@@ -280,6 +280,29 @@ pub fn encode(
         .map_err(|e| e.to_string())
 }
 
+/// Videonun `t` saniyesindeki tek kare (PNG baytları; asıl çözünürlük). Klibi düzenleyicide açmak için.
+pub fn still(ff: &Path, video: &Path, t: f64) -> Result<Vec<u8>, String> {
+    let mut cmd = Command::new(ff);
+    cmd.args(["-hide_banner", "-nostdin", "-loglevel", "error", "-ss"])
+        .arg(format!("{:.3}", t.max(0.0)))
+        .arg("-i")
+        .arg(video)
+        .args(["-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    util::hide_console(&mut cmd);
+    let out = cmd.output().map_err(|e| e.to_string())?;
+    if out.stdout.len() < 100 {
+        let err = String::from_utf8_lossy(&out.stderr);
+        return Err(format!(
+            "Videodan kare alınamadı. {}",
+            err.lines().last().unwrap_or("")
+        ));
+    }
+    Ok(out.stdout)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

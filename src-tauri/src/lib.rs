@@ -402,6 +402,7 @@ pub fn run() {
             commands::sticker::sticker_put,
             commands::sticker::sticker_encode,
             commands::sticker::sticker_cleanup,
+            commands::sticker::video_still,
             commands::belge::belge_probe,
             commands::belge::belge_status,
             commands::belge::belge_start,

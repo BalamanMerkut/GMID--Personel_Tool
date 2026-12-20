@@ -1,7 +1,7 @@
 <script lang="ts">
   // Fotoğraf: Düzenle (tek fotoğraf) ve Kolaj. Pencereye bırakılan dosyalar açık olan bölüme gider;
   // Ctrl+V ile panodaki resim düzenleyicide açılır; Kolaj'dayken seçili (ya da ilk boş) kutuya girer.
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { inTauri } from "../api";
   import Icon from "../Icon.svelte";
   import Editor from "../components/photo/Editor.svelte";
@@ -9,6 +9,7 @@
   import Sticker from "../components/photo/Sticker.svelte";
   import { blobToBitmap, isImage } from "../photo/io";
   import { notify } from "../toast.svelte";
+  import { takeHandoff } from "../handoff";
 
   let mode = $state<"edit" | "collage" | "sticker">("edit");
   let sticker = $state<ReturnType<typeof Sticker>>();
@@ -37,6 +38,16 @@
   }
 
   onMount(() => {
+    // Kliplerim gibi başka bir ekrandan "düzenleyicide aç" ile gelindiyse.
+    const h = takeHandoff("edit", "sticker");
+    if (h) {
+      mode = h.to === "sticker" ? "sticker" : "edit";
+      void tick().then(() => {
+        if (h.to === "sticker" && h.path) void sticker?.openPath(h.path, h.start);
+        else if (h.bitmap) editor?.openBitmap(h.bitmap, h.name ?? "kare");
+        else if (h.path) void editor?.openPath(h.path);
+      });
+    }
     let off: (() => void) | undefined;
     let dead = false;
     if (inTauri) {
