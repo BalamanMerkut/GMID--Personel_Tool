@@ -98,7 +98,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: |
+            src-tauri
+            sunucu
 
       - run: npm ci
       - name: Clippy (Windows'a özel kod)
@@ -110,6 +112,10 @@ jobs:
           # Uygulama kendi derleme numarasını bilir; daha yenisi yayınlanınca güncellemeyi önerir.
           GMID_BUILD: ${{ github.run_number }}
 
+      - name: GMID sunucusu (Windows; botu kendi bilgisayarında denemek için)
+        working-directory: sunucu
+        run: cargo build --release --locked
+
       - name: Sürüm dosyalarını hazırla
         shell: pwsh
         run: |
@@ -118,6 +124,7 @@ jobs:
           Copy-Item $exe.FullName yayin/GMID-Tool-Kurulum.exe
           $h = (Get-FileHash yayin/GMID-Tool-Kurulum.exe -Algorithm SHA256).Hash.ToLower()
           Set-Content -NoNewline -Path yayin/GMID-Tool-Kurulum.exe.sha256 -Value "$h  GMID-Tool-Kurulum.exe"
+          Copy-Item sunucu/target/release/gmid-sunucu.exe yayin/gmid-sunucu-windows-x64.exe
 
       - uses: actions/upload-artifact@v4
         with:
@@ -138,6 +145,7 @@ jobs:
           files: |
             yayin/GMID-Tool-Kurulum.exe
             yayin/GMID-Tool-Kurulum.exe.sha256
+            yayin/gmid-sunucu-windows-x64.exe
 
   sunucu-yayin:
     name: Sunucu programını sürüme ekle

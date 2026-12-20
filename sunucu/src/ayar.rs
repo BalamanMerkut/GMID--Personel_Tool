@@ -22,6 +22,51 @@ pub struct Ayar {
     pub yoneticiler: Vec<String>,
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
+/// `ANAHTAR=değer` satırları (`#` ile başlayanlar açıklama).
+pub fn env_satirlari(metin: &str) -> Vec<(String, String)> {
+    metin
+        .lines()
+        .map(|l| l.trim().trim_start_matches('\u{feff}'))
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .filter_map(|l| l.split_once('='))
+        .map(|(a, d)| (a.trim().to_string(), d.trim().trim_matches('"').to_string()))
+        .filter(|(a, _)| !a.is_empty())
+        .collect()
+}
+
+/// Windows'ta yerel deneme: programın yanındaki `gmid-sunucu.env` okunur (çift tıklayıp çalıştırmak için).
+/// Dosya yoksa doldurulacak bir örnek oluşturulur. Sunucudaki (Linux) kurulum bunu kullanmaz.
+#[cfg(windows)]
+pub fn yerel_dosyayi_yukle() -> Result<(), String> {
+    let yol = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join("gmid-sunucu.env")))
+        .unwrap_or_else(|| PathBuf::from("gmid-sunucu.env"));
+    match std::fs::read_to_string(&yol) {
+        Ok(metin) => {
+            for (a, d) in env_satirlari(&metin) {
+                if std::env::var_os(&a).is_none() {
+                    std::env::set_var(a, d);
+                }
+            }
+            Ok(())
+        }
+        Err(_) => {
+            let ornek = "# GMID sunucusu - yerel deneme ayarlari\r\n\
+# Discord Developer Portal -> deneme botun -> Bot -> Reset Token ile aldigin sifreyi\r\n\
+# asagida = isaretinin sagina yapistir, kaydet, sonra gmid-sunucu.exe'yi yeniden calistir.\r\n\
+# Bu dosyayi kimseyle paylasma.\r\n\
+GMID_BOT_TOKEN=\r\n";
+            let _ = std::fs::write(&yol, ornek);
+            Err(format!(
+                "Ayar dosyası oluşturuldu: {}\nNot Defteri ile aç, bot şifresini (token) yapıştır, kaydet ve yeniden çalıştır.",
+                yol.display()
+            ))
+        }
+    }
+}
+
 fn oku(ad: &str) -> Option<String> {
     std::env::var(ad)
         .ok()
@@ -58,5 +103,23 @@ impl Ayar {
                 })
                 .unwrap_or_default(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn env_satirlari_okunur() {
+        let v = super::env_satirlari(
+            "\u{feff}# açıklama\r\nGMID_BOT_TOKEN = abc.def \r\n\nBOS=\nX=\"y\"\n=z\n",
+        );
+        assert_eq!(
+            v,
+            vec![
+                ("GMID_BOT_TOKEN".to_string(), "abc.def".to_string()),
+                ("BOS".to_string(), String::new()),
+                ("X".to_string(), "y".to_string()),
+            ]
+        );
     }
 }

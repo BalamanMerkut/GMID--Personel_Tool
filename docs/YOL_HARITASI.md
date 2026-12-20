@@ -25,7 +25,7 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [x] Futbol: Transferler sekmesi (hangi oyuncu, hangi takımdan hangisine, kaç bedelle).
 
 ## Faz 11 — Discord eklentileri (sunucudaki GMID botu; ana bağlantı uygulama)
-- [ ] Ses odası oluşturucu (Voice Master benzeri): "oda kur" kanalına girene özel oda açılır, boşalınca silinir. Çok önemli.
+- [x] Ses odası oluşturucu (Voice Master benzeri): "oda kur" kanalına girene özel oda açılır, boşalınca silinir. Çok önemli. (v0.218, sunucu 0.16: adında "oda kur" geçen ses kanalı; oda sahibine ad/sınır/çıkarma yetkisi; bot yerelde `gmid-sunucu-windows-x64.exe` ile denenir)
 - [ ] Kayıt botu: yasak, rol, kanal silme, taşıma vb. gizli bir kanala yazılır.
 - [ ] Oyuncu aranıyor (LFG): küçük kartlar, "+" ile kişi sesli odaya alınır; istek açmak için sesli odada olmak gerekir.
 - [ ] Müzik botu uygulamayla bağlantılı: indirilen şarkıları çalar, bulunduğun kanala gelir; aynı odadan iki kişi çağırınca iki kere girmez.

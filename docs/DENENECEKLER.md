@@ -99,3 +99,12 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Kontrol Odası → Hakkında: "GMID Tool Sürüm N" yazıyor mu (yan menüdeki sürümle aynı)?
 - [ ] Wrapped kartında rozet açıklamaları kesilmeden iki satıra iniyor mu? PNG olarak kaydedince de öyle mi?
 - [ ] Kontrol Odası → Hakkında: Merkut Studios satırında "© 2025-2026 Merkut Studios · Tüm hakları saklıdır." yazıyor mu?
+
+## Discord botu — Ses odası oluşturucu (v0.218, kendi bilgisayarında)
+- [ ] `gmid-sunucu-windows-x64.exe`'yi boş bir klasöre indir, çalıştır → yanında `gmid-sunucu.env` oluştu mu?
+- [ ] Deneme botunun şifresini (token) o dosyaya yapıştırıp yeniden çalıştırınca "[bot] Discord'a bağlandı" yazıyor mu?
+- [ ] Penceredeki davet bağlantısıyla botu deneme sunucuna ekle; "➕ Oda Kur" adlı ses kanalı aç.
+- [ ] O kanala girince "🔊 Adın'ın odası" açılıp sen oraya taşınıyor musun? Oda adını/kişi sınırını değiştirebiliyor musun?
+- [ ] Odadan herkes çıkınca oda siliniyor mu? Kendi odan dururken tekrar "Oda Kur"a girince yeni oda açmak yerine kendi odana mı taşınıyorsun?
+- [ ] Odada biri varken botu kapat, herkes çıksın, botu aç → boş oda silindi mi?
+

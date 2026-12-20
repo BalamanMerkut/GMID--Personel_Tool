@@ -1,0 +1,756 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
+//! GMID Discord botu (Faz 11). Yalnız `GMID_BOT_TOKEN` doluysa açılır; boşsa sunucu botsuz çalışır.
+//!
+//! Ses odası oluşturucu: adında "oda kur" / "oda oluştur" / "oda aç" geçen ses kanalına giren kişiye
+//! aynı kategoride kendine ait bir ses odası açılır ve oraya taşınır. Oda sahibi odasının adını, kişi
+//! sınırını değiştirebilir, kişi çıkarabilir. Oda boşalınca silinir. Açılan odalar veritabanında tutulur:
+//! bot kapalıyken boşalan odalar bir sonraki açılışta silinir.
+
+use crate::Sunucu;
+use futures_util::{SinkExt, StreamExt};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio_tungstenite::tungstenite::Message;
+
+const API: &str = "https://discord.com/api/v10";
+const GECIT: &str = "wss://gateway.discord.gg/?v=10&encoding=json";
+
+/// Deneme için başka adrese yönlendirilebilir (sahte Discord ile uçtan uca test).
+fn adres(ad: &str, varsayilan: &str) -> String {
+    std::env::var(ad).unwrap_or_else(|_| varsayilan.to_string())
+}
+/// GUILDS + GUILD_VOICE_STATES (ikisi de ayrıcalıksız).
+const NIYETLER: u64 = 1 | (1 << 7);
+/// Davet bağlantısındaki izinler: Kanalları Gör, Kanalları Yönet, Rolleri Yönet (oda sahibine izin
+/// verebilmek için), Bağlan, Üyeleri Taşı.
+pub const DAVET_IZINLERI: u64 = (1 << 10) | (1 << 4) | (1 << 28) | (1 << 20) | (1 << 24);
+/// Oda sahibine verilen izinler: Kanalları Gör, Bağlan, Kanalı Yönet (ad, kişi sınırı), Üyeleri Taşı.
+const SAHIP_IZINLERI: u64 = (1 << 10) | (1 << 20) | (1 << 4) | (1 << 24);
+const SES_KANALI: u64 = 2;
+
+#[derive(Clone, Debug, PartialEq)]
+struct Kanal {
+    sunucu: String,
+    ad: String,
+    tur: u64,
+    ust: Option<String>,
+    izinler: Value,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct Oda {
+    sunucu: String,
+    sahip: String,
+}
+
+#[derive(Default)]
+struct Durum {
+    kendi_id: String,
+    kanallar: HashMap<String, Kanal>,
+    /// (sunucu, kullanıcı) → bulunduğu ses kanalı.
+    ses: HashMap<(String, String), String>,
+    /// Botun açtığı odalar: kanal → sahibi.
+    odalar: HashMap<String, Oda>,
+}
+
+#[derive(Debug, PartialEq)]
+enum Is {
+    OdaAc {
+        sunucu: String,
+        kullanici: String,
+        ad: String,
+        kur_kanal: String,
+    },
+    Tasi {
+        sunucu: String,
+        kullanici: String,
+        kanal: String,
+    },
+    Sil {
+        kanal: String,
+    },
+    Unut {
+        kanal: String,
+    },
+}
+
+/// "Oda kur" kanalı mı? Büyük/küçük harf ve baştaki simgeler önemsiz.
+fn kur_kanali_mi(k: &Kanal) -> bool {
+    if k.tur != SES_KANALI {
+        return false;
+    }
+    let ad = k.ad.to_lowercase();
+    ["oda kur", "oda oluştur", "oda olustur", "oda aç", "oda ac"]
+        .iter()
+        .any(|x| ad.contains(x))
+}
+
+/// Türkçe iyelik eki: "Merkut" → "Merkut'un odası", "Ali" → "Ali'nin odası".
+fn oda_adi(ad: &str) -> String {
+    let ad: String = ad.trim().chars().take(80).collect();
+    let kucuk = ad.to_lowercase();
+    let unlu = |c: char| "aeıioöuü".contains(c);
+    let son_unlu = kucuk.chars().rev().find(|&c| unlu(c));
+    let ek = match son_unlu {
+        Some('a' | 'ı') => "ın",
+        Some('e' | 'i') => "in",
+        Some('o' | 'u') => "un",
+        Some('ö' | 'ü') => "ün",
+        _ => return format!("🔊 {ad} · oda"),
+    };
+    let tampon = if kucuk.chars().last().is_some_and(unlu) {
+        "n"
+    } else {
+        ""
+    };
+    format!("🔊 {ad}'{tampon}{ek} odası")
+}
+
+fn uye_adi(uye: &Value, kullanici: &str) -> String {
+    let u = &uye["user"];
+    [&uye["nick"], &u["global_name"], &u["username"]]
+        .iter()
+        .find_map(|v| v.as_str().filter(|s| !s.trim().is_empty()))
+        .unwrap_or(kullanici)
+        .to_string()
+}
+
+fn kanal_oku(v: &Value, sunucu: &str) -> Option<(String, Kanal)> {
+    Some((
+        v["id"].as_str()?.to_string(),
+        Kanal {
+            sunucu: v["guild_id"].as_str().unwrap_or(sunucu).to_string(),
+            ad: v["name"].as_str().unwrap_or("").to_string(),
+            tur: v["type"].as_u64().unwrap_or(0),
+            ust: v["parent_id"].as_str().map(String::from),
+            izinler: v["permission_overwrites"].clone(),
+        },
+    ))
+}
+
+impl Durum {
+    fn bos_mu(&self, kanal: &str) -> bool {
+        !self.ses.values().any(|k| k == kanal)
+    }
+
+    fn sahibin_odasi(&self, sunucu: &str, kullanici: &str) -> Option<String> {
+        self.odalar
+            .iter()
+            .find(|(k, o)| {
+                o.sunucu == sunucu && o.sahip == kullanici && self.kanallar.contains_key(*k)
+            })
+            .map(|(k, _)| k.clone())
+    }
+
+    /// Ağ geçidinden gelen bir olayı işler; yapılacak işleri döndürür.
+    fn isle(&mut self, tur: &str, d: &Value) -> Vec<Is> {
+        let mut isler = Vec::new();
+        match tur {
+            "READY" => {
+                self.kendi_id = d["user"]["id"].as_str().unwrap_or("").to_string();
+            }
+            "GUILD_CREATE" => {
+                let Some(g) = d["id"].as_str() else {
+                    return isler;
+                };
+                self.kanallar.retain(|_, k| k.sunucu != g);
+                self.ses.retain(|(s, _), _| s != g);
+                for c in d["channels"].as_array().into_iter().flatten() {
+                    if let Some((id, k)) = kanal_oku(c, g) {
+                        self.kanallar.insert(id, k);
+                    }
+                }
+                for v in d["voice_states"].as_array().into_iter().flatten() {
+                    if let (Some(u), Some(c)) = (v["user_id"].as_str(), v["channel_id"].as_str()) {
+                        self.ses
+                            .insert((g.to_string(), u.to_string()), c.to_string());
+                    }
+                }
+                // Bot kapalıyken silinen ya da boşalan odalar.
+                for (kanal, o) in &self.odalar {
+                    if o.sunucu != g {
+                        continue;
+                    }
+                    if !self.kanallar.contains_key(kanal) {
+                        isler.push(Is::Unut {
+                            kanal: kanal.clone(),
+                        });
+                    } else if self.bos_mu(kanal) {
+                        isler.push(Is::Sil {
+                            kanal: kanal.clone(),
+                        });
+                    }
+                }
+            }
+            "GUILD_DELETE" => {
+                if let Some(g) = d["id"].as_str() {
+                    self.kanallar.retain(|_, k| k.sunucu != g);
+                    self.ses.retain(|(s, _), _| s != g);
+                }
+            }
+            "CHANNEL_CREATE" | "CHANNEL_UPDATE" => {
+                if let Some((id, k)) = kanal_oku(d, "") {
+                    self.kanallar.insert(id, k);
+                }
+            }
+            "CHANNEL_DELETE" => {
+                if let Some(id) = d["id"].as_str() {
+                    self.kanallar.remove(id);
+                    if self.odalar.contains_key(id) {
+                        isler.push(Is::Unut {
+                            kanal: id.to_string(),
+                        });
+                    }
+                }
+            }
+            "VOICE_STATE_UPDATE" => {
+                let (Some(g), Some(u)) = (d["guild_id"].as_str(), d["user_id"].as_str()) else {
+                    return isler;
+                };
+                let anahtar = (g.to_string(), u.to_string());
+                let eski = match d["channel_id"].as_str() {
+                    Some(c) => self.ses.insert(anahtar, c.to_string()),
+                    None => self.ses.remove(&anahtar),
+                };
+                let yeni = d["channel_id"].as_str();
+                if eski.as_deref() == yeni {
+                    return isler;
+                }
+                let bot =
+                    d["member"]["user"]["bot"].as_bool().unwrap_or(false) || u == self.kendi_id;
+                if let Some(c) = yeni {
+                    if !bot && self.kanallar.get(c).is_some_and(kur_kanali_mi) {
+                        match self.sahibin_odasi(g, u) {
+                            Some(oda) => isler.push(Is::Tasi {
+                                sunucu: g.to_string(),
+                                kullanici: u.to_string(),
+                                kanal: oda,
+                            }),
+                            None => isler.push(Is::OdaAc {
+                                sunucu: g.to_string(),
+                                kullanici: u.to_string(),
+                                ad: oda_adi(&uye_adi(&d["member"], u)),
+                                kur_kanal: c.to_string(),
+                            }),
+                        }
+                    }
+                }
+                if let Some(e) = eski {
+                    if self.odalar.contains_key(&e) && self.bos_mu(&e) {
+                        isler.push(Is::Sil { kanal: e });
+                    }
+                }
+            }
+            _ => {}
+        }
+        isler
+    }
+}
+
+/// Odayı açarken kullanılan izinler: "oda kur" kanalınınkiler (kategori gizliyse oda da gizli kalır)
+/// ve oda sahibine ek izinler.
+fn oda_izinleri(kur: Option<&Kanal>, sahip: &str) -> Value {
+    let mut liste: Vec<Value> = kur
+        .and_then(|k| k.izinler.as_array().cloned())
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|o| o["id"].as_str() != Some(sahip))
+        .collect();
+    liste.push(json!({ "id": sahip, "type": 1, "allow": SAHIP_IZINLERI.to_string(), "deny": "0" }));
+    Value::Array(liste)
+}
+
+struct Rest {
+    ajan: ureq::Agent,
+    yetki: String,
+}
+
+impl Rest {
+    fn new(token: &str) -> Rest {
+        Rest {
+            ajan: ureq::Agent::config_builder()
+                .timeout_global(Some(Duration::from_secs(15)))
+                .http_status_as_error(false)
+                .build()
+                .into(),
+            yetki: format!("Bot {token}"),
+        }
+    }
+
+    /// Tek istek; hız sınırına takılırsa bir kez bekleyip yeniden dener. Başarılıysa yanıt gövdesi.
+    fn iste(&self, yontem: &str, yol: &str, govde: Option<&Value>) -> Result<Value, String> {
+        for _ in 0..2 {
+            let url = format!("{}{yol}", adres("GMID_BOT_API", API));
+            let r = match (yontem, govde) {
+                ("POST", Some(b)) => self
+                    .ajan
+                    .post(&url)
+                    .header("Authorization", &self.yetki)
+                    .send_json(b),
+                ("PATCH", Some(b)) => self
+                    .ajan
+                    .patch(&url)
+                    .header("Authorization", &self.yetki)
+                    .send_json(b),
+                _ => self
+                    .ajan
+                    .delete(&url)
+                    .header("Authorization", &self.yetki)
+                    .call(),
+            };
+            let mut r = r.map_err(|e| e.to_string())?;
+            let kod = r.status().as_u16();
+            let v: Value = r.body_mut().read_json().unwrap_or(Value::Null);
+            if kod == 429 {
+                let bekle = v["retry_after"].as_f64().unwrap_or(1.0).clamp(0.1, 30.0);
+                std::thread::sleep(Duration::from_secs_f64(bekle));
+                continue;
+            }
+            if (200..300).contains(&kod) {
+                return Ok(v);
+            }
+            let mesaj = v["message"].as_str().unwrap_or("bilinmeyen hata");
+            return Err(format!("HTTP {kod}: {mesaj}"));
+        }
+        Err("hız sınırı".into())
+    }
+}
+
+struct Bot {
+    s: Arc<Sunucu>,
+    rest: Rest,
+    durum: Mutex<Durum>,
+}
+
+impl Bot {
+    fn durum(&self) -> std::sync::MutexGuard<'_, Durum> {
+        self.durum.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn oda_kaydet(&self, kanal: &str, o: &Oda) {
+        let _ = self.s.db().0.execute(
+            "INSERT OR REPLACE INTO bot_odalar (kanal, sunucu, sahip, acilis) VALUES (?1, ?2, ?3, ?4)",
+            rusqlite::params![kanal, o.sunucu, o.sahip, crate::db::simdi()],
+        );
+        self.durum().odalar.insert(kanal.to_string(), o.clone());
+    }
+
+    fn oda_unut(&self, kanal: &str) {
+        let _ = self
+            .s
+            .db()
+            .0
+            .execute("DELETE FROM bot_odalar WHERE kanal = ?1", [kanal]);
+        self.durum().odalar.remove(kanal);
+    }
+
+    fn tasi(&self, sunucu: &str, kullanici: &str, kanal: &str) -> Result<Value, String> {
+        self.rest.iste(
+            "PATCH",
+            &format!("/guilds/{sunucu}/members/{kullanici}"),
+            Some(&json!({ "channel_id": kanal })),
+        )
+    }
+
+    fn sil(&self, kanal: &str) {
+        // Bu arada biri girdiyse silme.
+        if !self.durum().bos_mu(kanal) {
+            return;
+        }
+        match self
+            .rest
+            .iste("DELETE", &format!("/channels/{kanal}"), None)
+        {
+            Ok(_) => eprintln!("[bot] Boşalan oda silindi ({kanal})"),
+            // 10003: kanal zaten yok.
+            Err(e) if e.starts_with("HTTP 404") => {}
+            Err(e) => {
+                eprintln!("[bot] Oda silinemedi ({kanal}): {e}");
+                return;
+            }
+        }
+        self.oda_unut(kanal);
+    }
+
+    fn calistir(&self, is: Is) {
+        match is {
+            Is::Unut { kanal } => self.oda_unut(&kanal),
+            Is::Sil { kanal } => self.sil(&kanal),
+            Is::Tasi {
+                sunucu,
+                kullanici,
+                kanal,
+            } => {
+                if let Err(e) = self.tasi(&sunucu, &kullanici, &kanal) {
+                    eprintln!("[bot] Kişi odasına taşınamadı: {e}");
+                }
+            }
+            Is::OdaAc {
+                sunucu,
+                kullanici,
+                ad,
+                kur_kanal,
+            } => {
+                let kur = self.durum().kanallar.get(&kur_kanal).cloned();
+                let mut govde = json!({
+                    "name": ad,
+                    "type": SES_KANALI,
+                    "permission_overwrites": oda_izinleri(kur.as_ref(), &kullanici),
+                });
+                if let Some(ust) = kur.as_ref().and_then(|k| k.ust.clone()) {
+                    govde["parent_id"] = json!(ust);
+                }
+                let yol = format!("/guilds/{sunucu}/channels");
+                let yanit = self.rest.iste("POST", &yol, Some(&govde)).or_else(|e| {
+                    // Botun "Rolleri Yönet" izni yoksa sahibe ek izin verilemez: odayı izinsiz aç.
+                    eprintln!("[bot] Oda sahibine izin verilemedi ({e}); izinsiz açılıyor");
+                    govde["permission_overwrites"] =
+                        kur.as_ref().map(|k| k.izinler.clone()).unwrap_or(json!([]));
+                    self.rest.iste("POST", &yol, Some(&govde))
+                });
+                let kanal = match yanit {
+                    Ok(v) => match v["id"].as_str() {
+                        Some(id) => id.to_string(),
+                        None => return,
+                    },
+                    Err(e) => {
+                        eprintln!("[bot] Oda açılamadı: {e} (botun Kanalları Yönet izni var mı?)");
+                        return;
+                    }
+                };
+                self.oda_kaydet(
+                    &kanal,
+                    &Oda {
+                        sunucu: sunucu.clone(),
+                        sahip: kullanici.clone(),
+                    },
+                );
+                eprintln!("[bot] Oda açıldı: {ad}");
+                if let Err(e) = self.tasi(&sunucu, &kullanici, &kanal) {
+                    // Kişi bu arada çıktıysa oda boş kalmasın.
+                    eprintln!("[bot] Kişi odaya taşınamadı ({e}); oda siliniyor");
+                    self.sil(&kanal);
+                }
+            }
+        }
+    }
+}
+
+enum Son {
+    /// Yeniden bağlanılabilir.
+    Kopukluk(String),
+    /// Yanlış şifre, izin verilmeyen niyet…: yeniden denemenin anlamı yok.
+    Kalici(String),
+}
+
+async fn baglan(bot: &Arc<Bot>, token: &str) -> Son {
+    let ws = match tokio_tungstenite::connect_async(adres("GMID_BOT_GECIT", GECIT)).await {
+        Ok((ws, _)) => ws,
+        Err(e) => return Son::Kopukluk(format!("bağlanılamadı: {e}")),
+    };
+    let (mut tx, mut rx) = ws.split();
+    let mut sira: Option<u64> = None;
+    let mut cevap_geldi = true;
+    let mut kalp: Option<tokio::time::Interval> = None;
+    loop {
+        let atis = async {
+            match kalp.as_mut() {
+                Some(k) => {
+                    k.tick().await;
+                }
+                None => std::future::pending::<()>().await,
+            }
+        };
+        tokio::select! {
+            _ = atis => {
+                if !cevap_geldi {
+                    return Son::Kopukluk("Discord yanıt vermiyor".into());
+                }
+                cevap_geldi = false;
+                let m = json!({ "op": 1, "d": sira }).to_string();
+                if tx.send(Message::Text(m.into())).await.is_err() {
+                    return Son::Kopukluk("gönderilemedi".into());
+                }
+            }
+            m = rx.next() => {
+                let metin = match m {
+                    Some(Ok(Message::Text(t))) => t,
+                    Some(Ok(Message::Close(c))) => {
+                        let kod = c.as_ref().map(|c| u16::from(c.code)).unwrap_or(0);
+                        return match kod {
+                            4004 => Son::Kalici("bot şifresi (token) yanlış".into()),
+                            4013 | 4014 => Son::Kalici("istenen izinler (niyetler) verilmemiş".into()),
+                            4010..=4012 => Son::Kalici(format!("Discord bağlantıyı reddetti ({kod})")),
+                            _ => Son::Kopukluk(format!("Discord bağlantıyı kapattı ({kod})")),
+                        };
+                    }
+                    Some(Ok(_)) => continue,
+                    Some(Err(e)) => return Son::Kopukluk(e.to_string()),
+                    None => return Son::Kopukluk("bağlantı koptu".into()),
+                };
+                let Ok(v) = serde_json::from_str::<Value>(metin.as_str()) else { continue };
+                match v["op"].as_u64() {
+                    Some(10) => {
+                        let ms = v["d"]["heartbeat_interval"].as_u64().unwrap_or(41_250);
+                        let aralik = Duration::from_millis(ms);
+                        kalp = Some(tokio::time::interval_at(tokio::time::Instant::now() + aralik, aralik));
+                        let kimlik = json!({ "op": 2, "d": {
+                            "token": token,
+                            "intents": NIYETLER,
+                            "properties": { "os": std::env::consts::OS, "browser": "gmid", "device": "gmid" },
+                        }});
+                        if tx.send(Message::Text(kimlik.to_string().into())).await.is_err() {
+                            return Son::Kopukluk("gönderilemedi".into());
+                        }
+                    }
+                    Some(11) => cevap_geldi = true,
+                    Some(1) => {
+                        let m = json!({ "op": 1, "d": sira }).to_string();
+                        let _ = tx.send(Message::Text(m.into())).await;
+                    }
+                    Some(7) => return Son::Kopukluk("Discord yeniden bağlanmamızı istedi".into()),
+                    Some(9) => {
+                        tokio::time::sleep(Duration::from_secs(3)).await;
+                        return Son::Kopukluk("oturum geçersiz".into());
+                    }
+                    Some(0) => {
+                        if let Some(n) = v["s"].as_u64() {
+                            sira = Some(n);
+                        }
+                        let tur = v["t"].as_str().unwrap_or("");
+                        let d = &v["d"];
+                        if tur == "READY" {
+                            let ad = d["user"]["username"].as_str().unwrap_or("?");
+                            let uyg = d["application"]["id"].as_str().unwrap_or("");
+                            let n = d["guilds"].as_array().map_or(0, |g| g.len());
+                            eprintln!("[bot] Discord'a bağlandı: {ad} ({n} sunucu)");
+                            eprintln!(
+                                "[bot] Sunucuna eklemek için: https://discord.com/oauth2/authorize?client_id={uyg}&scope=bot&permissions={DAVET_IZINLERI}"
+                            );
+                        }
+                        let isler = bot.durum().isle(tur, d);
+                        if !isler.is_empty() {
+                            let b = bot.clone();
+                            tokio::task::spawn_blocking(move || {
+                                for is in isler {
+                                    b.calistir(is);
+                                }
+                            });
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+}
+
+/// `GMID_BOT_TOKEN` doluysa botu arka planda başlatır.
+pub fn baslat(s: Arc<Sunucu>) -> bool {
+    let Some(token) = std::env::var("GMID_BOT_TOKEN")
+        .ok()
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty())
+    else {
+        return false;
+    };
+    let mut durum = Durum::default();
+    {
+        let db = s.db();
+        let _ = db.0.execute_batch(
+            "CREATE TABLE IF NOT EXISTS bot_odalar (
+               kanal TEXT PRIMARY KEY, sunucu TEXT NOT NULL, sahip TEXT NOT NULL, acilis INTEGER NOT NULL);",
+        );
+        if let Ok(mut q) = db.0.prepare("SELECT kanal, sunucu, sahip FROM bot_odalar") {
+            if let Ok(satirlar) = q.query_map([], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    Oda {
+                        sunucu: r.get(1)?,
+                        sahip: r.get(2)?,
+                    },
+                ))
+            }) {
+                durum.odalar.extend(satirlar.flatten());
+            }
+        };
+    }
+    let bot = Arc::new(Bot {
+        s,
+        rest: Rest::new(&token),
+        durum: Mutex::new(durum),
+    });
+    tokio::spawn(async move {
+        let mut bekle = 2u64;
+        loop {
+            let basla = std::time::Instant::now();
+            match baglan(&bot, &token).await {
+                Son::Kalici(e) => {
+                    eprintln!("[bot] Durdu: {e}. Ayarı düzeltip sunucuyu yeniden başlat.");
+                    return;
+                }
+                Son::Kopukluk(e) => eprintln!("[bot] {e}; yeniden bağlanılıyor"),
+            }
+            // Uzun süre bağlı kaldıysa hemen, art arda kopuyorsa giderek daha geç dene.
+            bekle = if basla.elapsed() > Duration::from_secs(60) {
+                2
+            } else {
+                (bekle * 2).min(60)
+            };
+            tokio::time::sleep(Duration::from_secs(bekle)).await;
+        }
+    });
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sunucu() -> Value {
+        json!({
+            "id": "g1",
+            "channels": [
+                { "id": "kat", "name": "Sesli", "type": 4 },
+                { "id": "kur", "name": "➕ Oda Kur", "type": 2, "parent_id": "kat",
+                  "permission_overwrites": [{ "id": "g1", "type": 0, "allow": "0", "deny": "1024" }] },
+                { "id": "genel", "name": "Genel", "type": 2, "parent_id": "kat" },
+                { "id": "yazi", "name": "oda kur", "type": 0 },
+            ],
+            "voice_states": [{ "user_id": "u9", "channel_id": "genel" }],
+        })
+    }
+
+    fn ses(u: &str, c: Option<&str>) -> Value {
+        json!({ "guild_id": "g1", "user_id": u, "channel_id": c,
+                "member": { "nick": null, "user": { "username": "merkut", "global_name": "Merkut" } } })
+    }
+
+    #[test]
+    fn oda_kur_kanalina_girene_oda_acilir_bosalinca_silinir() {
+        let mut d = Durum::default();
+        d.isle("READY", &json!({ "user": { "id": "bot" } }));
+        assert!(d.isle("GUILD_CREATE", &sunucu()).is_empty());
+        let isler = d.isle("VOICE_STATE_UPDATE", &ses("u1", Some("kur")));
+        assert_eq!(
+            isler,
+            vec![Is::OdaAc {
+                sunucu: "g1".into(),
+                kullanici: "u1".into(),
+                ad: "🔊 Merkut'un odası".into(),
+                kur_kanal: "kur".into(),
+            }]
+        );
+        // Oda açıldı, kişi taşındı.
+        d.odalar.insert(
+            "oda1".into(),
+            Oda {
+                sunucu: "g1".into(),
+                sahip: "u1".into(),
+            },
+        );
+        d.isle(
+            "CHANNEL_CREATE",
+            &json!({ "id": "oda1", "guild_id": "g1", "name": "x", "type": 2 }),
+        );
+        assert!(d
+            .isle("VOICE_STATE_UPDATE", &ses("u1", Some("oda1")))
+            .is_empty());
+        // Biri daha girdi, sahip çıktı: oda kalır.
+        d.isle("VOICE_STATE_UPDATE", &ses("u2", Some("oda1")));
+        assert!(d.isle("VOICE_STATE_UPDATE", &ses("u1", None)).is_empty());
+        // Sahip yeniden "oda kur"a girerse yeni oda açılmaz, kendi odasına taşınır.
+        assert_eq!(
+            d.isle("VOICE_STATE_UPDATE", &ses("u1", Some("kur"))),
+            vec![Is::Tasi {
+                sunucu: "g1".into(),
+                kullanici: "u1".into(),
+                kanal: "oda1".into(),
+            }]
+        );
+        d.isle("VOICE_STATE_UPDATE", &ses("u1", Some("genel")));
+        // Son kişi de çıkınca silinir.
+        assert_eq!(
+            d.isle("VOICE_STATE_UPDATE", &ses("u2", None)),
+            vec![Is::Sil {
+                kanal: "oda1".into()
+            }]
+        );
+        // Sıradan kanaldan çıkmak bir şey yapmaz; yazı kanalı "oda kur" sayılmaz.
+        assert!(d.isle("VOICE_STATE_UPDATE", &ses("u9", None)).is_empty());
+        let mut bot = ses("b2", Some("kur"));
+        bot["member"]["user"]["bot"] = json!(true);
+        assert!(d.isle("VOICE_STATE_UPDATE", &bot).is_empty());
+    }
+
+    #[test]
+    fn bot_kapaliyken_bosalan_odalar_acilista_silinir() {
+        let mut d = Durum::default();
+        for k in ["genel", "yok"] {
+            d.odalar.insert(
+                k.into(),
+                Oda {
+                    sunucu: "g1".into(),
+                    sahip: "u1".into(),
+                },
+            );
+        }
+        d.odalar.insert(
+            "kur".into(),
+            Oda {
+                sunucu: "g1".into(),
+                sahip: "u1".into(),
+            },
+        );
+        let mut isler = d.isle("GUILD_CREATE", &sunucu());
+        isler.sort_by_key(|i| format!("{i:?}"));
+        // "genel"de biri var: kalır. "kur" boş: silinir. "yok" artık yok: unutulur.
+        assert_eq!(
+            isler,
+            vec![
+                Is::Sil {
+                    kanal: "kur".into()
+                },
+                Is::Unut {
+                    kanal: "yok".into()
+                }
+            ]
+        );
+    }
+
+    #[test]
+    fn oda_adlari_turkce_ekli() {
+        assert_eq!(oda_adi("Merkut"), "🔊 Merkut'un odası");
+        assert_eq!(oda_adi("Ali"), "🔊 Ali'nin odası");
+        assert_eq!(oda_adi("Ayşe"), "🔊 Ayşe'nin odası");
+        assert_eq!(oda_adi("Kaan"), "🔊 Kaan'ın odası");
+        assert_eq!(oda_adi("Gökçe"), "🔊 Gökçe'nin odası");
+        assert_eq!(oda_adi("Ömür"), "🔊 Ömür'ün odası");
+        assert_eq!(oda_adi("xyz"), "🔊 xyz · oda");
+        assert!(kur_kanali_mi(&Kanal {
+            sunucu: "g".into(),
+            ad: "➕ ODA OLUŞTUR".into(),
+            tur: 2,
+            ust: None,
+            izinler: Value::Null,
+        }));
+    }
+
+    #[test]
+    fn oda_izinleri_kur_kanalindan_gelir_ve_sahibe_eklenir() {
+        let k = Kanal {
+            sunucu: "g".into(),
+            ad: "oda kur".into(),
+            tur: 2,
+            ust: None,
+            izinler: json!([{ "id": "g", "type": 0, "deny": "1024" }, { "id": "u1", "type": 1 }]),
+        };
+        let v = oda_izinleri(Some(&k), "u1");
+        let a = v.as_array().unwrap();
+        assert_eq!(a.len(), 2);
+        assert_eq!(a[0]["id"], "g");
+        assert_eq!(a[1]["allow"], SAHIP_IZINLERI.to_string());
+    }
+}

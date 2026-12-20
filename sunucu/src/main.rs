@@ -6,6 +6,7 @@
 
 mod api;
 mod ayar;
+mod bot;
 mod db;
 mod dinle;
 mod discord;
@@ -176,14 +177,30 @@ async fn kapanis() {
     tokio::select! { _ = ctrl_c => {}, _ = term => {} }
 }
 
+/// Windows'ta çift tıklanınca pencere hemen kapanmasın: mesaj okunabilsin.
+fn cik(kod: i32) -> ! {
+    #[cfg(windows)]
+    {
+        eprintln!("\nKapatmak için Enter'a bas.");
+        let mut s = String::new();
+        let _ = std::io::stdin().read_line(&mut s);
+    }
+    std::process::exit(kod)
+}
+
 #[tokio::main]
 async fn main() {
+    #[cfg(windows)]
+    if let Err(e) = ayar::yerel_dosyayi_yukle() {
+        eprintln!("{e}");
+        cik(0);
+    }
     let ayar = ayar::Ayar::ortamdan();
     let db = match db::Db::ac(&ayar.veritabani) {
         Ok(d) => d,
         Err(e) => {
             eprintln!("Veritabanı açılamadı ({}): {e}", ayar.veritabani.display());
-            std::process::exit(1);
+            cik(1);
         }
     };
     let adres = ayar.adres;
@@ -198,6 +215,9 @@ async fn main() {
         dinleme: dinle::Odalar::default(),
         odalar: oda::Odalar::default(),
     });
+    if !bot::baslat(s.clone()) {
+        eprintln!("Discord botu kapalı (GMID_BOT_TOKEN boş)");
+    }
     // Süresi dolan oturumlar günde bir temizlenir.
     let s2 = s.clone();
     tokio::spawn(async move {
@@ -256,8 +276,8 @@ async fn main() {
     let dinleyici = match tokio::net::TcpListener::bind(adres).await {
         Ok(l) => l,
         Err(e) => {
-            eprintln!("{adres} dinlenemedi: {e}");
-            std::process::exit(1);
+            eprintln!("{adres} dinlenemedi: {e} (sunucu zaten açık olabilir)");
+            cik(1);
         }
     };
     eprintln!(
