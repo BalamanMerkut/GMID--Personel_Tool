@@ -44,6 +44,7 @@ mod scheduler;
 mod screenshot;
 mod search;
 mod servers;
+mod sesduz;
 mod social;
 mod soundpad;
 mod sticker;
@@ -403,6 +404,10 @@ pub fn run() {
             commands::sticker::sticker_encode,
             commands::sticker::sticker_cleanup,
             commands::sticker::video_still,
+            commands::sesduz::ses_load,
+            commands::sesduz::ses_fx,
+            commands::sesduz::ses_save,
+            commands::sesduz::ses_tracks,
             commands::belge::belge_probe,
             commands::belge::belge_status,
             commands::belge::belge_start,

@@ -10,6 +10,7 @@ pub mod karaoke;
 pub mod lecture;
 pub mod photo;
 pub mod servers;
+pub mod sesduz;
 pub mod sound;
 pub mod soundpad;
 pub mod sticker;

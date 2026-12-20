@@ -57,6 +57,10 @@
   // Büyük görünüm
   let view: Clip | null = $state(null);
   let vid: HTMLVideoElement | undefined = $state();
+  $effect(() => {
+    void view?.id;
+    tracks = null;
+  });
   let grabbing = $state(false);
 
   /** Ekran görüntüsünü ya da klipten bir kareyi Fotoğraf düzenleyicide, klibi Sticker'da / Dönüştürücü'de açar. */
@@ -79,6 +83,20 @@
     } finally {
       grabbing = false;
     }
+  }
+  let tracks = $state<[string, string][] | null>(null);
+  /** Klibin sesini Ses düzenleyicide açar; yanında ayrı ses dosyaları (Discord, Mikrofon…) varsa önce seçtirir. */
+  async function editAudio(c: Clip, path?: string, label?: string) {
+    if (path) {
+      tracks = null;
+      handOff({ to: "audio", path, name: label });
+      onnavigate("ses");
+      return;
+    }
+    vid?.pause();
+    const t = await api.ses.tracks(c.path).catch(() => [] as [string, string][]);
+    if (!t.length) return editAudio(c, c.path, label ?? c.name);
+    tracks = t;
   }
   function clipTo(c: Clip, to: "sticker" | "convert") {
     handOff({ to, path: c.path, start: to === "sticker" ? (vid?.currentTime ?? 0) : undefined });
@@ -473,6 +491,15 @@
             <button class="ib" disabled={grabbing} onclick={() => editFrame(c)} title="Videonun şu an durduğu kareyi Fotoğraf düzenleyicide açar"><Icon name="camera" size={17} /><span>{grabbing ? "Kare alınıyor…" : "Bu kareyi düzenle"}</span></button>
             <button class="ib" onclick={() => clipTo(c, "sticker")} title="Videonun durduğu yerden başlayarak hareketli sticker yap"><Icon name="sparkle" size={17} /><span>Sticker yap</span></button>
             <button class="ib" onclick={() => clipTo(c, "convert")} title="Dönüştürücüde aç: MP3'e, GIF'e ya da başka biçime çevir"><Icon name="convert" size={17} /><span>Dönüştür</span></button>
+            <span class="trk">
+              <button class="ib" onclick={() => (tracks ? (tracks = null) : editAudio(c))} title="Ses düzenleyicide aç: kes, kırp, sesi aç/kıs, efektler"><Icon name="wave" size={17} /><span>Sesi düzenle</span></button>
+              {#if tracks}
+                <span class="trkmenu" role="menu">
+                  <button role="menuitem" onclick={() => editAudio(c, c.path, c.name)}>Tüm ses (klipteki gibi)</button>
+                  {#each tracks as [n, p] (p)}<button role="menuitem" onclick={() => editAudio(c, p, `${c.name} - ${n}`)}>Yalnız {n}</button>{/each}
+                </span>
+              {/if}
+            </span>
           {/if}
           <i class="sep"></i>
           <button class="ib" onclick={() => act(api.clips.open(c.id))} title="Windows'un oynatıcısında aç"><Icon name="play" size={17} /><span>Oynatıcıda aç</span></button>
@@ -604,4 +631,8 @@
   @media (max-width: 700px) {
     .grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
   }
+  .trk { position: relative; display: inline-flex; }
+  .trkmenu { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 5; display: flex; flex-direction: column; min-width: 210px; padding: 6px; border-radius: 12px; background: var(--panel, #1b1f27); border: 1px solid var(--line-2); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); }
+  .trkmenu button { text-align: left; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); cursor: pointer; font-size: 13px; }
+  .trkmenu button:hover { background: rgba(227, 194, 112, 0.12); }
 </style>

@@ -2,7 +2,7 @@
 // Gönderen `handOff` ile bırakır ve o ekrana gider; açılan ekran `takeHandoff` ile alır.
 
 export type Handoff = {
-  to: "edit" | "sticker" | "convert";
+  to: "edit" | "sticker" | "convert" | "audio";
   path?: string;
   /** Hazır resim (ör. videodan alınan kare). */
   bitmap?: ImageBitmap;

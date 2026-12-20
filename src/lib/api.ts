@@ -603,6 +603,41 @@ export const api = {
     correct: (at: number, text: string) => call<[string, string][]>("dictation_correct", { at, text }),
   },
 
+  /** Ses düzenleyici: dosyayı WAV olarak aç, perde/hız uygula, kaydet. */
+  ses: {
+    load: (path: string) => call<ArrayBuffer>("ses_load", { path }),
+    tracks: (path: string) => call<[string, string][]>("ses_tracks", { path }),
+    fx: async (wav: ArrayBuffer, semitones: number, tempo: number): Promise<ArrayBuffer> => {
+      if (!inTauri) return wav;
+      const { invoke } = await import("@tauri-apps/api/core");
+      return invoke<ArrayBuffer>("ses_fx", new Uint8Array(wav), { headers: { semitones: String(semitones), tempo: String(tempo) } });
+    },
+    save: async (wav: ArrayBuffer, path: string): Promise<void> => {
+      if (!inTauri) return;
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke("ses_save", new Uint8Array(wav), { headers: { path: encodeURIComponent(path) } });
+    },
+    pick: async (): Promise<string | null> => {
+      if (!inTauri) return "C:\\Müzik\\ornek-ses.mp3";
+      const { open } = await import("@tauri-apps/plugin-dialog");
+      const p = await open({
+        multiple: false,
+        directory: false,
+        title: "Düzenlenecek sesi seç",
+        filters: [
+          { name: "Ses ve video", extensions: ["mp3", "wav", "m4a", "aac", "ogg", "opus", "flac", "wma", "mp4", "mkv", "webm", "mov", "avi"] },
+          { name: "Hepsi", extensions: ["*"] },
+        ],
+      });
+      return typeof p === "string" ? p : null;
+    },
+    pickSave: async (suggested: string, fmt: string): Promise<string | null> => {
+      if (!inTauri) return suggested;
+      const { save } = await import("@tauri-apps/plugin-dialog");
+      return save({ title: "Kaydet", defaultPath: suggested, filters: [{ name: fmt.toUpperCase(), extensions: [fmt] }] });
+    },
+  },
+
   belge: {
     probe: (paths: string[]) => call<DocProbe[]>("belge_probe", { paths }),
     status: () => call<DocStatus>("belge_status"),

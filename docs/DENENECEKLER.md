@@ -1,0 +1,43 @@
+# Denenecekler (geri dönüş bekleyenler)
+
+Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe yanına ✅ / ❌ ve kısa not yazabilirsin.
+Önce Kontrol Odası → "Şimdi denetle" → "Güncelle" ile en son sürüme geç.
+
+## Canlı altyazı (Chrome eklentisi)
+Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (↻) → YouTube sekmesinde F5. Eklenti sürümü 1.10.0 olmalı.
+- [ ] Şarkılarda paketler arası yazı kaybı düzeldi mi? (v0.199)
+- [ ] Yaş sınırlı video (ör. 2Pac – Hit 'Em Up) artık altyazı veriyor mu? (v0.198)
+- [ ] Videonun ortasına atlayınca hazırlanmış kısımlar hemen görünüyor, baştan almıyor mu? (v0.197)
+- [ ] Çift dil: üstte asıl dil (İngilizce), altta Türkçe, hafif renk farkıyla. Eklenti menüsünde "Asıl dili de göster" açık/kapalı (v0.200)
+
+## Sticker yapıcı (Araçlar → Fotoğraf → Sticker)
+- [ ] "Arka plan: Kalsın · kare / Kalsın · yuvarlak" (bulanık videolarda WhatsApp gibi) (v0.200)
+- [ ] Video: "Nereden başlasın", "Kaç saniye sürsün" (10 sn seçince artık kısa kesmiyor mu?), "Akıcılık Az/Orta/Çok" (v0.200)
+
+## Belge Dönüştürücü (Araçlar → Belge)
+- [ ] PDF → Excel (tablolu bir PDF, ör. banka ekstresi): sütunlar doğru mu, tutarlar sayı mı? (v0.201)
+- [ ] PDF → Word (Word kuruluysa Word ile çevirir) (v0.201)
+- [ ] Word / Excel / PowerPoint → PDF (v0.201)
+- [ ] Resimler → tek PDF; PDF → resim (v0.201)
+- [ ] PDF birleştir, her sayfayı ayır, sayfa al / sil, döndür (v0.201)
+- [ ] Excel → CSV, CSV → Excel (v0.201)
+- [ ] Word → Markdown/HTML (pandoc ~38 MB sorulup iner) (v0.201)
+- [ ] PDF küçült Az / Orta / Çok (v0.202)
+- [ ] PDF şifre koy, şifreyi kaldır (yanlış şifrede "Şifre yanlış") (v0.202)
+- [ ] Fotoğraf gibi taranmış PDF → Word / Düz yazı (Windows metin tanıması) (v0.203)
+- [ ] Taranmış PDF → "Aranabilir PDF (yazı seçilir)": yazı seçilip Ctrl+F ile aranabiliyor mu? (v0.203)
+- [ ] Sayfaları sırala: sürükle, ‹ ›, ✕ ile çıkar, ters çevir, kaydet (v0.204)
+
+## Kliplerim
+- [ ] Ekran görüntüsü → "Düzenle" ve "Sticker yap" (v0.205)
+- [ ] Klip → "Bu kareyi düzenle" (videoyu durdurduğun kare açılıyor mu?) (v0.205)
+- [ ] Klip → "Sticker yap" (durduğun yerden başlıyor mu?) ve "Dönüştür" (v0.205)
+- [ ] Klip → "Sesi düzenle": Tüm ses / Yalnız Discord / Yalnız Mikrofon (v0.206)
+
+## Ses Düzenleyici (Araçlar → Ses)
+- [ ] Dosya aç ya da sürükle; videonun sesi de açılıyor mu? (v0.206)
+- [ ] Dalgada sürükleyip seç → Kes / Yalnız seçili kalsın / Sessiz yap; Ctrl+Z geri al (v0.206)
+- [ ] Ses düzeyi, Yavaş açılış / kapanış, Normalleştir, Ters çevir (v0.206)
+- [ ] İncelt / kalınlaştır (Sincap, Kalın…) ve Hız (v0.206)
+- [ ] Ekolayzer hazır ayarları çalarken duyuluyor mu? (v0.206)
+- [ ] MP3 / WAV / M4A / OGG kaydet; "Ses Paneli'ne ekle" (v0.206)

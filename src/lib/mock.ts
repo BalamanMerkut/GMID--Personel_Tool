@@ -928,6 +928,27 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
         const targets = { pdf: ["xlsx", "docx", "pdf", "txt", "png", "jpg"], word: ["pdf", "odt", "md", "html", "txt"], excel: ["pdf", "csv"], csv: ["xlsx"], slides: ["pdf"], image: ["pdf"], text: ["docx", "odt", "html", "txt"], unknown: [] }[kind];
         return { path: p, name, size: 840_000, ext, kind, targets };
       });
+    case "ses_load": {
+      // 8 sn: iki notalı melodi + biraz gürültü, 48 kHz stereo 16 bit WAV.
+      const rate = 48000, n = rate * 8, ch = 2;
+      const out = new ArrayBuffer(44 + n * ch * 2);
+      const v = new DataView(out);
+      const w = (o: number, s: string) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+      w(0, "RIFF"); v.setUint32(4, 36 + n * ch * 2, true); w(8, "WAVE"); w(12, "fmt ");
+      v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true); v.setUint32(24, rate, true);
+      v.setUint32(28, rate * ch * 2, true); v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true);
+      w(36, "data"); v.setUint32(40, n * ch * 2, true);
+      const pcm = new Int16Array(out, 44);
+      for (let i = 0; i < n; i++) {
+        const t = i / rate;
+        const env = Math.abs(Math.sin(Math.PI * t * 1.5));
+        const s = (Math.sin(2 * Math.PI * (t % 2 < 1 ? 330 : 440) * t) * 0.5 + (Math.random() - 0.5) * 0.08) * env;
+        pcm[i * 2] = pcm[i * 2 + 1] = s * 0x7fff;
+      }
+      return out;
+    }
+    case "ses_tracks":
+      return [["Discord", "C:\\Klipler\\ACE\\Discord.m4a"], ["Mikrofon", "C:\\Klipler\\ACE\\Mikrofon.m4a"]];
     case "video_still": {
       const cv = document.createElement("canvas");
       cv.width = 960;
