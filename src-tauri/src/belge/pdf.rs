@@ -415,14 +415,176 @@ pub fn tables(
     Ok(out)
 }
 
-/// Sayfa sayfa düz yazı (Word yedeği için): satırlar, sayfalar arasında boş satır.
-pub fn text_lines(root: &Path, input: &Path) -> Result<Vec<Vec<String>>, String> {
+/// Yazı katmanı olmayan (taranmış) sayfa mı?
+fn is_scanned(page: &PdfPage) -> bool {
+    pieces(page).len() < 8
+}
+
+/// (taranmış sayfa, toplam sayfa)
+pub fn scanned_pages(root: &Path, input: &Path) -> Result<(usize, usize), String> {
     let p = engine(root)?;
     let doc = open(p, input)?;
+    let n = doc.pages().len() as usize;
+    let s = doc.pages().iter().filter(is_scanned).count();
+    Ok((s, n))
+}
+
+/// Metin tanımada sayfanın çizildiği çözünürlük.
+const OCR_DPI: f32 = 300.0;
+
+/// Tanınan kelimeleri satırlara dizer (soldan sağa).
+fn ocr_lines(ps: &[Piece]) -> Vec<String> {
+    super::table::grid(ps)
+        .into_iter()
+        .map(|r| {
+            r.into_iter()
+                .filter(|c| !c.trim().is_empty())
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .filter(|l| !l.is_empty())
+        .collect()
+}
+
+/// Sayfa sayfa düz yazı (Word/TXT için). Yazı katmanı olmayan sayfa `ocr` ile okunur.
+/// Dönen ikinci değer: metin tanımayla okunan sayfa sayısı.
+pub fn text_lines(
+    root: &Path,
+    input: &Path,
+    ocr: Option<Ocr>,
+    tick: &dyn Fn(f32),
+) -> Result<(Vec<Vec<String>>, usize), String> {
+    let p = engine(root)?;
+    let doc = open(p, input)?;
+    let n = doc.pages().len() as usize;
     let mut out = vec![];
-    for page in doc.pages().iter() {
-        let t = page.text().map(|t| t.all()).unwrap_or_default();
-        out.push(t.lines().map(|l| l.trim_end().to_string()).collect());
+    let mut read = 0;
+    for (i, page) in doc.pages().iter().enumerate() {
+        match ocr {
+            Some(ocr) if is_scanned(&page) => {
+                let img = render(&page, OCR_DPI)?;
+                out.push(ocr_lines(&ocr(&img)?));
+                read += 1;
+            }
+            _ => {
+                let t = page.text().map(|t| t.all()).unwrap_or_default();
+                out.push(t.lines().map(|l| l.trim_end().to_string()).collect());
+            }
+        }
+        tick((i + 1) as f32 / n as f32);
     }
-    Ok(out)
+    Ok((out, read))
+}
+
+/// Görünmez yazı katmanı için Türkçe harfleri olan küçük bir yazı tipi.
+fn layer_font() -> Option<PathBuf> {
+    let mut c: Vec<PathBuf> = vec![];
+    if let Some(w) = std::env::var_os("WINDIR") {
+        let f = PathBuf::from(w).join("Fonts");
+        for n in ["verdana.ttf", "tahoma.ttf", "arial.ttf", "segoeui.ttf"] {
+            c.push(f.join(n));
+        }
+    }
+    c.push("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf".into());
+    c.push("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf".into());
+    c.into_iter().find(|p| p.is_file())
+}
+
+/// Taranmış sayfalara görünmez yazı katmanı ekler: görüntü aynı kalır, yazı seçilir, aranır, kopyalanır.
+/// Yazısı zaten olan sayfalara dokunulmaz. (tanınan sayfa, toplam sayfa) döner.
+pub fn searchable(
+    root: &Path,
+    input: &Path,
+    out: &Path,
+    ocr: Ocr,
+    tick: &dyn Fn(f32),
+) -> Result<(usize, usize), String> {
+    let p = engine(root)?;
+    let mut doc = open(p, input)?;
+    let font_path =
+        layer_font().ok_or("Yazı katmanı için yazı tipi bulunamadı (Verdana/Arial).")?;
+    let font = doc
+        .fonts_mut()
+        .load_true_type_from_file(&font_path, true)
+        .map_err(|e| format!("Yazı tipi yüklenemedi: {e}"))?;
+    let n = doc.pages().len();
+    let mut done = 0;
+    for i in 0..n {
+        let mut page = doc.pages().get(i).map_err(|e| e.to_string())?;
+        if !is_scanned(&page) {
+            tick((i + 1) as f32 / n as f32);
+            continue;
+        }
+        let img = render(&page, OCR_DPI)?;
+        let words = ocr(&img)?;
+        if words.is_empty() {
+            tick((i + 1) as f32 / n as f32);
+            continue;
+        }
+        let rot = page.rotation().unwrap_or(PdfPageRenderRotation::None);
+        let b = page
+            .boundaries()
+            .crop()
+            .or_else(|_| page.boundaries().media())
+            .map(|b| b.bounds)
+            .map(|r| {
+                (
+                    r.left().value,
+                    r.bottom().value,
+                    r.right().value,
+                    r.top().value,
+                )
+            })
+            .unwrap_or((0.0, 0.0, page.width().value, page.height().value));
+        let (l, bt, r, t) = b;
+        let quarter = matches!(
+            rot,
+            PdfPageRenderRotation::Degrees90 | PdfPageRenderRotation::Degrees270
+        );
+        let disp_w = if quarter { t - bt } else { r - l };
+        let k = disp_w / img.width() as f32;
+        page.set_content_regeneration_strategy(PdfPageContentRegenerationStrategy::Manual);
+        for wd in &words {
+            let text = wd.t.trim();
+            if text.is_empty() {
+                continue;
+            }
+            let (dx, dy, w, h) = (wd.x * k, wd.y * k, wd.w * k, wd.h * k);
+            if w <= 0.5 || h <= 0.5 {
+                continue;
+            }
+            let fs = h * 0.85;
+            let Ok(mut obj) = PdfPageTextObject::new(&doc, text, font, PdfPoints::new(fs)) else {
+                continue;
+            };
+            let _ = obj.set_render_mode(PdfPageTextRenderMode::Invisible);
+            let mw = obj.width().map(|v| v.value).unwrap_or(0.0);
+            if mw <= 0.0 {
+                continue;
+            }
+            let sx = w / mw;
+            // Taban çizgisi kutunun altından biraz yukarıda (kuyruklu harfler için).
+            let base = dy + h - h * 0.18;
+            let (a, bb, c, d, e, f) = match rot {
+                PdfPageRenderRotation::Degrees90 => (0.0, sx, -1.0, 0.0, l + base, bt + dx),
+                PdfPageRenderRotation::Degrees180 => (-sx, 0.0, 0.0, -1.0, r - dx, bt + base),
+                PdfPageRenderRotation::Degrees270 => (0.0, -sx, 1.0, 0.0, r - base, t - dx),
+                _ => (sx, 0.0, 0.0, 1.0, l + dx, t - base),
+            };
+            if obj.transform(a, bb, c, d, e, f).is_err() {
+                continue;
+            }
+            let _ = page.objects_mut().add_text_object(obj);
+        }
+        page.regenerate_content()
+            .map_err(|e| format!("Sayfa yazılamadı: {e}"))?;
+        done += 1;
+        tick((i + 1) as f32 / n as f32);
+    }
+    if done == 0 {
+        return Err("Taranmış sayfa bulunamadı ya da sayfalarda okunacak yazı yok; bu PDF'nin yazısı zaten seçilebiliyor olabilir.".into());
+    }
+    doc.save_to_file(out)
+        .map_err(|e| format!("PDF yazılamadı: {e}"))?;
+    Ok((done, n as usize))
 }

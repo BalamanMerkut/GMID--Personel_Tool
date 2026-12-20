@@ -925,7 +925,7 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
         const name = p.split("\\").pop() ?? p;
         const ext = name.split(".").pop()!.toLowerCase();
         const kind = ext === "pdf" ? "pdf" : ["doc", "docx", "odt", "rtf"].includes(ext) ? "word" : ["xls", "xlsx", "ods"].includes(ext) ? "excel" : ext === "csv" ? "csv" : ["ppt", "pptx"].includes(ext) ? "slides" : ["png", "jpg", "jpeg"].includes(ext) ? "image" : ["md", "txt", "html"].includes(ext) ? "text" : "unknown";
-        const targets = { pdf: ["xlsx", "docx", "png", "jpg", "txt"], word: ["pdf", "odt", "md", "html", "txt"], excel: ["pdf", "csv"], csv: ["xlsx"], slides: ["pdf"], image: ["pdf"], text: ["docx", "odt", "html", "txt"], unknown: [] }[kind];
+        const targets = { pdf: ["xlsx", "docx", "pdf", "txt", "png", "jpg"], word: ["pdf", "odt", "md", "html", "txt"], excel: ["pdf", "csv"], csv: ["xlsx"], slides: ["pdf"], image: ["pdf"], text: ["docx", "odt", "html", "txt"], unknown: [] }[kind];
         return { path: p, name, size: 840_000, ext, kind, targets };
       });
     case "belge_status":

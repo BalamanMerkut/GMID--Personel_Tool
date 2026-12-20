@@ -93,8 +93,14 @@
   /** Bu hedef için bilgisayarda eksik olan; boşsa sorun yok. */
   function warn(r: Row): { text: string; bad: boolean } | null {
     if (!st) return null;
+    if (r.kind === "pdf" && r.target === "pdf")
+      return st.ocr
+        ? { text: "Görüntü aynı kalır; taranmış sayfalara seçilebilir, aranabilir yazı eklenir", bad: false }
+        : { text: "Metin tanıma bu bilgisayarda yok (yalnız Windows)", bad: true };
     if (r.kind === "pdf" && r.target === "docx" && !st.office.word && !st.office.libreoffice)
-      return { text: "Word ya da LibreOffice yok: yalnız yazı aktarılır (biçim, resim, tablo gelmez)", bad: false };
+      return { text: "Word ya da LibreOffice yok: yalnız yazı aktarılır (taranmışsa metin tanımayla); biçim ve resim gelmez", bad: false };
+    if (r.kind === "pdf" && (r.target === "docx" || r.target === "txt") && st.ocr)
+      return { text: "Taranmış (fotoğraf) sayfalar metin tanımayla yazıya çevrilir", bad: false };
     if (r.target === "pdf" && ["word", "excel", "slides"].includes(r.kind)) {
       const has = r.kind === "word" ? st.office.word : r.kind === "excel" ? st.office.excel : st.office.powerpoint;
       if (!has && !st.office.libreoffice) return { text: "Microsoft Office ya da ücretsiz LibreOffice gerekiyor", bad: true };
@@ -250,7 +256,7 @@
             </div>
             <Icon name="arrow" size={14} />
             <select bind:value={r.target} aria-label="Neye çevrilsin">
-              {#each r.targets as t (t)}<option value={t}>{LABEL[t] ?? t.toUpperCase()}</option>{/each}
+              {#each r.targets as t (t)}<option value={t}>{r.kind === "pdf" && t === "pdf" ? "Aranabilir PDF (yazı seçilir)" : (LABEL[t] ?? t.toUpperCase())}</option>{/each}
             </select>
             <div class="mv">
               <button class="icon-btn" title="Yukarı (birleştirme sırası)" disabled={i === 0} onclick={() => move(i, -1)}><Icon name="up" size={14} /></button>
@@ -419,8 +425,9 @@
 
   <p class="sub small foot">
     PDF → Excel: tablolar sütunlarına ayrılır, tutarlar Excel'de sayı olur (toplanabilir). Taranmış (resim) sayfalar
-    Windows'un metin tanımasıyla okunur; rakamları kontrol et. PDF → Word en iyi sonucu Microsoft Word ile verir
-    (Word kendisi çevirir). Word/Excel/PowerPoint → PDF için Office ya da LibreOffice kullanılır; hiçbir program
+    Windows'un metin tanımasıyla okunur; rakamları kontrol et. Fotoğraf gibi taranmış PDF'ler Word'e ya da düz yazıya
+    metin tanımayla çevrilir; "Aranabilir PDF" ise görüntüyü bozmadan yazıyı seçilebilir ve aranabilir yapar. Yazılı
+    (taranmamış) PDF → Word en iyi sonucu Microsoft Word ile verir. Word/Excel/PowerPoint → PDF için Office ya da LibreOffice kullanılır; hiçbir program
     kendiliğinden kurulmaz. PDF motoru (~4 MB) ilk PDF işinde, pandoc (~38 MB) yalnız sorulup onay verilince iner.
   </p>
 </div>

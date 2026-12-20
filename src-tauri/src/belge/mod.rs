@@ -61,7 +61,8 @@ pub fn kind(ext: &str) -> &'static str {
 /// Bir dosyanın çevrilebileceği hedefler (sırası arayüzdeki sırası).
 pub fn targets_for(ext: &str) -> Vec<&'static str> {
     match kind(ext) {
-        "pdf" => vec!["xlsx", "docx", "png", "jpg", "txt"],
+        // "pdf" → "pdf": taranmış PDF'ye görünmez yazı katmanı (aranabilir PDF).
+        "pdf" => vec!["xlsx", "docx", "pdf", "txt", "png", "jpg"],
         "word" => {
             let mut v = vec!["pdf"];
             if pandoc::convertible(ext) {
@@ -90,7 +91,6 @@ pub fn targets_for(ext: &str) -> Vec<&'static str> {
 /// Hedefin gerektirdiği parça: "pdfium" | "pandoc" | "office" | "".
 pub fn needs(ext: &str, target: &str) -> &'static str {
     match (kind(ext), target) {
-        ("pdf", "docx") => "office",
         ("pdf", _) | ("image", "pdf") => "pdfium",
         ("word" | "excel" | "slides", "pdf") => "office",
         ("word" | "text", _) => "pandoc",
@@ -437,14 +437,18 @@ impl Belge {
         note: &dyn Fn(&str),
     ) -> Result<(PathBuf, String), String> {
         let target = it.target.as_str();
-        let out = crate::convert::output_path(input, target);
+        let out = if kind(src) == "pdf" && target == "pdf" {
+            with_suffix(input, "aranabilir", "pdf")
+        } else {
+            crate::convert::output_path(input, target)
+        };
+        let ocr_fn = |img: &image::DynamicImage| {
+            note("Taranmış sayfa okunuyor (metin tanıma)…");
+            ocr::recognize(img)
+        };
+        let ocr: Option<pdf::Ocr> = ocr::available().then_some(&ocr_fn as pdf::Ocr);
         match (kind(src), target) {
             ("pdf", "xlsx") => {
-                let ocr_fn = |img: &image::DynamicImage| {
-                    note("Taranmış sayfa okunuyor (metin tanıma)…");
-                    ocr::recognize(img)
-                };
-                let ocr: Option<pdf::Ocr> = ocr::available().then_some(&ocr_fn as pdf::Ocr);
                 let pages = pdf::tables(root, input, ocr, tick)?;
                 let scanned = pages.iter().filter(|p| p.scanned).count();
                 let empty = pages.iter().filter(|p| p.rows.is_empty()).count();
@@ -465,23 +469,50 @@ impl Belge {
                 }
                 Ok((out, n.join(" · ")))
             }
-            ("pdf", "docx") => match office::pdf_to_docx(input, &out) {
-                Some(r) => r.map(|via| (out, format!("{via} ile"))),
-                None => {
-                    if !pdf::ready(root) {
-                        note("PDF motoru indiriliyor (bir kez, ~4 MB)…");
-                        pdf::ensure(root, |d, t| {
-                            tick(if t > 0 { d as f32 / t as f32 } else { 0.0 })
-                        })?;
+            ("pdf", "docx") => {
+                let (sc, n) = pdf::scanned_pages(root, input)?;
+                // Çoğu taranmışsa Word de yalnız resim aktarır; metin tanımayla yazıya çevrilir.
+                let mostly = sc > 0 && sc * 2 >= n && ocr.is_some();
+                if !mostly {
+                    if let Some(r) = office::pdf_to_docx(input, &out) {
+                        let via = r?;
+                        let mut t = format!("{via} ile");
+                        if sc > 0 {
+                            t.push_str(&format!(" · {sc} taranmış sayfa resim olarak geldi"));
+                        }
+                        return Ok((out, t));
                     }
-                    let lines = pdf::text_lines(root, input)?;
-                    if lines.iter().all(|p| p.iter().all(|l| l.trim().is_empty())) {
-                        return Err("PDF'te yazı yok (taranmış olabilir). Word ya da LibreOffice kurulu olsaydı daha iyi çevrilirdi.".into());
-                    }
-                    docx::write(&lines, &out)?;
-                    Ok((out, "Word/LibreOffice yok: yalnız yazı aktarıldı (biçim, resim ve tablolar gelmez)".into()))
                 }
-            },
+                let (lines, read) = pdf::text_lines(root, input, ocr, tick)?;
+                if lines.iter().all(|p| p.iter().all(|l| l.trim().is_empty())) {
+                    return Err(if ocr.is_some() {
+                        "PDF'te okunacak yazı bulunamadı.".into()
+                    } else {
+                        "PDF'te yazı yok (taranmış olabilir).".into()
+                    });
+                }
+                docx::write(&lines, &out)?;
+                Ok((
+                    out,
+                    if read > 0 {
+                        format!("{read} taranmış sayfa metin tanımayla yazıya çevrildi; yazım hatalarını kontrol et (resimler ve biçim gelmez)")
+                    } else {
+                        "Word/LibreOffice yok: yalnız yazı aktarıldı (biçim, resim ve tablolar gelmez)".into()
+                    },
+                ))
+            }
+            ("pdf", "pdf") => {
+                let ocr = ocr.ok_or("Metin tanıma yalnız Windows'ta var.")?;
+                let (done, n) = pdf::searchable(root, input, &out, ocr, tick)?;
+                Ok((
+                    out,
+                    if done < n {
+                        format!("{done}/{n} sayfa tanındı (diğerlerinin yazısı zaten vardı)")
+                    } else {
+                        format!("{done} sayfa tanındı; yazı artık seçilip aranabilir")
+                    },
+                ))
+            }
             ("pdf", "png" | "jpg") => {
                 let dir = out_dir(input, "sayfalar");
                 let dpi = if it.opts.dpi > 0 { it.opts.dpi } else { 150 } as f32;
@@ -489,17 +520,24 @@ impl Belge {
                 Ok((dir, format!("{n} sayfa")))
             }
             ("pdf", "txt") => {
-                let lines = pdf::text_lines(root, input)?;
+                let (lines, read) = pdf::text_lines(root, input, ocr, tick)?;
                 let text = lines
                     .iter()
                     .map(|p| p.join("\r\n"))
                     .collect::<Vec<_>>()
                     .join("\r\n\r\n");
                 if text.trim().is_empty() {
-                    return Err("PDF'te yazı yok (taranmış olabilir). Excel'e çevirirsen metin tanıma kullanılır.".into());
+                    return Err("PDF'te okunacak yazı bulunamadı.".into());
                 }
                 std::fs::write(&out, text).map_err(|e| e.to_string())?;
-                Ok((out, String::new()))
+                Ok((
+                    out,
+                    if read > 0 {
+                        format!("{read} taranmış sayfa metin tanımayla okundu; kontrol et")
+                    } else {
+                        String::new()
+                    },
+                ))
             }
             ("image", "pdf") => {
                 pdf::from_images(root, &[input.to_path_buf()], &out, it.opts.a4, tick)?;
@@ -570,7 +608,8 @@ mod tests {
         assert_eq!(targets_for("pdf")[0], "xlsx");
         assert!(targets_for("docx").contains(&"md") && !targets_for("docx").contains(&"docx"));
         assert_eq!(targets_for("doc"), ["pdf"]);
-        assert_eq!(needs("pdf", "docx"), "office");
+        assert_eq!(needs("pdf", "docx"), "pdfium");
+        assert_eq!(targets_for("pdf")[2], "pdf");
         assert_eq!(needs("md", "docx"), "pandoc");
         assert_eq!(needs("xlsx", "csv"), "");
     }
@@ -580,6 +619,59 @@ mod tests {
 #[cfg(test)]
 mod live {
     use super::*;
+
+    /// Windows OCR yerine tesseract (yalnız Linux denemesi).
+    fn tess(img: &image::DynamicImage) -> Result<Vec<table::Piece>, String> {
+        let tmp = std::env::temp_dir().join("gmid-ocr-test.png");
+        img.save(&tmp).map_err(|e| e.to_string())?;
+        let o = std::process::Command::new("tesseract")
+            .arg(&tmp)
+            .args(["stdout", "tsv"])
+            .output()
+            .map_err(|e| e.to_string())?;
+        let txt = String::from_utf8_lossy(&o.stdout).into_owned();
+        Ok(txt
+            .lines()
+            .skip(1)
+            .filter_map(|l| {
+                let c: Vec<&str> = l.split('\t').collect();
+                if c.len() < 12 || c[0] != "5" || c[11].trim().is_empty() {
+                    return None;
+                }
+                let n = |i: usize| c[i].parse::<f32>().ok();
+                Some(table::Piece {
+                    x: n(6)?,
+                    y: n(7)?,
+                    w: n(8)?,
+                    h: n(9)?,
+                    t: c[11].to_string(),
+                })
+            })
+            .collect())
+    }
+
+    #[test]
+    #[ignore]
+    fn scanned_pipeline() {
+        let base = PathBuf::from(std::env::var("GMID_BELGE").expect("GMID_BELGE"));
+        let root = base.join("root");
+        let input = base.join("scan.pdf");
+        assert_eq!(pdf::scanned_pages(&root, &input).unwrap(), (2, 2));
+        let (lines, read) = pdf::text_lines(&root, &input, Some(&tess), &|_| {}).unwrap();
+        println!("{lines:?}");
+        assert_eq!(read, 2);
+        assert!(lines[0].iter().any(|l| l.contains("Invoice")));
+        let out = base.join("scan-aranabilir.pdf");
+        let (done, n) = pdf::searchable(&root, &input, &out, &tess, &|_| {}).unwrap();
+        assert_eq!((done, n), (2, 2));
+        assert_eq!(pdf::scanned_pages(&root, &out).unwrap(), (0, 2));
+        // Aranabilir PDF'den yazı geri okunur.
+        let (back, read) = pdf::text_lines(&root, &out, Some(&tess), &|_| {}).unwrap();
+        assert_eq!(read, 0);
+        println!("{back:?}");
+        assert!(back[0].join(" ").contains("Customer"));
+        assert!(back[1].join(" ").contains("Customer"));
+    }
 
     #[test]
     #[ignore]
@@ -627,7 +719,7 @@ mod live {
         sheet::write_xlsx(&sheets, true, &base.join("out.xlsx")).unwrap();
         sheet::to_csv(&base.join("out.xlsx"), &base.join("out.csv")).unwrap();
         docx::write(
-            &pdf::text_lines(&root, &input).unwrap(),
+            &pdf::text_lines(&root, &input, None, &|_| {}).unwrap().0,
             &base.join("out.docx"),
         )
         .unwrap();
