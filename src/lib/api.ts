@@ -40,7 +40,8 @@ import type {
   ConvItem, ConvJob, ConvProbe,
   KaraokeHit, KaraokeMix, KaraokeRecording, KaraokeStatus,
   Alerts, AppVolume, AudioState, BackupManifest, DealsSnapshot, FpsStatus, FpsTest, ServerWatch, PerfSample, SearchHit, Wrapped, FitOptions, FitPlan, FitResult, FitChoice, UpdateStatus, InstallHit, InstallItem, InstallRun, KitRequest, KitResult, BridgeStatus, DictationStatus, DictRule, PowerPlan, Specs, NetReport, DriverStatus, NowPlaying, Clip, ClipRoot, ReplaySettings, ReplayStatus, FoundGame, GameModeStatus, GameSuggestion, Title, TitleHit, Game, PlaySession, RunningApp, Review, ReviewInput, StoreHit, Download, Langs, Segment, Sidecar, Dub, UserPlaylist, GameInfo, Live, Parsed, ToolsState, Transcript, WhisperStatus, HotkeyStatus, JoinResult, MicStatus, Note, NoteInput, NoteSummary, OsdMessage,
-  Reminder, ReminderInput, Server, ServerInput, ServerStatus, SyncResult, TimersSnapshot, DnsBench, DnsStatus, SoundpadConfig, SoundpadStatus, LectureStatus } from "./types";
+  Reminder, ReminderInput, Server, ServerInput, ServerStatus, SyncResult, TimersSnapshot, DnsBench, DnsStatus, SoundpadConfig, SoundpadStatus, LectureStatus, DocItem, DocJob, DocProbe, DocStatus
+} from "./types";
 
 /** Bir Rust komutunu çağırır; tarayıcıda taklit katmana gider. */
 export async function call<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -598,6 +599,31 @@ export const api = {
     learn: (id: number, accept: boolean) => call<void>("dictation_learn", { id, accept }),
     /** Son diktelerden birini düzelt: öğrenilecek [eski, yeni] çiftleri. */
     correct: (at: number, text: string) => call<[string, string][]>("dictation_correct", { at, text }),
+  },
+
+  belge: {
+    probe: (paths: string[]) => call<DocProbe[]>("belge_probe", { paths }),
+    status: () => call<DocStatus>("belge_status"),
+    start: (items: DocItem[]) => call<string[]>("belge_start", { items }),
+    list: () => call<DocJob[]>("belge_list"),
+    cancel: (id: string) => call<void>("belge_cancel", { id }),
+    clear: () => call<void>("belge_clear"),
+    reveal: (id: string) => call<void>("belge_reveal", { id }),
+    open: (id: string) => call<void>("belge_open", { id }),
+    pick: async (): Promise<string[]> => {
+      if (!inTauri) return ["C:\\Belgeler\\ekstre.pdf", "C:\\Belgeler\\rapor.docx", "C:\\Belgeler\\bütçe.xlsx", "C:\\Belgeler\\sözleşme.pdf"];
+      const { open } = await import("@tauri-apps/plugin-dialog");
+      const picked = await open({
+        multiple: true,
+        directory: false,
+        title: "Dönüştürülecek belgeleri seç",
+        filters: [
+          { name: "Belgeler", extensions: ["pdf", "doc", "docx", "odt", "rtf", "md", "txt", "html", "htm", "epub", "xls", "xlsx", "xlsm", "xlsb", "ods", "csv", "ppt", "pptx", "odp", "png", "jpg", "jpeg", "webp", "bmp", "gif", "tif", "tiff"] },
+          { name: "Hepsi", extensions: ["*"] },
+        ],
+      });
+      return Array.isArray(picked) ? picked : typeof picked === "string" ? [picked] : [];
+    },
   },
 
   convert: {

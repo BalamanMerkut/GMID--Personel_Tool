@@ -1,6 +1,7 @@
 mod alarm;
 mod audio;
 mod backup;
+mod belge;
 mod borderless;
 mod chime;
 mod clips;
@@ -151,6 +152,7 @@ pub fn run() {
             app.manage(dir);
             app.manage(overlay::Overlay::default());
             app.manage(convert::Converter::default());
+            app.manage(belge::Belge::default());
             app.manage(timers::Timers::default());
             app.manage(livecc::LiveCc::default());
             app.manage(scheduler::Scheduler::default());
@@ -400,6 +402,14 @@ pub fn run() {
             commands::sticker::sticker_put,
             commands::sticker::sticker_encode,
             commands::sticker::sticker_cleanup,
+            commands::belge::belge_probe,
+            commands::belge::belge_status,
+            commands::belge::belge_start,
+            commands::belge::belge_list,
+            commands::belge::belge_cancel,
+            commands::belge::belge_clear,
+            commands::belge::belge_reveal,
+            commands::belge::belge_open,
             commands::uninstall::uninstall_icons,
             commands::uninstall::uninstall_open_folder,
             commands::uninstall::uninstall_run,

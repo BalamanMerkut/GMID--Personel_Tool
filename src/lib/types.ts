@@ -1341,6 +1341,42 @@ export interface LectureStatus {
   audio: string | null;
 }
 
+/** Belge dönüştürücü: okunan dosya. */
+export interface DocProbe {
+  path: string;
+  name: string;
+  size: number;
+  ext: string;
+  kind: "pdf" | "word" | "text" | "excel" | "csv" | "slides" | "image" | "unknown";
+  targets: string[];
+}
+
+export interface DocItem {
+  op: "convert" | "merge" | "images" | "split" | "extract" | "rotate" | "delete";
+  paths: string[];
+  target?: string;
+  opts?: { pages?: string; deg?: number; oneSheet?: boolean; a4?: boolean; dpi?: number };
+}
+
+export interface DocJob {
+  id: string;
+  name: string;
+  label: string;
+  output: string;
+  status: "queued" | "running" | "done" | "error" | "cancelled";
+  progress: number;
+  note: string;
+  error: string;
+}
+
+export interface DocStatus {
+  pdfium: boolean;
+  pandoc: boolean;
+  pandocMb: number;
+  ocr: boolean;
+  office: { word: boolean; excel: boolean; powerpoint: boolean; libreoffice: boolean };
+}
+
 /** Dönüştürücü: okunan dosya. */
 export interface ConvProbe {
   path: string;

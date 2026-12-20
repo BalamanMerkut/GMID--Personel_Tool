@@ -1,5 +1,6 @@
 //! Arayüzün çağırdığı komutlar.
 
+pub mod belge;
 pub mod clips;
 pub mod convert;
 pub mod dictation;

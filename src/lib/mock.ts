@@ -450,6 +450,7 @@ const LECTURE_LINES = [
 ];
 
 let convJobs: Record<string, unknown>[] = [];
+const belgeJobs: { id: string; name: string; label: string; output: string; status: string; progress: number; note: string; error: string }[] = [];
 let convTimer: ReturnType<typeof setInterval> | undefined;
 
 export async function handle(cmd: string, a: Record<string, unknown>): Promise<unknown> {
@@ -919,6 +920,31 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
         const targets = kind === "image" ? ["png", "jpg", "webp", "bmp", "ico", "tiff"] : kind === "audio" ? ["mp3", "m4a", "wav", "flac", "ogg", "opus"] : ["mp4", "mkv", "webm", "mov", "avi", "gif", "mp3", "m4a", "wav", "flac", "ogg", "opus"];
         return { path: p, name, size: kind === "video" ? 84_000_000 : kind === "audio" ? 31_000_000 : 1_200_000, kind, duration: kind === "image" ? 0 : kind === "audio" ? 214 : 96, width: kind === "audio" ? 0 : 1920, height: kind === "audio" ? 0 : 1080, vcodec: kind === "audio" ? "" : "h264", acodec: kind === "image" ? "" : "aac", targets };
       });
+    case "belge_probe":
+      return (a.paths as string[]).map((p) => {
+        const name = p.split("\\").pop() ?? p;
+        const ext = name.split(".").pop()!.toLowerCase();
+        const kind = ext === "pdf" ? "pdf" : ["doc", "docx", "odt", "rtf"].includes(ext) ? "word" : ["xls", "xlsx", "ods"].includes(ext) ? "excel" : ext === "csv" ? "csv" : ["ppt", "pptx"].includes(ext) ? "slides" : ["png", "jpg", "jpeg"].includes(ext) ? "image" : ["md", "txt", "html"].includes(ext) ? "text" : "unknown";
+        const targets = { pdf: ["xlsx", "docx", "png", "jpg", "txt"], word: ["pdf", "odt", "md", "html", "txt"], excel: ["pdf", "csv"], csv: ["xlsx"], slides: ["pdf"], image: ["pdf"], text: ["docx", "odt", "html", "txt"], unknown: [] }[kind];
+        return { path: p, name, size: 840_000, ext, kind, targets };
+      });
+    case "belge_status":
+      return { pdfium: false, pandoc: false, pandocMb: 38, ocr: true, office: { word: true, excel: true, powerpoint: false, libreoffice: false } };
+    case "belge_list":
+      return belgeJobs;
+    case "belge_start": {
+      const ids: string[] = [];
+      for (const it of a.items as { op: string; paths: string[]; target?: string }[]) {
+        const id = String(Math.random()).slice(2);
+        const name = it.paths[0].split("\\").pop() ?? "";
+        belgeJobs.push({ id, name, label: it.op === "convert" ? `PDF → ${String(it.target).toUpperCase()}` : it.op, output: it.paths[0], status: "done", progress: 1, note: it.target === "xlsx" ? "2 taranmış sayfa metin tanımayla okundu; rakamları kontrol et" : "", error: "" });
+        ids.push(id);
+      }
+      return ids;
+    }
+    case "belge_clear":
+      belgeJobs.length = 0;
+      return null;
     case "convert_list":
       return convJobs;
     case "convert_start": {

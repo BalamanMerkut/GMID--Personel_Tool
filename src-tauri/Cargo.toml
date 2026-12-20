@@ -39,6 +39,12 @@ rustfft = "6"
 flate2 = "1"
 tar = { version = "0.4", default-features = false }
 png = "0.17"
+# Belge dönüştürme: PDF motoru (pdfium, ilk kullanımda iner, dinamik yüklenir), tablolar ve CSV.
+pdfium-render = { version = "0.9", default-features = false, features = ["pdfium_latest", "thread_safe", "image_latest"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "gif", "tiff"] }
+calamine = { version = "0.31", features = ["dates"] }
+rust_xlsxwriter = { version = "0.90", default-features = false }
+csv = "1"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
@@ -54,6 +60,10 @@ windows = { version = "0.62", features = [
     "Win32_Media_Audio",
     "Win32_Media_Audio_Endpoints",
     "Media_Control",
+    "Media_Ocr",
+    "Graphics_Imaging",
+    "Globalization",
+    "Foundation_Collections",
     "Storage_Streams",
     "Win32_NetworkManagement_IpHelper",
     "Win32_NetworkManagement_Ndis",
