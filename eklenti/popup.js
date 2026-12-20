@@ -203,3 +203,6 @@ selBox.addEventListener("change", () => chrome.storage.local.set({ selTranslate:
 const ccBg = document.getElementById("ccbox");
 chrome.storage.local.get({ ccStyle: "none" }, (s) => (ccBg.checked = s.ccStyle === "box"));
 ccBg.addEventListener("change", () => chrome.storage.local.set({ ccStyle: ccBg.checked ? "box" : "none" }));
+const ccDual = document.getElementById("ccdual");
+chrome.storage.local.get({ ccDual: true }, (s) => (ccDual.checked = s.ccDual !== false));
+ccDual.addEventListener("change", () => chrome.storage.local.set({ ccDual: ccDual.checked }));

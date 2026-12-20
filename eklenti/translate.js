@@ -17,6 +17,9 @@
   // ------------------------------------------------------------ şerit
   let host = null;
   let textEl = null;
+  let origEl = null;
+  /** İki dil: üstte asıl dil, altta Türkçe (eklenti penceresinden kapatılabilir). */
+  let dual = true;
   let barEl = null;
   let boxed = false;
   let shown = "";
@@ -31,7 +34,10 @@
       .bar { pointer-events: auto; position: relative; width: 100%; box-sizing: border-box; padding: .3em 2.4em .45em;
         font: 800 var(--fs, 18px)/1.32 "Inter", "Segoe UI", system-ui, sans-serif; color: #fff; letter-spacing: .005em;
         -webkit-font-smoothing: antialiased; }
-      .t { text-align: center; text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+      .t, .o { text-align: center; text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+      /* İki dil: üstte asıl dil biraz küçük ve hafif soğuk tonda, altta Türkçe beyaz. */
+      .o { -webkit-line-clamp: 2; font-size: .84em; font-weight: 700; color: #cfd9e6; margin-bottom: .12em; }
+      .o:empty, .o .w:empty { display: none; }
       /* Zeminsiz (varsayılan): kalın yazı, ince koyu kontur ve gölge, her zeminde okunur. */
       .w { -webkit-text-stroke: .16em rgba(0, 0, 0, .9); paint-order: stroke fill;
         text-shadow: 0 0 .12em rgba(0, 0, 0, .9), 0 .06em .25em rgba(0, 0, 0, .85); }
@@ -41,10 +47,11 @@
       .x { position: absolute; right: .5em; top: 50%; transform: translateY(-50%); border: 0; background: rgba(0, 0, 0, .5); color: #fff;
         opacity: 0; font: 600 .7em/1 system-ui; cursor: pointer; padding: .3em .4em; border-radius: 4px; }
       .bar:hover .x { opacity: .75; } .x:hover { opacity: 1; }
-    </style><div class="bar"><div class="t"><span class="w"></span></div><button class="x" title="Bu videoda çeviriyi gizle">✕</button></div>`;
+    </style><div class="bar"><div class="o"><span class="w"></span></div><div class="t"><span class="w"></span></div><button class="x" title="Bu videoda çeviriyi gizle">✕</button></div>`;
     barEl = root.querySelector(".bar");
     barEl.classList.toggle("box", boxed);
-    textEl = root.querySelector(".w");
+    textEl = root.querySelector(".t .w");
+    origEl = root.querySelector(".o .w");
     root.querySelector(".x").addEventListener("click", (e) => {
       e.stopPropagation();
       hiddenFor = key();
@@ -52,12 +59,17 @@
     });
     return host;
   }
-  function show(t) {
+  function show(t, o = "") {
     if (!/[\p{L}\p{N}]/u.test(t)) t = ""; // yalnız nokta, tire… yazılmaz
-    if (t === shown && host) return;
-    shown = t;
+    // Asıl dil yalnız çeviriden farklıysa (video zaten Türkçe değilse) üstte görünür.
+    if (!dual || !t || !o || o.trim().toLowerCase() === t.trim().toLowerCase()) o = "";
+    const k = `${t}\u0001${o}`;
+    if (k === shown && host) return;
+    shown = k;
     bar();
     textEl.textContent = t;
+    origEl.textContent = o;
+    origEl.parentNode.style.display = o ? "" : "none";
     host.style.display = t ? "flex" : "none";
   }
 
@@ -69,6 +81,24 @@
   let cues = [];
   let cuesFor = "";
   let cuesManual = false;
+  /** O anki satır: [Türkçe, asıl dil]. */
+  function both(ms, list = cues) {
+    const c = cueAt(ms, list);
+    return c ? [part(c, ms), c.o ? part(c, ms, "o") : ""] : ["", ""];
+  }
+  function cueAt(ms, list) {
+    let lo = 0;
+    let hi = list.length - 1;
+    let hit = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (list[mid].s <= ms) {
+        hit = mid;
+        lo = mid + 1;
+      } else hi = mid - 1;
+    }
+    return hit >= 0 && ms < list[hit].e ? list[hit] : null;
+  }
   function at(ms, list = cues) {
     const cues = list;
     let lo = 0;
@@ -101,9 +131,9 @@
     if (best < 0) return [t];
     return [...pieces(t.slice(0, best).trim()), ...pieces(t.slice(best).trim())];
   }
-  function part(c, ms) {
-    const list = pieces(c.t);
-    if (list.length === 1) return c.t;
+  function part(c, ms, key = "t") {
+    const list = pieces(c[key]);
+    if (list.length === 1) return c[key];
     const total = list.reduce((n, x) => n + x.length, 0);
     const pos = ((ms - c.s) / Math.max(1, c.e - c.s)) * total;
     let n = 0;
@@ -141,6 +171,7 @@
       const last = list[list.length - 1];
       if (last && c.s - last.s < 150) {
         if (!last.t.includes(c.t)) last.t += ` ${c.t}`;
+        if (c.o && last.o && !last.o.includes(c.o)) last.o += ` ${c.o}`;
         last.e = Math.max(last.e, c.e);
       } else list.push(c);
     }
@@ -163,6 +194,7 @@
       const last = out[out.length - 1];
       if (last && c.s - last.e < 900 && last.t.length + c.t.length < 110 && !/[.?!…]$/.test(last.t)) {
         last.t += ` ${c.t}`;
+        if (c.o && last.o) last.o += ` ${c.o}`;
         last.e = c.e;
       } else out.push({ ...c });
     }
@@ -176,6 +208,7 @@
       const last = out[out.length - 1];
       if (last && last.e - last.s < Math.max(1500, last.t.length * 55) && c.s - last.e < 1500 && last.t.length + c.t.length <= 110) {
         last.t += ` ${c.t}`;
+        if (c.o && last.o) last.o += ` ${c.o}`;
         last.e = Math.max(last.e, c.e);
       } else out.push({ ...c });
     }
@@ -225,7 +258,7 @@
       if (wait) await new Promise((ok) => setTimeout(ok, wait));
       try {
         const r = await fetch(u.href, { credentials: "include" });
-        const list = r.ok ? parse(await r.text()) : [];
+        const list = r.ok ? withOrig(parse(await r.text()), parse(text)) : [];
         if (list.length) {
           store.set(k, mark(list));
           return use(v, list);
@@ -238,7 +271,7 @@
     // 2) Satırları kendimiz çeviririz. Çevrilene kadar asıl yazı görünür; önce o anki yerden başlanır.
     const src = merge(parse(text));
     if (!src.length) return;
-    const list = mark(src.map((c) => ({ ...c })));
+    const list = mark(src.map((c) => ({ ...c, o: c.t })));
     store.set(k, list);
     use(v, list);
     const video = document.querySelector("#movie_player video");
@@ -258,6 +291,16 @@
     }
   }
   const store = new Map();
+  /** YouTube'un çevirisindeki her satıra, ortası o satıra düşen asıl dil satırları eklenir (iki dil için). */
+  function withOrig(list, orig) {
+    for (const c of list) {
+      c.o = orig
+        .filter((x) => (x.s + x.e) / 2 >= c.s && (x.s + x.e) / 2 < c.e)
+        .map((x) => x.t)
+        .join(" ");
+    }
+    return list;
+  }
 
   // ------------------------------------------------------------ GMID: sesten yazı (Whisper)
   // Elle yazılmış altyazısı olmayan videoda GMID sesi oynatma yerinin ilerisinden okuyup yazar;
@@ -352,7 +395,7 @@
           const lo = r.segs[0].s - 300;
           const hi = r.segs[r.segs.length - 1].e;
           L.cues = L.cues.filter((c) => c.s < lo || c.s >= hi);
-          r.segs.forEach((x, i) => L.cues.push({ s: x.s, e: x.e, t: tr[i] || x.t }));
+          r.segs.forEach((x, i) => L.cues.push({ s: x.s, e: x.e, t: tr[i] || x.t, o: L.turkish ? "" : x.t }));
           L.cues.sort((a, b) => a.s - b.s);
           L.view = readable(L.cues);
           shown = null;
@@ -389,11 +432,12 @@
     const ms = video.currentTime * 1000;
     // Elle yazılmış altyazı varsa YouTube'un çevirisi; yoksa yalnız GMID'in sesten yazdığı (YouTube'un otomatik
     // altyazısı hiç kullanılmaz).
-    if (cuesFor === v && cuesManual) show(at(ms));
+    if (cuesFor === v && cuesManual) show(...both(ms));
     else if (L && !L.turkish) {
       // Bu yer henüz yazılmadıysa (GMID geride kaldı, ileri sarıldı) şerit boş kalmaz: neden yok, söylenir.
       const behind = L.covered.length > 0 && !L.covered.some(([a, b]) => ms >= a - 500 && ms < b + 500);
-      show(at(ms, L.view) || (Date.now() < noteUntil ? note : behind ? "GMID altyazıyı hazırlıyor…" : ""));
+      const [t, o] = both(ms, L.view);
+      show(t || (Date.now() < noteUntil ? note : behind ? "GMID altyazıyı hazırlıyor…" : ""), t ? o : "");
     }
     else show(Date.now() < noteUntil ? note : "");
     return !video.paused;
@@ -402,6 +446,7 @@
   // ------------------------------------------------------------ diğer siteler: <track> altyazısı
   let activeVideo = null;
   let trackCue = "";
+  let trackOrig = "";
   function hookTracks(video) {
     if (video.__gmidTr) return;
     const tracks = [...video.textTracks].filter((t) => t.kind === "subtitles" || t.kind === "captions");
@@ -413,6 +458,7 @@
     pick.addEventListener("cuechange", async () => {
       const raw = [...(pick.activeCues || [])].map((c) => (c.text || "").replace(/<[^>]+>/g, "")).join(" ").replace(/\s+/g, " ").trim();
       activeVideo = video;
+      trackOrig = raw;
       if (!raw) return (trackCue = "");
       try {
         const [t] = await ask([raw]);
@@ -433,7 +479,7 @@
     if (h.parentNode !== parent) parent.appendChild(h);
     Object.assign(h.style, { position: "fixed", left: `${r.left}px`, width: `${r.width}px`, right: "auto", top: "auto", bottom: `${innerHeight - r.bottom + r.height * 0.09}px` });
     h.style.setProperty("--fs", `${Math.round(Math.max(14, Math.min(30, r.width * 0.024)))}px`);
-    show(trackCue);
+    show(trackCue, trackOrig);
     return !video.paused;
   }
 
@@ -538,12 +584,18 @@
       kick();
     }
   }
-  chrome.storage.local.get({ ccTranslate: true, ccStyle: "none" }, (s) => {
+  chrome.storage.local.get({ ccTranslate: true, ccStyle: "none", ccDual: true }, (s) => {
+    dual = s.ccDual !== false;
     applyStyle(s.ccStyle);
     apply(s.ccTranslate);
   });
   chrome.storage.onChanged.addListener((c) => {
     if (c.ccStyle) applyStyle(c.ccStyle.newValue);
+    if (c.ccDual) {
+      dual = c.ccDual.newValue !== false;
+      shown = null;
+      loop();
+    }
     if (c.ccTranslate) apply(c.ccTranslate.newValue);
   });
 })();

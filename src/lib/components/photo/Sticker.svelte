@@ -30,6 +30,9 @@
   let running = $state(false);
   let progress = $state("");
   let raw = $state.raw<Raw | null>(null);
+  /** Arka plan kalsın (WhatsApp'taki gibi): bulanık, düşük çözünürlüklü videoda kesim yerine kare ya da yuvarlak sticker. */
+  let keepBg = $state<"" | "rect" | "circle">("");
+  const has = $derived(!!raw || !!keepBg);
   let edge = $state(55);
   let boxing = $state(false);
   let box = $state<Rect | null>(null);
@@ -55,7 +58,8 @@
   let vStart = $state(0);
   let vDur = $state(3);
   let fps = $state(12);
-  let frames = $state.raw<{ work: string; bmps: HTMLCanvasElement[]; raws: (Raw | null)[] } | null>(null);
+  /** `fps`: karelerin alındığı hız (kayıt ve önizleme bununla oynar; sonradan seçilen akıcılık süreyi kaydırmasın). */
+  let frames = $state.raw<{ work: string; bmps: HTMLCanvasElement[]; raws: (Raw | null)[]; fps: number; start: number; dur: number } | null>(null);
   let anim = $state.raw<HTMLCanvasElement[]>([]);
   let frameIx = 0;
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -66,7 +70,7 @@
   let scale = 1;
   let raf = 0;
 
-  const srcView = $derived(!raw || boxing || brush !== "none");
+  const srcView = $derived(!has || boxing || brush !== "none");
   const animated = $derived(!!frames);
   const fmtOut = $derived(animated ? preset.anim : preset.still);
 
@@ -150,7 +154,8 @@
       video = { path: p, duration: probe.duration };
       name = stem(p);
       vStart = 0;
-      vDur = Math.min(3, probe.duration || 3);
+      // Kısa videonun tamamı, uzununun ilk 6 sn'si (en çok 10 sn seçilebilir).
+      vDur = Math.max(0.5, Math.min(6, Math.floor((probe.duration || 3) * 2) / 2));
       await grabFrames();
     } catch (e) {
       notify(String(e), "info");
@@ -179,8 +184,11 @@
         const buf = await invoke<ArrayBuffer>("sticker_frame", { work: r.dir, index: i });
         bmps.push(toWork(await blobToBitmap(new Blob([buf]))));
       }
-      frames = { work: r.dir, bmps, raws: bmps.map(() => null) };
+      const hadCut = !!raw;
+      frames = { work: r.dir, bmps, raws: bmps.map(() => null), fps, start: vStart, dur: vDur };
       src = bmps[0];
+      if (keepBg) buildAnim();
+      else if (hadCut) notify("Yeni kısım alındı. Arka planı silmek için yeniden \"Arka planı sil\"e bas.", "info");
     } catch (e) {
       notify(String(e), "info");
     } finally {
@@ -188,6 +196,24 @@
       progress = "";
     }
   }
+
+  // Kısım ya da akıcılık değişince kareler kendiliğinden yeniden alınır (ayrı bir "uygula" düğmesi yok).
+  let grabT: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    void [vStart, vDur, fps];
+    const f = frames;
+    if (!video || !f || (f.start === vStart && f.dur === vDur && f.fps === fps)) return;
+    clearTimeout(grabT);
+    grabT = setTimeout(() => {
+      if (running) return;
+      void grabFrames();
+    }, 700);
+  });
+  const mmss = (t: number) => `${Math.floor(t / 60)}:${(Math.floor(t) % 60).toString().padStart(2, "0")}${t % 1 ? `,${Math.round((t % 1) * 10)}` : ""}`;
+  const maxDur = $derived(video ? Math.max(0.5, Math.min(10, Math.floor((video.duration - vStart) * 2) / 2)) : 10);
+  $effect(() => {
+    if (vDur > maxDur) vDur = maxDur;
+  });
 
   // ——— Arka plan silme ———
   async function ensureModel(): Promise<boolean> {
@@ -208,6 +234,13 @@
 
   async function removeBg() {
     if (!src || running) return;
+    if (keepBg) {
+      // Arka plan kalıyor: model gerekmez, kutu yalnız kırpma için.
+      boxing = false;
+      boxDraft = false;
+      if (frames) buildAnim();
+      return schedule();
+    }
     if (!(await ensureModel())) return;
     running = true;
     stopReq = false;
@@ -380,9 +413,23 @@
     ctx.drawImage(c, (size - c.width * k) / 2, (size - c.height * k) / 2, c.width * k, c.height * k);
     return S;
   }
+  /** Arka plan kalınca: kutu (yoksa tüm kare) yuvarlak köşeli kare ya da daire olarak alınır. */
+  function shaped(img: HTMLCanvasElement): HTMLCanvasElement {
+    const b = box ?? { x: 0, y: 0, w: img.width, h: img.height };
+    const c = canvas(img.width, img.height);
+    const ctx = c.getContext("2d")!;
+    ctx.beginPath();
+    if (keepBg === "circle") {
+      const r = Math.min(b.w, b.h) / 2;
+      ctx.arc(b.x + b.w / 2, b.y + b.h / 2, r, 0, Math.PI * 2);
+    } else ctx.roundRect(b.x, b.y, b.w, b.h, Math.min(b.w, b.h) * 0.12);
+    ctx.clip();
+    ctx.drawImage(img, 0, 0);
+    return c;
+  }
   function stillResult(): HTMLCanvasElement | null {
-    if (!src || !raw) return null;
-    const cut = cutout(src, maskOf(raw, src, true));
+    if (!src || !has) return null;
+    const cut = keepBg ? shaped(src) : cutout(src, maskOf(raw!, src, true));
     const bb = bbox(cut);
     if (!bb) return null;
     return compose(cut, bb);
@@ -391,7 +438,7 @@
   function buildAnim() {
     if (!frames) return;
     // Nesnenin seçilemediği kareler çıkarılır (boş ya da benekli kare animasyonda göz kırpmasın).
-    const cuts = frames.bmps.flatMap((b, i) => {
+    const cuts = keepBg ? frames.bmps.map(shaped) : frames.bmps.flatMap((b, i) => {
       const r = frames!.raws[i];
       return r && r.found ? [cutout(b, maskOf(r, b, false))] : [];
     });
@@ -414,16 +461,16 @@
     timer = setInterval(() => {
       frameIx = (frameIx + 1) % Math.max(1, anim.length);
       schedule();
-    }, 1000 / fps);
+    }, 1000 / (frames?.fps ?? fps));
   }
 
   // Süsleme değişince hareketli önizlemeyi yeniden kur.
   let animKey = "";
   $effect(() => {
-    const k = JSON.stringify([outline, outlineColor, shadow, rot, caption, edge]);
+    const k = JSON.stringify([outline, outlineColor, shadow, rot, caption, edge, keepBg, boxDraft ? null : box]);
     if (k === animKey) return;
     animKey = k;
-    if (frames?.raws.some(Boolean)) buildAnim();
+    if (frames && (keepBg || frames.raws.some(Boolean))) buildAnim();
   });
 
   // ——— Çizim ———
@@ -431,7 +478,7 @@
     if (!raf) raf = requestAnimationFrame(draw);
   }
   $effect(() => {
-    void [src, raw, edge, boxing, box, brush, strokes.length, outline, outlineColor, shadow, rot, caption, sw, sh, anim];
+    void [src, raw, keepBg, edge, boxing, box, brush, strokes.length, outline, outlineColor, shadow, rot, caption, sw, sh, anim];
     schedule();
   });
 
@@ -546,7 +593,7 @@
       let size = 0;
       for (;;) {
         progress = `${fmt.toUpperCase()} yapılıyor…`;
-        size = await invoke<number>("sticker_encode", { work: frames.work, fps, fmt, quality: q, out });
+        size = await invoke<number>("sticker_encode", { work: frames.work, fps: frames.fps, fmt, quality: q, out });
         if (!preset.animKb || size <= preset.animKb * 1024 || fmt === "gif" || q <= 30) break;
         q -= 15;
       }
@@ -591,8 +638,8 @@
       <div class="acts">
         <button class="btn ghost sm" onclick={pickPhoto}><Icon name="image" size={13} />Fotoğraf</button>
         <button class="btn ghost sm" onclick={pickVideo}><Icon name="clip" size={13} />Video</button>
-        <button class="btn ghost sm" onclick={copy} disabled={!raw || animated}><Icon name="copy" size={13} />Kopyala</button>
-        <button class="btn sm" onclick={save} disabled={!raw || running}><Icon name="download" size={13} />Kaydet</button>
+        <button class="btn ghost sm" onclick={copy} disabled={!has || animated}><Icon name="copy" size={13} />Kopyala</button>
+        <button class="btn sm" onclick={save} disabled={!has || running}><Icon name="download" size={13} />Kaydet</button>
         <button class="ib" title="Kapat" onclick={() => ((src = null), reset())}><Icon name="x" size={16} /></button>
       </div>
     </div>
@@ -623,19 +670,36 @@
       </div>
       <aside class="side">
         {#if video}
-          <h4>Video aralığı</h4>
-          <label class="sl"><span>Başlangıç <b>{vStart.toFixed(1).replace(".", ",")} sn</b></span>
-            <input type="range" min="0" max={Math.max(0, video.duration - 0.5)} step="0.1" bind:value={vStart} /></label>
-          <label class="sl"><span>Süre <b>{vDur.toFixed(1).replace(".", ",")} sn</b></span>
-            <input type="range" min="0.5" max="10" step="0.5" bind:value={vDur} /></label>
-          <div class="chips">
-            {#each [8, 12, 15] as f (f)}<button class="chip-b" class:on={fps === f} onclick={() => (fps = f)}>{f} kare/sn</button>{/each}
+          <h4>Videonun hangi kısmı</h4>
+          <div class="span">
+            <b>{mmss(vStart)} – {mmss(Math.min(video.duration, vStart + vDur))}</b>
+            <span>{vDur.toString().replace(".", ",")} sn · video {mmss(video.duration)}</span>
           </div>
-          <button class="btn ghost sm" onclick={grabFrames} disabled={running}><Icon name="refresh" size={13} />Bu aralığı al</button>
-          <p class="hint">Uzun kenarı 512 px, en çok 10 sn. Her kare tek tek işlendiği için {Math.round(vDur * fps)} kare biraz sürer.</p>
+          <label class="sl"><span>Nereden başlasın <b>{mmss(vStart)}</b></span>
+            <input type="range" min="0" max={Math.max(0, video.duration - 0.5)} step="0.1" bind:value={vStart} /></label>
+          <label class="sl"><span>Kaç saniye sürsün <b>{vDur.toString().replace(".", ",")} sn</b></span>
+            <input type="range" min="0.5" max={maxDur} step="0.5" bind:value={vDur} /></label>
+          <span class="lbl">Akıcılık</span>
+          <div class="chips">
+            {#each [[8, "Az"], [12, "Orta"], [15, "Çok"]] as [f, l] (f)}<button class="chip-b" class:on={fps === f} onclick={() => (fps = f as number)}>{l}</button>{/each}
+          </div>
+          <p class="hint">Akıcılık arttıkça hareket yumuşar ama dosya büyür ve işlem uzar. {frames ? `Şu an ${frames.bmps.length} kare alındı (${frames.dur.toString().replace(".", ",")} sn).` : ""} Ayarı değiştirince kareler kendiliğinden yeniden alınır. Sticker sınırları: WhatsApp ve Discord en çok 10 sn, Telegram 3 sn.</p>
+
         {/if}
 
-        <h4>Arka planı sil</h4>
+        <h4>Arka plan</h4>
+        <div class="chips">
+          <button class="chip-b" class:on={!keepBg} onclick={() => (keepBg = "")}>Sil</button>
+          <button class="chip-b" class:on={keepBg === "rect"} onclick={() => (keepBg = "rect")}>Kalsın · kare</button>
+          <button class="chip-b" class:on={keepBg === "circle"} onclick={() => (keepBg = "circle")}>Kalsın · yuvarlak</button>
+        </div>
+        {#if keepBg}
+          <div class="row">
+            <button class="chip-b" class:on={boxing} onclick={() => ((boxing = !boxing), (boxDraft = false), (brush = "none"))}>Kutu içine al (kırp)</button>
+            {#if box}<button class="chip-b" onclick={() => ((box = null), (boxDraft = false))}>Kutuyu kaldır</button>{/if}
+          </div>
+          <p class="hint">Bulanık ya da düşük çözünürlüklü videolarda kesim yerine görüntü arka planıyla birlikte sticker olur. Kutu çizersen yalnız o bölge alınır.</p>
+        {:else}
         <div class="models">
           {#each Object.entries(MODELS) as [id, m] (id)}
             <button class:on={model === id} onclick={() => (model = id as ModelId)}>
@@ -650,11 +714,14 @@
           {#if box}<button class="chip-b" onclick={() => ((box = null), raw && removeBg())}>Kutuyu kaldır</button>{/if}
         </div>
         <p class="hint">{gpu ? "Ekran kartıyla çalışır." : "Bu bilgisayarda ekran kartı hızlandırması yok; işlemciyle çalışır (daha yavaş)."} Fotoğrafta birden çok şey varsa <b>Kutu içine al</b> ile istediğinin etrafına kutu çiz.</p>
+        {/if}
 
-        {#if raw}
+        {#if has}
+          {#if raw && !keepBg}
           <label class="sl"><span>Kenar <b>{edge < 35 ? "yumuşak" : edge > 75 ? "keskin" : "orta"}</b></span>
             <input type="range" min="0" max="100" bind:value={edge} /></label>
-          {#if !animated}
+          {/if}
+          {#if !animated && raw && !keepBg}
             <h4>Düzelt</h4>
             <div class="chips">
               <button class="chip-b" class:on={brush === "erase"} onclick={() => ((brush = brush === "erase" ? "none" : "erase"), (boxing = false))}>Silgi</button>
@@ -711,6 +778,10 @@
   .busy { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 18px; border-radius: 14px; background: rgba(20, 22, 26, 0.94); border: 1px solid var(--line-2); font-size: 13px; min-width: 260px; }
   .bar { display: block; width: 100%; height: 5px; border-radius: 5px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
   .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--teal), var(--gold)); }
+  .span { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: rgba(227, 194, 112, 0.08); border: 1px solid rgba(227, 194, 112, 0.25); }
+  .span b { font-size: 15px; color: var(--gold); }
+  .span span { font-size: 12px; color: var(--muted, #9aa0a6); }
+  .lbl { font-size: 12.5px; color: var(--muted, #9aa0a6); }
   .tip.act { display: flex; align-items: center; gap: 8px; white-space: nowrap; padding: 6px 8px 6px 14px; color: var(--text); }
   .tip { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(20, 22, 26, 0.92); border: 1px solid rgba(227, 194, 112, 0.5); color: var(--gold); font-size: 13px; }
   .side { overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(34, 37, 42, 0.72); }
