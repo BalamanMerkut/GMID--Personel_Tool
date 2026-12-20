@@ -111,6 +111,25 @@
     dropTo = -1;
   }
 
+  /** Panodan yapıştırılan resim: seçili boş kutuya, yoksa ilk boş kutuya; hepsi doluysa seçili kutuyu değiştirir. */
+  export function paste(b: ImageBitmap) {
+    const p: Photo = { bmp: b, name: "yapıştırılan", zoom: 1, ox: 0, oy: 0 };
+    let i = active >= 0 && !slots[active] ? active : slots.findIndex((s) => !s);
+    if (i < 0) i = active;
+    if (i < 0) {
+      tray = [...tray, p];
+      return notify("Kutular dolu; yapıştırılan resim aşağıda bekliyor. Bir kutu seçip tıkla.", "info");
+    }
+    const next = [...slots];
+    const old = next[i];
+    next[i] = p;
+    slots = next;
+    if (old) tray = [...tray, old];
+    active = i;
+    const n = slots.findIndex((s) => !s);
+    notify(n >= 0 ? "Yapıştırıldı · sıradaki boş kutu için yine Ctrl+V" : "Yapıştırıldı", "check");
+  }
+
   function remove(i: number) {
     const next = [...slots];
     next[i] = null;
@@ -257,7 +276,9 @@
     if (i < 0) return;
     const p = slots[i];
     if (!p) {
-      void addPhotos(i);
+      // Boş kutu: seç; Ctrl+V ile yapıştır ya da üstteki düğmeyle fotoğraf seç. Seçiliyse ikinci tıklama dosya seçtirir.
+      if (active === i) void addPhotos(i);
+      else active = i;
       return;
     }
     cv!.setPointerCapture(e.pointerId);
@@ -408,7 +429,12 @@
     </aside>
     <div class="stage" bind:clientWidth={sw} bind:clientHeight={sh}>
       <canvas bind:this={cv} onpointerdown={down} onpointermove={movePtr} onpointerup={up} onpointercancel={up} onpointerleave={() => (hover = -1)} onwheel={wheel}></canvas>
-      {#if active >= 0 && slots[active]}
+      {#if active >= 0 && !slots[active]}
+        <div class="cellbar">
+          <span>Boş kutu seçili · <b>Ctrl+V</b> ile yapıştır</span>
+          <button class="txt" onclick={() => addPhotos(active)}>Fotoğraf seç</button>
+        </div>
+      {:else if active >= 0 && slots[active]}
         <div class="cellbar">
           <span>{slots[active]?.name}</span>
           <button onclick={() => addPhotos(active)} title="Değiştir"><Icon name="refresh" size={14} /></button>
@@ -428,7 +454,8 @@
     </div>
   {/if}
   <p class="hint">
-    Fotoğrafları pencereye sürükleyip istediğin kutunun üstüne bırak ya da boş kutuya tıkla. Kutunun içinde sürükleyerek
+    Fotoğrafları pencereye sürükleyip istediğin kutunun üstüne bırak ya da boş kutuya tıklayıp <b>Ctrl+V</b> ile ekran
+    görüntüsünü yapıştır (kutu seçili değilse ilk boş kutuya girer). Kutunun içinde sürükleyerek
     kaydır, fare tekerleğiyle yakınlaştır; bir fotoğrafı başka kutuya sürüklersen yer değiştirirler.
   </p>
 </div>
@@ -472,6 +499,7 @@
   .cellbar { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 12px; border-radius: 999px; background: rgba(20, 22, 26, 0.92); border: 1px solid var(--line-2); font-size: 12.5px; max-width: 80%; }
   .cellbar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cellbar button { width: 28px; height: 28px; border-radius: 50%; border: 0; background: transparent; color: var(--text); display: grid; place-items: center; cursor: pointer; }
+  .cellbar button.txt { width: auto; padding: 0 12px; border-radius: 999px; background: rgba(227, 194, 112, 0.16); color: var(--gold); font-weight: 600; }
   .cellbar button:hover { background: rgba(255, 255, 255, 0.08); }
   .tray { display: flex; flex-direction: column; gap: 6px; }
   .trow { display: flex; gap: 6px; flex-wrap: wrap; }

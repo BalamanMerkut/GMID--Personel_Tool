@@ -1,6 +1,6 @@
 <script lang="ts">
   // Fotoğraf: Düzenle (tek fotoğraf) ve Kolaj. Pencereye bırakılan dosyalar açık olan bölüme gider;
-  // Ctrl+V ile panodaki resim düzenleyicide açılır.
+  // Ctrl+V ile panodaki resim düzenleyicide açılır; Kolaj'dayken seçili (ya da ilk boş) kutuya girer.
   import { onMount } from "svelte";
   import { inTauri } from "../api";
   import Icon from "../Icon.svelte";
@@ -25,7 +25,9 @@
     if (!file) return;
     e.preventDefault();
     try {
-      openInEditor(await blobToBitmap(file), "yapistirilan");
+      const b = await blobToBitmap(file);
+      if (mode === "collage") collage?.paste(b);
+      else openInEditor(b, "yapistirilan");
     } catch (err) {
       notify(`Yapıştırılamadı: ${err}`, "info");
     }
