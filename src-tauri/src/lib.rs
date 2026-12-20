@@ -389,6 +389,8 @@ pub fn run() {
             commands::convert::convert_cancel,
             commands::convert::convert_clear,
             commands::convert::convert_reveal,
+            commands::photo::photo_read,
+            commands::photo::photo_save,
             commands::uninstall::uninstall_icons,
             commands::uninstall::uninstall_open_folder,
             commands::uninstall::uninstall_run,

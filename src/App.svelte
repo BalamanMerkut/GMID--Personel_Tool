@@ -34,6 +34,7 @@
   import Draw from "./lib/screens/Draw.svelte";
   import Ping from "./lib/screens/Ping.svelte";
   import Convert from "./lib/screens/Convert.svelte";
+  import Photo from "./lib/screens/Photo.svelte";
   import Install from "./lib/screens/Install.svelte";
   import Uninstall from "./lib/screens/Uninstall.svelte";
   import Deals from "./lib/screens/Deals.svelte";
@@ -229,6 +230,8 @@
           <Fun />
         {:else if route === "draw"}
           <Draw />
+        {:else if route === "photo"}
+          <Photo />
         {:else if route === "convert"}
           <Convert />
         {:else if route === "ping"}

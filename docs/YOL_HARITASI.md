@@ -83,7 +83,11 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 
 ## Faz 5 — Araçlar: dönüştürücü ve ses düzenleyici (ffmpeg arka planda, harici büyük uygulama yok)
 - [x] Format dönüştürücü: video, ses ve görsel dönüşümleri (mp4→mp3, video→gif vb.); sürükle-bırak, kalite ve boyut seçimi (v0.189).
-- [ ] Otomatik sticker ve kesilmiş gif: fotoğraftan arka planı silip şeffaf PNG/WEBP sticker; videoda her karede yalnız nesneyi (ör. kedi) bırakıp şeffaf gif/webp. Yerel yapay zekâ modeli bir kez indirilir (~40–170 MB). Dönüştürücüden sonra.
+- [x] Fotoğraf düzenleyici (v0.190): kırp/döndür/düzleştir, ışık-renk ayarları, 21 hazır filtre, yazı/emoji/meme, çizim (fırça, ok, kutu, daire), bulanık/mozaik ile gizleme, çerçeve ve yuvarlak köşe, Discord/Instagram/YouTube hazır boyutları, geri al/ileri al, panoya kopyala, Ctrl+V ile yapıştır.
+- [x] Kolaj (v0.190): 2–9 fotoğraf, 38 şablon, 6 boyut; kutulara sürükle bırak, kutuda kaydır/yakınlaştır, kutular arası yer değiştir, boşluk/köşe/arka plan, düzenleyicide açma.
+- [ ] GMID ekran görüntülerini ve kliplerini doğrudan düzenleyicide açma.
+- [ ] Belge dönüştürme (onaylandı): PDF→Excel (tablolar, taranmışsa Windows OCR), PDF→Word, Word/Excel/PowerPoint→PDF (Office varsa onunla, yoksa isteğe bağlı LibreOffice), PDF araçları (birleştir, böl, sayfa sil/sırala/döndür, sıkıştır, şifre), resim↔PDF, Excel↔CSV, Word↔ODT/Markdown/HTML/TXT.
+- [ ] Otomatik sticker ve kesilmiş gif (onaylandı; tıklayarak seçme, sticker düzenleyici, Discord/WhatsApp/Telegram boyutları dahil): fotoğraftan arka planı silip şeffaf PNG/WEBP sticker; videoda her karede yalnız nesneyi (ör. kedi) bırakıp şeffaf gif/webp. Yerel yapay zekâ modeli bir kez indirilir (~40–170 MB). Dönüştürücüden sonra.
 - [ ] Basit ses düzenleyici: dalga formu, kes/kırp, ses seviyesi, ekolayzer, ses inceltme/kalınlaştırma (pitch); Soundpad'e ekleme. Klip m4a dosyalarından (Discord sesi) doğrudan açılabilsin.
 
 ## Faz 6 — Oyun takibi ve Oyun modu

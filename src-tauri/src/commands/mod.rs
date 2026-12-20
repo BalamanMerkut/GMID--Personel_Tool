@@ -7,6 +7,7 @@ pub mod games;
 pub mod install;
 pub mod karaoke;
 pub mod lecture;
+pub mod photo;
 pub mod servers;
 pub mod sound;
 pub mod soundpad;
