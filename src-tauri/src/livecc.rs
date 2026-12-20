@@ -2,7 +2,7 @@
 //! boruya akıtır, FFmpeg çözer, oynatma yerinden başlayarak parça parça Whisper'a (sesle yazmanın
 //! ayarlarıyla) verilir; noktalamalı, zamanlı satırlar çıkar. Eklenti satırları çevirip videonun altında gösterir.
 //! İlk parça kısa (ilk yazı çabuk gelsin), ikincisi 15, sonrakiler 30 sn; oynatmanın en çok 90 sn ilerisine gidilir.
-//! Sarınca yeni yerden devam edilir. Eklenti 20 sn sormazsa iş biter.
+//! Sarınca yeni yerden devam edilir. Eklenti 45 sn sormazsa iş biter; sonra sorarsa "gone" alır ve yeniden başlatır.
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -16,7 +16,7 @@ const FIRST_MS: u64 = 8_000;
 const SECOND_MS: u64 = 15_000;
 const CHUNK_MS: u64 = 30_000;
 const AHEAD_MS: u64 = 90_000;
-const IDLE: Duration = Duration::from_secs(20);
+const IDLE: Duration = Duration::from_secs(45);
 
 #[derive(Serialize, Clone)]
 struct Seg {
@@ -90,7 +90,13 @@ impl LiveCc {
 
     pub fn poll(&self, id: &str, at_ms: u64, since: usize) -> Value {
         let cur = self.cur.lock().unwrap_or_else(|e| e.into_inner());
-        let Some(s) = cur.as_ref().filter(|s| s.id == id) else {
+        // Durmuş oturum (eklenti uzun süre sormadı: sekme arkada kaldı, bilgisayar uyudu…) artık yazmıyor;
+        // "gone" alan eklenti yeniden başlatır. Hata durumunda hata gösterilsin diye oturum verilir.
+        let Some(s) = cur.as_ref().filter(|s| {
+            s.id == id
+                && (!s.stop.load(Ordering::SeqCst)
+                    || s.state.lock().unwrap_or_else(|e| e.into_inner()).status == "error")
+        }) else {
             return json!({ "status": "gone" });
         };
         s.want.store(at_ms, Ordering::SeqCst);
