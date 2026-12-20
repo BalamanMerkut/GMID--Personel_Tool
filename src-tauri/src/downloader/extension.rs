@@ -18,6 +18,7 @@ const FILES: &[(&str, &[u8])] = files![
     "relay.js",
     "translate.js",
     "yt-cc.js",
+    "secim.js",
     "popup.html",
     "popup.css",
     "popup.js",

@@ -15,7 +15,9 @@ Kullanım:
  - Eklenti simgesi: sayfadaki video(lar), kaliteler ve inen işlerin ilerlemesi.
  - Altyazı çevirisi: yabancı dildeki videonun altyazısı (YouTube ve altyazılı diğer siteler) anında
    Türkçeye çevrilip videonun altında ince bir şeritte görünür. Eklenti penceresinden açılıp kapanır;
-   şeridin sağındaki ✕ yalnız o videoda gizler.
+   şeridin sağındaki ✕ yalnız o videoda gizler. YouTube'da CC düğmesine (ya da C tuşuna) basınca çalışır.
+ - Seçince çevir: sayfada bir yazı seç; yanında çıkan küçük GMID noktasının üstüne gelince Türkçesi
+   görünür. Eklenti penceresinden kapatılabilir.
  - Eklenti, sayfa tanınmasa bile oynatıcının yüklediği videoyu (mp4, m3u8, mpd) yakalar;
    adı gizlenmiş yayın listelerini de içeriğinden tanır. Bulamazsa videoyu birkaç saniye
    oynatıp tekrar dene.
