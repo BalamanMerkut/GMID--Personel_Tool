@@ -173,6 +173,7 @@ fn open_sticky_now(app: &AppHandle, id: &str) -> tauri::Result<()> {
         .inner_size(300.0, 300.0)
         .min_inner_size(220.0, 160.0)
         .decorations(false)
+        .transparent(true)
         .always_on_top(true)
         .skip_taskbar(true)
         .build()?;

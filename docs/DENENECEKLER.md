@@ -41,3 +41,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] İncelt / kalınlaştır (Sincap, Kalın…) ve Hız (v0.206)
 - [ ] Ekolayzer hazır ayarları çalarken duyuluyor mu? (v0.206)
 - [ ] MP3 / WAV / M4A / OGG kaydet; "Ses Paneli'ne ekle" (v0.206)
+
+## Ajanda (v0.207)
+- [ ] Notlar'da bir not açıkken yazıcı düğmesi → yalnız notun yazısı (resimler, onay kutuları dahil) beyaz kâğıda basılıyor mu? "PDF olarak kaydet" de seçilebilir
+- [ ] Oyundayken Ctrl+Shift+G → oyun notunda "Masaüstüne yapıştır" → not oyunun üstünde yapışkan not olarak açılıyor mu?
+- [ ] Yapışkan notun başlığındaki küçük kaydırıcıyla saydamlık (arkası görünüyor mu?); not kapatılıp açılınca aynı saydamlık kalıyor mu?

@@ -5,6 +5,7 @@
   import { on } from "../bus";
   import NoteEditor from "../components/NoteEditor.svelte";
   import Icon from "../Icon.svelte";
+  import { printHtml } from "../print";
   import { colorOf, fontOf, NOTE_COLORS, NOTE_FONTS } from "../notestyle";
   import { ago } from "../time";
   import { notify } from "../toast.svelte";
@@ -211,6 +212,15 @@
     notify(inTauri ? "Not masaüstüne yapıştırıldı" : "Yapışkan not masaüstü uygulamasında açılır", "sticky");
   }
 
+  /** Yalnız notun yazısını basar (arayüz değil). */
+  async function printNote() {
+    if (!current) return;
+    await flush();
+    const el = document.querySelector<HTMLElement>(".paper .ProseMirror");
+    const html = (el?.innerHTML ?? "").replace(/ contenteditable="[^"]*"/g, "");
+    printHtml(current.title, html, fontOf(current.font).family);
+  }
+
   async function copyText() {
     if (!current) return;
     const text = `${current.title ? `${current.title}\n\n` : ""}${current.body}`;
@@ -353,6 +363,7 @@
             {/if}
           </div>
           <button class="act" title="Yazıyı kopyala" onclick={copyText}><Icon name="copy" size={17} /></button>
+          <button class="act" title="Yazdır (yalnız notun yazısı, beyaz kâğıda)" onclick={printNote}><Icon name="printer" size={17} /></button>
           <button class="act" title="Masaüstüne yapıştır (her zaman üstte)" onclick={sticky}><Icon name="sticky" size={17} /></button>
           <button class="act danger" title="Çöp kutusuna at" onclick={moveToTrash}><Icon name="trash" size={17} /></button>
         </div>

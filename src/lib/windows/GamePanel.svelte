@@ -222,6 +222,13 @@
     }
   }
 
+  /** Oyun notunu masaüstünde yapışkan not olarak açar (önce kaydeder). */
+  async function stickNote() {
+    clearTimeout(saveTimer);
+    await saveNote();
+    if (noteId) await api.notes.openSticky(noteId).catch(() => {});
+  }
+
   function close() {
     void saveNote();
     void api.panel.hide();
@@ -589,7 +596,7 @@
       </section>
 
       <section class="card wide">
-        <h3><Icon name="note" size={17} />{game ? `${game.name} notu` : "Not"}<span class="sub small saved">{noteSaved ? "kaydedildi" : "yazılıyor…"}</span></h3>
+        <h3><Icon name="note" size={17} />{game ? `${game.name} notu` : "Not"}<span class="sub small saved">{noteSaved ? "kaydedildi" : "yazılıyor…"}</span><button class="dev stick" title="Bu notu masaüstüne yapışkan not olarak aç (oyunun üstünde kalır)" disabled={!noteId && !noteText.trim()} onclick={stickNote}><Icon name="pin" size={14} />Masaüstüne yapıştır</button></h3>
         <!-- Zengin not: ekran görüntüsü Ctrl+V ile yapıştırılır (Notlar ekranındakiyle aynı düzenleyici). -->
         <div class="pnote" role="presentation" onpointerdown={() => api.panel.focus()} onfocusin={() => api.panel.focus()} onfocusout={saveNote}>
           <NoteEditor docKey={`${noteTitle}#${noteLoads}`} value={noteText} toolbar={false} placeholder="Build, kod, nerede kaldın… Ekran görüntüsünü Ctrl+V ile yapıştır (Notlar'da da görünür)" onchange={onNote} />
@@ -693,6 +700,8 @@
   .card.lit { border-color: var(--gold); box-shadow: 0 0 24px rgba(227, 194, 112, 0.18); }
   h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 700; color: var(--gold-glow); }
   .saved { margin-left: auto; font-weight: 500; }
+  .stick { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; font-size: 12px; color: var(--text); }
+  .stick:disabled { opacity: 0.45; }
   .devs, .quick { display: flex; flex-wrap: wrap; gap: 6px; }
   .dev { border: 1px solid var(--line-2); background: transparent; color: var(--text); border-radius: 9px; padding: 6px 10px; font-size: 13px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dev:hover { border-color: var(--gold-dim); }

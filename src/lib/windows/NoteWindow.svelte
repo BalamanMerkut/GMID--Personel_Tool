@@ -18,6 +18,27 @@
   let editor: ReturnType<typeof NoteEditor> | undefined = $state();
   let timer: ReturnType<typeof setTimeout> | undefined;
 
+  // Yapışkan notun saydamlığı (30–100 %), not başına bu bilgisayarda hatırlanır.
+  const opKey = $derived(`gmid.sticky.opacity.${id ?? ""}`);
+  let opacity = $state(100);
+  $effect(() => {
+    if (quick) return;
+    try {
+      const v = Number(localStorage.getItem(opKey));
+      if (v >= 30 && v <= 100) opacity = v;
+    } catch {
+      /* depolama kapalı: varsayılan kalır */
+    }
+  });
+  function setOpacity(v: number) {
+    opacity = v;
+    try {
+      localStorage.setItem(opKey, String(v));
+    } catch {
+      /* depolama kapalı */
+    }
+  }
+
   onMount(() => {
     if (id) {
       void api.notes.get(id).then((n) => {
@@ -78,9 +99,13 @@
   }
 </script>
 
-<div class="win" style:background={colorOf(note?.color ?? "default").paper}>
+<div class="win" style:background={colorOf(note?.color ?? "default").paper} style:opacity={quick ? 1 : opacity / 100}>
   <header data-tauri-drag-region>
     <span class="label" data-tauri-drag-region><Icon name={quick ? "note" : "sticky"} size={15} />{quick ? "Hızlı not" : "Yapışkan not"}</span>
+    {#if !quick}
+      <input class="op" type="range" min="30" max="100" step="5" value={opacity} title={`Saydamlık: %${opacity} (arkasını görmek için sola çek)`} aria-label="Saydamlık"
+        oninput={(e) => setOpacity(Number(e.currentTarget.value))} />
+    {/if}
     <button class="x" title={quick ? "Kaydet ve kapat (Esc)" : "Masaüstünden kaldır"} onclick={close}><Icon name="x" size={16} /></button>
   </header>
   <input id="nw-title" class="title" placeholder="Başlık" bind:value={title} oninput={schedule} />
@@ -93,9 +118,13 @@
 
 <style>
   :global(body) { background: var(--night); }
+  /* Yapışkan not penceresi saydam açılır; saydamlık kaydırıcısıyla masaüstü arkadan görünür. */
+  :global(html[data-view="sticky"]), :global(html[data-view="sticky"] body) { background: transparent !important; overflow: hidden; }
   .win { position: fixed; inset: 0; display: flex; flex-direction: column; padding: 0 14px 10px; border: 1px solid var(--line-2); }
   header { display: flex; align-items: center; justify-content: space-between; height: 36px; flex: none; cursor: grab; }
   .label { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold-dim); }
+  .op { margin-left: auto; margin-right: 4px; width: 72px; accent-color: var(--gold); cursor: pointer; opacity: 0.55; }
+  .op:hover { opacity: 1; }
   .x { border: 0; background: transparent; color: var(--muted); padding: 5px; border-radius: 7px; display: grid; place-items: center; }
   .x:hover { color: var(--text); background: rgba(255, 255, 255, 0.08); }
   .title { background: none; border: 0; outline: 0; font-family: var(--f-display); font-weight: 700; font-size: 17px; padding: 2px 0 6px; }
