@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Kütüphanede olmayan bir oyun açılınca sormadan kütüphaneye eklemek (süresi hemen işlesin).
 //!
 //! İki ipucu:

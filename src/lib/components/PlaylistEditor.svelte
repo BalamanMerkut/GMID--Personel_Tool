@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Çalma listesi oluştur / düzenle: ad ver, şarkıları işaretle (seçim sırası liste sırası olur).
   import { untrack } from "svelte";

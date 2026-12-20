@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Ayarlar ortam değişkenlerinden okunur (sunucuda `/etc/gmid/sunucu.env`, yalnız root okuyabilir).
 
 use std::net::SocketAddr;

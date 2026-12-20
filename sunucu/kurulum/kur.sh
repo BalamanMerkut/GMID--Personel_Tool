@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 # GMID sunucusu kurulumu (Ubuntu 22.04 / 24.04). Başka projelerin çalıştığı sunucuda da güvenle kurulur:
 #   - Mevcut web sunucusunun (nginx / Caddy) ayarlarının ÜZERİNE YAZILMAZ; yalnız GMID'in alan adı için ayrı bir
 #     bölüm eklenir, önce denetlenir (nginx -t / caddy validate), hata varsa geri alınır.

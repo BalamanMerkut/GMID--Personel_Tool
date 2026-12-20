@@ -1,3 +1,4 @@
+/* Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. */
 :root { color-scheme: dark; --gold: #e3c270; --glow: #f0d878; --teal: #35a0a2; --neon: #60d8d8; --line: #363a40; --muted: #a4a8ac; --bad: #e06a6a; --good: #5cc08a; }
 * { box-sizing: border-box; }
 body { margin: 0; width: 340px; background: #121417; color: #ece7da; font: 13px/1.45 "Segoe UI", system-ui, sans-serif; }

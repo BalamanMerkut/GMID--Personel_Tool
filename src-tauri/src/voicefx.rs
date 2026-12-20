@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Ses değiştirici: mikrofon sesini gerçek zamanlı değiştiren, yapay zekâsız efektler (48 kHz, tek kanal).
 //! Ses Paneli motoru mikrofonu kabloya aktarırken her örneği buradan geçirir. Gecikme düşük tutulur:
 //! ses perdesi kaydırıcı ~20 ms, diğer efektler gecikmesiz.

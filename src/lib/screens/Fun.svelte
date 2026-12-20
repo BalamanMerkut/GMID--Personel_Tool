@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Çark & Çekiliş: bir liste yaz (isimler, filmler, oyunlar), sonra
   //  • Çark: çevir, ibrenin gösterdiği kazanır (ilk çıkan)

@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Video İndirici: bağlantı → kalite (dublaj, altyazı) → indir. Bitenler Medya Oynatıcı'da.
   import { onMount } from "svelte";

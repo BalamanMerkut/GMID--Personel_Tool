@@ -98,4 +98,4 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Video İndirici → Tarayıcı eklentisi → "Kurulum adımları": adımların solunda 1-2-3-4 numaraları görünüyor mu? `chrome://extensions` satırı düzgün mü?
 - [ ] Kontrol Odası → Hakkında: "GMID Tool Sürüm N" yazıyor mu (yan menüdeki sürümle aynı)?
 - [ ] Wrapped kartında rozet açıklamaları kesilmeden iki satıra iniyor mu? PNG olarak kaydedince de öyle mi?
-
+- [ ] Kontrol Odası → Hakkında: Merkut Studios satırında "© 2025-2026 Merkut Studios · Tüm hakları saklıdır." yazıyor mu?

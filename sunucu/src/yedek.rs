@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Gece yedeği: veritabanının (gönderiler, beğeniler, yorumlar, arkadaşlıklar, profiller, mesajlar) tam bir
 //! kopyası her gün `yedek/gmid-YYYY-AA-GG.db` olarak alınır; en yeni 7 gün saklanır. SQLite'ın `VACUUM INTO`
 //! komutu sunucu çalışırken tutarlı bir kopya yazar. Resimler ve klipler yedeklenmez (klipler zaten 7 günlük).

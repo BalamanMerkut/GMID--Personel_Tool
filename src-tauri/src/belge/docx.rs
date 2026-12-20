@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! En basit .docx: yalnız paragraflar ve sayfa sonları. Word ya da LibreOffice yokken PDF'in yazısını
 //! düzenlenebilir belgeye aktarmak için (biçim, resim, tablo gelmez).
 

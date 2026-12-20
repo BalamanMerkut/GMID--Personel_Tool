@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Fırsatlar: ücretsiz oyunlar (her platform) ve istek listesindeki oyunların indirimleri. Hepsi anahtarsız.
 //!
 //! - **GamerPower** (`/api/giveaways`): Steam, Epic, GOG, PlayStation, Xbox, Ubisoft, EA, Prime Gaming, itch…

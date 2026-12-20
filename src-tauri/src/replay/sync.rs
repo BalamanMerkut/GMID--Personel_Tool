@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Görüntü ve ses ayrı ffmpeg'lerde kaydedilir (aynı ffmpeg'de ses geride kalınca görüntüyü bekletiyor,
 //! klip kesik kesik oluyordu). Kaydederken ikisi duvar saatine göre hizalanır:
 //! - görüntünün 0. saniyesinin anı, ffmpeg'in ilerleme akışından (o an yazılmış süre) çıkar;

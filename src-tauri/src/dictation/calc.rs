@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Sesli hesap makinesi (tuşsuz dinleyici, bkz. replay::voice): "hesapla …" diye başlayan söz hesaplanır ve
 //! sonuç sağ altta bildirim olarak gösterilir. "hesapla yirmi artı yirmi", "hesapla 120'yi 4'e böl",
 //! "hesapla 250'nin yüzde 18'i", "hesapla 3 virgül 5 çarpı 2" gibi.

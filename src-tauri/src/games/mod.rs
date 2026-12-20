@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Oyun kütüphanesi ve süre takibi (Discord gibi):
 //! - **İçe aktarma:** Steam ve Epic'te kurulu oyunlar, Steam'in tuttuğu süre (`scan`).
 //! - **Canlı algılama:** 5 sn'de bir çalışan programlara bakılır; bir oyunun klasöründen (ya da bilinen

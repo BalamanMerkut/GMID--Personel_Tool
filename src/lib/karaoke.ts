@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Şarkı sözlerinde kelime kelime dolum. Kelime zamanı olmayan satırlarda (ör. LRCLIB: yalnız satır zamanı) kelime
 // zamanları tahmin edilir: satırın süresi kelimelerin uzunluğuna göre paylaştırılır.
 import type { Segment, Word } from "./types";

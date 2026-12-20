@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Discord'da durum (Rich Presence): oyundayken Discord profilinde "GMID Tool · Valorant oynuyor" ve "GMID'e katıl"
 //! düğmesi. Sunucu gerekmez: Discord masaüstü uygulamasının bu bilgisayardaki yerel bağlantısı (Windows'ta
 //! `\\.\pipe\discord-ipc-0`) kullanılır. Discord, durumu bir "uygulama kimliği" adına gösterir: Discord Developer

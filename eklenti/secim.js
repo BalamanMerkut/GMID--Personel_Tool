@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // GMID Tool eklentisi — seçince çevir: sayfada bir yazı seçilince seçimin sonunda küçük bir GMID noktası
 // çıkar; farenin ucu noktaya gelince seçilen kelime ya da cümlenin Türkçesi küçük bir kutuda görünür.
 // Çeviri altyazıyla aynı yoldan (arka plandaki Google Çeviri) gelir; sayfaya başka hiçbir şey eklenmez.

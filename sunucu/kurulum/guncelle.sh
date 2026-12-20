@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 # GMID sunucusunu GitHub'daki en son sürüme günceller; ayarlar ve veritabanı korunur.
 #   sudo gmid-guncelle             → şimdi güncelle (yeni sürüm yoksa bir şey yapmaz)
 #   gmid-guncelle --otomatik       → gece zamanlayıcısının çağırdığı hali (aynısı, sessiz)

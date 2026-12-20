@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Excel ve CSV: PDF tablolarını .xlsx'e yazma, Excel/ODS → CSV, CSV → Excel.
 
 use super::table::{decimal_comma, number};

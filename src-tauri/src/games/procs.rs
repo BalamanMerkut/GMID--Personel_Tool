@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Çalışan programların listesi (oyun algılama için). Yalnızca program adı ve yolu okunur;
 //! oyunlara hiçbir şey enjekte edilmez (anti-cheat güvenli).
 

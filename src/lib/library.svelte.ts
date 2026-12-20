@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Medya kitaplığının kişisel bilgileri: favori şarkılar ve kaç kez dinlendikleri (ayarlarda saklanır).
 import { getJson, setJson } from "./settings.svelte";
 

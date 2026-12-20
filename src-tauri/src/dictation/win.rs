@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Windows'a özel parçalar: klavye kancası, mikrofon kaydı (WASAPI) ve yazıyı yapıştırma.
 #![allow(non_snake_case)]
 

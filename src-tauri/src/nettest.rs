@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Bağlantı testi: "lag bende mi, sunucuda mı?"
 //!
 //! Aynı anda birkaç yere ping atılır ve sonuç yan yana konur:

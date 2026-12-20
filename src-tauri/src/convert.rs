@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Dönüştürücü: video, ses ve görsel dosyalarını FFmpeg ile başka biçime çevirir.
 //! İşler sırayla, tek tek yapılır (FFmpeg zaten bütün çekirdekleri kullanır).
 //! Çıktı, kaynağın yanına aynı adla yazılır; ad doluysa sonuna " (1)" eklenir.

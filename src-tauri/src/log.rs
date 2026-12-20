@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Küçük günlük dosyası: `GMID Tool\gmid.log`. Sorun çıkınca (pencere açılamadı, dosya yazılamadı…)
 //! ne olduğu buradan okunabilir. 512 KB'ı geçince eskisi `gmid.old.log` olur.
 

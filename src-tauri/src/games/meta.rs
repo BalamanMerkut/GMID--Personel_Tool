@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Oyun bilgileri ve kapaklar Steam mağazasından (anahtar gerekmez, türler Türkçe gelir).
 //! Steam dışındaki oyunlar (Epic, elle eklenen) önce adıyla mağazada aranır.
 

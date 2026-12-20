@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Dosyaları uygulamadan dışarı sürükleme (Masaüstü, bir klasör, Discord, tarayıcı…). Windows Gezgini'nin
 //! kullandığı sürükleme kullanılır: hedef dosyayı kopyalar, kaynaktaki dosya yerinde kalır (taşıma yok).
 

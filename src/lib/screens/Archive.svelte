@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Oyun Arşivi: puanladığın oyunlar. Alışveriş sitesi düzeni: solda kartlar, sağda filtre kutusu
   // (tür ve etiket, puan, durum, tavsiye, mağaza; her seçeneğin yanında kaç oyun kalacağı), "Bana bir oyun seç".

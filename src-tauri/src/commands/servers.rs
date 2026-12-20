@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Sunucular ekranının komutları. Ağa çıkanlar arayüzü dondurmasın diye arka planda çalışır.
 
 use crate::servers::{

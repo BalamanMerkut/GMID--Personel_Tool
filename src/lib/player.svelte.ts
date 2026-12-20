@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Uygulama genelindeki oynatıcı: ekran değişse de müzik/video çalmaya devam eder.
 // Açıkken bütün pencereyi kaplar; küçültülünce uygulamanın altında çalma çubuğu olur.
 import type { Download } from "./types";

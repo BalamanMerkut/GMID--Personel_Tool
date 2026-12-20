@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // GMID reklam engelleyici: sayfadaki reklam kutularını gizler ve YouTube video reklamlarını atlar.
 // Reklam isteklerinin kendisi tarayıcıda kurallarla engellenir (background.js, reklam/*.json).
 (() => {

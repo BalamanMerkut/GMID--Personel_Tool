@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Futbol: solda ligler (Türkiye · Avrupa kupaları · Avrupa ligleri), sağda seçilen ligin maçları, puan durumu ve
   // gol/asist krallığı. Takıma tıklayınca takım sayfası açılır: kadro (mevkiye göre), son maçlar ve fikstür.

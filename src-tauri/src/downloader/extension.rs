@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Tarayıcı eklentisinin dosyaları uygulamanın içinde gelir; "Eklentiyi kur" denince
 //! `GMID Tool\Eklenti` klasörüne yazılır (Chrome/Opera'da "Paketlenmemiş öğe yükle" ile bu klasör seçilir).
 //! Uygulama güncellenince dosyalar da güncellenir; tarayıcıda eklentiyi bir kez yenilemek yeterli.

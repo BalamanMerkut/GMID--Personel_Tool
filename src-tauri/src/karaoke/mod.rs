@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Karaoke: şarkının sesini (vokal) ayırıp yalnız müziği çalar; sözler akar, mikrofonla söylenen kaydedilip
 //! müzikle karıştırılır. Ayırma Meta'nın Demucs modeliyle (HTDemucs, ONNX) bu bilgisayarda yapılır:
 //! ekran kartı varsa DirectML ile (NVIDIA, AMD, Intel), yoksa işlemciyle. Şarkı başına bir kez yapılır,

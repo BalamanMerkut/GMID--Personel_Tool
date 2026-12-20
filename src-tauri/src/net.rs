@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! İnternet bağlantıları için ortak ayar.
 //!
 //! Sertifikalar Windows'un kendi deposundan doğrulanır: antivirüslerin "HTTPS tarama" özelliği ya da

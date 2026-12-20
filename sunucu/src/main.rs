@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! GMID sunucusu. GMID Tool'un çevrim içi kısmı: Discord ile giriş, kim çevrim içi / ne oynuyor.
 //! İleride: sohbet, ortak puan arşivi, oyun gecesi planlayıcı. GMID Tool bu sunucu olmadan da tam çalışır.
 //!

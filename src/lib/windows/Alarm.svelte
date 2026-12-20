@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Hatırlatıcı / sayaç uyarısı: ekranın ortasında, sakin bir melodiyle. Ertele ya da Kapat; hepsi bitince
   // pencere kendiliğinden kapanır ve melodi susar. Enter: kapat, Esc: 10 dk ertele.

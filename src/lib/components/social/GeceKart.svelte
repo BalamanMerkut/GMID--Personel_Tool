@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Oyun gecesi kartı (akışta ve Sosyal'in sağ sütununda): ne zaman, hangi oyun, kim geliyor; Geliyorum / Belki /
   // Gelemem. Gece sunucudan canlı gelir (sosyal.geceler); iptal edilmiş ya da eskiyse kartın kendi bilgisi gösterilir.

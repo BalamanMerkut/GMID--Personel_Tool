@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Kontrol Odası → Topluluk: hesap (Discord ile giriş/çıkış) ve neyin paylaşılacağı.
   import Icon from "../Icon.svelte";

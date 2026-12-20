@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Sticker yapıcı: fotoğrafın ya da videonun arka planını yapay zekâ ile siler (bilgisayarda çalışır),
   // istenirse yalnız çizilen kutunun içindeki nesneyi alır; silgi/geri getir fırçasıyla düzeltilir,

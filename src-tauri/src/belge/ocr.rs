@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Taranmış PDF sayfaları için Windows'un kendi metin tanıması (Windows.Media.Ocr). Ek indirme yok;
 //! Windows'ta yüklü dillerle (Türkçe/İngilizce) çalışır. Windows dışında yok.
 

@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Discord'a hazırla: başlangıç/bitiş seç, hazır seçeneklerden birini seç (boyut, çözünürlük, kare hızı, beklenen
   // MB ve netlik yanında yazar), hazırla, sonucu burada izle; beğenmezsen başka seçenekle dene. Kısa seçim = daha

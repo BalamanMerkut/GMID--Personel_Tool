@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Topluluk (GMID sunucusu) girişi: tarayıcıda Discord'un giriş sayfası açılır, kullanıcı izin verince Discord
 //! bu bilgisayardaki geçici bir adrese (127.0.0.1:53682) tek kullanımlık bir kod gönderir; kod GMID sunucusuna
 //! iletilir, sunucu Discord'la konuşup bir oturum anahtarı verir. Discord şifresi hiçbir zaman GMID'e gelmez.

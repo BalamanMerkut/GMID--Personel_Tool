@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Klip kaydı (son X dakikayı kaydet). Tam görünüm: Kontrol Odası → Klip kaydı. `compact`: Oyun İçi Panel.
   import { onMount } from "svelte";

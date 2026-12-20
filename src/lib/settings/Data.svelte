@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   import { api, formatSize, type AppInfo, type BackupEvery, type BackupInfo } from "../api";
   import Icon from "../Icon.svelte";

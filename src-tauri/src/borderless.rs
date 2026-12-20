@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Kenarlıksız tam ekran (Borderless Gaming gibi): listedeki bir oyun **pencereli** açıldığında penceresinin
 //! çerçevesi kaldırılır ve bulunduğu ekranı kaplar. Görüntü tam ekran gibidir ama Windows'un gözünde sıradan bir
 //! pencere olduğu için Oyun İçi Panel (Shift+Tab gibi) oyunun üstünde açılır, oyun küçülmez, alt-tab anında olur.

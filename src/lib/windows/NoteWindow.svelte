@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Hızlı not ve yapışkan not pencereleri: kenarlıksız, her zaman üstte, kendiliğinden kaydeder.
   import { onMount } from "svelte";

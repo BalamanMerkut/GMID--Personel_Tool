@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Fırsatlar'da görülmemiş bir şey var mı: yeni ücretsiz oyun ya da istek listesinde yeni / daha büyük indirim.
 // Kenar menüdeki kırmızı balonu ve Fırsatlar'daki YENİ etiketlerini besler. Fırsatlar'a girince görülmüş sayılır:
 // o ziyarette yeniler hâlâ işaretli görünür, bir sonraki girişte normal kart olurlar.

@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Sosyal HTTP uçları: kişiler, profiller, akış (beğeni/yorum), özel mesajlar, resimler.
 //! Hepsi giriş ister (`Authorization: Bearer …`), resimlerin kendisi hariç (adları tahmin edilemez özet).
 

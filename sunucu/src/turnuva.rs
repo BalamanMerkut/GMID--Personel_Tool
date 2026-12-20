@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Topluluk turnuvaları: biri "CS2 1v1, 8 kişi" diye turnuva açar, akışa kart düşer, herkes katılır.
 //! Açan kişi başlatınca katılanlar karıştırılıp eleme ağacına yerleşir (kişi sayısı 2'nin kuvveti değilse
 //! bazıları ilk turu "bay" geçer). Maç sonucunu maçın oyuncuları ya da açan kişi (veya yönetici) girer;

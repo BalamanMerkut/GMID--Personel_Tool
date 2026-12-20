@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Futbol verisi önbelleği: ekrana her girişte aynı veriyi yeniden indirmeyelim.
 // Eldeki veri hemen gösterilir; süresi dolmuşsa arka planda tazelenir ve yalnız değiştiyse ekrana yansır.
 // GMID kapanıp açılınca da kalsın diye tarayıcı deposunda (bu pencereye özel) saklanır; en çok 40 kayıt.

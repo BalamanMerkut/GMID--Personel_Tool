@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Üst çubukta sesle yazmayı tek tıkla açıp kapatan düğme (kısayolu: Ctrl+Alt+Y, Kısayollar'dan değişir).
   import { onMount } from "svelte";

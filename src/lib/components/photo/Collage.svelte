@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Kolaj: şablon seç, fotoğrafları kutulara sürükle bırak (ya da kutuya tıkla), kutunun içinde kaydır
   // ve tekerlekle yakınlaştır, kutular arasında sürükleyerek yer değiştir; sonunda tek resim olarak kaydet.

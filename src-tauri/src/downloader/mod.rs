@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Video İndirici: bağlantıyı çözümler, kaliteyi seçtirir, sırayla indirir; bitenler "Videolarım"da.
 //!
 //! - İndirilenler `Videolar\<Site>\` altına, küçük resimler `Kapaklar\Videolar\` altına iner.

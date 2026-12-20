@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Ana pencere. Kapatılınca tamamen kapanır (arayüz bellekten çıkar), çekirdek tepside kalır;
 //! tepsiden açılınca yeniden oluşturulur.
 

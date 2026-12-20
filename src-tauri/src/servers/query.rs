@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Oyun sunucularına "kaç kişi var, hangi harita" diye soran küçük istemciler.
 //! Her oyun ailesinin kendi dili var; hepsi aynı [`Info`] özetine çevrilir.
 

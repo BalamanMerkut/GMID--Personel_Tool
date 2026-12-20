@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Paylaşılan kapak/afiş (sunucudaki ya da Steam'deki adres); açılamazsa baş harfler.
   import { tamAdres } from "../../social.svelte";

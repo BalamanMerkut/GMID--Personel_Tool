@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Kartı basılı tutup sürükleyince dosyayı uygulamanın dışına (Masaüstü, klasör, Discord…) taşır; bırakılan yere
 // kopyalanır. Kısa tıklama eskisi gibi çalışır; sürükleme olunca ardından gelen tıklama yutulur.
 import { api, inTauri } from "./api";

@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Ses Paneli (Soundpad gibi): bir tuşa bir ses ya da şarkı atanır; tuşa basınca o ses mikrofondan çalar,
 //! Discord'daki herkes duyar.
 //!

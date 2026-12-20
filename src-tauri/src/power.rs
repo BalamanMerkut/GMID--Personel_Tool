@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Zamanlı kapatma: "10 dakika sonra bilgisayarı kapat / yeniden başlat / uyut". Son bir dakikada ekranın
 //! ortasında (oyundaysan panelde) geri sayım çıkar: İptal ya da Şimdi. Zamanı gelince açık programlar
 //! kapatılır (kaydedilmemiş iş varsa kaybolur; uyarıda yazar). GMID kapanırsa plan da iptal olur.

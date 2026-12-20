@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Kayıt programlarının klasörlerinde klip ve ekran görüntüsü bulma; dosyanın hangi programdan geldiğini ve
 //! hangi oyuna ait olabileceğini (klasör ya da dosya adından) çıkarma.
 //!

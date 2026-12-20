@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Fotoğraf: Düzenle (tek fotoğraf) ve Kolaj. Pencereye bırakılan dosyalar açık olan bölüme gider;
   // Ctrl+V ile panodaki resim düzenleyicide açılır; Kolaj'dayken seçili (ya da ilk boş) kutuya girer.

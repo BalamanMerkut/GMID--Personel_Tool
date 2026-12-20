@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Klip kaydının ses izleri: masaüstü (Discord hariç), mikrofon ve Discord ayrı ayrı. Her iz ffmpeg'e
 //! yerel bir TCP bağlantısıyla (127.0.0.1; adlı borular ffmpeg'de "Invalid argument" veriyordu) 48 kHz stereo 16 bit olarak gerçek zamanlı akar; o an ses yoksa (Discord
 //! kapalı, mikrofon kapalı) sessizlik yazılır ki görüntüyle hizası kaymasın.

@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Bir dosyayı başka bir araca gönderme (ör. Kliplerim → Fotoğraf düzenleyici / Sticker / Dönüştürücü).
 // Gönderen `handOff` ile bırakır ve o ekrana gider; açılan ekran `takeHandoff` ile alır.
 

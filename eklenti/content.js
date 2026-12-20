@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Her sitede: fare bir videonun üstüne gelince sağ üst köşesinde küçük "GMID ile indir" düğmesi çıkar
 // (IDM'deki gibi). Düğme ya da sağ tık → "Kaliteyi seç…" kalite panelini açar. Sayfanın görünümünü
 // bozmasın diye her şey kendi gölge DOM'unda durur; oynatıcının üstündeki katmanlar fareyi

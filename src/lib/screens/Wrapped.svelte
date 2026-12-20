@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // GMID Wrapped: seçilen ayın ya da yılın özeti, paylaşılabilir bir görsel (1080×1350) olarak çizilir.
   import { onMount } from "svelte";

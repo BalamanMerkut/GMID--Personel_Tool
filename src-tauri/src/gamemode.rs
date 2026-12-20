@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Oyun Modu: tek tıkla (ya da kütüphanedeki bir oyun açılınca kendiliğinden) oyuna hazırlanır,
 //! kapanınca her şeyi eski haline getirir.
 //!

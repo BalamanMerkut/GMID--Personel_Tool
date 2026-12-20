@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Format Sonrası Kurulum: katalogdan listeni yap, tek tıkla kur ya da USB'ye "Format Kiti" çıkar.
   import { onMount } from "svelte";

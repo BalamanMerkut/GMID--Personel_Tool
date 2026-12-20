@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Dinleme odaları (2.0): önce oda açılır (ad, kişi sınırı, kimler görebilir, kim şarkı ekleyebilir), sonra şarkılar
 // ve videolar sıraya eklenir. Oda sunucuda durur; herkes kendi bilgisayarında aynı şarkıyı aynı saniyeden çalar.
 //   Sahip ve DJ'ler: oynat/duraklat, sar, atla. Sahip: ayarlar, DJ yap, odadan çıkar, odayı kapat.

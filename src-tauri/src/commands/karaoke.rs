@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Karaoke: şarkıdan sesi ayırma, mikrofon kaydını müzikle karıştırma.
 
 use crate::karaoke::{self, Karaoke, Mix, Status};

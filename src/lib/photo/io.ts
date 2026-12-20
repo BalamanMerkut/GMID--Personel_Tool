@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Fotoğraf açma, kaydetme ve panoya kopyalama.
 import { inTauri } from "../api";
 

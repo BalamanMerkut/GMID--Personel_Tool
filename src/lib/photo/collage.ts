@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Kolaj şablonları: her kutu birim kare içinde [x, y, w, h].
 export type Cell = [number, number, number, number];
 export interface Template {

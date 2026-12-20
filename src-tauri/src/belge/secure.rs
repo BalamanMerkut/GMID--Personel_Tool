@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! PDF sıkıştırma ve şifre (lopdf; harici program yok).
 //!
 //! Sıkıştırma: büyük resimler küçültülüp JPEG olarak yeniden yazılır (yalnız küçülürse),

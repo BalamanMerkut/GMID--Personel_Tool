@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Topluluk ekranlarının ortak yazı yardımcıları.
 import type { Olay } from "../../social.svelte";
 

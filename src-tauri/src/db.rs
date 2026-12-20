@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Tek dosyalık SQLite veritabanı (`gmid.db`) ve sürüm sürüm ilerleyen şema.
 
 use rusqlite::{params, Connection, OptionalExtension};

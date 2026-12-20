@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Rust çekirdeğiyle paylaşılan veri tipleri (alan adları serde camelCase ile birebir).
 
 export interface Device {

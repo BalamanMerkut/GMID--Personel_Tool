@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Yan menünün daraltılmış (yalnız ikon) hâli; seçim bu bilgisayarda hatırlanır.
 const KEY = "gmid.side.mini";
 

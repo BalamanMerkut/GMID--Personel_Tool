@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Çizim tahtası: arkadaşa bir şey anlatmak için boş tuval. Ctrl+C → panoya (Discord'da Ctrl+V).
   import { onMount } from "svelte";

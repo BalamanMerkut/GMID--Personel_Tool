@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Fırsatlar: her platformda şu an ücretsiz oyunlar, Epic'in sıradaki ücretsizi ve istek listendeki indirimler.
   import { onMount } from "svelte";

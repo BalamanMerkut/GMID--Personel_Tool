@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Takip ettiğim oyunlar: her oyunun son 3 resmi duyurusu (yama notu, Twitch/Kick Drops, sezon).
 //! Kaynak Steam'in herkese açık haber listesi (anahtar gerekmez); yalnız geliştiricinin kendi duyuruları alınır.
 //! Açılıştan 2 dk sonra ve 4 saatte bir denetlenir; yeni duyuru gelince Windows bildirimi çıkar.

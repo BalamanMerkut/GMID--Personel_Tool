@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Sistem özellikleri: üstte bilgisayarın özeti ve dört ana parça (işlemci, ekran kartı, bellek, depolama),
   // altta ayrıntılar (sürücü doluluğu, bellek modülleri, ekranlar, çevre birimleri, ağ, anakart).

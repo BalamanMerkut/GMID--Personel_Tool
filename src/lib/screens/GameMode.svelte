@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Oyun Modu: tek tıkla (ya da oyun açılınca kendiliğinden) oyuna hazırlan; kapanınca her şey geri alınır.
   import { onMount } from "svelte";

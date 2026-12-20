@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! FPS ölçümü (RivaTuner yokken): Intel PresentMon. Oyuna hiçbir şey enjekte etmez; Windows'un kendi olay
 //! kayıtlarından (ETW) her karenin süresini okur. CapFrameX gibi araçların kullandığı yöntem.
 //!

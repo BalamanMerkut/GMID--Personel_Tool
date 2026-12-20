@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Sesle yazma GMID'in kendi penceresindeyken (Notlar, Dene kutusu, yapışkan not): yazı Ctrl+V ile değil,
 // odaktaki yazı alanına doğrudan konur. Yazı yalnız konuşulan pencereye gider; dikte göstergesi açılırken
 // odak kaymış olsa da en son tıklanan yazı alanına geri dönülür.

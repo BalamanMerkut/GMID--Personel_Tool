@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Uygulama içinden güncelleme: GitHub'daki en son derlemeye bakar, tek tıkla indirip kurar.
   import { onMount } from "svelte";

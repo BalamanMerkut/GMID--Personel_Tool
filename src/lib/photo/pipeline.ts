@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Fotoğraf düzenleyicinin görüntü işleme çekirdeği: geometri (döndür, aynala, düzleştir, kırp),
 // ışık/renk ayarları ve hazır filtreler. Hepsi tarayıcının kendi Canvas'ında, piksel piksel çalışır.
 

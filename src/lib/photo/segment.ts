@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Arka plan silme: ONNX modeli (silueta ya da IS-Net) onnxruntime-web ile çalışır; ekran kartı (WebGPU)
 // varsa onu, yoksa işlemciyi kullanır. Çalışma dosyası (WebAssembly) uygulamayla gelir; model ilk kullanımda bir
 // kez indirilir.

@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Office belgeleri: bilgisayarda Microsoft Office varsa onun kendisiyle (PowerShell üzerinden, görünmez),
 //! yoksa kuruluysa LibreOffice ile. İkisi de yoksa açıkça söylenir; hiçbir şey kendiliğinden kurulmaz.
 

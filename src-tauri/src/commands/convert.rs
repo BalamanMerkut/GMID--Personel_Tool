@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Dönüştürücü komutları.
 
 use crate::convert::{targets_for, Converter, Item, Job, Probe};

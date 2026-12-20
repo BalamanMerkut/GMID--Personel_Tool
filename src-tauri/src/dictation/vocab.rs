@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Öğrenen sözlük: Whisper'ın sık yanlış yazdığı sözcükler ("GMID" → "GMD", "VDS" → "videoyu") için
 //! "şunu duyunca bunu yaz" kuralları.
 //!

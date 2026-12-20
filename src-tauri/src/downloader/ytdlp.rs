@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! yt-dlp ile konuşma: videoyu çözümleme (`-J`), kalite seçenekleri, indirme komutu ve
 //! ilerleme satırlarının okunması.
 

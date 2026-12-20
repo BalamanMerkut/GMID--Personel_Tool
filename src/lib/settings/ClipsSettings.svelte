@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Kontrol Odası → Oyunlar → Klipler: izlenen klasörler, yeni klip göstergesi, disk koruması.
   import { onMount } from "svelte";

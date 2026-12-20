@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Ses düzenleyici yardımcıları (ffmpeg). Düzenleme arayüzde (Web Audio) yapılır; burada yalnız
 //! dosyayı WAV'a açma, ses inceltme/kalınlaştırma ve hız (kaliteli zaman esnetme) ile kaydetme var.
 

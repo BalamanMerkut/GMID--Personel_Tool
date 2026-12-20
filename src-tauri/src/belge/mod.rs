@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Belge dönüştürme: PDF ↔ Excel/Word/resim, Office → PDF, Excel ↔ CSV, Word ↔ ODT/Markdown/HTML/yazı,
 //! PDF araçları (birleştir, böl, sayfa al, döndür, sil). İşler tek sırada, arka planda yürür.
 //! Gereken parçalar: PDF motoru (pdfium, ~4 MB, ilk PDF işinde iner), pandoc (~38 MB, yalnız metin

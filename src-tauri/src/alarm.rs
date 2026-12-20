@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Hatırlatıcı ve sayaç uyarısı: ekranın ortasında açılan pencere ve kısık, sakin bir müzik kutusu melodisi
 //! (Ertele / Kapat). Oyundaysan pencere yerine Oyun İçi Panel açılır ve uyarı orada gösterilir: alt-tab yok.
 //! Kapatılınca (ya da hepsi ertelenince) melodi susar; en geç 90 saniyede kendiliğinden susar.

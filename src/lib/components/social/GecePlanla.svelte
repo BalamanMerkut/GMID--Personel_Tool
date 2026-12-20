@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Oyun gecesi planla: oyun (kütüphanenden öneri), gün, saat, kişi sınırı, not. Planlanınca akışa kart düşer,
   // arkadaşlarına davet bildirimi gider.

@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Eklenti penceresi: açık sekmedeki videonun kalitelerini gösterir, seçileni GMID Tool'a indirtir.
 const view = document.getElementById("view");
 

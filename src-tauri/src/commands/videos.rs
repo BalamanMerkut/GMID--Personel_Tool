@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Video İndirici komutları. Ağa ya da yt-dlp'ye giden her şey arka planda çalışır.
 
 use crate::downloader::subs::{self, Sidecar};

@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Topluluk turnuvası kartı (akışta ve Sosyal'in sağ sütununda): ad, oyun, kim katıldı; kayıt sürerken
   // Katıl / Ayrıl / Başlat; başlayınca eleme ağacı (maçın oyuncuları ya da açan kişi kazananı seçer), bitince şampiyon.

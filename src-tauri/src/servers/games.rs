@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Desteklenen oyunlar: nasıl sorgulanır, varsayılan port, "Bağlan" nasıl yapılır.
 
 use serde::Serialize;

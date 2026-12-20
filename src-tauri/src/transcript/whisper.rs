@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Whisper (whisper.cpp): videodaki konuşmayı ya da şarkı sözünü tamamen bilgisayarda yazıya döker.
 //! Program ve model ilk kullanımda `Araclar\whisper` klasörüne iner (internetteki bir servise ses gönderilmez).
 

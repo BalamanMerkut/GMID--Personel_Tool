@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Oyun Masası → Çizim Tahtası: ayrı penceredeki tahtanın aynısı, uygulamanın içinde.
   import { api } from "../api";

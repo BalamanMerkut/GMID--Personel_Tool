@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 mod alarm;
 mod audio;
 mod backup;
@@ -77,6 +78,11 @@ pub struct Launch {
     /// Tepsi menüsünden istenen, arayüz açılınca gidilecek ekran.
     pub pending_route: Mutex<Option<String>>,
 }
+
+/// Telif bildirimi; derlenen .exe'nin içine de gömülür.
+#[used]
+static TELIF: &str = "GMID Tool - Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. \
+Kopyalanamaz, değiştirilemez, dağıtılamaz, yapay zekâ eğitiminde kullanılamaz. Ayrıntı: LICENSE.";
 
 pub fn run() {
     let minimized = std::env::args().any(|a| a == MINIMIZED_ARG);

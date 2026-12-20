@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Ses düzenleyici: dalga formu, seç → kes / kırp / sessiz / ses düzeyi / yavaş açılış-kapanış / normalleştir /
   // ters çevir, ses inceltme-kalınlaştırma ve hız (ffmpeg), ekolayzer (canlı), geri al / ileri al,

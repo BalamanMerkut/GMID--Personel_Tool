@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Hatırlatıcıların ve geri sayımların zamanı gelince uyarı gösteren arka plan iş parçacığı.
 //! Sürekli kontrol etmez: bir sonraki olayın zamanına kadar uyur (en fazla 30 sn; uyku/saat
 //! değişikliklerinden sonra da yakalasın diye).

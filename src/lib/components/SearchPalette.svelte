@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Her şeyde tek arama (Ctrl+K): ekranlar ve ayarlar burada, notlar/oyunlar/filmler/videolar/klipler çekirdekte aranır.
   // Ok tuşlarıyla gezilir, Enter açar, Esc kapatır.

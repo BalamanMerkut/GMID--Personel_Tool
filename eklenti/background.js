@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // GMID Tool eklentisi — arka plan. Uygulamayla sadece bu bilgisayardaki köprü üzerinden konuşur.
 //
 // Videoyu iki yoldan bulur:

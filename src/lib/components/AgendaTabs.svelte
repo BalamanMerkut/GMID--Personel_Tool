@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Ajanda üst sekmeleri: Notlar · Ders Kaydı · Hatırlatıcılar · Sayaç.
   // Yan menüde alt bölümler ekranın altında kalabildiği için başlığın yanında da durur; canlı rozetler taşır.

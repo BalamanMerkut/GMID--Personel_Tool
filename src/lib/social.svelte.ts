@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Topluluk: GMID sunucusuyla bağlantı. Discord ile giriş, kim çevrim içi / ne oynuyor, profil eşitleme (yalnız
 // kullanıcının paylaşmayı seçtikleri), akış, özel mesajlar. GMID Tool bunlar olmadan da tam çalışır.
 import { api, inTauri } from "./api";

@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Ders kaydı: hoca konuşurken kayıt; söylenenler ~25 saniyelik parçalar halinde canlı yazıya dökülür,
   // bitince dakika işaretleriyle Notlar'a kaydedilir.

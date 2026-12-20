@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Ses Paneli motoru (WASAPI): gerçek mikrofon + çalan sesler → sanal kablo; çalan sesler → kulaklık.
 //! Bütün ses nesneleri bu iş parçacığında yaşar; dışarıyla yalnız komut kanalıyla konuşulur.
 #![allow(non_snake_case)]

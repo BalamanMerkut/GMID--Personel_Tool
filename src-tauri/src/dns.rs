@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! DNS seçici: bilinen hızlı/güvenilir DNS'ler arasında seçim, yanıt sürelerinin ölçülmesi ve tek tıkla
 //! "otomatik"e (internet sağlayıcısının DNS'i) dönüş. Ayar bütün bilgisayara, internete çıkan bağdaştırıcılara
 //! uygulanır (Windows'un kendi DNS ayarı; yeniden başlatınca da kalır). Yönetici izni ister.

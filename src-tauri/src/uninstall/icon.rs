@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Program simgeleri: kaldırma kaydındaki `DisplayIcon` (yoksa MSI'ın `ProductIcon`'u, kurulum klasöründeki
 //! exe ya da kaldırıcının kendisi) dosyasından Windows'un simgesi çıkarılır ve PNG'ye çevrilir.
 

@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Uygulama içi oynatıcı. İki görünüm:
   //  • Sahne: solda video (müzikte kapak), sağda zamanla akan yazılar.

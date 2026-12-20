@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Sosyal veriler: profiller (kişinin paylaştığı oyunlar ve puanlar), son olaylar akışı (beğeni, yorum),
 //! özel mesajlar. Neyin paylaşılacağını herkes GMID Tool'da kendisi seçer; buraya yalnız seçtikleri gelir.
 

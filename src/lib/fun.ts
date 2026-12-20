@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Çark & Çekiliş: adil rastgelelik ve çarkın geometrisi (ekrandan bağımsız, sınanabilir).
 
 /** 0..n-1 arası eşit olasılıklı tam sayı (kripto rastgele, modülo yanlılığı yok). */

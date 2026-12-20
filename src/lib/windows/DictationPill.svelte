@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Sesle yazma göstergesi (ekranın alt ortası, tıklamaları geçirir): yazı yok, sadece durum.
   //  • dinliyor: kırmızı nokta, sesle oynayan dalga, süre

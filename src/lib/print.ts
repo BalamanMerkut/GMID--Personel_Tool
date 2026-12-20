@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Yalnız verilen yazıyı basar (uygulama arayüzü değil): görünmez bir çerçevede beyaz kâğıt üzerine.
 
 function esc(s: string) {

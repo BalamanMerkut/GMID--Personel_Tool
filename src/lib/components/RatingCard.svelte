@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Puanlama kartı (oyun ya da film/dizi). Önce durum sorulur, gerisi ona göre gelir:
   //  • İstiyorum / İzlenecek: puan yok; neden istediğin ve notlar

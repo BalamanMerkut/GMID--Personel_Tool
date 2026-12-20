@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Paylaşılan klipler: GMID Tool klibi küçültüp (H.264 MP4, en çok ~50 MB) buraya yükler, akışa "klip"
 //! olayı düşer. 7 gün sonra video da paylaşım da silinir; aldığı beğeni ve yorumlar profilde kalır.
 //! Videolar veritabanının yanındaki `klip/` klasöründe, adları içeriğin SHA-256 özeti (tahmin edilemez).

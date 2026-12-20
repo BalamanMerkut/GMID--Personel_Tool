@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Fotoğraf düzenleyici: kırp/döndür, ışık-renk ayarları, hazır filtreler, yazı/emoji, çizim,
   // bulanık/mozaik ile gizleme, çerçeve ve hazır boyutlarla kaydetme. Önizleme ekran boyutunda,

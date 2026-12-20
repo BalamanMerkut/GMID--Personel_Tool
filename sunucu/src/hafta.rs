@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Haftalık işler (her pazartesi 12:00, Türkiye saati): **haftanın klibi** (geçen hafta paylaşılıp en çok beğeni
 //! alan klip; sahibine kalıcı rozet ve bildirim) ve **haftalık GMID özeti** (akışa "GMID" adına bir kart:
 //! kaç kişi aktifti, en çok oynanan oyunlar, haftanın klibi, en beğenilen gönderi…). `GMID_DISCORD_WEBHOOK`

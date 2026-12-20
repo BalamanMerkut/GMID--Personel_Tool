@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Yazı biçimleri: sitenin altyazısı (WebVTT, YouTube'un kelime zamanlı otomatik altyazısı dahil),
 //! Whisper'ın JSON çıktısı; dışa aktarma için SRT ve LRC (şarkı sözü).
 

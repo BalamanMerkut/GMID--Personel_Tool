@@ -1,0 +1,5 @@
+# Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır.
+# Bu deponun içeriği yapay zekâ eğitimi ve veri setleri için kullanılamaz.
+# The contents of this repository may not be used for AI training or datasets.
+User-Agent: *
+Disallow: /

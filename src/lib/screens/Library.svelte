@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Kütüphanem: Steam ve Epic'ten içe aktarılan, elle eklenen oyunlar. Açık oyun 5 sn içinde yakalanır,
   // gerçek oynama süresi tutulur (Steam'in tuttuğu süre ayrıca görünür).

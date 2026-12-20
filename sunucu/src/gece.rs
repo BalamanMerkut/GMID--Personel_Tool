@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Oyun gecesi planlayıcı: biri "Cuma 21:00, CS2, 5 kişi" diye bir gece açar; akışa kart düşer, arkadaşlarına
 //! davet bildirimi gider. Herkes Geliyorum / Belki / Gelemem der (kişi sınırı doluysa "Geliyorum" kapanır).
 //! Başlamadan 15 dakika önce gelenlere ve belki diyenlere hatırlatma gider.

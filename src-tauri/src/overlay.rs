@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Odak çalmayan küçük pencereler:
 //! - **Bildirim kartı (OSD):** sağ alttan kayıp birkaç saniye görünen bilgi ("Mikrofon kapalı", "Gol!"). Odak almaz, tıklamaları geçirir.
 //! - **Uyarılar:** sağ altta hatırlatıcı/sayaç kartları ("Ertele", "Tamam").

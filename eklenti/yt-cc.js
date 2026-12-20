@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // GMID Tool eklentisi — YouTube'un kendi dünyasında: kullanıcı CC'ye basınca (çeviri açıkken) videonun elle yazılmış altyazısını açar ki oynatıcı
 // altyazıyı indirsin (sniff.js yakalar, translate.js çevirip şeritte gösterir). YouTube'un kendi altyazı görüntüsü
 // şerit açıkken gizlenir. Altyazısı yalnız hedef dilde olan videoya (video zaten o dilde) dokunulmaz.

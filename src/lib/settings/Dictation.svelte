@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Sesle yazma: Ctrl + Alt basılı tut, konuş, bırak; yazı odaktaki programa yazılır.
   import { onMount } from "svelte";

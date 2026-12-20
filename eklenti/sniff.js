@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // GMID Tool eklentisi — sayfanın kendi dünyasında çalışır (oynatıcıyla aynı yerde).
 // Bazı film siteleri yayın listesinin (HLS, m3u8) adresini ve türünü gizler: ".txt", ".png" ya da
 // "text/plain" gibi görünür, ağ trafiğinden anlaşılmaz. Burada oynatıcının indirdiği yanıtın

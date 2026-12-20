@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Sunucular: topluluğun (GMID) ve kendi eklediğin oyun sunucuları, canlı durumları ve "Bağlan".
 //!
 //! - Topluluk listesi bir JSON dosyasından gelir (varsayılan: bu projenin GitHub'daki

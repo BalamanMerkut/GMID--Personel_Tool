@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Uygulama içinden güncelleme.
 //!
 //! Her derleme GitHub'da `build-<numara>` etiketli bir sürüm olarak yayınlanır (bkz. `.github/workflows/build.yml`):

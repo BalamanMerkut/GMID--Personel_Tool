@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Kayan rakamlar (kilometre sayacı gibi): değişen her rakam yenisi gelirken yukarı/aşağı kayar.
   // `dir` 1: sayı artıyor (yeni rakam alttan gelir), -1: azalıyor (üstten gelir).

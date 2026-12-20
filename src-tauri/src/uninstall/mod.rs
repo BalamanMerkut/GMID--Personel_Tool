@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Program Kaldırıcı (Revo Uninstaller gibi): kurulu programları listeler, programın **kendi** kaldırıcısını
 //! çalıştırır, bitince geride kalan dosya/klasör ve kayıt defteri girdilerini katı kurallarla bulur (bkz.
 //! `rules.rs`) ve kullanıcı onaylarsa siler: dosyalar Geri Dönüşüm Kutusu'na gider, kayıtlar silinmeden önce

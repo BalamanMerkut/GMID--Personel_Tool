@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   /** YouTube gibi sessiz üzerine-gelme önizlemesi: kapak, video oynamaya başlayana dek kalır;
    *  sonra video yumuşakça belirir, altında ince ilerleme çizgisi akar. */

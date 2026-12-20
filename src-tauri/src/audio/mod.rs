@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Ses cihazları ve mikrofon. Windows'un ses arayüzleri tek bir iş parçacığında yaşar
 //! (COM nesneleri iş parçacıkları arasında taşınamaz); geri kalan her şey ona mesaj yollar.
 

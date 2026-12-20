@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Oynat ⇄ duraklat: iki parça şekil değiştirir (üçgenin iki yarısı ⇄ iki çubuk), yumuşak geçişle.
   let { playing, size = 22 }: { playing: boolean; size?: number } = $props();

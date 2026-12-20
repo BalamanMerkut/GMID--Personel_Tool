@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Kurulu oyunları bulur:
 //! - **Steam:** `libraryfolders.vdf` → her kütüphanedeki `appmanifest_<appid>.acf`; oynama süresi ve son
 //!   oynama `userdata/<hesap>/config/localconfig.vdf` içinden (API anahtarı gerekmez).

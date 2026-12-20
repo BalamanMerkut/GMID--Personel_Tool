@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! GMID'in tam yedeği (`GMID-Yedek.zip`) ve geri yüklenmesi.
 //!
 //! Yedek: veritabanı (ayarlar, notlar, hatırlatıcılar, kütüphane, oturumlar, puanlar…), notların .md

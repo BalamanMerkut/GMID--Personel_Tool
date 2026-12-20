@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! LRCLIB (lrclib.net): ücretsiz, açık, topluluğun satır satır zamanladığı şarkı sözü veritabanı.
 //! Şarkılarda Whisper'dan çok daha doğru sonuç verir; yalnızca şarkının adı ve sanatçısı gönderilir.
 

@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Kalıcı veri (SQLite): kullanıcılar ve oturumlar. Oturum anahtarının kendisi saklanmaz, özeti (SHA-256)
 //! saklanır: veritabanı ele geçse bile anahtarlarla giriş yapılamaz.
 

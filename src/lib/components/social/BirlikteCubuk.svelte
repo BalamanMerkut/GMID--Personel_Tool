@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Dinleme odası çubuğu (her ekranda, alt ortada): bir odadaysan ve oda paneli kapalıysa odanın adı, çalan şarkı,
   // (sahip/DJ isen) oynat/duraklat, ses, "Odayı aç" ve "Ayrıl".

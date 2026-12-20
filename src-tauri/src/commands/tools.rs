@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Notlar, hatırlatıcılar, sayaçlar ve küçük pencerelerin komutları.
 
 use crate::notes::{self, Note, NoteInput, NoteSummary};

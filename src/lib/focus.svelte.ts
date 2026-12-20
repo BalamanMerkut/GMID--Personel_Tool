@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Bir ekranda belirli bir kaydı açma isteği (ör. aramada bir nota tıklanınca Notlar o notla açılır).
 // Ekran açıkken de çalışsın diye durum reaktif: ekranlar `focus.n` değişince `takeFocus` ile alır.
 

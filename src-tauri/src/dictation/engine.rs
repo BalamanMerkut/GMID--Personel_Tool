@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Sesle yazmanın arka planda çalışan iki programı:
 //! - **whisper-server**: modeli bir kez yükler, her dikteyi saniyeler içinde yazıya döker.
 //! - **llama-server** (isteğe bağlı): küçük bir dil modeliyle (Gemma 3 4B) metni toparlar.

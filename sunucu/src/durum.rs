@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Kim çevrim içi, kim ne oynuyor. Bellekte tutulur; değişiklikler bağlı herkese yayınlanır.
 //! Aynı kişi birden çok yerden bağlanabilir (iki bilgisayar): son bağlantı kapanınca "gitti" sayılır.
 

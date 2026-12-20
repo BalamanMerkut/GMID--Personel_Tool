@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Program hakkında bilgi: tür (oyun, sürücü/donanım, çalışma ortamı, Microsoft, uygulama), yükleyici, kapsam,
 //! mimari ve gerçek kurulum klasörü. Yalnız gösterim ve süzgeç içindir; silme kuralları `rules.rs`'tedir.
 

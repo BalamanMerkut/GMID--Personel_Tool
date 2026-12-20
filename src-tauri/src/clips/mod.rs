@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Kliplerim: NVIDIA, Xbox Game Bar, AMD, OBS, Steam ve Medal'ın kaydettiği klip ve ekran görüntüleri.
 //! Dosyalar **taşınmaz**, yerinde kalır; GMID onları bulur, oyuna göre gruplar ve gösterir.
 //!

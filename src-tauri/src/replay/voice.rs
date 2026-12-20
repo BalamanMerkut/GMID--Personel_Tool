@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Sesli klip komutu: kayıt açıkken mikrofonda "Bana haset getir, sana kaset getirdim" denince klip
 //! kaydedilir (uzun cümle: sohbette yanlışlıkla tetiklenmez).
 //!

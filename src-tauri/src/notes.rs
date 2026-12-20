@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Notlar. Asıl kayıt veritabanında; her notun bir de `Notlar\` klasöründe düz `.md` kopyası
 //! tutulur, böylece uygulama olmadan da Not Defteri'yle okunabilir.
 

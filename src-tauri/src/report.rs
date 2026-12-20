@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! "Sorun bildir": tek bir zip — kullanıcının açıklaması, sürüm, Windows bilgisi ve günlük dosyaları. Kişisel klasör
 //! yolları (kullanıcı adı) gizlenir. Zip `Raporlar\` klasörüne yazılır; arayüz klasörü açar, özeti panoya kopyalar ve
 //! GMID Discord'unu açar.

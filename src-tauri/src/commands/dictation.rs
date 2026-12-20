@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Sesle yazma: durum, ayarların uygulanması ve kurulum.
 
 use crate::dictation::{self, engine, Dictation, Status};

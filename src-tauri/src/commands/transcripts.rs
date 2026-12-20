@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Yazılar (altyazı / Whisper) ve Whisper kurulumu.
 
 use crate::transcript::{self, whisper, Transcript};

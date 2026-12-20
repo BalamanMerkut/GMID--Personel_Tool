@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Ders kaydı: hoca konuşurken uzun kayıt; ses ~25 saniyelik parçalar halinde (sessiz bir anda bölünerek)
 //! sesle yazmanın Whisper'ına gönderilir, yazı canlı akar. Bitince Notlar'a ders adı ve tarihle kaydedilir.
 //! İstenirse ses de `Dersler` klasörüne WAV olarak saklanır (varsayılan kapalı).

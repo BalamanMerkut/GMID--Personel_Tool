@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Dönüştürücü: dosyaları sürükle ya da seç, biçimi seç, Dönüştür. FFmpeg arka planda, sırayla çalışır.
   // Çıktı kaynağın yanına yazılır; mümkünse yeniden kodlamadan (kalite kaybı olmadan) yalnız kap değişir.

@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Topluluk: GMID'in tanıtımı, Discord sunucusuna katılma, Discord ile giriş, üyeler (arkadaş ekle, profil).
   import { onMount } from "svelte";

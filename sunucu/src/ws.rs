@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Canlı bağlantı (WebSocket): GMID açıkken bağlı kalır. İlk mesaj giriş anahtarıdır; sonra kişi
 //! "şu oyunu oynuyorum" der, sunucu da herkesin durumunu anlık iletir.
 //!

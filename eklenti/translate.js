@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // GMID Tool eklentisi — anlık altyazı çevirisi. Yabancı dildeki videonun altyazısı seçilen dile (varsayılan Türkçe;
 // eklenti penceresinde "Çeviri dili") çevrilip videonun altında ince, kalın yazılı tek bir şeritte gösterilir.
 // YouTube: oynatıcının indirdiği altyazı (sniff.js yakalar) önce YouTube'un kendi çevirisiyle (tlang=tr) istenir,

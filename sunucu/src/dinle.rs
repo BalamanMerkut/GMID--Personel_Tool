@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Birlikte dinleme: biri GMID'in oynatıcısında bir şarkı çalarken "Arkadaşlarla dinle" der; bir dinleme odası
 //! açılır. Katılanlar aynı şarkıyı (kaynak bağlantısından, kendi bilgisayarlarında) aynı yerden dinler; sahip
 //! sardıkça / duraklattıkça herkes eşitlenir. Odalar bellekte durur; sahip çıkınca oda kapanır.

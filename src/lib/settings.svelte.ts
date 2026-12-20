@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Kullanıcı ayarları. Değerler veritabanındaki `settings` tablosunda JSON metin olarak durur.
 import { api } from "./api";
 

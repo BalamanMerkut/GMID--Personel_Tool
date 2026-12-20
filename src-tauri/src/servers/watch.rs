@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Sunucuda hareket bildirimi: "sunucu açılınca" ve "en az N kişi olunca" haber ver. 2 dakikada bir yalnız izlenen
 //! sunucular sorgulanır. Aynı şey için tekrar tekrar bildirim gelmez: kişi sayısı eşiğin altına inip yeniden çıkınca
 //! (ve en erken 45 dk sonra) yeniden haber verilir. İlk bakışta (uygulama açılırken) zaten dolu olanlar sessiz.

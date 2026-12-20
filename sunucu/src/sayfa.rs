@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Tanıtım ve indirme sayfası (gmid.molayazilim.com.tr): arkadaşlar GMID Tool'u buradan indirir.
 //! `/indir` her zaman GitHub'daki en son kurulum dosyasına yönlendirir.
 

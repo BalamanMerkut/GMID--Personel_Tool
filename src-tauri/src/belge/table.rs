@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Sayfadaki yazı parçalarından (PDF'in harfleri ya da OCR'ın sözcükleri) tablo çıkarır: satırlar dikey
 //! konuma göre, sütunlar çok parçalı satırlardaki ortak boşluklara göre bulunur. Sayılar Excel'de sayı olsun
 //! diye belgenin ondalık işaretine (virgül/nokta) göre çevrilir.

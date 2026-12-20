@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   import { onMount } from "svelte";
   import gmidLogo from "../../assets/gmid-logo.webp";
@@ -366,7 +367,7 @@
         <div class="abouttext">
           <b>GMID Tool <span class="tnum">{build ? `Sürüm ${build}` : (info?.version ?? "")}</span></b>
           <span class="sub">Game Mansion In Discord'un alet çantası. Oyunların, film ve dizilerin, notların, kliplerin ve indirdiğin videolar tek bir pencerede.</span>
-          <span class="sub small">Merkut Studios</span>
+          <span class="sub small">© 2025-2026 Merkut Studios · Tüm hakları saklıdır.</span>
           {#if community.discord}
             <button class="btn ghost sm join" onclick={joinDiscord}><Icon name="discord" size={15} />GMID Discord'a katıl · {community.discord.replace("https://", "")}</button>
           {/if}

@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Uygulamanın kendi ürettiği her şey tek bir klasörde durur: `Belgeler\GMID Tool`.
 
 use std::path::{Path, PathBuf};

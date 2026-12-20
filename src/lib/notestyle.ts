@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Not renkleri ve yazı tipleri (not başına seçilir).
 
 export const NOTE_COLORS: { id: string; label: string; swatch: string; paper: string }[] = [

@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Veritabanının otomatik yedekleri. Yalnız `gmid.db` kopyalanır (ayarlar, notlar, kütüphane listesi, geçmiş…);
 //! videolar, müzikler, klipler gibi dosyalar yedeğe girmez. Kaç yedek tutulacağı ve ne sıklıkla alınacağı ayardır:
 //! sınır dolunca en yeni yedek en eskisinin yerini alır.

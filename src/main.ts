@@ -1,3 +1,5 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
+/*! @license GMID Tool - Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz, yapay zekâ eğitiminde kullanılamaz. */
 // Sadece Latin + Türkçe karakterler (diğer alfabeler paketi büyütmesin).
 import "@fontsource/montserrat/latin-600.css";
 import "@fontsource/montserrat/latin-ext-600.css";

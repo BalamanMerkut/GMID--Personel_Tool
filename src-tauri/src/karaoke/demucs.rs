@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! HTDemucs ile sesi ayırma: şarkı 7,8 sn'lik, %25 üst üste binen parçalara bölünür; her parça modele verilir,
 //! çıktılar üçgen ağırlıkla birleştirilir (Demucs'un `apply_model` / `split=True` yolu).
 

@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Zamansız şarkı sözünü (veritabanındaki düz metin) duyulan sözlerin zamanlarıyla eşleştirir.
 //!
 //! Eski şarkıların çoğunda LRCLIB'de yalnızca düz söz var. Whisper ya da sitenin otomatik altyazısı

@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Notlar sadece bu bileşenle birlikte yüklenir (TipTap ve not yazı tipleri ayrı parçada).
   import "@fontsource/jetbrains-mono/latin-400.css";

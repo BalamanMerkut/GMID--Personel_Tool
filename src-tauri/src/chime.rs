@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Kısa bildirim sesleri (bellekte üretilir, dosya yok). Mikrofon açılınca yükselen, kapanınca alçalan iki
 //! yumuşak nota: hangisi olduğu kulaktan anlaşılır; Discord'unkinden kısa ve kısık.
 

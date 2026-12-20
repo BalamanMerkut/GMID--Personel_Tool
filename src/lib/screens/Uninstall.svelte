@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Program Kaldırıcı: programın kendi kaldırıcısı, sonra katı kurallarla artık taraması ve geri alınabilir silme.
   import { onDestroy, onMount } from "svelte";

@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Steam tarzı profil: kapak arka planı, büyük resim, seviye ve sayılar; vitrinler (favori oyunlar, en çok
   // oynananlar, film ve dizi vitrinleri, ortak oyunlar, son etkinlik).

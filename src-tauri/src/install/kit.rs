@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Format Kiti: USB'ye ya da buluta konan, GMID kurulu değilken de çalışan klasör.
 //!
 //! ```text

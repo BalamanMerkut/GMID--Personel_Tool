@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Metin belgeleri arası (Word, ODT, Markdown, HTML, düz yazı, EPUB) pandoc ile. pandoc uygulamayla gelmez:
 //! ilk kullanımda Araclar/pandoc altına iner (~38 MB), özeti denetlenir.
 

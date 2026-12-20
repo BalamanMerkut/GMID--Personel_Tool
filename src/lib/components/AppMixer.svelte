@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Uygulama başına ses (Windows ses karıştırıcısı): Discord'u kıs, oyunu aç. Açıkken birkaç saniyede bir yenilenir.
   import { onMount } from "svelte";

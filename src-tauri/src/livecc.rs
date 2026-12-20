@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Anlık altyazı çevirisi için video sesinden yazı (eklenti istemi). Video indirilmez: yt-dlp yalnız sesi
 //! boruya akıtır, FFmpeg çözer, oynatma yerinden başlayarak parça parça Whisper'a (sesle yazmanın
 //! ayarlarıyla) verilir; noktalamalı, zamanlı satırlar çıkar. Eklenti satırları çevirip videonun altında gösterir.

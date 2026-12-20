@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Demucs'un (HTDemucs) spektrogram adımları: PyTorch'taki `_spec` / `_ispec` ile aynı hesap.
 //! STFT: 4096 noktalı Hann penceresi, 1024 adım, `normalized=True`, `center=True` (yansıtmalı dolgu).
 

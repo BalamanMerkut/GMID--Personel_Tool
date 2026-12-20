@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Videolarım küçük resimlerinin onarımı. Küçük resim kaybolabiliyordu:
 //! - aynı video iki kez indirildiyse (müzik + video) ikisi aynı dosyayı paylaşıyordu, biri silinince öteki boş kalıyordu;
 //! - yerel kopya yazılamadıysa sitenin resim adresi tutuluyordu (bazı sitelerde adres süresi dolunca bozuluyor);

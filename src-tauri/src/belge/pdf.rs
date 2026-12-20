@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! PDF işleri pdfium ile (Chromium'un PDF motoru). Kütüphane uygulamayla gelmez: ilk kullanımda
 //! Araclar/pdfium altına iner (~4 MB), özeti denetlenir, bir kez yüklenir.
 

@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Steam'in arkadaş listesi ve sohbet penceresi gibi: her ekranda sağ altta. Arkadaşlar (oyunda / çevrim içi /
   // çevrim dışı), gelen istekler, arkadaş ekleme; sekmeli özel sohbet penceresi.

@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Çark: SVG dilimler, tepede ibre. `spin(hedef, süre)` çarkı hedef dilimde durdurur; her dilim geçişinde
   // `ontick` çağrılır (tık sesi), ibre hafifçe sekiyor. Ortadaki göbeğe tıklamak `onhub`'ı çağırır.

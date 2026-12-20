@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Bağlantı testi sonuçlarının ortak biçimleri (Bağlantı Testi ekranı ve Oyun İçi Panel).
 import type { NetProbe } from "./types";
 

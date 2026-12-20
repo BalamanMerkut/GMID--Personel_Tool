@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Belge dönüştürücü: PDF ↔ Excel/Word/resim, Office → PDF, Excel ↔ CSV, Word ↔ Markdown/HTML ve PDF araçları.
   // Dosyalar sürüklenir ya da seçilir; her dosya için hedef seçilir; işler arka planda sırayla yürür.

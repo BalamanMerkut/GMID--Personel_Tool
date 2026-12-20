@@ -1,5 +1,6 @@
 {
   "manifest_version": 3,
+  "author": "Merkut Studios",
   "name": "GMID Tool — Video İndirici",
   "short_name": "GMID",
   "version": "1.12.0",

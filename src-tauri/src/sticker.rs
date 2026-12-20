@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Sticker yapıcı: arka plan silen yapay zekâ modelinin ilk kullanımda indirilmesi, videodan kare çıkarma ve kesilmiş karelerden hareketli GIF/WEBP/WEBM yapma.
 //! Model arayüzde (WebGPU, yoksa işlemci) çalışır; fotoğraflar bilgisayardan çıkmaz.
 

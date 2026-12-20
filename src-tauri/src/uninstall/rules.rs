@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Artık (kalıntı) kuralları: kaldırılan programdan geriye kalan dosya, klasör ve kayıt defteri girdilerinden
 //! hangilerinin **yalnız o programa ait** olduğuna karar verir. Windows'u bozmamak için kurallar bilerek katıdır;
 //! şüpheli her şey "dokunulmadı" listesine nedeniyle düşer, kullanıcıya gösterilir ama silinmez.

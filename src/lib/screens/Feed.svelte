@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Sosyal: üstte malikâneye not bırakma kutusu (yazı, resim, hazır başlangıçlar), ortada tek sütun akış (gönderiler,
   // puanlar, oyuna girişler, klipler; beğeni ve yanıt), sağda şu an oyunda olanlar, gündem (son 7 gün, #etiketler,

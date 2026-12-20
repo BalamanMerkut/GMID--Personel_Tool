@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Film ve dizi altyazıları: video indikten sonra seçilen altyazılar (sitenin kendi altyazıları ya
 //! da eklentinin sayfada yakaladığı dosyalar) videonun yanına `<video adı>.<dil>.vtt` olarak iner.
 //! VLC gibi oynatıcılar bunları kendiliğinden bulur; uygulamanın oynatıcısı da listeler.

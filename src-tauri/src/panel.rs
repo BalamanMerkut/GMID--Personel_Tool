@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Oyun İçi Panel (Steam'deki Shift+Tab gibi): `Ctrl+Shift+G` ile oyunun bulunduğu ekranın üstünde yarı saydam
 //! bir pencere açılır; aynı tuş, kapat düğmesi ya da `Esc` ile kapanır ve oyun yeniden öne gelir. Oyuna hiçbir şey
 //! enjekte edilmez (anti-cheat güvenli): panel, oyunun üstünde duran ayrı bir penceredir.

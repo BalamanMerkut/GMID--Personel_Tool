@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Topluluk ekleri: gönderide **anket** (2–4 seçenek, süreli, herkes bir oy) ve profilde **rozetler**
 //! (bir kısmı hesaplanır: kurucu üye, sevilen, gece düzenleyicisi…; bir kısmı kalıcı olarak verilir:
 //! haftanın klibi, turnuva şampiyonu).

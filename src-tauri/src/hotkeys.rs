@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Her yerden (oyun içinden de) çalışan kısayol tuşları.
 
 use crate::audio::{guess_icon, Audio, DevicePrefs, MicOp, MicStatus};

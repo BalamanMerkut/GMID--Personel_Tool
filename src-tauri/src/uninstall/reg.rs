@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Kayıt defterini okuma (yalnız okuma; silme PowerShell betiğinde, önce .reg yedekle).
 //! Yollar "HKLM\SOFTWARE\…" / "HKCU\Software\…" biçiminde.
 

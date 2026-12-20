@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Sorun bildir: kısa açıklama + günlük dosyaları tek zip; özet panoya, GMID Discord'u açılır.
   import { api } from "../api";

@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // GMID topluluğu: Discord davet bağlantısı topluluk listesiyle (GitHub) gelir; yan menü, Giriş Salonu ve
 // Hakkında aynı değeri gösterir.
 import { api } from "./api";

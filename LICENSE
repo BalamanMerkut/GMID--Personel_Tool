@@ -20,7 +20,10 @@ Fikir ve Sanat Eserleri Kanunu ile uluslararası telif hakkı anlaşmalarıyla k
    d) Tersine mühendislik, kaynak koda dönüştürme ya da parçalarına ayırma (yasanın
       açıkça izin verdiği haller dışında);
    e) Telif, marka ve lisans bildirimlerini kaldırmak ya da değiştirmek;
-   f) "GMID", "GMID Tool", "Game Mansion In Discord" ve "Merkut Studios" adlarını ya da
+   f) Yazılımı ya da herhangi bir parçasını yapay zekâ modellerini eğitmek, ince ayar
+      yapmak ya da veri setlerine eklemek için kullanmak; yapay zekâ araçlarıyla
+      Yazılımın benzerini, kopyasını ya da türevini üretmek;
+   g) "GMID", "GMID Tool", "Game Mansion In Discord" ve "Merkut Studios" adlarını ya da
       logolarını kullanmak.
 3. Kaynak kodunun herkese açık görüntülenebilmesi, yukarıdakilerden herhangi biri için
    izin anlamına GELMEZ. GitHub'ın kendi hizmet şartlarının zorunlu kıldığı görüntüleme
@@ -46,7 +49,8 @@ the official installer published by Merkut Studios and running it for personal,
 non-commercial purposes. Without prior written permission you may NOT copy,
 reproduce, redistribute, sell, sublicense, modify, adapt, translate, build upon,
 create or publish derivative works (including forks), reuse the source code in other
-projects, reverse engineer, remove notices, or use the GMID / Merkut Studios names
+projects, reverse engineer, use it to train or fine-tune AI models or
+include it in datasets, use AI tools to recreate or derive it, remove notices, or use the GMID / Merkut Studios names
 and logos. Public visibility of the source code grants no license. Forks created
 under GitHub's Terms of Service remain subject to this license and may not be used,
 modified or distributed. Any violation terminates your rights automatically.

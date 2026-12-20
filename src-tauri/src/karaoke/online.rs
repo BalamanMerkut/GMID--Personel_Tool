@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Karaoke için internetten temiz müzik: şarkının resmî "instrumental" / "karaoke" sürümü YouTube'da aranır
 //! (yt-dlp), seçilen indirilir ve şarkıya hizalanır (iki kaydın ortak müziği üzerinden çapraz ilinti), böylece
 //! sözlerin zamanlaması aynen tutar. Yapay zekâyla ayırmanın boğuklaşması olmaz; müzik stüdyodaki gibi temizdir.

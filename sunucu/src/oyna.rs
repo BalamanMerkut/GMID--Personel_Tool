@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! "Sunucuya girdi" bildirimi: biri GMID Tool'dan bir GMID sunucusuna Oyna dediğinde arkadaşlarına
 //! "X, GMID · CS 1.6'ya girdi" bildirimi gider (aynı kişi için en çok 10 dakikada bir).
 

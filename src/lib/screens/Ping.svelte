@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Bağlantı Testi: modem, internet, GMID sunucuları ve Steam'e aynı anda ping; en üstte tek cümlelik teşhis
   // ("sorun ev ağında / sağlayıcıda / sunucuda"). Her satırda ortalama, en iyi/kötü, titreme, kayıp ve

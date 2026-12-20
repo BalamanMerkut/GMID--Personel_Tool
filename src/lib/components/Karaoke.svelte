@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Karaoke: şarkının sesi ayrılmış müziği çalar, sözler ortada kelime kelime dolar; mikrofonla söyleneni kaydedip
   // müzikle karıştırır. Ayırma bir kez yapılır (Rust: Demucs), sonra hep hazırdır.

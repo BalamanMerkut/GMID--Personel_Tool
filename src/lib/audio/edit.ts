@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Ses düzenleyicinin işlemleri: hepsi yeni bir AudioBuffer döner (geri al için eskisi saklanır).
 // Aralıklar örnek (sample) cinsindendir: [a, b).
 

@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // GMID logosundaki gibi ince çizgi ikonlar (24×24, stroke).
 export const ICONS = {
   castle: '<path d="M3 21h18M4 21V9h3v2h2V9h2v2h2V9h2v2h2V9h3v12M10 21v-4a2 2 0 0 1 4 0v4"/>',

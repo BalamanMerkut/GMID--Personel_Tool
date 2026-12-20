@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // GMID Tool eklentisi — sniff.js'in (sayfanın dünyası) bulduğu yayın listelerini ve altyazıları arka plana iletir.
 window.addEventListener("message", (e) => {
   if (e.source !== window || !e.data || typeof e.data.url !== "string") return;

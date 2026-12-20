@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Sağ alttan kayarak gelen bildirim kartı (MSN bildirimi gibi). Odak almaz, tıklamalar alttaki pencereye geçer.
   // Pencereyi Rust gösterir/gizler; burası çizer ve süre dolmadan hemen önce kartı dışarı kaydırır.

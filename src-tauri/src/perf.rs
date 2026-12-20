@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Oyun İçi Panel için anlık performans: FPS, işlemci, RAM, ekran kartı (yük, sıcaklık, bellek).
 //! Oyuna hiçbir şey enjekte edilmez:
 //! - İşlemci: `GetSystemTimes` farkı; RAM: `GlobalMemoryStatusEx`.

@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Kronometre ve geri sayımlar. Pencere kapalıyken de çalışsınlar diye çekirdekte tutulur
 //! (uygulamadan tamamen çıkılınca sıfırlanır).
 

@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Ses & Mikrofon ve kısayol komutları.
 
 use crate::audio::{AppVolume, Audio, AudioState, MicOp, MicStatus};

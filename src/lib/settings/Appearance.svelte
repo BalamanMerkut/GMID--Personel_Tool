@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Görünüm: arka plan (Malikâne / düz renk / kendi resmin, GIF'in ya da videon), canlı önizleme, eski arka
   // planlara tek tıkla dönüş, kalite ve açılış animasyonu.

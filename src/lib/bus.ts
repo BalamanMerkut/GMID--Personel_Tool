@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Tauri olayları. Tarayıcıda (geliştirme) taklit katman aynı adlarla yerel olay yayar.
 import { inTauri } from "./api";
 

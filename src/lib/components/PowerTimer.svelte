@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Zamanlı kapatma: "10 dk sonra bilgisayarı kapat". Son bir dakikada ekranın ortasında geri sayım çıkar.
   import { onMount } from "svelte";

@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Oyun Arşivi ve Film & Dizi Arşivi puanları: 5 kısa soru → otomatik genel puan (+ istersen ±1), tek cümle,
 //! notlar, durum, tavsiye. Konu türü (`subject_kind`): `game` ya da `title` (film/dizi); soruları, ağırlıkları
 //! ve durumları türe göre. Veri modeli baştan çok kişili (`author`); şimdilik hep "me".

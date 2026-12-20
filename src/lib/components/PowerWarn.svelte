@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Zamanlı kapatmaya bir dakika kala: geri sayım, İptal / Şimdi. Uyarı penceresinde ve Oyun İçi Panel'de.
   import { onMount } from "svelte";

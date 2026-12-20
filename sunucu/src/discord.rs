@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Discord ile giriş (OAuth2). Masaüstü uygulama kullanıcıyı Discord'a gönderir, dönen tek kullanımlık kodu
 //! buraya yollar; kod burada (gizli anahtarla) değiştirilir. Gizli anahtar hiçbir zaman kullanıcıya gitmez.
 

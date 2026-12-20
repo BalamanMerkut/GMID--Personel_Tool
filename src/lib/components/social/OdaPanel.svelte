@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Dinleme odası paneli (sağ altta, her ekranda): şu an çalan (videoda görüntü), oynatma, şarkı ekleme, sıra,
   // odadakiler; sahip için ayarlar, DJ yapma, çıkarma, odayı kapatma.

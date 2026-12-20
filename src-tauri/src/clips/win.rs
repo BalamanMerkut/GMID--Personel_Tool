@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Windows'a özgü: Geri Dönüşüm Kutusu'na gönderme ve dosyayı panoya koyma (Discord'da Ctrl+V ile ek olur).
 
 use std::path::Path;

@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Her şeyde tek arama (Ctrl+K): notlar, oyunlar, film/diziler, videolar, klipler, hatırlatıcılar.
 //! Türkçe harfler katlanır ("ışık" ~ "isik"), büyük/küçük harf fark etmez. Ekranlar ve ayarlar arayüzde aranır.
 

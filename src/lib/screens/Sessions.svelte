@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Oturum Geçmişi: hangi gün hangi oyunu ne kadar oynadın. Günlük sütunlar en çok oynanan 5 oyuna
   // göre bölünür (gerisi "Diğer"); sütunun üstüne gelince ayrıntı.

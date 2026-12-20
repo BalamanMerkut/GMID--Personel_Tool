@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 """Reklam engelleyici kurallarını yeniler (geliştirici aracı; kullanıcı çalıştırmaz).
 
 Kaynak: AdGuard'ın hazır Chrome kural setleri (npm: @adguard/dnr-rulesets, GPL-3.0) ve siteleri bozmamak için

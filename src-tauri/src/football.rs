@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Futbol: lig maçları (saat, canlı dakika, skor, gol ve kırmızı kartlar) ve puan durumu.
 //!
 //! Veri ESPN'in sitesinin kullandığı açık, anahtarsız JSON servisinden gelir:

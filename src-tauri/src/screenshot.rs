@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Tek tuşla ekran görüntüsü: hiçbir pencere açılmaz, odak oyundan ayrılmaz (alt-tab yok). Ön plandaki
 //! pencerenin bulunduğu ekran yakalanır, panoya konur (Ctrl+V ile Discord'a, nota…) ve
 //! `Videolar\GMID\<oyun>` klasörüne PNG olarak kaydedilir; Kliplerim'de de görünür.

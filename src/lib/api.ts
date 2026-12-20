@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Rust çekirdeğine giden tüm çağrılar burada. Uygulama Tauri dışında (tarayıcıda `npm run dev`)
 // açıldığında da çalışsın diye her çağrının küçük bir tarayıcı karşılığı var.
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";

@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Şimdi çalan: Windows'un medya oturumu (Spotify, tarayıcıda YouTube, Apple Music, VLC… sistemin medya tuşlarına
 //! bağlanan her program). Oyun İçi Panel'den oyundan çıkmadan önceki / oynat-duraklat / sonraki.
 

@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Ekran kartı sürücüsü: kurulu sürüm ve (NVIDIA'da) en yeni Game Ready sürümü. Yenisi çıkınca bir kez
 //! Windows bildirimi gelir; Sistem özelliklerinde "Yeni sürücü · İndir" görünür.
 //!

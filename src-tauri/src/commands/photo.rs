@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Fotoğraf düzenleyici: resim dosyasını okuma ve düzenlenmiş resmi kaydetme.
 //! Tarayıcının açamadığı biçimler (TIFF, HEIC, TGA…) FFmpeg ile PNG'ye çevrilip verilir.
 

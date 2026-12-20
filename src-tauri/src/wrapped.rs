@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! GMID Wrapped: bir dönemin (ay/yıl) özeti — oyun saatleri, en çok oynananlar, alışkanlıklar, rozetler,
 //! puanlar, izlenenler, klipler. Arayüz bunu paylaşılabilir bir görsele (PNG) çizer.
 

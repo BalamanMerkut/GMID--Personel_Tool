@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 # GMID CS 1.6 sunucusu: Pro Public (35hp_2_s_arena, fy_iceworld16, awp_india, de_dust2; her harita 45 dakika).
 #
 #   sudo bash kur.sh                 → kur ya da güncelle (ayarlar, rcon şifresi, yöneticiler korunur)

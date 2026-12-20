@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Tarayıcı eklentisi ile uygulama arasındaki köprü: sadece bu bilgisayardan (127.0.0.1) erişilen
 //! küçük bir HTTP sunucusu.
 //!

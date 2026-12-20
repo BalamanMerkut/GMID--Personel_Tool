@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! İndirmeyi yapan araçlar: yt-dlp (videoyu bulur ve indirir), ffmpeg (görüntü ile sesi birleştirir,
 //! MP3'e çevirir) ve deno (YouTube'un istediği JavaScript çalıştırıcısı).
 //!

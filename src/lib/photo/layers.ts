@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Fotoğrafın üstündeki katmanlar (yazı, emoji, şekil, fırça, bulanık/mozaik fırçası) ve son resmin çizimi.
 // Katman koordinatları "çerçeve" pikselindedir (döndürülmüş resmin tam çözünürlüğü); kırpma değişse de
 // katmanlar resimdeki yerinde kalır.

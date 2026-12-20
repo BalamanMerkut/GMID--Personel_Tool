@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Sesle yazma (Wispr Flow benzeri): **Ctrl + sol Alt** basılı tutulurken konuşulan, bırakınca
 //! odaktaki programa yazılır. Her şey bu bilgisayarda olur:
 //! 1. Kayıt: varsayılan mikrofon, 16 kHz.

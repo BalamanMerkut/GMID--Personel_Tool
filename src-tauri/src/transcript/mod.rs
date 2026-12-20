@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Videodaki konuşmanın ya da şarkı sözlerinin yazısı (transkript).
 //!
 //! Önce şarkı sözü veritabanı (LRCLIB; şarkılarda en doğrusu), sonra sitenin kendi altyazısı

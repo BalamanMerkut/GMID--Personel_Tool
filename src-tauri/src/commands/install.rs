@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Format Sonrası Kurulum ve GMID'in tam yedeği / geri yüklenmesi.
 
 use crate::db::Db;

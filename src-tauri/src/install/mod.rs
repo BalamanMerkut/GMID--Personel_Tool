@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Format Sonrası Kurulum: hazır katalog, kendi listen, winget ile sırayla sessiz kurulum ve
 //! formattan sonra GMID kurulu değilken de çalışan "Format Kiti" (bkz. `kit`).
 //!

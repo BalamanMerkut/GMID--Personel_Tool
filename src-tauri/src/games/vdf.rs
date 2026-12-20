@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Valve'in KeyValues (VDF/ACF) metin biçimi: `"anahtar" "değer"` ve `"anahtar" { … }`.
 //! Steam'in kütüphane klasörleri, kurulu oyunları ve oynama süreleri bu biçimde tutulur.
 

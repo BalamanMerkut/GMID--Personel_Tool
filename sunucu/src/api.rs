@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! HTTP uçları: giriş, ben kimim, çıkış, çevrim içi listesi.
 
 use crate::db::Kullanici;

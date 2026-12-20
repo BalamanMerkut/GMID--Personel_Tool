@@ -1,3 +1,4 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Turnuva şampiyon kartı: Discord'a görsel olarak yapıştırmak için (1200×675 PNG).
 import logoUrl from "../assets/gmid-logo.webp";
 

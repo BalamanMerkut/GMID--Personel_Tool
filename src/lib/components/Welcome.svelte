@@ -1,3 +1,4 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // İlk açılış rehberi: beş kısa adım. Her adım işe yarar bir şey yaptırır (Discord'a katıl, FPS iznini ver,
   // Windows ile başlat); hepsi atlanabilir, sonra Kontrol Odası'ndan da yapılır.
