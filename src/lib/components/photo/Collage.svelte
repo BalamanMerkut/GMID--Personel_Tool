@@ -28,7 +28,9 @@
   let gap = $state(3);
   let radius = $state(4);
   let bg = $state("#ffffff");
-  let bgBlur = $state(false);
+  let bgMode = $state<"color" | "blur" | "photo">("color");
+  let bgPhoto = $state.raw<ImageBitmap | null>(null);
+  let bgSoft = $state(false);
   let long = $state(2160);
   let fmt = $state<Format>("jpg");
   let active = $state(-1);
@@ -130,6 +132,22 @@
     notify(n >= 0 ? "Yapıştırıldı · sıradaki boş kutu için yine Ctrl+V" : "Yapıştırıldı", "check");
   }
 
+  async function pickBg() {
+    if (bgPhoto && bgMode !== "photo") {
+      bgMode = "photo";
+      return;
+    }
+    const [p] = await pickImages(false);
+    if (!p) return;
+    try {
+      bgPhoto = await loadImage(p);
+      bgMode = "photo";
+      if (gap < 4) gap = 6;
+    } catch (e) {
+      notify(`Açılamadı: ${e}`, "info");
+    }
+  }
+
   function remove(i: number) {
     const next = [...slots];
     next[i] = null;
@@ -170,9 +188,12 @@
     const g = (gap * short) / 200;
     const r = (radius * short) / 400;
     const first = slots.find(Boolean);
-    if (bgBlur && first) {
-      ctx.filter = `blur(${short * 0.04}px) brightness(0.8)`;
-      cover(ctx, first.bmp, { x: -short * 0.1, y: -short * 0.1, w: W + short * 0.2, h: H + short * 0.2 }, 1, 0, 0);
+    const bgImg = bgMode === "photo" ? bgPhoto : bgMode === "blur" ? first?.bmp : null;
+    if (bgImg) {
+      const soft = bgMode === "blur" || bgSoft;
+      if (soft) ctx.filter = `blur(${short * 0.04}px) brightness(0.8)`;
+      const m = soft ? short * 0.1 : 0;
+      cover(ctx, bgImg, { x: -m, y: -m, w: W + m * 2, h: H + m * 2 }, 1, 0, 0);
       ctx.filter = "none";
     } else {
       ctx.fillStyle = bg;
@@ -252,7 +273,7 @@
   }
 
   $effect(() => {
-    void [tpl, ratio, slots, gap, radius, bg, bgBlur, active, hover, dropTo, sw, sh];
+    void [tpl, ratio, slots, gap, radius, bg, bgMode, bgPhoto, bgSoft, active, hover, dropTo, sw, sh];
     if (!raf) raf = requestAnimationFrame(draw);
   });
 
@@ -414,10 +435,21 @@
       <label class="sl"><span>Köşe yumuşaklığı <b>{radius}</b></span><input type="range" min="0" max="20" bind:value={radius} /></label>
       <h4>Arka plan</h4>
       <div class="sw">
-        {#each COLORS as c (c)}<button style:background={c} class:on={!bgBlur && bg === c} aria-label={c} onclick={() => ((bg = c), (bgBlur = false))}></button>{/each}
-        <input type="color" bind:value={bg} oninput={() => (bgBlur = false)} aria-label="Özel renk" />
+        {#each COLORS as c (c)}<button style:background={c} class:on={bgMode === "color" && bg === c} aria-label={c} onclick={() => ((bg = c), (bgMode = "color"))}></button>{/each}
+        <input type="color" bind:value={bg} oninput={() => (bgMode = "color")} aria-label="Özel renk" />
       </div>
-      <label class="tg"><input type="checkbox" bind:checked={bgBlur} />Bulanık fotoğraf</label>
+      <div class="chips">
+        <button class="chip-b" class:on={bgMode === "blur"} onclick={() => (bgMode = bgMode === "blur" ? "color" : "blur")}>Bulanık (ilk fotoğraf)</button>
+        <button class="chip-b" class:on={bgMode === "photo"} onclick={pickBg}><Icon name="image" size={13} />{bgPhoto ? "Arka plan fotoğrafı" : "Fotoğraf seç"}</button>
+      </div>
+      {#if bgMode === "photo" && bgPhoto}
+        <div class="row">
+          <label class="tg"><input type="checkbox" bind:checked={bgSoft} />Bulanıklaştır</label>
+          <button class="chip-b" onclick={pickBg}>Değiştir</button>
+          <button class="chip-b" onclick={() => ((bgPhoto = null), (bgMode = "color"))}>Kaldır</button>
+        </div>
+      {/if}
+      {#if bgMode !== "color" && gap < 2}<p class="hint">Arka planın görünmesi için Boşluk'u artır.</p>{/if}
       <h4>Kaydet</h4>
       <div class="chips">
         {#each LONGS as l (l)}<button class="chip-b" class:on={long === l} onclick={() => (long = l)}>{l} px</button>{/each}
@@ -492,6 +524,8 @@
   .sw button { width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.15); cursor: pointer; padding: 0; }
   .sw button.on { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(227, 194, 112, 0.35); }
   .sw input[type="color"] { width: 28px; height: 26px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .chip-b { display: inline-flex; align-items: center; gap: 5px; }
   .tg { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
   .hint { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
   .stage { position: relative; min-width: 0; min-height: 0; display: grid; place-items: center; border-radius: 14px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.25); overflow: hidden; }
