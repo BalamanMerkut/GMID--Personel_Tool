@@ -33,6 +33,12 @@
   let edge = $state(55);
   let boxing = $state(false);
   let box = $state<Rect | null>(null);
+  /** Kutu çizildi, "Kes" ya da "Vazgeç" bekleniyor (yanlış kutuda hemen işe başlanmasın). */
+  let boxDraft = $state(false);
+  /** Çalışan kesim durdurulsun. */
+  let stopReq = false;
+  /** Videoda nesnenin bulunamadığı kareler (animasyondan çıkarılır). */
+  let missed = $state(0);
   let brush = $state<"none" | "erase" | "restore">("none");
   let brushSize = $state(24);
   let strokes = $state<{ mode: "erase" | "restore"; w: number; pts: number[] }[]>([]);
@@ -93,6 +99,8 @@
     raw = null;
     box = null;
     boxing = false;
+    boxDraft = false;
+    missed = 0;
     brush = "none";
     strokes = [];
     rot = 0;
@@ -202,23 +210,32 @@
     if (!src || running) return;
     if (!(await ensureModel())) return;
     running = true;
+    stopReq = false;
     boxing = false;
+    boxDraft = false;
     brush = "none";
     try {
       if (frames) {
         const raws: Raw[] = [];
         const t0 = performance.now();
         for (let i = 0; i < frames.bmps.length; i++) {
+          if (stopReq) return notify("Durduruldu.", "info");
           const left = i ? Math.round(((performance.now() - t0) / i) * (frames.bmps.length - i) / 1000) : 0;
           progress = `Kare ${i + 1}/${frames.bmps.length}${i ? ` · ~${left} sn kaldı` : " · model yükleniyor"}`;
           raws.push(await segment(frames.bmps[i], model, box ?? undefined));
         }
         frames = { ...frames, raws };
-        raw = raws[0];
+        raw = raws.find((r) => r.found) ?? raws[0];
+        missed = raws.filter((r) => !r.found).length;
         buildAnim();
+        if (missed && missed < raws.length)
+          notify(`${raws.length} karenin ${missed} tanesinde nesne seçilemedi (çok bulanık ya da kareye sığmıyor); o kareler çıkarıldı.`, "info");
       } else {
         progress = "Arka plan siliniyor…";
-        raw = await segment(src, model, box ?? undefined);
+        const r = await segment(src, model, box ?? undefined);
+        if (stopReq) return notify("Durduruldu.", "info");
+        if (!r.found) return notify("Fotoğrafta belirgin bir nesne bulunamadı. Kutu içine al ile istediğin yeri seçip dene.", "info");
+        raw = r;
         strokes = [];
       }
     } catch (e) {
@@ -373,14 +390,18 @@
 
   function buildAnim() {
     if (!frames) return;
-    const cuts = frames.bmps.map((b, i) => (frames!.raws[i] ? cutout(b, maskOf(frames!.raws[i]!, b, false)) : null));
+    // Nesnenin seçilemediği kareler çıkarılır (boş ya da benekli kare animasyonda göz kırpmasın).
+    const cuts = frames.bmps.flatMap((b, i) => {
+      const r = frames!.raws[i];
+      return r && r.found ? [cutout(b, maskOf(r, b, false))] : [];
+    });
     let bb: Rect | null = null;
-    for (const c of cuts) if (c) bb = union(bb, bbox(c));
+    for (const c of cuts) bb = union(bb, bbox(c));
     if (!bb) {
       anim = [];
-      return notify("Videoda kesilecek bir şey bulunamadı.", "info");
+      return notify("Videoda kesilecek bir şey bulunamadı: nesne çok bulanık ya da kareye sığmıyor. Başka bir aralık dene.", "info");
     }
-    anim = cuts.map((c) => compose(c ?? canvas(frames!.bmps[0].width, frames!.bmps[0].height), bb!));
+    anim = cuts.map((c) => compose(c, bb!));
     playAnim();
   }
   function stopAnim() {
@@ -485,7 +506,7 @@
     drag = null;
     if (boxing) {
       if (!box || box.w < 8 || box.h < 8) box = null;
-      else void removeBg();
+      boxDraft = !!box;
     }
   }
 
@@ -586,10 +607,19 @@
               <span>{sizeText(dl.done)} / {sizeText(dl.total)}</span>
             {:else}
               <b>{progress || "Çalışıyor…"}</b>
+              {#if progress.startsWith("Kare") || progress.startsWith("Arka plan")}
+                <button class="btn ghost sm" onclick={() => ((stopReq = true), (progress = "Durduruluyor…"))}>Durdur</button>
+              {/if}
             {/if}
           </div>
         {/if}
-        {#if boxing}<div class="tip">Kesmek istediğin şeyin etrafına kutu çiz</div>{/if}
+        {#if boxing && boxDraft && !running}
+          <div class="tip act">
+            <span>Kutu tamam mı? Yeniden çizmek için sürükle.</span>
+            <button class="btn sm" onclick={removeBg}><Icon name="sparkle" size={13} />Kutudakini kes</button>
+            <button class="btn ghost sm" onclick={() => ((box = null), (boxDraft = false), (boxing = false))}>Vazgeç</button>
+          </div>
+        {:else if boxing}<div class="tip">Kesmek istediğin şeyin etrafına kutu çiz</div>{/if}
       </div>
       <aside class="side">
         {#if video}
@@ -616,7 +646,7 @@
         </div>
         <div class="row">
           <button class="btn sm" onclick={removeBg} disabled={running}><Icon name="sparkle" size={13} />{raw ? "Yeniden sil" : "Arka planı sil"}</button>
-          <button class="chip-b" class:on={boxing} onclick={() => ((boxing = !boxing), (brush = "none"))} title="Birden çok şey varsa yalnız kutunun içindekini al">Kutu içine al</button>
+          <button class="chip-b" class:on={boxing} onclick={() => ((boxing = !boxing), (boxDraft = false), (brush = "none"))} title="Birden çok şey varsa yalnız kutunun içindekini al">Kutu içine al</button>
           {#if box}<button class="chip-b" onclick={() => ((box = null), raw && removeBg())}>Kutuyu kaldır</button>{/if}
         </div>
         <p class="hint">{gpu ? "Ekran kartıyla çalışır." : "Bu bilgisayarda ekran kartı hızlandırması yok; işlemciyle çalışır (daha yavaş)."} Fotoğrafta birden çok şey varsa <b>Kutu içine al</b> ile istediğinin etrafına kutu çiz.</p>
@@ -681,6 +711,7 @@
   .busy { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 18px; border-radius: 14px; background: rgba(20, 22, 26, 0.94); border: 1px solid var(--line-2); font-size: 13px; min-width: 260px; }
   .bar { display: block; width: 100%; height: 5px; border-radius: 5px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
   .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--teal), var(--gold)); }
+  .tip.act { display: flex; align-items: center; gap: 8px; white-space: nowrap; padding: 6px 8px 6px 14px; color: var(--text); }
   .tip { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(20, 22, 26, 0.92); border: 1px solid rgba(227, 194, 112, 0.5); color: var(--gold); font-size: 13px; }
   .side { overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(34, 37, 42, 0.72); }
   h4 { margin: 4px 0 0; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); font-weight: 600; }

@@ -77,6 +77,8 @@ export interface Raw {
   data: Float32Array;
   S: number;
   box: Rect;
+  /** Model bir nesneden emin mi. Değilse yayma gürültüyü benek benek maskeye çevirirdi: maske boş kalır. */
+  found: boolean;
 }
 
 type Img = CanvasImageSource & { width: number; height: number };
@@ -111,9 +113,11 @@ export async function segment(img: Img, id: ModelId, box?: Rect): Promise<Raw> {
     lo = Math.min(lo, data[i]);
     hi = Math.max(hi, data[i]);
   }
+  // Bulanık, kareye sığmayan nesnede model hiçbir yerden emin olmaz (en yüksek değer ~0): o zaman yayılmaz.
+  const found = hi >= 0.3;
   const span = hi - lo || 1;
-  for (let i = 0; i < n; i++) data[i] = (data[i] - lo) / span;
-  return { data, S, box: b };
+  for (let i = 0; i < n; i++) data[i] = found ? (data[i] - lo) / span : 0;
+  return { data, S, box: b, found };
 }
 
 /**

@@ -100,6 +100,15 @@ pub fn sticker_put(dir: State<'_, DataDir>, request: Request<'_>) -> CmdResult<(
     };
     let work = sticker::work_dir(dir.root(), &crate::commands::photo::uri_decode(&h("work")?))?;
     let index: u32 = h("index")?.parse().map_err(|_| "Geçersiz sıra")?;
+    // Yeni kayıt ilk kareden başlar: önceki (daha çok kareli) kaydın kareleri araya karışmasın.
+    if index == 1 {
+        for e in std::fs::read_dir(&work).into_iter().flatten().flatten() {
+            let n = e.file_name().to_string_lossy().into_owned();
+            if n.starts_with('o') && n.ends_with(".png") {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
     std::fs::write(work.join(format!("o{index:04}.png")), data).map_err(|e| e.to_string())
 }
 
