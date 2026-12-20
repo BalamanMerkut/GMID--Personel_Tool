@@ -183,7 +183,7 @@
   <div class="app" class:pre={!revealed} class:withmini={player.item && !player.open} data-quality={quality}>
     <Sidebar current={route} version={info?.version ?? ""} onnavigate={navigate} />
     <div class="content">
-      <header class="topbar">
+      <header class="topbar" class:withtabs={group?.id === "agenda"}>
         <div class="titles">
           <span class="crumb">{group && group.tabs.length > 1 ? group.label : (roomOf(route) ?? "GMID Tool")}</span>
           <h1>{tabLabel}</h1>
@@ -194,7 +194,7 @@
         </button>
         <DictationToggle onnavigate={navigate} />
         {#if dl.count}
-          <button class="dlind" onclick={() => navigate("videos")} title="Video İndirici">
+          <button class="dlind" onclick={() => navigate("videos")} title="Video İndirici · {dl.count} indiriliyor · %{dl.percent}">
             <Icon name="download" size={17} />
             <span class="tnum">{dl.count} indiriliyor · %{dl.percent}</span>
             <span class="ibar"><i style:width="{dl.percent}%"></i></span>
@@ -326,7 +326,7 @@
     padding: 14px 28px; border-bottom: 1px solid var(--line);
     background: rgba(18, 20, 23, 0.55);
   }
-  .titles { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .titles { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: none; }
   .find {
     display: inline-flex; align-items: center; gap: 8px; margin-left: auto; flex: none;
     border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.03); color: var(--muted);
@@ -351,5 +351,18 @@
   @media (max-width: 1100px) {
     main { padding: 20px; }
     .topbar { padding: 12px 20px; }
+  }
+  /* Sekmeli başlıkta ya da dar pencerede sağdaki düğmeler sıkışır: yalnız simge (adları üzerine gelince). */
+  @media (max-width: 1440px) {
+    .topbar.withtabs .find span, .topbar.withtabs .find kbd, .topbar.withtabs :global(.dt span), .topbar.withtabs .ibar { display: none; }
+    .topbar.withtabs .find { padding: 7px 9px; }
+  }
+  @media (max-width: 1240px) {
+    .topbar.withtabs .dlind span { display: none; }
+    .topbar.withtabs .dlind { padding: 6px 9px; }
+  }
+  @media (max-width: 1000px) {
+    .find span, .find kbd, .ibar { display: none; }
+    .find { padding: 7px 9px; }
   }
 </style>

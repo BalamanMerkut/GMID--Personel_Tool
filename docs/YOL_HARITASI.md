@@ -73,7 +73,7 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 
 ## Faz 3b — Küçük ekran
 - [x] Oynatıcı alt/üst çubuğu genişliğe göre kendini ayarlar.
-- [ ] Uygulamanın geri kalanı küçük ekranda (1366×768 ve altı) elden geçirilsin.
+- [x] Uygulamanın geri kalanı küçük ekranda (1366×768 ve altı) elden geçirilsin. (v0.211: 32 ekran 1366×768, 1280×720, 1024×640 tarandı)
 
 ## Faz 4 — Ajanda
 - [x] Sesli yazma GMID Tool penceresi öndeyken de çalışsın (şu an yalnız diğer uygulamalarda çalışıyor).

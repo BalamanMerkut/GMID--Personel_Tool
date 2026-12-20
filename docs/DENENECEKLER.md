@@ -59,3 +59,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Yeni yerleşim: mod sekmeleri ortada, çark ortada ve pencere boyuna göre büyüyor, Çevir düğmesi altında; sol liste ile sağ sahne aynı boyda
 - [ ] Çevirince sonuç tek satır kartta çıkıyor, Çevir düğmesi ekranda kalıyor mu? (Eleme ve Büyük göster de)
 - [ ] Kura'da sonuç yeri boşken "Kazanan burada çıkacak" kutusu; Zar & Yazı-tura kartları ortada
+
+## Küçük ekran (v0.211)
+- [ ] Pencereyi küçültünce (ör. 1366×768) sol menü sıkışıyor, Ajanda'da Sayaç'a geçince menü kendiliğinden aşağı kayıp seçili satırı gösteriyor mu?
+- [ ] Ajanda'da dar pencerede sağ üstteki Ara / Sesle yazma / İndirme yalnız simgeye dönüyor, sekmelerle çakışmıyor mu?
+- [ ] Puanlarım (Oyun Arşivi) filtre paneli Film & Dizi'deki gibi yeni görünümde mi?
+- [ ] Çark & Çekiliş'te sayfanın altında yatay kaydırma çubuğu artık çıkmıyor mu?

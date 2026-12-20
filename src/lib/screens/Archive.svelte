@@ -21,7 +21,7 @@
     ["year", "Çıkış yılı"],
     ["rated", "Son puanlanan"],
   ];
-  const SCORES = [7, 8, 9];
+  const SCORES = [6, 7, 8, 9];
   const STORES: [string, string][] = [["steam", "Steam"], ["epic", "Epic"], ["riot", "Riot"], ["other", "Diğer"]];
   const storeOf = (g: Game) => (g.source === "steam" || g.source === "epic" || g.source === "riot" ? g.source : "other");
 
@@ -327,69 +327,64 @@
 
     {#if drawer}<div class="shade" role="presentation" onclick={() => (drawer = false)}></div>{/if}
     <aside class="panel filters" class:open={drawer} aria-label="Filtreler">
-      <div class="spread">
-        <h3 class="fh">Filtrele</h3>
-        {#if active}<button class="link" onclick={clearAll}>Temizle</button>{/if}
+      <div class="spread fhead">
+        <h3 class="fh"><Icon name="filter" size={17} />Filtrele</h3>
+        {#if active}<button class="link sm" onclick={clearAll}>Temizle ({active})</button>{/if}
       </div>
 
       <div class="grp">
-        <span class="gl">Tür ve etiket</span>
-        {#each tagList as [t, n] (t)}
-          {@const on = tags.includes(t)}
-          <label class="opt" class:dim={!n && !on}>
-            <input type="checkbox" checked={on} onchange={() => (tags = toggle(tags, t))} />
-            <span>{t}</span><span class="cnt tnum">{n}</span>
-          </label>
-        {:else}
-          <span class="sub small">Puanladıkça türler burada çıkar.</span>
-        {/each}
+        <span class="gl">En az puan</span>
+        <div class="seg" role="radiogroup" aria-label="En az puan">
+          <button role="radio" aria-checked={!minScore} onclick={() => (minScore = 0)}>Hepsi</button>
+          {#each SCORES as sc (sc)}
+            <button role="radio" aria-checked={minScore === sc} onclick={() => (minScore = minScore === sc ? 0 : sc)}>{sc}+</button>
+          {/each}
+        </div>
+        <span class="hint">{minScore ? `${minScore} ve üstü puan verdiklerin: ${countFor("score", (i) => (i.r.overall ?? 0) >= minScore)} oyun` : "Bir eşik seç: 9+ seçince 9 ve üstü, 7+ seçince 7 ve üstü hepsi görünür."}</span>
+      </div>
+
+      <div class="grp">
+        <span class="gl">Durum</span>
+        <div class="chips">
+          {#each STATUS as st (st.id)}
+            {@const n = countFor("status", (i) => i.r.status === st.id)}
+            <button class="chip" aria-pressed={statuses.includes(st.id)} disabled={!n && !statuses.includes(st.id)} onclick={() => (statuses = toggle(statuses, st.id))}>{st.label} <span class="tnum">{n}</span></button>
+          {/each}
+        </div>
+      </div>
+
+      <div class="grp">
+        <span class="gl">Tavsiye</span>
+        <div class="chips">
+          {#each RECOMMEND as r (r.id)}
+            {@const n = countFor("rec", (i) => i.r.recommend === r.id)}
+            <button class="chip" aria-pressed={recs.includes(r.id)} disabled={!n && !recs.includes(r.id)} onclick={() => (recs = toggle(recs, r.id))}>{r.icon} {r.label} <span class="tnum">{n}</span></button>
+          {/each}
+        </div>
+      </div>
+
+      <div class="grp">
+        <span class="gl">Tür ve etiket <em>birden çok seçilebilir</em></span>
+        <div class="chips">
+          {#each tagList as [t, n] (t)}
+            <button class="chip" aria-pressed={tags.includes(t)} disabled={!n && !tags.includes(t)} onclick={() => (tags = toggle(tags, t))}>{t} <span class="tnum">{n}</span></button>
+          {:else}
+            <span class="hint">Puanladıkça türler burada çıkar.</span>
+          {/each}
+        </div>
         {#if tagCounts.length > 8}
           <button class="link sm" onclick={() => (allTags = !allTags)}>{allTags ? "Daha az göster" : `Tümünü göster (${tagCounts.length})`}</button>
         {/if}
       </div>
 
       <div class="grp">
-        <span class="gl">Puan</span>
-        {#each SCORES as s (s)}
-          {@const n = countFor("score", (i) => (i.r.overall ?? 0) >= s)}
-          <label class="opt" class:dim={!n && minScore !== s}>
-            <input type="radio" name="score" checked={minScore === s} onclick={() => (minScore = minScore === s ? 0 : s)} />
-            <span>{s}+</span><span class="cnt tnum">{n}</span>
-          </label>
-        {/each}
-      </div>
-
-      <div class="grp">
-        <span class="gl">Durum</span>
-        {#each STATUS as s (s.id)}
-          {@const n = countFor("status", (i) => i.r.status === s.id)}
-          <label class="opt" class:dim={!n && !statuses.includes(s.id)}>
-            <input type="checkbox" checked={statuses.includes(s.id)} onchange={() => (statuses = toggle(statuses, s.id))} />
-            <span>{s.label}</span><span class="cnt tnum">{n}</span>
-          </label>
-        {/each}
-      </div>
-
-      <div class="grp">
-        <span class="gl">Tavsiye</span>
-        {#each RECOMMEND as r (r.id)}
-          {@const n = countFor("rec", (i) => i.r.recommend === r.id)}
-          <label class="opt" class:dim={!n && !recs.includes(r.id)}>
-            <input type="checkbox" checked={recs.includes(r.id)} onchange={() => (recs = toggle(recs, r.id))} />
-            <span>{r.icon} {r.label}</span><span class="cnt tnum">{n}</span>
-          </label>
-        {/each}
-      </div>
-
-      <div class="grp">
         <span class="gl">Mağaza</span>
-        {#each STORES as [k, label] (k)}
-          {@const n = countFor("store", (i) => storeOf(i.g) === k)}
-          <label class="opt" class:dim={!n && !stores.includes(k)}>
-            <input type="checkbox" checked={stores.includes(k)} onchange={() => (stores = toggle(stores, k))} />
-            <span>{label}</span><span class="cnt tnum">{n}</span>
-          </label>
-        {/each}
+        <div class="chips">
+          {#each STORES as [k, label] (k)}
+            {@const n = countFor("store", (i) => storeOf(i.g) === k)}
+            <button class="chip" aria-pressed={stores.includes(k)} disabled={!n && !stores.includes(k)} onclick={() => (stores = toggle(stores, k))}>{label} <span class="tnum">{n}</span></button>
+          {/each}
+        </div>
       </div>
 
       <button class="btn show" onclick={() => (drawer = false)}>{shown.length} oyunu göster</button>
@@ -582,15 +577,25 @@
   .link:hover { color: var(--neon); }
   .link.sm { font-size: 13px; }
 
-  .filters { position: sticky; top: 0; gap: 16px; max-height: calc(100vh - 140px); overflow: auto; }
-  .fh { margin: 0; font-family: var(--f-display); font-size: 17px; }
-  .grp { display: flex; flex-direction: column; gap: 2px; }
-  .gl { font-size: 11.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--dim); margin-bottom: 4px; }
-  .opt { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 8px; cursor: pointer; font-size: 14px; }
-  .opt:hover { background: rgba(255, 255, 255, 0.04); }
-  .opt input { accent-color: var(--gold); width: 15px; height: 15px; margin: 0; }
-  .opt.dim { opacity: 0.38; }
-  .cnt { color: var(--dim); font-size: 12.5px; }
+  .filters { position: sticky; top: 0; gap: 18px; max-height: calc(100vh - 140px); overflow: auto; }
+  .fhead { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .fh { margin: 0; font-family: var(--f-display); font-size: 17px; display: inline-flex; align-items: center; gap: 8px; }
+  .grp { display: flex; flex-direction: column; gap: 8px; }
+  .gl { font-size: 11.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--dim); }
+  .gl em { font-style: normal; text-transform: none; letter-spacing: 0; font-weight: 500; margin-left: 4px; }
+  .hint { font-size: 12px; color: var(--dim); line-height: 1.4; }
+  .seg { display: flex; padding: 3px; gap: 2px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); }
+  .seg button { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; padding: 6px 4px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+  .seg button:hover:not(:disabled) { color: var(--text); }
+  .seg button[aria-checked="true"] { background: var(--gold); color: #1a1408; }
+  .seg button:disabled { opacity: 0.35; cursor: default; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--coal-2); color: var(--muted); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip span { font-size: 11px; color: var(--dim); font-weight: 700; }
+  .chip:hover:not(:disabled) { color: var(--text); border-color: var(--gold-dim); }
+  .chip[aria-pressed="true"] { border-color: var(--gold); color: var(--gold-glow); background: rgba(227, 194, 112, 0.12); }
+  .chip[aria-pressed="true"] span { color: var(--gold-dim); }
+  .chip:disabled { opacity: 0.35; cursor: default; }
   .show { display: none; }
   .shade { display: none; }
 

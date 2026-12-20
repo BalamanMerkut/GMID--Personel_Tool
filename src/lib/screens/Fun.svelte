@@ -1071,6 +1071,10 @@
   }
   .bubble::before { content: ""; position: absolute; top: -6px; left: 50%; width: 10px; height: 10px; transform: translateX(-50%) rotate(45deg); background: #0d0f12; border-left: 1px solid var(--gold-dim); border-top: 1px solid var(--gold-dim); }
   .inf:hover .bubble { opacity: 1; transform: translateX(-50%) translateY(0); }
+  /* Sağdaki sekmelerin balonu sağa yaslı açılır: görünmezken bile sahneyi taşırıp yatay kaydırma açmasın. */
+  .tabs .tab:nth-last-child(-n + 2) .bubble { left: auto; right: -12px; transform: translateY(-4px); }
+  .tabs .tab:nth-last-child(-n + 2) .bubble::before { left: auto; right: 14px; transform: rotate(45deg); }
+  .tabs .tab:nth-last-child(-n + 2) .inf:hover .bubble { transform: translateY(0); }
   .cupname { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
   .cupname input { width: 220px; }
   .hint { margin-top: -2px; }

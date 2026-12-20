@@ -22,6 +22,16 @@
   // Bir girişe yeniden tıklayınca en son açık olan sekmesine gidilir.
   const last: Record<string, string> = {};
   const currentGroup = $derived(groupOf(current)?.id);
+  // Seçili ekran menüde aşağıda kaldıysa (kısa ekran) görünür alana kaydır; alt bölümün açılma geçişi bitince.
+  let navEl: HTMLElement | undefined = $state();
+  $effect(() => {
+    void current;
+    const t = setTimeout(() => {
+      const el = navEl?.querySelector<HTMLElement>('.sub[aria-current="page"], [aria-current="page"]');
+      el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }, 320);
+    return () => clearTimeout(t);
+  });
   $effect(() => {
     if (currentGroup) last[currentGroup] = current;
   });
@@ -90,7 +100,7 @@
       <button class="dc dar" onclick={joinDiscord} aria-label="GMID Discord sunucusuna katıl" title="GMID Discord sunucusuna katıl"><Icon name="discord" size={15} /></button>
     {/if}
   </div>
-  <nav>
+  <nav bind:this={navEl}>
     {#each NAV as room, i (i)}
       {#if room.name}
         <div class="room">{room.name}</div>
@@ -299,5 +309,19 @@
   }
   .mini button:hover > .tip, .mini button:focus-visible > .tip {
     clip-path: inset(-20px -40px -20px 0); transform: none; opacity: 1; transition-delay: 0.05s;
+  }
+  /* Kısa ekran (768 px ve altı yükseklik): menü sıkışır ki alt bölümler kaydırmadan görünsün. */
+  @media (max-height: 820px) {
+    .brand { padding: 12px 14px 8px 16px; }
+    .brand img { width: 38px; height: 38px; }
+    .room { padding: 10px 10px 4px; }
+    button { padding: 7px 10px; }
+    .sub { padding: 5px 10px 5px 16px; }
+    .alt { padding-top: 6px; }
+    .alt .ben { margin-bottom: 6px; padding: 5px 8px 5px 5px; }
+    .ben-ikon { width: 30px; height: 30px; }
+    .foot { padding: 0 18px 4px; }
+    .mini .brand { padding: 12px 8px; gap: 8px; }
+    .mini button.nav, .mini .sub { padding: 9px; }
   }
 </style>
