@@ -92,9 +92,10 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [x] Ses düzenleyici (v0.206, Araçlar → Ses): dalga formu, seç/yakınlaştır, kes, yalnız seçili kalsın, sessiz yap, ses düzeyi, yavaş açılış/kapanış, normalleştir, ters çevir, ses inceltme/kalınlaştırma ve hız (ffmpeg), 3 bant ekolayzer + hazır ayarlar, geri al/ileri al, MP3/WAV/M4A/OGG kaydet, Ses Paneli'ne ekle; videoların ve GMID kliplerinin ayrı ses dosyaları (Discord, Mikrofon, Masaüstü) doğrudan açılır.
 
 ## Faz 6 — Oyun takibi ve Oyun modu
-- [ ] **Takip ettiğim oyunlar**: kullanıcı oyun ekler (Rust, CS2, Valorant, Fortnite…). Her oyun için son **3** güncellemenin özeti; 4. gelince en eskisi silinir.
-- [ ] Rust için Twitch Drops ve Kick Drops haberleri; diğer oyunlarda battle pass, sezon gibi önemli duyurular.
-- [ ] Oyun modu **profilleri**: kullanıcı adını verir (ör. "Valorant"); her profilin kapatılacak uygulama listesi ayrı (ör. Steam oyununda Steam kapanmaz).
+- [x] **Takip ettiğim oyunlar**: kullanıcı oyun ekler (Rust, CS2…). Her oyun için son **3** resmi duyuru; 4. gelince en eskisi silinir; yenisinde Windows bildirimi. (v0.214; Steam'deki oyunlar)
+- [ ] Steam dışı oyunlar (Valorant, Fortnite, LoL) için duyuru kaynağı.
+- [x] Rust için Twitch Drops ve Kick Drops haberleri; diğer oyunlarda battle pass, sezon gibi önemli duyurular: geliştiricinin duyurularında "Drops" / "Sezon" etiketiyle öne çıkar. (v0.214)
+- [x] Oyun modu **profilleri**: kullanıcı adını verir (ör. "Valorant"); her profilin kapatılacak uygulama listesi ve oyunları ayrı (ör. Steam oyununda Steam kapanmaz). (v0.214)
 
 ## Faz 7 — İndirici düzeltmeleri
 - [ ] Bir video birden çok dosya (ya da boş dosya) olarak inmesin; gerekirse ek dosyalar videonun klasöründe toplansın. *(v0.179'da düzeltildi; gerçek sitede denenecek)*

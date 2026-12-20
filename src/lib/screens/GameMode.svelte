@@ -8,12 +8,23 @@
   import { getJson, setJson } from "../settings.svelte";
   import { ago } from "../time";
   import { notify } from "../toast.svelte";
-  import type { Device, FpsStatus, GameModeProfile, GameModeStatus, RunningApp } from "../types";
+  import type { Device, FpsStatus, Game, GameModeNamed, GameModeProfile, GameModeStatus, RunningApp } from "../types";
 
   const DEFAULT: GameModeProfile = { auto: false, power: true, output: null, micLock: true, quiet: true, stopBackground: true, closeApps: [] };
 
   let status: GameModeStatus = $state({ active: false, reason: null, since: null, quiet: true, stopBackground: true });
   let profile: GameModeProfile = $state({ ...DEFAULT, ...getJson<Partial<GameModeProfile>>("gamemode.profile", {}) });
+  /** Oyuna özel profiller (ör. "Valorant": Steam kapanmasın). */
+  let named: GameModeNamed[] = $state(getJson<GameModeNamed[]>("gamemode.profiles", []).map((n) => ({ ...n, profile: { ...DEFAULT, ...n.profile } })));
+  /** Düzenlenen profil ("default" = Genel). */
+  let sel = $state("default");
+  /** Elle açınca hangi profil: "auto" = açık oyuna göre. */
+  let use = $state(getJson<string>("gamemode.use", "auto"));
+  let games: Game[] = $state([]);
+  const selNamed = $derived(named.find((n) => n.id === sel) ?? null);
+  /** Ekrandaki ayarların bağlı olduğu profil. */
+  const cur = $derived(selNamed ? selNamed.profile : profile);
+  const gameName = (id: string) => games.find((g) => g.id === id)?.name ?? "Silinmiş oyun";
   let outputs: Device[] = $state([]);
   let apps: RunningApp[] = $state([]);
   let newApp = $state("");
@@ -81,6 +92,7 @@
     void api.gamemode.status().then((s) => (status = s)).catch(() => {});
     void api.audio.state().then((s) => (outputs = s.outputs)).catch(() => {});
     void api.games.runningApps().then((a) => (apps = a)).catch(() => {});
+    void api.games.list().then((g) => (games = g.filter((x) => x.source !== "archive"))).catch(() => {});
     void api.fps.status().then((s) => (fps = s)).catch(() => {});
     void api.borderless.list().then((b) => (borderless = b)).catch(() => {});
     const stop = on<GameModeStatus>("gamemode", (s) => (status = s));
@@ -93,12 +105,36 @@
 
   function save() {
     void setJson("gamemode.profile", $state.snapshot(profile));
+    void setJson("gamemode.profiles", $state.snapshot(named));
+  }
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  const saveSoon = () => (clearTimeout(saveTimer), (saveTimer = setTimeout(save, 400)));
+
+  function addProfile() {
+    const id = `p${Date.now().toString(36)}`;
+    // Yeni profil Genel'in ayarlarıyla başlar; kendiliğinden açma Genel'den bağımsız açık gelir.
+    named = [...named, { id, name: `Profil ${named.length + 1}`, games: [], profile: { ...$state.snapshot(profile), auto: true } }];
+    sel = id;
+    save();
+  }
+  function delProfile() {
+    if (!selNamed) return;
+    notify(`"${selNamed.name}" profili silindi`, "check");
+    named = named.filter((n) => n.id !== sel);
+    if (use === sel) void setJson("gamemode.use", (use = "auto"));
+    sel = "default";
+    save();
+  }
+  function addGame(id: string) {
+    if (!selNamed || !id || selNamed.games.includes(id)) return;
+    selNamed.games = [...selNamed.games, id];
+    save();
   }
 
   async function toggle() {
     busy = true;
     try {
-      status = await api.gamemode.set(!status.active);
+      status = await api.gamemode.set(!status.active, use === "auto" ? undefined : use);
     } catch (e) {
       notify(String(e), "info");
     } finally {
@@ -110,7 +146,7 @@
     const x = exe.trim().toLowerCase();
     if (!x) return;
     const name = x.endsWith(".exe") ? x : `${x}.exe`;
-    if (!profile.closeApps.includes(name)) profile.closeApps = [...profile.closeApps, name];
+    if (!cur.closeApps.includes(name)) cur.closeApps = [...cur.closeApps, name];
     newApp = "";
     save();
   }
@@ -125,13 +161,23 @@
       <h2>Oyun Modu</h2>
       <p class="sub">
         {#if status.active}
-          {reasonText}{status.since ? ` · ${ago(status.since, now)}` : ""}. Kapatınca güç planı, ses çıkışı ve mikrofon kilidi
+          {reasonText}{status.profile ? ` · ${status.profile} profili` : ""}{status.since ? ` · ${ago(status.since, now)}` : ""}. Kapatınca güç planı, ses çıkışı ve mikrofon kilidi
           eski haline döner.
         {:else}
           Tek tıkla oyuna hazırlan: güç planı yüksek performansa geçer, kulaklığa geçilir, mikrofon kilitlenir, bildirimler susar.
           Kısayol: <b>Ctrl+Alt+O</b>.
         {/if}
       </p>
+      {#if named.length && !status.active}
+        <label class="use">
+          <span class="sub small">Elle açınca</span>
+          <select value={use} onchange={(e) => void setJson("gamemode.use", (use = e.currentTarget.value))} aria-label="Elle açınca profil">
+            <option value="auto">Açık oyuna göre</option>
+            <option value="default">Genel</option>
+            {#each named as n (n.id)}<option value={n.id}>{n.name}</option>{/each}
+          </select>
+        </label>
+      {/if}
     </div>
     <button class="big" class:on={status.active} onclick={toggle} disabled={busy}>
       <Icon name="bolt" size={26} />{status.active ? "Kapat" : "Aç"}
@@ -140,38 +186,72 @@
 
   <section class="panel">
     <h3 class="h2"><Icon name="gear" />Açılınca ne olsun?</h3>
+    <div class="profs" role="tablist" aria-label="Profiller">
+      <button class="prof" role="tab" aria-selected={sel === "default"} class:on={sel === "default"} onclick={() => (sel = "default")}>Genel</button>
+      {#each named as n (n.id)}
+        <button class="prof" role="tab" aria-selected={sel === n.id} class:on={sel === n.id} onclick={() => (sel = n.id)}>{n.name || "Adsız"}</button>
+      {/each}
+      <button class="prof add" onclick={addProfile}><Icon name="plus" size={13} />Yeni profil</button>
+    </div>
+    {#if selNamed}
+      <div class="line">
+        <div><b>Profil adı</b><span class="sub small">Ör. "Valorant" ya da "Steam oyunları".</span></div>
+        <div class="row">
+          <input value={selNamed.name} maxlength="40" aria-label="Profil adı" oninput={(e) => selNamed && ((selNamed.name = e.currentTarget.value), saveSoon())} />
+          <button class="btn ghost sm del" onclick={delProfile}><Icon name="trash" size={14} />Sil</button>
+        </div>
+      </div>
+      <div class="line col">
+        <div><b>Hangi oyunlarda?</b><span class="sub small">Bu oyunlardan biri açıkken Oyun Modu bu profille açılır; diğer oyunlarda Genel kullanılır.</span></div>
+        <div class="chips">
+          {#each selNamed.games as g (g)}
+            <span class="chip">{gameName(g)}<button title="Çıkar" onclick={() => selNamed && ((selNamed.games = selNamed.games.filter((x) => x !== g)), save())}><Icon name="x" size={12} /></button></span>
+          {:else}
+            <span class="sub small">Henüz oyun yok</span>
+          {/each}
+        </div>
+        <div class="row">
+          <select onchange={(e) => (addGame(e.currentTarget.value), (e.currentTarget.value = ""))} aria-label="Kütüphaneden oyun ekle">
+            <option value="">Kütüphaneden oyun ekle…</option>
+            {#each games.filter((g) => !selNamed?.games.includes(g.id)) as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
+          </select>
+        </div>
+      </div>
+    {:else}
+      <p class="sub small">Genel ayarlar: profili olmayan oyunlarda kullanılır. Bir oyunda farklı davranması için (ör. Steam oyununda Steam kapanmasın) yeni profil ekle.</p>
+    {/if}
     <div class="line">
-      <div><b>Oyun açılınca kendiliğinden</b><span class="sub small">Kütüphanendeki bir oyun açılınca Oyun Modu açılır, son oyun kapanınca kapanır.</span></div>
-      <Switch label="Kendiliğinden" checked={profile.auto} onchange={(v) => ((profile.auto = v), save())} />
+      <div><b>{selNamed ? "Bu oyunlar açılınca kendiliğinden" : "Oyun açılınca kendiliğinden"}</b><span class="sub small">{selNamed ? "Profildeki oyunlardan biri açılınca Oyun Modu bu profille açılır, oyun kapanınca kapanır." : "Kütüphanendeki bir oyun açılınca Oyun Modu açılır, son oyun kapanınca kapanır."}</span></div>
+      <Switch label="Kendiliğinden" checked={cur.auto} onchange={(v) => ((cur.auto = v), save())} />
     </div>
     <div class="line">
       <div><b>Güç planı: Yüksek performans</b><span class="sub small">İşlemci hız düşürmez. Önceki planın hatırlanır, kapatınca geri döner.</span></div>
-      <Switch label="Güç planı" checked={profile.power} onchange={(v) => ((profile.power = v), save())} />
+      <Switch label="Güç planı" checked={cur.power} onchange={(v) => ((cur.power = v), save())} />
     </div>
     <div class="line">
       <div><b>Ses çıkışı</b><span class="sub small">Oyunda bu cihaza geç (ör. kulaklık); kapatınca önceki cihaza döner.</span></div>
-      <select value={profile.output ?? ""} onchange={(e) => ((profile.output = e.currentTarget.value || null), save())} aria-label="Ses çıkışı">
+      <select value={cur.output ?? ""} onchange={(e) => ((cur.output = e.currentTarget.value || null), save())} aria-label="Ses çıkışı">
         <option value="">Değiştirme</option>
         {#each outputs as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
       </select>
     </div>
     <div class="line">
       <div><b>Mikrofon seviyesi kilidi</b><span class="sub small">Discord ya da oyun mikrofonunu kısamasın.</span></div>
-      <Switch label="Mikrofon kilidi" checked={profile.micLock} onchange={(v) => ((profile.micLock = v), save())} />
+      <Switch label="Mikrofon kilidi" checked={cur.micLock} onchange={(v) => ((cur.micLock = v), save())} />
     </div>
     <div class="line">
       <div><b>Sessiz</b><span class="sub small">GMID'in uyarı sesleri ve Windows bildirimleri susar; ekran göstergesi kalır.</span></div>
-      <Switch label="Sessiz" checked={profile.quiet} onchange={(v) => ((profile.quiet = v), save())} />
+      <Switch label="Sessiz" checked={cur.quiet} onchange={(v) => ((cur.quiet = v), save())} />
     </div>
     <div class="line">
       <div><b>Hareketli arka planı durdur</b><span class="sub small">GMID'in video/GIF arka planı ekran kartını yormasın.</span></div>
-      <Switch label="Arka plan" checked={profile.stopBackground} onchange={(v) => ((profile.stopBackground = v), save())} />
+      <Switch label="Arka plan" checked={cur.stopBackground} onchange={(v) => ((cur.stopBackground = v), save())} />
     </div>
     <div class="line col">
       <div><b>Kapatılacak uygulamalar</b><span class="sub small">Oyun Modu açılınca kapanır (kaydetmen gereken bir şey varsa sorarlar). Kapatınca yeniden açılmaz.</span></div>
       <div class="chips">
-        {#each profile.closeApps as x (x)}
-          <span class="chip">{x}<button title="Çıkar" onclick={() => ((profile.closeApps = profile.closeApps.filter((y) => y !== x)), save())}><Icon name="x" size={12} /></button></span>
+        {#each cur.closeApps as x (x)}
+          <span class="chip">{x}<button title="Çıkar" onclick={() => ((cur.closeApps = cur.closeApps.filter((y) => y !== x)), save())}><Icon name="x" size={12} /></button></span>
         {:else}
           <span class="sub small">Hiçbiri</span>
         {/each}
@@ -294,6 +374,13 @@
   .line.col > div:first-child { flex: none; }
   select, input { background: var(--coal-2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; color: var(--text); max-width: 320px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .profs { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .prof { display: inline-flex; align-items: center; gap: 5px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line-2); background: transparent; color: var(--muted); font-weight: 600; font-size: 13px; }
+  .prof:hover { color: var(--text); border-color: var(--gold-dim); }
+  .prof.on { background: rgba(227, 194, 112, 0.14); border-color: var(--gold); color: var(--gold-glow); }
+  .prof.add { border-style: dashed; }
+  .del:hover { color: var(--bad); border-color: var(--bad); }
+  .use { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
   .chip { display: inline-flex; align-items: center; gap: 6px; }
   .chip button { border: 0; background: none; color: var(--muted); padding: 0; display: grid; }
   .chip button:hover { color: var(--bad); }

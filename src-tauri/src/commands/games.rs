@@ -305,11 +305,15 @@ pub fn gamemode_status(gm: State<'_, crate::gamemode::GameMode>) -> crate::gamem
 
 /// Elle açar/kapatır; kapatınca her şey geri alınır.
 #[tauri::command]
-pub async fn gamemode_set(app: AppHandle, on: bool) -> CmdResult<crate::gamemode::Status> {
+pub async fn gamemode_set(
+    app: AppHandle,
+    on: bool,
+    profile: Option<String>,
+) -> CmdResult<crate::gamemode::Status> {
     tauri::async_runtime::spawn_blocking(move || {
         let gm = app.state::<crate::gamemode::GameMode>();
         if on {
-            gm.enable(&app, "manual")
+            gm.enable(&app, "manual", profile.as_deref())
         } else {
             gm.disable(&app)
         }
@@ -406,4 +410,39 @@ pub fn panel_interact(app: AppHandle) {
 #[tauri::command]
 pub fn panel_focus(app: AppHandle) {
     crate::panel::take_focus(&app);
+}
+
+// ---- Takip ettiğim oyunlar ----
+
+#[tauri::command]
+pub fn follow_list(db: State<'_, Db>) -> Vec<crate::follow::Followed> {
+    crate::follow::list(&db)
+}
+
+#[tauri::command]
+pub async fn follow_add(
+    app: AppHandle,
+    appid: i64,
+    name: String,
+) -> CmdResult<Vec<crate::follow::Followed>> {
+    blocking(app, move |app| {
+        app.state::<crate::follow::Follow>().add(app, appid, name)
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn follow_remove(app: AppHandle, appid: i64) -> CmdResult<Vec<crate::follow::Followed>> {
+    blocking(app, move |app| {
+        app.state::<crate::follow::Follow>().remove(app, appid)
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn follow_refresh(app: AppHandle) -> CmdResult<Vec<crate::follow::Followed>> {
+    blocking(app, |app| {
+        app.state::<crate::follow::Follow>().refresh(app, None)
+    })
+    .await
 }

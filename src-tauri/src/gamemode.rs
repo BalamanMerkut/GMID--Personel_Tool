@@ -7,6 +7,9 @@
 //! - GMID'in sesleri ve Windows bildirimleri susar (ekran göstergesi kalır)
 //! - Hareketli arka plan durur
 //! - Seçilen uygulamalar (ör. tarayıcı) kapatılır (yeniden açılmaz)
+//!
+//! Profiller: "Genel" ayarların yanında oyuna özel profiller (ör. "Valorant") olabilir. Profilin oyunlarından
+//! biri açıksa o profil kullanılır (ör. Steam oyununda Steam kapatılmaz); yoksa Genel.
 
 use crate::audio::{Audio, MicOp};
 use crate::db::Db;
@@ -17,6 +20,49 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
 
 pub const PROFILE_KEY: &str = "gamemode.profile";
+pub const PROFILES_KEY: &str = "gamemode.profiles";
+
+/// Oyuna özel profil: adı, hangi oyunlarda kullanılacağı ve ayarları.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Named {
+    pub id: String,
+    pub name: String,
+    /// Kütüphanedeki oyun kimlikleri.
+    pub games: Vec<String>,
+    pub profile: Profile,
+}
+
+/// Hangi profil kullanılacak: `wanted` elle seçilen ("default" = Genel, `None`/"auto" = oyuna göre).
+/// Oyuna göre seçimde açık oyunlardan birini içeren ilk profil, yoksa Genel.
+pub fn pick(
+    default: Profile,
+    named: Vec<Named>,
+    running: &[String],
+    wanted: Option<&str>,
+) -> (Option<String>, Profile) {
+    match wanted {
+        Some("default") => return (None, default),
+        Some(id) if id != "auto" => {
+            if let Some(n) = named.iter().find(|n| n.id == id) {
+                return (Some(n.name.clone()), n.profile.clone());
+            }
+        }
+        _ => {}
+    }
+    named
+        .into_iter()
+        .find(|n| n.games.iter().any(|g| running.contains(g)))
+        .map_or((None, default), |n| (Some(n.name), n.profile))
+}
+
+fn profiles(db: &Db) -> Vec<Named> {
+    db.setting_json(PROFILES_KEY).unwrap_or_default()
+}
+
+fn running_games(app: &AppHandle) -> Vec<String> {
+    app.state::<crate::games::Games>().running_ids()
+}
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
@@ -65,6 +111,8 @@ pub struct Status {
     pub since: Option<i64>,
     pub quiet: bool,
     pub stop_background: bool,
+    /// Kullanılan profilin adı (`None`: Genel).
+    pub profile: Option<String>,
 }
 
 #[derive(Default)]
@@ -137,12 +185,13 @@ impl GameMode {
         s.active && s.quiet
     }
 
-    pub fn enable(&self, app: &AppHandle, reason: &str) -> Status {
+    /// `wanted`: elle seçilen profil kimliği ("default" = Genel; `None` = açık oyuna göre).
+    pub fn enable(&self, app: &AppHandle, reason: &str, wanted: Option<&str>) -> Status {
         if self.status().active {
             return self.status();
         }
         let db = app.state::<Db>();
-        let p = profile(&db);
+        let (name, p) = pick(profile(&db), profiles(&db), &running_games(app), wanted);
         let audio = app.state::<Audio>();
         let mut saved = Saved::default();
         if p.power && cfg!(windows) {
@@ -189,9 +238,14 @@ impl GameMode {
             since: Some(now_ms()),
             quiet: p.quiet,
             stop_background: p.stop_background,
+            profile: name.clone(),
         };
         *self.state.lock().unwrap_or_else(|e| e.into_inner()) = Some((saved, status.clone()));
-        show_osd(app, "bolt", "Oyun Modu açık");
+        let text = match &name {
+            Some(n) => format!("Oyun Modu açık · {n}"),
+            None => "Oyun Modu açık".to_string(),
+        };
+        show_osd(app, "bolt", text);
         let _ = app.emit("gamemode", &status);
         status
     }
@@ -229,18 +283,20 @@ impl GameMode {
         if self.status().active {
             self.disable(app)
         } else {
-            self.enable(app, "manual")
+            self.enable(app, "manual", None)
         }
     }
 
     /// Oyun algılama turundan: kendiliğinden açma/kapama (elle açılana dokunmaz).
-    pub fn follow_games(&self, app: &AppHandle, any_running: bool) {
+    /// Kendiliğinden açma, açılacak profilin ayarına bağlı (oyun profili varsa onunki, yoksa Genel'inki).
+    pub fn follow_games(&self, app: &AppHandle, running: &[String]) {
         let s = self.status();
-        if any_running && !s.active {
-            if profile(&app.state::<Db>()).auto {
-                self.enable(app, "auto");
+        if !running.is_empty() && !s.active {
+            let db = app.state::<Db>();
+            if pick(profile(&db), profiles(&db), running, None).1.auto {
+                self.enable(app, "auto", None);
             }
-        } else if !any_running && s.active && s.reason.as_deref() == Some("auto") {
+        } else if running.is_empty() && s.active && s.reason.as_deref() == Some("auto") {
             self.disable(app);
         }
     }
@@ -266,6 +322,48 @@ mod tests {
         );
         assert_eq!(parse_guid("hiç yok"), None);
         assert_eq!(parse_guid("381b4222-f694-41f0-9685"), None);
+    }
+
+    #[test]
+    fn profile_is_picked_by_running_game() {
+        let general = Profile::default();
+        let val = Named {
+            id: "p1".into(),
+            name: "Valorant".into(),
+            games: vec!["g-val".into()],
+            profile: Profile {
+                close_apps: vec!["chrome.exe".into()],
+                ..Profile::default()
+            },
+        };
+        let steam = Named {
+            id: "p2".into(),
+            name: "Steam oyunları".into(),
+            games: vec!["g-cs2".into(), "g-rust".into()],
+            profile: Profile {
+                power: false,
+                ..Profile::default()
+            },
+        };
+        let list = vec![val.clone(), steam.clone()];
+        let run = |r: &[&str], w: Option<&str>| {
+            let r: Vec<String> = r.iter().map(|x| x.to_string()).collect();
+            pick(general.clone(), list.clone(), &r, w)
+        };
+        assert_eq!(
+            run(&["g-rust"], None),
+            (Some("Steam oyunları".into()), steam.profile.clone())
+        );
+        assert_eq!(run(&["g-val"], Some("auto")).0.as_deref(), Some("Valorant"));
+        assert_eq!(run(&["g-other"], None), (None, general.clone()));
+        assert_eq!(run(&[], None).0, None);
+        // Elle seçilen her zaman kazanır; bilinmeyen kimlik oyuna göre seçime düşer.
+        assert_eq!(run(&["g-rust"], Some("default")).0, None);
+        assert_eq!(run(&[], Some("p1")).0.as_deref(), Some("Valorant"));
+        assert_eq!(
+            run(&["g-val"], Some("silinmis")).0.as_deref(),
+            Some("Valorant")
+        );
     }
 
     #[test]

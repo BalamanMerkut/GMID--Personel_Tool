@@ -14,6 +14,7 @@ mod dns;
 mod downloader;
 mod dragout;
 mod drivers;
+mod follow;
 mod football;
 mod fps;
 mod gamemode;
@@ -183,6 +184,7 @@ pub fn run() {
             app.manage(install::Installer::default());
             app.manage(updater::Updater::default());
             app.manage(deals::Deals::default());
+            app.manage(follow::Follow::default());
             app.manage(football::Football::default());
             app.manage(perf::Perf::default());
             app.manage(soundpad::Soundpad::default());
@@ -205,6 +207,7 @@ pub fn run() {
             titles::fetch_meta(handle);
             updater::start(handle);
             deals::start(handle);
+            follow::start(handle);
             football::start(handle);
             drivers::start(handle);
             presence::start(handle);
@@ -488,6 +491,10 @@ pub fn run() {
             commands::games::fps_setup,
             commands::games::fps_test,
             commands::games::games_store_search,
+            commands::games::follow_list,
+            commands::games::follow_add,
+            commands::games::follow_remove,
+            commands::games::follow_refresh,
             commands::games::games_add_archive,
             commands::games::reviews_list,
             commands::games::review_save,

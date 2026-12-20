@@ -40,7 +40,7 @@ import type {
   ConvItem, ConvJob, ConvProbe,
   KaraokeHit, KaraokeMix, KaraokeRecording, KaraokeStatus,
   Alerts, AppVolume, AudioState, BackupManifest, DealsSnapshot, FpsStatus, FpsTest, ServerWatch, PerfSample, SearchHit, Wrapped, FitOptions, FitPlan, FitResult, FitChoice, UpdateStatus, InstallHit, InstallItem, InstallRun, KitRequest, KitResult, BridgeStatus, DictationStatus, DictRule, PowerPlan, Specs, NetReport, DriverStatus, NowPlaying, Clip, ClipRoot, ReplaySettings, ReplayStatus, FoundGame, GameModeStatus, GameSuggestion, Title, TitleHit, Game, PlaySession, RunningApp, Review, ReviewInput, StoreHit, Download, Langs, Segment, Sidecar, Dub, UserPlaylist, GameInfo, Live, Parsed, ToolsState, Transcript, WhisperStatus, HotkeyStatus, JoinResult, MicStatus, Note, NoteInput, NoteSummary, OsdMessage,
-  Reminder, ReminderInput, Server, ServerInput, ServerStatus, SyncResult, TimersSnapshot, DnsBench, DnsStatus, SoundpadConfig, SoundpadStatus, VoiceConfig, LectureStatus, DocItem, DocJob, DocProbe, DocStatus
+  Reminder, ReminderInput, Server, ServerInput, ServerStatus, SyncResult, TimersSnapshot, DnsBench, DnsStatus, SoundpadConfig, SoundpadStatus, VoiceConfig, Followed, LectureStatus, DocItem, DocJob, DocProbe, DocStatus
 } from "./types";
 
 /** Bir Rust komutunu çağırır; tarayıcıda taklit katmana gider. */
@@ -368,6 +368,10 @@ export const api = {
     },
     /** Steam mağazasında adıyla arama (Oyun Arşivi'ne ekleme). */
     storeSearch: (term: string) => call<StoreHit[]>("games_store_search", { term }),
+    follow: () => call<Followed[]>("follow_list"),
+    followAdd: (appid: number, name: string) => call<Followed[]>("follow_add", { appid, name }),
+    followRemove: (appid: number) => call<Followed[]>("follow_remove", { appid }),
+    followRefresh: () => call<Followed[]>("follow_refresh"),
     /** Arşive oyun ekler; oyunun kimliği. */
     addArchive: (appid: number | null, name: string) => call<string>("games_add_archive", { appid, name }),
   },
@@ -458,7 +462,8 @@ export const api = {
   gamemode: {
     status: () => call<GameModeStatus>("gamemode_status"),
     /** Açar/kapatır; kapatınca değiştirilenler geri alınır. */
-    set: (on: boolean) => call<GameModeStatus>("gamemode_set", { on }),
+    /** `profile`: elle seçilen profil ("default" = Genel; yok = açık oyuna göre). */
+    set: (on: boolean, profile?: string) => call<GameModeStatus>("gamemode_set", { on, profile: profile ?? null }),
   },
 
   panel: {

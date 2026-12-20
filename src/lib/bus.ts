@@ -48,6 +48,7 @@ export type AppEvent =
   | "gmid-player"
   | "gmid-player-cmd"
   | "soundpad-changed"
+  | "follow-changed"
   | "dictation-toggled"
   | "lecture-changed"
   | "dictation-insert";

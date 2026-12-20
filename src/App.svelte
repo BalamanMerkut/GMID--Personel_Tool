@@ -12,6 +12,7 @@
   import { isMini, side } from "./lib/sidebar.svelte";
   import Soundpad from "./lib/screens/Soundpad.svelte";
   import Voice from "./lib/screens/Voice.svelte";
+  import Follow from "./lib/screens/Follow.svelte";
   import Lecture from "./lib/screens/Lecture.svelte";
   import Home from "./lib/screens/Home.svelte";
   import Placeholder from "./lib/screens/Placeholder.svelte";
@@ -211,6 +212,8 @@
           <Settings {info} {refreshInfo} onreplay={replaySplash} onnavigate={navigate} bind:tab={settingsTab} />
         {:else if route === "soundpad"}
           <Soundpad onnavigate={navigate} />
+        {:else if route === "follow"}
+          <Follow />
         {:else if route === "voice"}
           <Voice onnavigate={navigate} />
         {:else if route === "lecture"}

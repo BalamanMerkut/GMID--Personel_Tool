@@ -426,6 +426,23 @@ let dealsSnap = {
 };
 let updateStatus = { current: 29 as number | null, latest: null as unknown, available: false, checkedAt: null as number | null, error: null as string | null, progress: null as number | null };
 
+let followed = [
+  { appid: 252490, name: "Rust", checked: Date.now() - 40 * 60_000, error: null as string | null, updates: [
+    { gid: "r3", title: "December Update", url: "https://store.steampowered.com/news/app/252490", date: Math.floor(Date.now() / 1000) - 2 * 86400, kind: "patch",
+      summary: "Yeni bir anıt, elektrik sisteminde iyileştirmeler, yeni silah görünümleri ve yüzlerce hata düzeltmesi. Sunucular zorunlu silme ile yeniden başlıyor." },
+    { gid: "r2", title: "Twitch Drops Round 31", url: "https://twitch.facepunch.com", date: Math.floor(Date.now() / 1000) - 6 * 86400, kind: "drops",
+      summary: "Katılan yayıncıları izleyerek özel görünümler kazan. Kick Drops da bu turda açık." },
+    { gid: "r1", title: "November Update", url: "https://store.steampowered.com/news/app/252490", date: Math.floor(Date.now() / 1000) - 33 * 86400, kind: "patch",
+      summary: "Yeni araçlar, balıkçılık değişiklikleri ve performans iyileştirmeleri." },
+  ] },
+  { appid: 730, name: "Counter-Strike 2", checked: Date.now() - 40 * 60_000, error: null as string | null, updates: [
+    { gid: "c1", title: "Counter-Strike 2 Update", url: "https://store.steampowered.com/news/app/730", date: Math.floor(Date.now() / 1000) - 86400, kind: "patch",
+      summary: "[ MAPS ] Dust II'de görüş hattı düzeltmeleri. [ GAMEPLAY ] Bomba kurma sesi iyileştirildi." },
+    { gid: "c0", title: "Operation Riptide Returns", url: "https://store.steampowered.com/news/app/730", date: Math.floor(Date.now() / 1000) - 20 * 86400, kind: "season",
+      summary: "Yeni operasyon: görevler, yıldızlar ve ödül kutusu." },
+  ] },
+] as { appid: number; name: string; checked: number; error: string | null; updates: { gid: string; title: string; url: string; date: number; summary: string; kind: string }[] }[];
+
 const soundpad = {
   config: {
     enabled: true, soundVolume: 0.5, micVolume: 1, passthrough: true, monitor: true, monitorVolume: 0.5, micId: "", stopKey: "Numpad0", overlap: false,
@@ -1291,6 +1308,18 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
     }
     case "games_set_cover":
       return;
+    case "follow_list":
+    case "follow_refresh":
+      return structuredClone(followed);
+    case "follow_add":
+      if (!followed.some((f) => f.appid === a.appid))
+        followed.push({ appid: a.appid as number, name: a.name as string, checked: now(), error: null, updates: [
+          { gid: String(Date.now()), title: "Yeni güncelleme", url: "https://store.steampowered.com", date: Math.floor(Date.now() / 1000) - 3600, summary: "Hata düzeltmeleri ve denge değişiklikleri.", kind: "patch" },
+        ] });
+      return structuredClone(followed);
+    case "follow_remove":
+      followed = followed.filter((f) => f.appid !== a.appid);
+      return structuredClone(followed);
     case "gamemode_status":
       return gameMode;
     case "gamemode_set":

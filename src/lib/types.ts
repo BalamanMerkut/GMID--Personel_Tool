@@ -560,6 +560,10 @@ export interface ReviewInput {
   extra?: ReviewExtra | null;
 }
 
+/** Takip ettiğim oyunlar: son 3 resmi duyuru. */
+export interface FollowUpdate { gid: string; title: string; url: string; date: number; summary: string; kind: "patch" | "drops" | "season" | "news" }
+export interface Followed { appid: number; name: string; updates: FollowUpdate[]; checked: number | null; error: string | null }
+
 /** Steam mağazası arama sonucu. */
 export interface StoreHit {
   appid: number;
@@ -642,7 +646,11 @@ export interface GameModeStatus {
   since: number | null;
   quiet: boolean;
   stopBackground: boolean;
+  /** Kullanılan profilin adı (null: Genel). */
+  profile?: string | null;
 }
+/** Oyuna özel Oyun Modu profili. */
+export interface GameModeNamed { id: string; name: string; games: string[]; profile: GameModeProfile }
 
 /** Film & Dizi Arşivi kaydı (bilgiler Wikipedia + Wikidata). */
 export interface Title {

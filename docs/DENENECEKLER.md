@@ -80,3 +80,10 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Oyun içi panelde (Ses Paneli açıkken) "Ses Değiştirici" kartından ses seçince geçiyor mu?
 - [ ] Ses değiştirici açıkken Ses Paneli'nin sesleri (numpad) değişmeden çalıyor mu?
 
+## Oyun Modu profilleri ve oyun takibi (v0.214)
+- [ ] Oyun Modu → "Yeni profil" → adını "Valorant" yap, kütüphaneden oyunu ekle, kapatılacak uygulamaları ayrı seç. O oyunu açınca Oyun Modu bu profille açılıyor mu (köşede "Oyun Modu açık · Valorant")?
+- [ ] Profili olmayan bir oyunda Genel ayarlar mı kullanılıyor (ör. Steam kapanmıyor/kapanıyor)?
+- [ ] "Elle açınca" seçimi (Açık oyuna göre / Genel / profil) Aç düğmesinde dikkate alınıyor mu?
+- [ ] Oyunlarım → Takip: Rust ve CS2'yi ekle; son 3 duyuru (Güncelleme / Drops / Sezon etiketli) ve oyun resimleri geliyor mu? Duyuruya basınca Steam'de açılıyor mu?
+- [ ] Yeni bir duyuru gelince (4 saatte bir denetlenir) Windows bildirimi çıkıyor mu?
+
