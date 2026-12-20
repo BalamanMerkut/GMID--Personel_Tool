@@ -223,3 +223,58 @@ ccLang.addEventListener("change", () => {
 const ccDual = document.getElementById("ccdual");
 chrome.storage.local.get({ ccDual: true }, (s) => (ccDual.checked = s.ccDual !== false));
 ccDual.addEventListener("change", () => chrome.storage.local.set({ ccDual: ccDual.checked }));
+
+// Reklam engelleyici (background.js kural setlerini açıp kapatır, reklam.js sayfadaki kutuları gizler).
+const AD_SETS = ["reklam_genel", "reklam_tr"];
+const adsBox = document.getElementById("ads");
+const adSite = document.getElementById("adsite");
+let adHost = "";
+let adTab = null;
+async function adsView() {
+  const s = await chrome.storage.local.get({ adblock: true, adblockOff: [], adblockError: null });
+  adsBox.checked = s.adblock !== false;
+  const info = document.getElementById("adsinfo");
+  if (s.adblockError && adsBox.checked) {
+    info.textContent = "Kurallar açılamadı: " + s.adblockError;
+    info.style.color = "var(--bad)";
+  }
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  adTab = tab || null;
+  try {
+    adHost = new URL(tab.url).hostname.replace(/^www\./, "");
+  } catch {
+    adHost = "";
+  }
+  if (!adsBox.checked || !adHost || !/^https?:/.test(tab.url)) return void (adSite.hidden = true);
+  const off = (s.adblockOff || []).some((h) => adHost === h || adHost.endsWith("." + h));
+  adSite.hidden = false;
+  adSite.classList.toggle("off", off);
+  const txt = document.getElementById("adsitetxt");
+  document.getElementById("adsitebtn").textContent = off ? "Bu sitede aç" : "Bu sitede kapat";
+  if (off) return void (txt.textContent = `${adHost} sitesinde kapalı`);
+  txt.textContent = adHost;
+  try {
+    // Açılır pencere açılınca bu sekme için izin vardır (activeTab); sayı yaklaşık.
+    const m = await chrome.declarativeNetRequest.getMatchedRules({ tabId: tab.id });
+    const n = m.rulesMatchedInfo.filter((r) => AD_SETS.includes(r.rule.rulesetId)).length;
+    txt.textContent = n ? `Bu sayfada ${n} reklam isteği engellendi` : `${adHost}: reklam bulunmadı`;
+  } catch {
+    /* sayı alınamazsa yalnız site adı kalır */
+  }
+}
+adsBox.addEventListener("change", async () => {
+  await chrome.storage.local.set({ adblock: adsBox.checked });
+  setTimeout(adsView, 300);
+});
+document.getElementById("adsitebtn").addEventListener("click", async () => {
+  if (!adHost) return;
+  const { adblockOff } = await chrome.storage.local.get({ adblockOff: [] });
+  const off = adblockOff.some((h) => adHost === h || adHost.endsWith("." + h));
+  const next = off ? adblockOff.filter((h) => !(adHost === h || adHost.endsWith("." + h))) : [...adblockOff, adHost];
+  await chrome.storage.local.set({ adblockOff: next });
+  // Değişiklik sayfa yenilenince tam oturur.
+  setTimeout(() => adTab && chrome.tabs.reload(adTab.id), 350);
+  setTimeout(adsView, 400);
+});
+adsView();
+

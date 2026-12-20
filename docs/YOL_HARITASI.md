@@ -21,7 +21,7 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [x] "Discord'a sığdır" görüntüyü bozmasın: çözünürlüğü ezmek yerine hedef boyuta göre yeniden kodlama (iki geçişli, bit hızı hesaplı).
 - [x] Sesli hesap makinesi: "hesapla" deyince dinlesin, "yirmi artı yirmi" gibi işlemleri anlasın, sonucu sağ altta bildirim olarak göstersin.
 - [x] Anlatmak için çizim aracı: ekranın üstüne hızlıca ok, daire, kalem, yazı; tek tuşla aç/kapat/temizle (sanat programı değil).
-- [ ] Reklam engelleyici (GMID tarayıcı eklentisi üzerinden).
+- [x] Reklam engelleyici (GMID tarayıcı eklentisi üzerinden). (v0.215, eklenti 1.12.0: AdGuard Temel + Türkçe kuralları, sayfa kutuları, YouTube reklam atlama, "bu sitede kapat")
 - [x] Futbol: Transferler sekmesi (hangi oyuncu, hangi takımdan hangisine, kaç bedelle).
 
 ## Faz 11 — Discord eklentileri (sunucudaki GMID botu; ana bağlantı uygulama)

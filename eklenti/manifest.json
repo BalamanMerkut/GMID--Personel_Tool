@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "GMID Tool — Video İndirici",
   "short_name": "GMID",
-  "version": "1.11.0",
-  "description": "Açık sekmedeki videoyu GMID Tool ile indir; yabancı videoların altyazısını anında Türkçeye çevir. Merkut Studios.",
+  "version": "1.12.0",
+  "description": "Açık sekmedeki videoyu GMID Tool ile indir; yabancı videoların altyazısını anında Türkçeye çevir; reklamları engelle. Merkut Studios.",
   "icons": {
     "16": "icons/16.png",
     "32": "icons/32.png",
@@ -27,7 +27,8 @@
     "cookies",
     "activeTab",
     "webRequest",
-    "webNavigation"
+    "webNavigation",
+    "declarativeNetRequest"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -50,6 +51,16 @@
       ],
       "js": [
         "relay.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "reklam.js"
       ],
       "run_at": "document_start",
       "all_frames": true
@@ -104,6 +115,28 @@
       "matches": [
         "<all_urls>"
       ]
+    },
+    {
+      "resources": [
+        "web-accessible-resources/redirects/*"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
     }
-  ]
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "reklam_genel",
+        "enabled": true,
+        "path": "reklam/genel.json"
+      },
+      {
+        "id": "reklam_tr",
+        "enabled": true,
+        "path": "reklam/tr.json"
+      }
+    ]
+  }
 }

@@ -25,3 +25,12 @@ Kullanım:
 
 GMID Tool güncellenince bu klasör de kendiliğinden güncellenir; chrome://extensions
 sayfasında GMID'nin yenile (⟳) düğmesine bir kez basman yeterli.
+
+REKLAM ENGELLEYİCİ (1.12.0)
+- Açılır penceredeki "Reklam engelleyici" kutusuyla açılıp kapanır (varsayılan açık).
+- "Bu sitede kapat": o sitede hiçbir şey engellenmez (sayfa kendiliğinden yenilenir).
+- Reklam istekleri tarayıcının kendi kural sistemiyle engellenir; YouTube video reklamlarının sesi kısılıp
+  sonuna sarılır, "Atla" düğmesi çıkarsa basılır.
+- Kurallar: AdGuard Temel ve AdGuard Türkçe filtreleri (GPL-3.0, adguard.com); yerine konan boş dosyalar
+  AdGuard Scriptlets'ten (GPL-3.0). Uygulama güncellendikçe kurallar da güncellenir.
+

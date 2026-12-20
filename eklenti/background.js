@@ -486,3 +486,45 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     flash(tabId, false);
   }
 });
+
+// ---------------------------------------------------------------- reklam engelleyici
+
+// Kural setleri manifest'te (reklam/*.json); burada açılıp kapatılır. "Bu sitede kapat" listesi dinamik izin
+// kurallarıyla: o sitede (ve içindeki çerçevelerde) hiçbir istek engellenmez.
+const AD_SETS = ["reklam_genel", "reklam_tr"];
+// AdGuard kurallarının en yüksek önceliğinden (~1,1 milyon) büyük olmalı.
+const AD_ALLOW_PRIORITY = 2000000;
+
+async function syncAds() {
+  const { adblock, adblockOff } = await chrome.storage.local.get({ adblock: true, adblockOff: [] });
+  let error = null;
+  try {
+    await chrome.declarativeNetRequest.updateEnabledRulesets(
+      adblock !== false ? { enableRulesetIds: AD_SETS } : { disableRulesetIds: AD_SETS },
+    );
+  } catch (e) {
+    error = String(e.message || e);
+  }
+  try {
+    const old = await chrome.declarativeNetRequest.getDynamicRules();
+    const sites = [...new Set((adblockOff || []).filter((h) => typeof h === "string" && h))].slice(0, 4000);
+    await chrome.declarativeNetRequest.updateDynamicRules({
+      removeRuleIds: old.map((r) => r.id),
+      addRules: sites.map((h, i) => ({
+        id: i + 1,
+        priority: AD_ALLOW_PRIORITY,
+        action: { type: "allowAllRequests" },
+        condition: { requestDomains: [h], resourceTypes: ["main_frame", "sub_frame"] },
+      })),
+    });
+  } catch (e) {
+    error = error || String(e.message || e);
+  }
+  await chrome.storage.local.set({ adblockError: error });
+}
+
+chrome.runtime.onInstalled.addListener(() => void syncAds());
+chrome.runtime.onStartup.addListener(() => void syncAds());
+chrome.storage.onChanged.addListener((c, area) => {
+  if (area === "local" && (c.adblock || c.adblockOff)) void syncAds();
+});

@@ -87,3 +87,10 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Oyunlarım → Takip: Rust ve CS2'yi ekle; son 3 duyuru (Güncelleme / Drops / Sezon etiketli) ve oyun resimleri geliyor mu? Duyuruya basınca Steam'de açılıyor mu?
 - [ ] Yeni bir duyuru gelince (4 saatte bir denetlenir) Windows bildirimi çıkıyor mu?
 
+## Reklam engelleyici (v0.215, eklenti 1.12.0: Kontrol Odası'ndan güncelle → chrome://extensions → yenile + F5)
+- [ ] Eklenti yenilenirken hata çıkmadı mı (chrome://extensions'ta kırmızı "Hatalar" düğmesi yok)?
+- [ ] Reklamlı bir haber sitesinde (ör. bir gazete sitesi) reklam kutuları boş/gizli mi? Eklenti penceresinde "Bu sayfada N reklam isteği engellendi" yazıyor mu?
+- [ ] YouTube'da video öncesi reklam hemen geçiyor mu (ses kısık, birkaç saniye içinde video başlıyor)? Ana sayfada reklam kartları gizli mi? "Reklam engelleyici kullanılamaz" uyarısı çıktı mı?
+- [ ] "Bu sitede kapat"a basınca sayfa yenilenip reklamlar geri geliyor mu; "Bu sitede aç" ile tekrar gidiyor mu?
+- [ ] Bozulan site var mı (video oynamıyor, düğme çalışmıyor)? Varsa adını yaz; o sitede kapatmak geçici çözüm.
+
