@@ -19,7 +19,9 @@ mod oda;
 mod oyna;
 mod poker;
 mod puanlar;
+mod rulet;
 mod salon;
+mod salon_oda;
 mod sayfa;
 mod sosyal;
 mod sosyal_api;
@@ -173,6 +175,11 @@ pub fn uygulama(s: Arc<Sunucu>) -> Router {
         .route(
             "/api/poker/{id}",
             get(salon::poker_masa).post(salon::poker_hamle),
+        )
+        .route("/api/salon/oda", get(salon_oda::liste).post(salon_oda::ac))
+        .route(
+            "/api/salon/oda/{id}",
+            get(salon_oda::oda).post(salon_oda::hamle),
         )
         .route("/api/muzik/gec", post(bot::api::gec))
         .route("/api/muzik/durdur", post(bot::api::durdur))

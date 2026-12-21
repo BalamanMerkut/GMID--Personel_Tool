@@ -6,6 +6,7 @@
   import Icon from "../../Icon.svelte";
   import Avatar from "../social/Avatar.svelte";
   import Kart from "./Kart.svelte";
+  import MasaLobisi, { type LobiOda } from "./MasaLobisi.svelte";
   import PokerOgretici from "./PokerOgretici.svelte";
   import { istek, sosyal } from "../../social.svelte";
   import { getJson, setJson } from "../../settings.svelte";
@@ -45,6 +46,14 @@
   let ilk = $state(true);
 
   const ben = $derived(masa?.oyuncular.find((o) => o.ben) ?? null);
+  // Lobi kartları: 6 koltuk, boşlar "+".
+  const lobi = $derived<LobiOda[]>(
+    masalar.map((m) => ({
+      id: m.id, sahip: m.sahip, alt: `Körler ${sayi(m.kucuk)}/${sayi(m.buyuk)} · fiş ${sayi(m.buyuk * 40)}+`,
+      durum: m.oynaniyor ? "El oynanıyor" : "Bekliyor", oynaniyor: m.oynaniyor,
+      koltuklar: Array.from({ length: 6 }, (_, i) => m.oyuncular[i] ?? null),
+    })),
+  );
   const kalan = $derived(masa ? Math.max(0, masa.kalan_sure - (zaman - alindi)) : 0);
   const sonrakiEl = $derived(masa && masa.sonraki_el >= 0 ? Math.max(0, masa.sonraki_el - (zaman - alindi)) : -1);
 
@@ -123,7 +132,12 @@
 
   async function otur(m: Liste) {
     masaId = m.id;
-    await hamle("otur", alisOtur[m.id] ?? m.buyuk * 100);
+    const [en_az, en_cok] = alisSinir(m.buyuk);
+    if (en_cok < en_az) {
+      masaId = null;
+      return notify(`Bu masaya oturmak için en az ${sayi(en_az)} altın gerekli`, "coin");
+    }
+    await hamle("otur", alisOtur[m.id] ?? Math.min(m.buyuk * 100, en_cok));
     if (!masa) masaId = null;
   }
 
@@ -177,43 +191,29 @@
     <button class="btn ghost" onclick={() => (ogretici = true)}><Icon name="book" size={15} />Nasıl oynanır?</button>
   </section>
 
-  <div class="lobi">
-    <section class="panel">
-      <h3 class="h2">Masa aç</h3>
-      <span class="sub small">Körler (zorunlu bahis)</span>
-      <div class="seg">
+  <MasaLobisi
+    odalar={lobi}
+    kece="yesil"
+    simge="poker"
+    {mesgul}
+    yeniYazi="Arkadaş masası aç"
+    yeniAlt="Körler ve getireceğin fiş"
+    yeni={() => (alis >= kor * 80 && alis <= kor * 400 && alis <= altin ? void masaAc(false) : notify(alis > altin ? `Altının yetmiyor (${sayi(altin)})` : "Fiş miktarı sınırların dışında", "coin"))}
+    katil={(id) => {
+      const m = masalar.find((x) => x.id === id);
+      if (m) void otur(m);
+    }}
+  >
+    {#snippet ayarlar()}
+      <div class="seg kucuk-seg">
         {#each KORLER as k (k)}<button aria-pressed={kor === k} onclick={() => (kor = k)}>{sayi(k)}/{sayi(k * 2)}</button>{/each}
       </div>
-      <label class="alis">
-        <span class="sub small">Masaya getireceğin fiş ({sayi(kor * 2 * 40)} – {sayi(kor * 2 * 200)})</span>
-        <input type="number" min={kor * 80} max={kor * 400} step={kor * 2} bind:value={alis} />
+      <label class="alis" title="Masaya getireceğin fiş ({sayi(kor * 2 * 40)} – {sayi(kor * 2 * 200)})">
+        <Icon name="coin" size={14} /><input type="number" min={kor * 80} max={kor * 400} step={kor * 2} bind:value={alis} />
       </label>
-      <div class="acts">
-        <button class="btn" disabled={mesgul || alis < kor * 80 || alis > kor * 400 || alis > altin} onclick={() => masaAc(false)}><Icon name="users" size={15} />Arkadaş masası aç</button>
-        <button class="btn ghost" disabled={mesgul || alis < kor * 80 || alis > kor * 400 || alis > altin} onclick={() => masaAc(true)} title="3 bilgisayar oyuncusuyla, ipuçları açık"><Icon name="play" size={15} />Pratik masası</button>
-      </div>
-      {#if alis > altin}<span class="err small">Altının yetmiyor ({sayi(altin)}).</span>{/if}
-    </section>
-
-    <section class="panel">
-      <h3 class="h2">Açık masalar</h3>
-      {#if masalar.length === 0}
-        <p class="sub">Şu an açık masa yok. Bir masa aç, arkadaşlarına "Altın Salonu → Poker'e gel" de.</p>
-      {/if}
-      {#each masalar as m (m.id)}
-        {@const [en_az, en_cok] = alisSinir(m.buyuk)}
-        <div class="masa-satir">
-          <div class="ms-tx">
-            <b>{m.sahip} masası</b>
-            <span class="sub small">Körler {sayi(m.kucuk)}/{sayi(m.buyuk)} · {m.oyuncular.length}/6 kişi{m.oynaniyor ? " · oynanıyor" : ""}</span>
-            <div class="yuzler">{#each m.oyuncular as o, i (i)}<span title={o.ad}>{#if o.bot}🤖{:else}<Avatar kisi={{ id: String(i), ad: o.ad, avatar: o.avatar }} boy={22} nokta={false} />{/if}</span>{/each}</div>
-          </div>
-          <input type="number" min={en_az} max={en_cok} step={m.buyuk} value={alisOtur[m.id] ?? Math.min(m.buyuk * 100, en_cok)} oninput={(e) => (alisOtur[m.id] = Number((e.target as HTMLInputElement).value))} title="Getireceğin fiş" />
-          <button class="btn" disabled={mesgul || m.oyuncular.length >= 6 || en_cok < en_az} onclick={() => otur(m)}>Otur</button>
-        </div>
-      {/each}
-    </section>
-  </div>
+      <button class="btn ghost sm" disabled={mesgul || alis < kor * 80 || alis > kor * 400 || alis > altin} onclick={() => masaAc(true)} title="3 bilgisayar oyuncusuyla, ipuçları açık"><Icon name="play" size={14} />Pratik masası</button>
+    {/snippet}
+  </MasaLobisi>
 {:else}
   {@const m = masa}
   <div class="ust">
@@ -319,15 +319,11 @@
   .h2 { display: flex; align-items: center; gap: 8px; }
   .small { font-size: 12px; }
   .err { color: var(--bad); }
-  .lobi { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(320px, 1.4fr); gap: 14px; }
-  .lobi .panel { display: flex; flex-direction: column; gap: 10px; }
-  .alis { display: flex; flex-direction: column; gap: 4px; }
+  .alis { display: flex; align-items: center; gap: 6px; color: var(--gold); }
+  .kucuk-seg { justify-content: center; flex-wrap: wrap; }
+  .kucuk-seg button { padding: 4px 9px; font-size: 12px; }
   input[type="number"] { width: 140px; background: var(--coal-2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; color: var(--text); font-weight: 700; }
   .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .masa-satir { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid rgba(68, 74, 81, 0.45); }
-  .masa-satir input { width: 110px; }
-  .ms-tx { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  .yuzler { display: flex; gap: 4px; }
   .ust { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .ipucu-anahtar { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; cursor: pointer; }
   .ipucu-anahtar input { accent-color: var(--gold); }
@@ -362,7 +358,4 @@
   .artir { display: flex; align-items: center; gap: 8px; flex: 1 1 320px; }
   .artir input { flex: 1; min-width: 100px; }
   .olaylar { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); }
-  @media (max-width: 860px) {
-    .lobi { grid-template-columns: 1fr; }
-  }
 </style>

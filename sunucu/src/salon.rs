@@ -272,7 +272,7 @@ impl From<rusqlite::Error> for Hata {
     }
 }
 
-type R<T> = Result<T, Hata>;
+pub type R<T> = Result<T, Hata>;
 
 impl Db {
     fn cuzdan_ac(&self, k: &str) -> R<()> {
@@ -310,7 +310,7 @@ impl Db {
     }
 
     /// Bakiyeyi değiştirir (eksiye düşürmez); yeni bakiye.
-    fn ekle(&self, k: &str, miktar: i64, neden: &str) -> R<i64> {
+    pub(crate) fn ekle(&self, k: &str, miktar: i64, neden: &str) -> R<i64> {
         self.cuzdan_ac(k)?;
         let n = self.0.execute(
             "UPDATE salon_cuzdan SET altin = altin + ?2 WHERE kullanici = ?1 AND altin + ?2 >= 0",
@@ -508,7 +508,7 @@ impl Db {
 
 // ---------------------------------------------------------------- HTTP
 
-fn hata_cevir(e: Hata) -> (StatusCode, Json<Value>) {
+pub(crate) fn hata_cevir(e: Hata) -> (StatusCode, Json<Value>) {
     match e {
         Hata::Yetersiz => hata(StatusCode::BAD_REQUEST, "Yeterli altının yok"),
         Hata::Bekle(ms) => {
@@ -614,7 +614,7 @@ pub async fn blackjack(
 // ---------------------------------------------------------------- Uzaklaştırma
 
 /// Giriş yapmış ve Altın Salonu'ndan uzaklaştırılmamış kişi.
-fn oyuncu(s: &Sunucu, h: &HeaderMap) -> Result<Kullanici, (StatusCode, Json<Value>)> {
+pub(crate) fn oyuncu(s: &Sunucu, h: &HeaderMap) -> Result<Kullanici, (StatusCode, Json<Value>)> {
     let ben = kim(s, h)?;
     if let Some((sebep, bitis)) = s.db().yasak(&ben.id, simdi()).map_err(hata_cevir)? {
         let ne_zaman = if bitis == 0 {

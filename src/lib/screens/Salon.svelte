@@ -5,7 +5,7 @@
   import { onMount } from "svelte";
   import Icon from "../Icon.svelte";
   import Avatar from "../components/social/Avatar.svelte";
-  import Poker from "../components/salon/Poker.svelte";
+  import Masalar from "../components/salon/Masalar.svelte";
   import SalonYonetim from "../components/salon/SalonYonetim.svelte";
   import { getJson, setJson } from "../settings.svelte";
   import { istek, sosyal, type Kisi } from "../social.svelte";
@@ -46,7 +46,7 @@
   let bahis = $state(100);
   let ytSonuc = $state<{ sonuc: string; kazandi: boolean } | null>(null);
   let donuyor = $state(false);
-  let sekme = $state<"altin" | "poker" | "yonetim">(getJson("salon.sekme", "altin"));
+  let sekme = $state<"altin" | "masalar" | "yonetim">(((s: string) => (s === "poker" ? "masalar" : s))(getJson("salon.sekme", "altin")) as "altin" | "masalar" | "yonetim");
   function sekmeSec(s: typeof sekme) {
     sekme = s;
     void setJson("salon.sekme", s);
@@ -175,12 +175,12 @@
 
     <nav class="seg sekmeler">
       <button aria-pressed={sekme === "altin"} onclick={() => sekmeSec("altin")}><Icon name="coin" size={14} />Yazı Tura & Blackjack</button>
-      <button aria-pressed={sekme === "poker"} onclick={() => sekmeSec("poker")}><Icon name="grid" size={14} />Poker</button>
+      <button aria-pressed={sekme === "masalar"} onclick={() => sekmeSec("masalar")}><Icon name="grid" size={14} />Oyun Masaları</button>
       {#if sosyal.yonetici}<button aria-pressed={sekme === "yonetim"} onclick={() => sekmeSec("yonetim")}><Icon name="shield" size={14} />Yönetim</button>{/if}
     </nav>
 
-    {#if sekme === "poker" && o}
-      <Poker bind:altin={o.altin} />
+    {#if sekme === "masalar" && o}
+      <Masalar bind:altin={o.altin} />
     {:else if sekme === "yonetim" && sosyal.yonetici}
       <SalonYonetim />
     {:else}

@@ -297,3 +297,11 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Discord'da `/puan ad:<film ya da oyun>` → kapaklı puan kartı resmi ve altında yorumlar geliyor mu?
 - [ ] `/öner` → puanlamadığın ama topluluğun sevdiği şeyler; `/öner kişi:Tom Hardy` → o oyuncunun arşivdeki yapımları geliyor mu? (Film puanlarının yeniden paylaşılması için uygulamayı bir kez açman yeterli.)
 - [ ] Topluluk'ta resimli gönderi paylaş → resim düzgün görünüyor mu (artık WebP)?
+
+## Oyun Masaları lobisi + Rulet (v0.245; uygulama + sunucu 0.41.0)
+- [ ] Altın Salonu → **Oyun Masaları**: üstte Poker / Rulet seçici; Poker masaları yuvarlak masa kartları olarak, boş koltuklar gri + mı?
+- [ ] Bir arkadaşın masasındaki gri + 'ya bas → o koltuğa oturuyor musun?
+- [ ] Rulet → Yeni masa → fiş seç, tabloda bir sayıya bas → fiş görünüyor, altın düşüyor ve 20 sn sayılıyor mu?
+- [ ] Süre bitince çark dönüp yavaşlayarak bir sayıda duruyor, top tepede mi? Kazanan alanlar parlıyor, kazanç ekleniyor mu?
+- [ ] İki kişi aynı masada: arkadaşın fişi tabloda adıyla görünüyor, çark ikinizde aynı sayıda mı duruyor?
+- [ ] Tekrarla / ×2 / Geri al düğmeleri doğru çalışıyor mu? Bahis süresinde masadan kalkınca bahis geri geliyor mu?

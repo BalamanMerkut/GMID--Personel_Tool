@@ -1,0 +1,33 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
+<script lang="ts">
+  // Oyunların küçük amblemi (lobi masasının ortası ve oyun seçici): poker maça, rulet çarkı, okey taşı, emlak evi.
+  let { ad, boy = 26 }: { ad: string; boy?: number } = $props();
+  const kesit = Array.from({ length: 12 }, (_, i) => i);
+</script>
+
+{#if ad === "rulet"}
+  <svg width={boy} height={boy} viewBox="-12 -12 24 24" aria-hidden="true">
+    <circle r="11.5" fill="#3d2510" stroke="#e3c270" stroke-width="1" />
+    {#each kesit as i (i)}
+      <path d="M0 0 L{(10 * Math.cos(((i * 30 - 90) * Math.PI) / 180)).toFixed(2)} {(10 * Math.sin(((i * 30 - 90) * Math.PI) / 180)).toFixed(2)} A10 10 0 0 1 {(10 * Math.cos((((i + 1) * 30 - 90) * Math.PI) / 180)).toFixed(2)} {(10 * Math.sin((((i + 1) * 30 - 90) * Math.PI) / 180)).toFixed(2)}Z" fill={i === 0 ? "#12814a" : i % 2 ? "#b3202b" : "#17181b"} />
+    {/each}
+    <circle r="5.5" fill="#6b4422" stroke="#e3c270" stroke-width="0.8" />
+    <circle r="1.8" fill="#e3c270" />
+    <circle cy="-7.6" r="1.4" fill="#fff" />
+  </svg>
+{:else if ad === "okey"}
+  <svg width={boy} height={boy} viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="5" y="2" width="14" height="20" rx="2.5" fill="#f4ecd6" stroke="#b9a77a" stroke-width="0.8" />
+    <text x="12" y="13.5" text-anchor="middle" font-size="10" font-weight="800" fill="#c0392b" font-family="Montserrat, sans-serif">7</text>
+    <circle cx="12" cy="18" r="1.6" fill="#c0392b" />
+  </svg>
+{:else if ad === "emlak"}
+  <svg width={boy} height={boy} viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M3 11 L12 3 L21 11 V21 H3 Z" fill="#e3c270" stroke="#5a3b1e" stroke-width="1" stroke-linejoin="round" />
+    <rect x="10" y="14" width="4" height="7" fill="#5a3b1e" />
+    <rect x="5.5" y="12.5" width="3" height="3" fill="#5a3b1e" />
+    <rect x="15.5" y="12.5" width="3" height="3" fill="#5a3b1e" />
+  </svg>
+{:else}
+  <span style:font-size="{boy}px" style:line-height="1">♠</span>
+{/if}
