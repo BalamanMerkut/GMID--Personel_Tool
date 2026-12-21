@@ -19,9 +19,11 @@ mod anket;
 pub mod api;
 mod bakiye;
 mod calar;
+mod cizim;
 mod destek;
 mod duyuru;
 mod duzen;
+mod futbol;
 mod kayit;
 mod lfg;
 mod lobi;
@@ -145,6 +147,8 @@ enum Is {
         kullanici: String,
         eylem: String,
     },
+    /// `/futbol …` (etkileşimin tamamı).
+    Futbol(Value),
     /// `/anket` komutu ya da anket düğmesi (etkileşimin tamamı).
     Anket(Value),
     /// `/bakiye [kişi]`.
@@ -405,6 +409,9 @@ impl Durum {
                             .is_some_and(|c| c.starts_with("anket:"))) =>
             {
                 isler.push(Is::Anket(d.clone()));
+            }
+            "INTERACTION_CREATE" if d["type"] == 2 && d["data"]["name"] == "futbol" => {
+                isler.push(Is::Futbol(d.clone()));
             }
             "INTERACTION_CREATE" if d["type"] == 2 && d["data"]["name"] == "bakiye" => {
                 if let (Some(id), Some(token)) = (d["id"].as_str(), d["token"].as_str()) {
@@ -1042,6 +1049,7 @@ impl Bot {
                     a.extend(muzik::komutlar());
                     a.push(bakiye::komut());
                     a.push(anket::komut());
+                    a.push(futbol::komut());
                     a.push(duyuru::komut());
                     a.push(yayin::komut());
                     a.push(destek::komut());
@@ -1056,6 +1064,7 @@ impl Bot {
             Is::Avatar => self.avatar_yukle(),
             Is::MuzikSimgeleri => self.muzik_simgeleri(),
             Is::Anket(d) => self.anket(&d),
+            Is::Futbol(d) => self.futbol_komutu(&d),
             Is::Bakiye {
                 id,
                 token,
@@ -1472,7 +1481,7 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
     {
         let db = s.db();
         let _ = db.0.execute_batch(
-            &(oda::TABLO.to_string() + anket::TABLO + "CREATE TABLE IF NOT EXISTS bot_odalar (
+            &(oda::TABLO.to_string() + anket::TABLO + futbol::TAKIM_TABLOSU + "CREATE TABLE IF NOT EXISTS bot_odalar (
                kanal TEXT PRIMARY KEY, sunucu TEXT NOT NULL, sahip TEXT NOT NULL, acilis INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS bot_ilanlar (
                id TEXT PRIMARY KEY, kanal TEXT NOT NULL, mesaj TEXT NOT NULL);
@@ -1573,6 +1582,15 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
                 let b = b3.clone();
                 tokio::task::spawn_blocking(move || b.muzik_paneli(&g));
             }
+        }
+    });
+    // Süper Lig: 2 dakikada bir (açılıştan 90 sn sonra).
+    let b6 = bot.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(90));
+        loop {
+            b6.futbol_tara();
+            std::thread::sleep(Duration::from_secs(120));
         }
     });
     // Süresi dolan anketler dakikada bir kapatılır.

@@ -3,7 +3,7 @@
 //! `/kur yap` eksikleri kategorileriyle kurar. **Var olan hiçbir kanala, role dokunmaz, silmez.**
 //!
 //! - 🛡️ YETKİLİ (gizli, yalnız yetkililer): yetkili-sohbet, denetim-kaydı, destek-kayıt, 🔊 Yetkili Odası
-//! - 📢 DUYURULAR (herkes okur, yalnız bot yazar): ücretsiz-oyunlar, yama-notları, gmid-güncelleme, yayın-bildirim
+//! - 📢 DUYURULAR (herkes okur, yalnız bot yazar): ücretsiz-oyunlar, yama-notları, gmid-güncelleme, yayın-bildirim, futbol
 //! - 🎮 OYUN: oyuncu-ara, bot-komutları, ➕ Oda Kur
 //! - 🎫 DESTEK: destek (salt okunur; içine destek paneli konur)
 //! - 🎥 İÇERİK ÜRETİCİ: 🎥 Yayıncı Odası (herkes görür, yalnız YouTuber/Yayıncı girer), içerik-sohbet
@@ -13,7 +13,9 @@
 //! Yetkili rolü yoksa "Yetkili", içerik üretici rolleri yoksa "YouTuber" ve "Yayıncı" rolleri açılır.
 
 use super::lfg::gizli;
-use super::{destek, duyuru, kayit, kur_kanali_mi, lfg, temizlik, yayin, Bot, Durum, Kanal};
+use super::{
+    destek, duyuru, futbol, kayit, kur_kanali_mi, lfg, temizlik, yayin, Bot, Durum, Kanal,
+};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
@@ -175,6 +177,13 @@ impl Durum {
                 0,
                 Izin::SaltOkunur,
                 var(&|k| yayin::kanal_mi(&k.ad, k.tur)),
+            ),
+            oge(
+                "duyuru",
+                "futbol",
+                0,
+                Izin::SaltOkunur,
+                var(&|k| futbol::kanal_mi(&k.ad, k.tur)),
             ),
             oge(
                 "oyun",
@@ -624,7 +633,7 @@ mod tests {
                 "destek"
             ]
         );
-        assert!(oneri_yazisi(&p).contains("18 eksik"));
+        assert!(oneri_yazisi(&p).contains("19 eksik"));
         // Kurulan adlar kendi bulucularına uyar (bir sonraki öneride ✅ çıksın).
         let mut d2 = Durum::default();
         for (i, o) in p.iter().enumerate() {

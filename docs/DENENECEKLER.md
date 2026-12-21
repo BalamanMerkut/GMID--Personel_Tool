@@ -281,3 +281,12 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Bir sesli kanala gir, `/lfg oyun:CS2 kişi:2` → kartta senin resmin altın çerçeveli, yanında 2 gri + kare var mı?
 - [ ] Biri ➕ Katıl'a basınca ya da odaya kendisi girince bir + karesi onun resmiyle doluyor mu? Odadan çıkınca yeniden + oluyor mu?
 - [ ] Yerler dolunca başlık "doldu" oluyor, Katıl düğmesi kalkıyor mu? Kapanınca resim gri oluyor mu?
+
+## Futbol, sosyal medya kanalları, yeni lobi resmi (v0.243; sunucu 0.39.0)
+- [ ] `/kur yap` → 📢 DUYURULAR altına `futbol` kanalı açıldı mı?
+- [ ] Süper Lig maç günü: futbol kanalına "Maç başladı", gol olunca yeşil saha resimli "GOL!" kartı, maç bitince "Maç sonu" kartı geliyor mu? Logolar görünüyor mu?
+- [ ] `/futbol puan` → logolu puan tablosu resmi; `/futbol fikstür` → sıradaki maçlar kendi saatinle mi?
+- [ ] `/futbol takım ad:Galatasaray` → yalnız o takımın maçları mı bildiriliyor? Yeniden yazınca listeden çıkıyor mu?
+- [ ] YouTube/Twitch/Kick bildirimleri Sosyal Medya altındaki kendi kanalına mı düşüyor?
+- [ ] X ya da Instagram: rss.app'te hesabın RSS adresini al → `/yayın ekle platform:X kanal:<adres>` → yeni paylaşım `x` kanalına resmiyle geliyor mu?
+- [ ] `/lfg` kartındaki lobi resminde oyun adı, "3 / 5", koltuk altında adlar ve "Boş" yazıları görünüyor mu?

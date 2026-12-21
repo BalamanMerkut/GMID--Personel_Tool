@@ -1,62 +1,30 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-//! LFG lobi resmi: koltuklar yuvarlatılmış kareler halinde; dolu koltukta kişinin profil resmi (ilan sahibi
-//! altın çerçeveli), boş koltukta gri zemin üstünde **+**. İlan kapanınca resim soluklaşır.
-//! Profil resimleri Discord CDN'den indirilir ve bellekte tutulur (kişi başı bir kez).
+//! LFG lobi resmi: üstte oyun adı ve doluluk, altında koltuklar. Dolu koltukta kişinin profil resmi ve adı
+//! (ilan sahibi altın çerçeve ve altın ad), boş koltukta gri zemin üstünde **+** ve "Boş". İlan kapanınca
+//! resim soluklaşır. Profil resimleri ve adlar Discord'dan alınır, bellekte tutulur.
 
+use super::cizim::{self, Yazi, ALTIN, BEYAZ, SOLUK};
 use super::Bot;
-use image::{imageops, Rgba, RgbaImage};
+use image::{Rgba, RgbaImage};
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-/// Koltuk (kare) boyu, aralık ve iç boşluk (px).
+/// Koltuk (kare) boyu, aralık ve kenar boşluğu (px).
 const KARE: u32 = 112;
-const ARA: u32 = 14;
-const KENAR: u32 = 10;
+const ARA: u32 = 18;
+const KENAR: u32 = 22;
+const BASLIK: u32 = 64;
+const AD: u32 = 30;
 const SUTUN: usize = 6;
 const YARICAP: f32 = 22.0;
 
-const ALTIN: Rgba<u8> = Rgba([0xE3, 0xC2, 0x70, 255]);
-const BOS_ZEMIN: Rgba<u8> = Rgba([0x2B, 0x2D, 0x31, 255]);
-const BOS_CERCEVE: Rgba<u8> = Rgba([0x4E, 0x50, 0x58, 255]);
+const BOS_ZEMIN: Rgba<u8> = Rgba([0x26, 0x28, 0x2D, 255]);
+const BOS_CERCEVE: Rgba<u8> = Rgba([0x48, 0x4B, 0x53, 255]);
 const ARTI: Rgba<u8> = Rgba([0x80, 0x84, 0x8E, 255]);
 
-static RESIMLER: Mutex<Option<HashMap<String, RgbaImage>>> = Mutex::new(None);
-
-/// (x, y) noktası köşeleri yuvarlatılmış karenin içinde mi? Kenar yumuşatması için 0..1 kapsama.
-fn kapsama(x: u32, y: u32, boy: u32, r: f32) -> f32 {
-    let (fx, fy, b) = (x as f32 + 0.5, y as f32 + 0.5, boy as f32);
-    let cx = fx.clamp(r, b - r);
-    let cy = fy.clamp(r, b - r);
-    let d = ((fx - cx).powi(2) + (fy - cy).powi(2)).sqrt();
-    (r - d + 0.5).clamp(0.0, 1.0)
-}
-
-fn karistir(alt: Rgba<u8>, ust: Rgba<u8>, a: f32) -> Rgba<u8> {
-    let a = a * ust[3] as f32 / 255.0;
-    let k = |i: usize| (alt[i] as f32 * (1.0 - a) + ust[i] as f32 * a).round() as u8;
-    let alfa = (alt[3] as f32 + (255.0 - alt[3] as f32) * a).round() as u8;
-    Rgba([k(0), k(1), k(2), alfa])
-}
-
-/// Yuvarlatılmış kare: `doldur(x, y)` rengini verir.
-fn kare_ciz(
-    tuval: &mut RgbaImage,
-    ox: u32,
-    oy: u32,
-    boy: u32,
-    r: f32,
-    doldur: &dyn Fn(u32, u32) -> Rgba<u8>,
-) {
-    for y in 0..boy {
-        for x in 0..boy {
-            let a = kapsama(x, y, boy, r);
-            if a > 0.0 {
-                let p = tuval.get_pixel_mut(ox + x, oy + y);
-                *p = karistir(*p, doldur(x, y), a);
-            }
-        }
-    }
-}
+/// Kimlik → (ad, profil resmi).
+type Kisiler = HashMap<String, (String, Option<RgbaImage>)>;
+static KISILER: Mutex<Option<Kisiler>> = Mutex::new(None);
 
 /// Kimlikten sabit bir renk (profil resmi yoksa).
 fn yedek_renk(id: &str) -> Rgba<u8> {
@@ -64,9 +32,9 @@ fn yedek_renk(id: &str) -> Rgba<u8> {
         [0x58, 0x65, 0xF2],
         [0x3B, 0xA5, 0x5D],
         [0xED, 0x42, 0x45],
-        [0xFE, 0xE7, 0x5C],
+        [0xC9, 0xA2, 0x2E],
         [0xEB, 0x45, 0x9E],
-        [0x99, 0xAA, 0xB5],
+        [0x7A, 0x88, 0x96],
     ];
     let n = id
         .bytes()
@@ -75,67 +43,155 @@ fn yedek_renk(id: &str) -> Rgba<u8> {
     Rgba([c[0], c[1], c[2], 255])
 }
 
-/// Koltuk: `Some((kimlik, resim))` dolu, `None` boş.
-pub type Koltuk = Option<(String, Option<RgbaImage>)>;
+/// Dolu koltuk: kimlik, ad, profil resmi.
+pub struct Kisi {
+    pub id: String,
+    pub ad: String,
+    pub resim: Option<RgbaImage>,
+}
 
-/// Lobi resmi (PNG baytları). İlk koltuk ilan sahibi.
-pub fn ciz(koltuklar: &[Koltuk], kapali: bool) -> Vec<u8> {
+fn arti(t: &mut RgbaImage, ox: u32, oy: u32) {
+    let (uz, kal) = (KARE as f32 * 0.34, 9.0f32);
+    let m = KARE as f32 / 2.0;
+    for y in 0..KARE {
+        for x in 0..KARE {
+            let (dx, dy) = ((x as f32 + 0.5 - m).abs(), (y as f32 + 0.5 - m).abs());
+            let cubuk = |a: f32, b: f32| {
+                let ux = (a - (uz / 2.0 - kal / 2.0)).max(0.0);
+                (kal / 2.0 - (ux * ux + b * b).sqrt() + 0.5).clamp(0.0, 1.0)
+            };
+            let a = cubuk(dx, dy).max(cubuk(dy, dx));
+            if a > 0.0 {
+                let p = t.get_pixel_mut(ox + x, oy + y);
+                *p = cizim::karistir(*p, ARTI, a);
+            }
+        }
+    }
+}
+
+/// Lobi resmi (PNG). İlk koltuk ilan sahibi; `None` boş koltuk.
+pub fn ciz(oyun: &str, durum: &str, koltuklar: &[Option<Kisi>], kapali: bool) -> Vec<u8> {
     let n = koltuklar.len().max(1);
-    let sutun = n.min(SUTUN) as u32;
+    let sutun = n.clamp(3, SUTUN) as u32;
     let satir = n.div_ceil(SUTUN) as u32;
     let gen = KENAR * 2 + sutun * KARE + (sutun - 1) * ARA;
-    let yuk = KENAR * 2 + satir * KARE + (satir - 1) * ARA;
+    let yuk = BASLIK + KENAR + satir * (KARE + AD) + (satir - 1) * ARA + 6;
+    // Zemin: koyu, hafif sıcak degrade; üstte altın ince çizgi.
     let mut t = RgbaImage::from_pixel(gen, yuk, Rgba([0, 0, 0, 0]));
+    let zemin = cizim::degrade(gen, yuk, [0x24, 0x22, 0x20], [0x18, 0x19, 0x1C]);
+    cizim::kutu(&mut t, 0, 0, gen, yuk, 26.0, &|x, y| *zemin.get_pixel(x, y));
+    cizim::kutu_renk(
+        &mut t,
+        24,
+        0,
+        gen - 48,
+        3,
+        1.5,
+        Rgba([0xE3, 0xC2, 0x70, 200]),
+    );
+    // Başlık: oyun adı (altın) ve sağda doluluk.
+    let sag = cizim::genislik(durum, Yazi::Yari, 22.0);
+    let oyun = cizim::sigdir(
+        oyun,
+        Yazi::Kalin,
+        30.0,
+        gen as f32 - KENAR as f32 * 2.0 - sag - 24.0,
+    );
+    cizim::yaz(&mut t, &oyun, KENAR as f32, 46.0, Yazi::Kalin, 30.0, ALTIN);
+    cizim::yaz(
+        &mut t,
+        durum,
+        gen as f32 - KENAR as f32 - sag,
+        45.0,
+        Yazi::Yari,
+        22.0,
+        BEYAZ,
+    );
     for (i, k) in koltuklar.iter().enumerate() {
         let ox = KENAR + (i as u32 % sutun) * (KARE + ARA);
-        let oy = KENAR + (i as u32 / sutun) * (KARE + ARA);
+        let oy = BASLIK + KENAR + (i as u32 / sutun) * (KARE + AD + ARA);
+        let orta = ox as f32 + KARE as f32 / 2.0;
+        let ad_taban = (oy + KARE + 24) as f32;
         match k {
-            Some((id, resim)) => {
-                let cerceve = if i == 0 {
-                    ALTIN
+            Some(kisi) => {
+                let (cerceve, kalin) = if i == 0 {
+                    (ALTIN, 5)
                 } else {
-                    Rgba([0x3A, 0x3C, 0x43, 255])
+                    (Rgba([0x3A, 0x3C, 0x43, 255]), 3)
                 };
-                let kalin = if i == 0 { 5 } else { 3 };
-                kare_ciz(&mut t, ox, oy, KARE, YARICAP, &|_, _| cerceve);
+                cizim::kutu_renk(&mut t, ox as i64, oy as i64, KARE, KARE, YARICAP, cerceve);
                 let ic = KARE - kalin * 2;
                 let r = YARICAP - kalin as f32;
-                match resim {
-                    Some(r0) => {
-                        let rs = imageops::resize(r0, ic, ic, imageops::FilterType::Triangle);
-                        kare_ciz(&mut t, ox + kalin, oy + kalin, ic, r, &|x, y| {
-                            *rs.get_pixel(x, y)
-                        });
-                    }
+                match &kisi.resim {
+                    Some(res) => cizim::yapistir_yuvarlak(
+                        &mut t,
+                        res,
+                        (ox + kalin) as i64,
+                        (oy + kalin) as i64,
+                        ic,
+                        r,
+                    ),
                     None => {
-                        let c = yedek_renk(id);
-                        kare_ciz(&mut t, ox + kalin, oy + kalin, ic, r, &|_, _| c);
+                        let c = yedek_renk(&kisi.id);
+                        cizim::kutu_renk(
+                            &mut t,
+                            (ox + kalin) as i64,
+                            (oy + kalin) as i64,
+                            ic,
+                            ic,
+                            r,
+                            c,
+                        );
+                        let harf: String = kisi
+                            .ad
+                            .chars()
+                            .next()
+                            .unwrap_or('?')
+                            .to_uppercase()
+                            .collect();
+                        cizim::yaz_orta(
+                            &mut t,
+                            &harf,
+                            orta,
+                            (oy + KARE / 2 + 18) as f32,
+                            Yazi::Kalin,
+                            50.0,
+                            BEYAZ,
+                        );
                     }
                 }
+                let ad = cizim::sigdir(&kisi.ad, Yazi::Yari, 16.0, (KARE + ARA - 6) as f32);
+                cizim::yaz_orta(
+                    &mut t,
+                    &ad,
+                    orta,
+                    ad_taban,
+                    Yazi::Yari,
+                    16.0,
+                    if i == 0 { ALTIN } else { BEYAZ },
+                );
             }
             None => {
-                kare_ciz(&mut t, ox, oy, KARE, YARICAP, &|_, _| BOS_CERCEVE);
-                kare_ciz(&mut t, ox + 2, oy + 2, KARE - 4, YARICAP - 2.0, &|_, _| {
-                    BOS_ZEMIN
-                });
-                // Artı: iki yuvarlak uçlu çubuk.
-                let (uz, kal) = (KARE as f32 * 0.36, 9.0f32);
-                let m = KARE as f32 / 2.0;
-                for y in 0..KARE {
-                    for x in 0..KARE {
-                        let (dx, dy) = ((x as f32 + 0.5 - m).abs(), (y as f32 + 0.5 - m).abs());
-                        let cubuk = |a: f32, b: f32| {
-                            let ux = (a - (uz / 2.0 - kal / 2.0)).max(0.0);
-                            let d = (ux * ux + b * b).sqrt();
-                            (kal / 2.0 - d + 0.5).clamp(0.0, 1.0)
-                        };
-                        let a = cubuk(dx, dy).max(cubuk(dy, dx));
-                        if a > 0.0 {
-                            let p = t.get_pixel_mut(ox + x, oy + y);
-                            *p = karistir(*p, ARTI, a);
-                        }
-                    }
-                }
+                cizim::kutu_renk(
+                    &mut t,
+                    ox as i64,
+                    oy as i64,
+                    KARE,
+                    KARE,
+                    YARICAP,
+                    BOS_CERCEVE,
+                );
+                cizim::kutu_renk(
+                    &mut t,
+                    ox as i64 + 2,
+                    oy as i64 + 2,
+                    KARE - 4,
+                    KARE - 4,
+                    YARICAP - 2.0,
+                    BOS_ZEMIN,
+                );
+                arti(&mut t, ox, oy);
+                cizim::yaz_orta(&mut t, "Boş", orta, ad_taban, Yazi::Yari, 16.0, SOLUK);
             }
         }
     }
@@ -146,45 +202,64 @@ pub fn ciz(koltuklar: &[Koltuk], kapali: bool) -> Vec<u8> {
             *p = Rgba([g, g, g, p[3]]);
         }
     }
-    let mut v = Vec::new();
-    let _ = image::DynamicImage::ImageRgba8(t)
-        .write_to(&mut std::io::Cursor::new(&mut v), image::ImageFormat::Png);
-    v
+    cizim::png(t)
 }
 
 impl Bot {
-    /// Kişinin profil resmi (önbellekten ya da Discord'dan).
-    fn profil_resmi(&self, id: &str) -> Option<RgbaImage> {
-        if let Some(r) = RESIMLER.lock().ok()?.as_ref().and_then(|m| m.get(id)) {
-            return Some(r.clone());
+    /// Kişinin adı ve profil resmi (önbellekten ya da Discord'dan).
+    fn kisi(&self, id: &str) -> (String, Option<RgbaImage>) {
+        if let Some(k) = KISILER
+            .lock()
+            .ok()
+            .and_then(|m| m.as_ref().and_then(|m| m.get(id).cloned()))
+        {
+            return k;
         }
-        let u = self.rest.iste("GET", &format!("/users/{id}"), None).ok()?;
-        let adres = super::kayit::avatar(&u)?;
-        let mut cevap = ureq::get(&adres).call().ok()?;
-        let baytlar = cevap
-            .body_mut()
-            .with_config()
-            .limit(4 << 20)
-            .read_to_vec()
-            .ok()?;
-        let resim = image::load_from_memory(&baytlar).ok()?.to_rgba8();
-        let mut m = RESIMLER.lock().ok()?;
-        let m = m.get_or_insert_with(HashMap::new);
-        if m.len() > 500 {
-            m.clear();
+        let u = self
+            .rest
+            .iste("GET", &format!("/users/{id}"), None)
+            .unwrap_or_default();
+        let ad = u["global_name"]
+            .as_str()
+            .or(u["username"].as_str())
+            .unwrap_or("Üye")
+            .to_string();
+        let resim = super::kayit::avatar(&u).and_then(|a| cizim::resim_indir(&a));
+        let k = (ad, resim);
+        if let Ok(mut m) = KISILER.lock() {
+            let m = m.get_or_insert_with(HashMap::new);
+            if m.len() > 500 {
+                m.clear();
+            }
+            m.insert(id.to_string(), k.clone());
         }
-        m.insert(id.to_string(), resim.clone());
-        Some(resim)
+        k
     }
 
     /// İlanın lobi resmi.
     pub(super) fn lobi_resmi(&self, i: &super::lfg::Ilan) -> Vec<u8> {
-        let koltuklar: Vec<Koltuk> = i
+        let koltuklar: Vec<Option<Kisi>> = i
             .koltuklar()
             .into_iter()
-            .map(|k| k.map(|id| (id.clone(), self.profil_resmi(&id))))
+            .enumerate()
+            .map(|(n, k)| {
+                k.map(|id| {
+                    let (ad, resim) = self.kisi(&id);
+                    let ad = if n == 0 { i.sahip_ad.clone() } else { ad };
+                    Kisi { id, ad, resim }
+                })
+            })
             .collect();
-        ciz(&koltuklar, i.kapandi)
+        let dolu = koltuklar.iter().filter(|k| k.is_some()).count();
+        let durum = if i.kapandi {
+            "Kapandı".to_string()
+        } else {
+            match i.kapasite {
+                Some(k) => format!("{dolu} / {}", k + 1),
+                None => format!("{dolu} kişi"),
+            }
+        };
+        ciz(&i.oyun, &durum, &koltuklar, i.kapandi)
     }
 }
 
@@ -194,46 +269,52 @@ mod tests {
 
     #[test]
     fn lobi_ciziliyor() {
-        let kirmizi = RgbaImage::from_pixel(64, 64, Rgba([255, 0, 0, 255]));
+        let k = |id: &str, ad: &str, c: Option<[u8; 3]>| {
+            Some(Kisi {
+                id: id.into(),
+                ad: ad.into(),
+                resim: c.map(|c| RgbaImage::from_pixel(64, 64, Rgba([c[0], c[1], c[2], 255]))),
+            })
+        };
         let png = ciz(
+            "Counter-Strike 2",
+            "3 / 5",
             &[
-                Some(("a".into(), Some(kirmizi))),
-                Some(("b".into(), None)),
+                k("a", "Merkut", Some([200, 120, 80])),
+                k("b", "Ayşe", Some([80, 140, 220])),
+                k("c", "Çağrı", None),
                 None,
                 None,
             ],
             false,
         );
         let r = image::load_from_memory(&png).unwrap().to_rgba8();
-        assert_eq!(
-            r.dimensions(),
-            (KENAR * 2 + 4 * KARE + 3 * ARA, KENAR * 2 + KARE)
+        assert_eq!(r.width(), KENAR * 2 + 5 * KARE + 4 * ARA);
+        let orta = (KENAR + KARE / 2, BASLIK + KENAR + KARE / 2);
+        assert_eq!(*r.get_pixel(orta.0, orta.1), Rgba([200, 120, 80, 255]));
+        assert_eq!(r.get_pixel(0, 0)[3], 0);
+        let png = ciz(
+            "X",
+            "Kapandı",
+            &(0..8).map(|_| None).collect::<Vec<_>>(),
+            true,
         );
-        // Sahibin karesinin ortası profil resmi, köşesi saydam; boş koltuğun ortası artı.
-        let orta = KENAR + KARE / 2;
-        assert_eq!(*r.get_pixel(orta, orta), Rgba([255, 0, 0, 255]));
-        assert_eq!(r.get_pixel(KENAR, KENAR)[3], 0);
-        assert_eq!(
-            *r.get_pixel(KENAR + 2 * (KARE + ARA) + KARE / 2, orta),
-            ARTI
-        );
-        // 8 koltuk iki satıra iner.
-        let png = ciz(&vec![None; 8], true);
         let r = image::load_from_memory(&png).unwrap().to_rgba8();
-        assert_eq!(r.height(), KENAR * 2 + 2 * KARE + ARA);
-        if std::env::var("LOBI_ORNEK").is_ok() {
-            let k = |c: [u8; 3]| Some(RgbaImage::from_pixel(8, 8, Rgba([c[0], c[1], c[2], 255])));
+        assert_eq!(r.height(), BASLIK + KENAR + 2 * (KARE + AD) + ARA + 6);
+        if let Ok(yol) = std::env::var("LOBI_ORNEK") {
             let png = ciz(
+                "Counter-Strike 2",
+                "3 / 5",
                 &[
-                    Some(("a".into(), k([200, 120, 80]))),
-                    Some(("b".into(), k([80, 140, 220]))),
-                    Some(("c".into(), None)),
+                    k("a", "Merkut", Some([200, 120, 80])),
+                    k("b", "Ayşe", Some([80, 140, 220])),
+                    k("c", "Çağrı", None),
                     None,
                     None,
                 ],
                 false,
             );
-            std::fs::write(std::env::var("LOBI_ORNEK").unwrap(), png).unwrap();
+            std::fs::write(yol, png).unwrap();
         }
     }
 }

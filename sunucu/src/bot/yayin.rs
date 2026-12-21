@@ -7,20 +7,175 @@
 //! - **Twitch**: resmî Helix API (`GMID_TWITCH_CLIENT_ID` / `GMID_TWITCH_CLIENT_SECRET`, dev.twitch.tv'den ücretsiz).
 //! - **Kick**: resmî genel API (`GMID_KICK_CLIENT_ID` / `GMID_KICK_CLIENT_SECRET`, kick.com geliştirici ayarlarından).
 //!
+//! - **X ve Instagram**: ücretsiz resmî erişim yok; hesabın RSS adresi (rss.app, RSSHub gibi bir servisten)
+//!   eklenir, yeni paylaşımlar resmiyle kart olarak düşer. 9 dakikada bir.
+//!
+//! Sunucuda adı tam "youtube", "twitch", "kick", "x", "instagram" olan kanal varsa (Sosyal Medya kategorisi)
+//! o platformun bildirimleri oraya, yoksa "yayın-bildirim" / "bildirimler" kanalına gider.
 //! Twitch ve Kick 3 dakikada bir. `/yayın ekle|çıkar|liste` yalnız Kanalları Yönet izni olanlara.
 
 use super::duyuru::{ajan, al_metin};
 use super::{Bot, Is};
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 pub fn kanal_mi(ad: &str, tur: u64) -> bool {
     let ad = ad.to_lowercase();
     (tur == 0 || tur == 5)
-        && ["yayın", "yayin", "stream", "canlı", "canli"]
+        && (["yayın", "yayin", "stream", "canlı", "canli"]
             .iter()
             .any(|x| ad.contains(x))
+            || sade_ad(&ad) == "bildirimler")
+}
+
+/// Kanal adının harf ve rakamları ("📺│youtube" → "youtube").
+fn sade_ad(ad: &str) -> String {
+    ad.to_lowercase()
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .collect()
+}
+
+/// Bu platformun kendi kanalı mı?
+pub fn platform_kanali_mi(ad: &str, tur: u64, platform: &str) -> bool {
+    let a = sade_ad(ad);
+    (tur == 0 || tur == 5) && (a == platform || (platform == "x" && a == "twitter"))
+}
+
+/// RSS / Atom girdisi.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RssGirdi {
+    pub id: String,
+    pub baslik: String,
+    pub baglanti: String,
+    pub ozet: String,
+    pub resim: Option<String>,
+}
+
+fn cdata(s: &str) -> &str {
+    s.trim()
+        .trim_start_matches("<![CDATA[")
+        .trim_end_matches("]]>")
+}
+
+/// Etiketleri atar, boşlukları sadeleştirir.
+fn duz_metin(html: &str) -> String {
+    let mut o = String::new();
+    let mut ic = false;
+    for c in xml_coz(html).chars() {
+        match c {
+            '<' => ic = true,
+            '>' => {
+                ic = false;
+                o.push(' ');
+            }
+            c if !ic => o.push(c),
+            _ => {}
+        }
+    }
+    o.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// `ad="…"` özniteliği.
+fn oznitelik(blok: &str, etiket_ad: &str, oz: &str) -> Option<String> {
+    let i = blok.find(&format!("<{etiket_ad}"))?;
+    let son = blok[i..].find('>')? + i;
+    let parca = &blok[i..son];
+    let a = format!("{oz}=\"");
+    let j = parca.find(&a)? + a.len();
+    let k = parca[j..].find('"')? + j;
+    Some(xml_coz(&parca[j..k]))
+}
+
+/// Etiketin içi (öznitelikli açılışı da tanır).
+fn etiket_ici<'a>(blok: &'a str, ad: &str) -> Option<&'a str> {
+    let mut i = 0;
+    loop {
+        let j = blok[i..].find(&format!("<{ad}"))? + i;
+        let sonra = blok[j + ad.len() + 1..].chars().next()?;
+        if sonra == '>' || sonra == ' ' {
+            let bas = blok[j..].find('>')? + j + 1;
+            let son = blok[bas..].find(&format!("</{ad}>"))? + bas;
+            return Some(&blok[bas..son]);
+        }
+        i = j + 1;
+    }
+}
+
+/// RSS 2.0 ya da Atom → (akış adı, girdiler: yeniden eskiye).
+pub fn rss_akisi(xml: &str) -> (Option<String>, Vec<RssGirdi>) {
+    let (ayrac, atom) = if xml.contains("<item") {
+        ("<item", false)
+    } else {
+        ("<entry", true)
+    };
+    let mut parcalar = xml.split(ayrac);
+    let ad = parcalar
+        .next()
+        .and_then(|b| etiket_ici(b, "title"))
+        .map(|t| duz_metin(cdata(t)));
+    let girdiler = parcalar
+        .filter_map(|b| {
+            let baglanti = if atom {
+                oznitelik(b, "link", "href")?
+            } else {
+                xml_coz(cdata(etiket_ici(b, "link")?)).trim().to_string()
+            };
+            let ham_ozet = etiket_ici(b, "description")
+                .or_else(|| etiket_ici(b, "content"))
+                .or_else(|| etiket_ici(b, "summary"))
+                .map(cdata)
+                .unwrap_or("");
+            let ozet_coz = xml_coz(ham_ozet);
+            let resim = oznitelik(b, "media:content", "url")
+                .or_else(|| oznitelik(b, "media:thumbnail", "url"))
+                .or_else(|| oznitelik(b, "enclosure", "url"))
+                .or_else(|| oznitelik(&ozet_coz, "img", "src"));
+            let id = etiket_ici(b, "guid")
+                .or_else(|| etiket_ici(b, "id"))
+                .map(|g| cdata(g).trim().to_string())
+                .unwrap_or_else(|| baglanti.clone());
+            Some(RssGirdi {
+                id,
+                baslik: duz_metin(cdata(etiket_ici(b, "title").unwrap_or(""))),
+                baglanti,
+                ozet: duz_metin(ham_ozet),
+                resim,
+            })
+        })
+        .collect();
+    (ad, girdiler)
+}
+
+/// X / Instagram paylaşım kartı.
+pub fn rss_mesaji(platform: &str, ad: &str, g: &RssGirdi) -> Value {
+    let (renk, etiket_ad) = match platform {
+        "instagram" => (0xE1306C, "Instagram"),
+        _ => (0x0F1419, "X"),
+    };
+    let metin = if g.ozet.is_empty() {
+        &g.baslik
+    } else {
+        &g.ozet
+    };
+    let metin: String = metin.chars().take(600).collect();
+    let mut e = json!({
+        "author": { "name": format!("{ad} · {etiket_ad}"), "url": g.baglanti },
+        "description": metin,
+        "url": g.baglanti,
+        "color": renk,
+        "footer": { "text": format!("Yeni paylaşım · {etiket_ad}") },
+    });
+    if let Some(r) = &g.resim {
+        e["image"] = json!({ "url": r });
+    }
+    json!({
+        "content": format!("📣 **{ad}** yeni paylaşım yaptı: {}", g.baglanti),
+        "embeds": [e],
+        "allowed_mentions": { "parse": [] },
+    })
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -316,6 +471,35 @@ fn youtube_sayfa(url: &str) -> String {
 }
 
 impl Bot {
+    /// Sunucu → (genel bildirim kanalı, platform → kanal).
+    fn bildirim_hedefleri(
+        &self,
+    ) -> HashMap<String, (Option<String>, HashMap<&'static str, String>)> {
+        let d = self.durum();
+        let mut m: HashMap<String, (Option<String>, HashMap<&'static str, String>)> =
+            HashMap::new();
+        let mut idler: Vec<(&String, &super::Kanal)> = d.kanallar.iter().collect();
+        idler.sort_by(|a, b| a.0.cmp(b.0));
+        for (id, k) in idler {
+            for p in ["youtube", "twitch", "kick", "x", "instagram"] {
+                if platform_kanali_mi(&k.ad, k.tur, p) {
+                    m.entry(k.sunucu.clone())
+                        .or_default()
+                        .1
+                        .entry(p)
+                        .or_insert_with(|| id.clone());
+                }
+            }
+            if kanal_mi(&k.ad, k.tur) {
+                let e = m.entry(k.sunucu.clone()).or_default();
+                if e.0.is_none() {
+                    e.0 = Some(id.clone());
+                }
+            }
+        }
+        m
+    }
+
     fn yayin_kanallari(&self) -> Vec<String> {
         let d = self.durum();
         let mut bulunan: std::collections::HashMap<&str, &str> = Default::default();
@@ -344,12 +528,12 @@ impl Bot {
 
     /// `tur` 3 dakikada bir artar: Twitch/Kick her tur, YouTube 3 turda bir.
     pub(super) fn yayin_tara(&self, tur: u64) -> Vec<Is> {
-        let kanallar = self.yayin_kanallari();
-        if kanallar.is_empty() {
+        let hedefler = self.bildirim_hedefleri();
+        if hedefler.is_empty() {
             return Vec::new();
         }
         let liste = self.yayincilar();
-        let mut mesajlar = Vec::new();
+        let mut mesajlar: Vec<(&'static str, Value)> = Vec::new();
         let secili = |p: &str| -> Vec<String> {
             liste
                 .iter()
@@ -371,7 +555,12 @@ impl Bot {
         for c in canlilar {
             if !self.goruldu(&c.anahtar) {
                 self.gor(&c.anahtar);
-                mesajlar.push(canli_mesaji(&c));
+                let p = if c.platform == "Twitch" {
+                    "twitch"
+                } else {
+                    "kick"
+                };
+                mesajlar.push((p, canli_mesaji(&c)));
             }
         }
         if tur.is_multiple_of(3) {
@@ -389,18 +578,37 @@ impl Bot {
                         self.gor(&k);
                         let sayfa =
                             youtube_sayfa(&format!("https://www.youtube.com/watch?v={}", g.id));
-                        mesajlar.push(youtube_mesaji(ad, g, &sayfa));
+                        mesajlar.push(("youtube", youtube_mesaji(ad, g, &sayfa)));
+                    }
+                }
+            }
+        }
+        if tur.is_multiple_of(3) {
+            for (p, kimlik, ad) in liste
+                .iter()
+                .filter(|(p, _, _)| p == "x" || p == "instagram")
+            {
+                let Ok(xml) = al_metin(kimlik) else { continue };
+                let (_, girdiler) = rss_akisi(&xml);
+                for g in girdiler.iter().take(5).rev() {
+                    let k = format!("rss:{p}:{}", g.id);
+                    if !self.goruldu(&k) {
+                        self.gor(&k);
+                        let pl = if p == "x" { "x" } else { "instagram" };
+                        mesajlar.push((pl, rss_mesaji(p, ad, g)));
                     }
                 }
             }
         }
         let mut isler = Vec::new();
-        for kanal in kanallar {
-            for m in &mesajlar {
-                isler.push(Is::Yaz {
-                    kanal: kanal.clone(),
-                    govde: m.clone(),
-                });
+        for (genel, platformlar) in hedefler.values() {
+            for (p, m) in &mesajlar {
+                if let Some(kanal) = platformlar.get(p).or(genel.as_ref()) {
+                    isler.push(Is::Yaz {
+                        kanal: kanal.clone(),
+                        govde: m.clone(),
+                    });
+                }
             }
         }
         isler
@@ -464,7 +672,31 @@ impl Bot {
                             },
                         }
                     }
-                    _ => Err("Platform youtube, twitch ya da kick olmalı.".into()),
+                    "x" | "instagram" => {
+                        let g = girdi.trim();
+                        if !g.starts_with("http") {
+                            Err("X ve Instagram ücretsiz resmî erişim vermiyor. Hesabın RSS adresini yapıştır (rss.app ya da RSSHub gibi bir servisten; https://… ile başlar).".into())
+                        } else {
+                            match al_metin(g) {
+                                Err(e) => Err(format!("RSS adresine ulaşılamadı: {e}")),
+                                Ok(xml) => {
+                                    let (ad, girdiler) = rss_akisi(&xml);
+                                    if girdiler.is_empty() && ad.is_none() {
+                                        Err("Bu adres bir RSS akışı gibi görünmüyor.".into())
+                                    } else {
+                                        for x in &girdiler {
+                                            self.gor(&format!("rss:{platform}:{}", x.id));
+                                        }
+                                        Ok((
+                                            g.to_string(),
+                                            ad.unwrap_or_else(|| platform.to_string()),
+                                        ))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    _ => Err("Platform youtube, twitch, kick, x ya da instagram olmalı.".into()),
                 };
                 match bulunan {
                     Err(e) => e,
@@ -512,12 +744,12 @@ impl Bot {
 }
 
 pub fn komut() -> Value {
-    let kanal = json!({ "type": 3, "name": "kanal", "description": "Kanal adresi ya da adı",
-                        "required": true, "max_length": 120 });
+    let kanal = json!({ "type": 3, "name": "kanal", "description": "Kanal adresi ya da adı (X/Instagram için RSS adresi)",
+                        "required": true, "max_length": 300 });
     json!({
         "name": "yayın",
         "type": 1,
-        "description": "Canlı yayın ve yeni video bildirimleri",
+        "description": "Canlı yayın, yeni video ve sosyal medya paylaşım bildirimleri",
         "contexts": [0],
         "default_member_permissions": "16",
         "options": [
@@ -526,7 +758,9 @@ pub fn komut() -> Value {
                   "choices": [
                     { "name": "YouTube", "value": "youtube" },
                     { "name": "Twitch", "value": "twitch" },
-                    { "name": "Kick", "value": "kick" } ] },
+                    { "name": "Kick", "value": "kick" },
+                    { "name": "X (RSS adresiyle)", "value": "x" },
+                    { "name": "Instagram (RSS adresiyle)", "value": "instagram" } ] },
                 kanal.clone() ] },
             { "type": 1, "name": "çıkar", "description": "Yayıncıyı takipten çıkar", "options": [kanal] },
             { "type": 1, "name": "liste", "description": "Takip edilen yayıncılar" },
@@ -567,6 +801,35 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("yeni video"));
+    }
+
+    #[test]
+    fn rss_ve_atom_okunur() {
+        let rss = r#"<rss><channel><title>GMID (@gmid) / X</title>
+          <item><title><![CDATA[Yeni güncelleme çıktı!]]></title><link>https://x.com/gmid/status/1</link>
+          <guid>https://x.com/gmid/status/1</guid><description><![CDATA[<p>Yeni güncelleme &amp; çıktı!</p><img src="https://pbs.twimg.com/a.jpg">]]></description></item>
+          <item><title>İkinci</title><link>https://x.com/gmid/status/0</link></item></channel></rss>"#;
+        let (ad, g) = rss_akisi(rss);
+        assert_eq!(ad.as_deref(), Some("GMID (@gmid) / X"));
+        assert_eq!(g.len(), 2);
+        assert_eq!(g[0].ozet, "Yeni güncelleme & çıktı!");
+        assert_eq!(g[0].resim.as_deref(), Some("https://pbs.twimg.com/a.jpg"));
+        assert_eq!(g[1].id, "https://x.com/gmid/status/0");
+        let atom = r#"<feed><title>Insta</title><entry><id>p1</id><title>Gönderi</title>
+          <link rel="alternate" href="https://instagram.com/p/abc/"/><media:thumbnail url="https://cdn/x.jpg"/></entry></feed>"#;
+        let (_, g) = rss_akisi(atom);
+        assert_eq!(
+            (g[0].id.as_str(), g[0].baglanti.as_str()),
+            ("p1", "https://instagram.com/p/abc/")
+        );
+        assert_eq!(g[0].resim.as_deref(), Some("https://cdn/x.jpg"));
+        let m = rss_mesaji("instagram", "GMID", &g[0]);
+        assert_eq!(m["embeds"][0]["color"], 0xE1306C);
+        assert!(
+            platform_kanali_mi("📺│youtube", 0, "youtube") && platform_kanali_mi("twitter", 0, "x")
+        );
+        assert!(!platform_kanali_mi("youtube-sohbet", 0, "youtube"));
+        assert!(kanal_mi("🔔│bildirimler", 0));
     }
 
     #[test]

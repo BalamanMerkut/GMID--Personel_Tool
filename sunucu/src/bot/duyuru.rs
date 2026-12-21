@@ -486,7 +486,7 @@ pub(super) fn ajan() -> ureq::Agent {
         .into()
 }
 
-fn al(url: &str) -> Result<Value, String> {
+pub(super) fn al(url: &str) -> Result<Value, String> {
     let mut r = ajan()
         .get(url)
         .header("User-Agent", "gmid-sunucu")
@@ -553,7 +553,7 @@ impl Bot {
     }
 
     /// Bu önekle hiç kayıt yok mu (kaynağa ilk bakış).
-    fn ilk_bakis(&self, onek: &str) -> bool {
+    pub(super) fn ilk_bakis(&self, onek: &str) -> bool {
         self.s
             .db()
             .0
