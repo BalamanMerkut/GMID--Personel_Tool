@@ -44,7 +44,14 @@ fn adres(ad: &str, varsayilan: &str) -> String {
     std::env::var(ad).unwrap_or_else(|_| varsayilan.to_string())
 }
 /// GUILDS + GUILD_MODERATION + GUILD_VOICE_STATES (hiçbiri ayrıcalıklı değil).
-const NIYETLER: u64 = 1 | (1 << 2) | (1 << 7);
+/// Sunucular, moderasyon (denetim kaydı), ses durumları, sunucu mesajları.
+const NIYETLER: u64 = 1 | (1 << 2) | (1 << 7) | (1 << 9);
+/// Ayrıcalıklı niyetler (Developer Portal'da açılır): üyeler (katıldı/ayrıldı) ve mesaj içeriği (silinen
+/// mesajın içeriği). Açık değilse Discord 4014 ile reddeder; bot onlarsız yeniden bağlanır.
+const AYRICALIKLI: u64 = (1 << 1) | (1 << 15);
+static AYRICALIK_VAR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+/// Bellekte tutulan son mesaj sayısı (silinen/düzenlenen mesajın içeriği için).
+const MESAJ_BELLEGI: usize = 5000;
 /// Davet bağlantısındaki izin: Yönetici. Bot kanal, rol, yasak, temizlik… her işi kendisi yapsın
 /// (sahibin isteği). Rol sıralaması yine geçerli: botun rolü, yöneteceği rollerin üstünde olmalı.
 pub const DAVET_IZINLERI: u64 = 1 << 3;
@@ -80,6 +87,13 @@ struct Durum {
     ilanlar: HashMap<String, lfg::Ilan>,
     /// Sunucu rolleri (destek talebinde yetkilileri bulmak için).
     roller: HashMap<String, destek::Rol>,
+    /// Sunucu → (ad, simge adresi): kayıt kartlarının başlığı.
+    sunucular: HashMap<String, (String, Option<String>)>,
+    /// Son mesajlar (kimlik → mesaj) ve geliş sırası.
+    mesajlar: HashMap<String, kayit::Mesaj>,
+    mesaj_sirasi: std::collections::VecDeque<String>,
+    /// Bot temizliği yapılan kanallar → bitiş (ms): o arada silinenler kayda yazılmaz.
+    temizlenen: HashMap<String, i64>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -433,6 +447,13 @@ impl Durum {
                 let Some(g) = d["id"].as_str() else {
                     return isler;
                 };
+                let simge = d["icon"]
+                    .as_str()
+                    .map(|h| format!("https://cdn.discordapp.com/icons/{g}/{h}.png?size=128"));
+                self.sunucular.insert(
+                    g.to_string(),
+                    (d["name"].as_str().unwrap_or("Sunucu").to_string(), simge),
+                );
                 self.kanallar.retain(|_, k| k.sunucu != g);
                 self.ses.retain(|(s, _), _| s != g);
                 self.roller.retain(|_, r| r.sunucu != g);
@@ -495,7 +516,87 @@ impl Durum {
                 if let (Some(kanal), Some(govde)) =
                     (self.kayit_kanali(g), kayit::mesaj(d, &self.kendi_id))
                 {
+                    let (ad, simge) = self.sunucular.get(g).cloned().unwrap_or_default();
+                    let govde = kayit::yazar(govde, &ad, simge);
                     isler.push(Is::Yaz { kanal, govde });
+                }
+            }
+            "GUILD_MEMBER_ADD" | "GUILD_MEMBER_REMOVE" => {
+                let g = d["guild_id"].as_str().unwrap_or("");
+                let simdi = crate::db::simdi();
+                let govde = if tur == "GUILD_MEMBER_ADD" {
+                    kayit::uye_katildi(d, simdi)
+                } else {
+                    kayit::uye_ayrildi(d, simdi)
+                };
+                if let (Some(kanal), Some(govde)) = (self.kayit_kanali(g), govde) {
+                    isler.push(Is::Yaz { kanal, govde });
+                }
+            }
+            "MESSAGE_CREATE" => {
+                if let Some((id, m)) = kayit::mesaj_oku(d) {
+                    self.mesajlar.insert(id.clone(), m);
+                    self.mesaj_sirasi.push_back(id);
+                    while self.mesaj_sirasi.len() > MESAJ_BELLEGI {
+                        if let Some(eski) = self.mesaj_sirasi.pop_front() {
+                            self.mesajlar.remove(&eski);
+                        }
+                    }
+                }
+            }
+            "MESSAGE_UPDATE" => {
+                let (Some(id), Some(g)) = (d["id"].as_str(), d["guild_id"].as_str()) else {
+                    return isler;
+                };
+                let Some(eski) = self.mesajlar.get(id).cloned() else {
+                    return isler;
+                };
+                if let (Some(kanal), Some(govde)) = (
+                    self.kayit_kanali(g),
+                    kayit::mesaj_duzenlendi(d, &eski, crate::db::simdi()),
+                ) {
+                    isler.push(Is::Yaz { kanal, govde });
+                }
+                if let (Some(m), Some(c)) = (self.mesajlar.get_mut(id), d["content"].as_str()) {
+                    m.icerik = c.to_string();
+                }
+            }
+            "MESSAGE_DELETE" | "MESSAGE_DELETE_BULK" => {
+                let (Some(g), Some(c)) = (d["guild_id"].as_str(), d["channel_id"].as_str()) else {
+                    return isler;
+                };
+                let simdi = crate::db::simdi();
+                let ids: Vec<String> = match tur {
+                    "MESSAGE_DELETE" => d["id"].as_str().map(String::from).into_iter().collect(),
+                    _ => d["ids"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|x| x.as_str().map(String::from))
+                        .collect(),
+                };
+                let bilinen: Vec<(String, Option<kayit::Mesaj>)> = ids
+                    .iter()
+                    .map(|i| (i.clone(), self.mesajlar.remove(i)))
+                    .collect();
+                let temizlik = self.temizlenen.get(c).is_some_and(|t| *t > simdi);
+                let Some(kanal) = self.kayit_kanali(g) else {
+                    return isler;
+                };
+                // Kayıt kanalının kendisi ve bot temizliği yazılmaz.
+                if kanal == c || temizlik {
+                    return isler;
+                }
+                if tur == "MESSAGE_DELETE_BULK" {
+                    isler.push(Is::Yaz {
+                        kanal,
+                        govde: kayit::toplu_silindi(c, ids.len(), simdi),
+                    });
+                } else if let Some((id, m)) = bilinen.into_iter().next() {
+                    isler.push(Is::Yaz {
+                        kanal,
+                        govde: kayit::mesaj_silindi(&id, c, m.as_ref(), simdi),
+                    });
                 }
             }
             "CHANNEL_CREATE" | "CHANNEL_UPDATE" => {
@@ -530,6 +631,14 @@ impl Durum {
                 isler.extend(self.lfg_ses(g, u, yeni));
                 let bot =
                     d["member"]["user"]["bot"].as_bool().unwrap_or(false) || u == self.kendi_id;
+                if !bot {
+                    if let (Some(kanal), Some(govde)) = (
+                        self.kayit_kanali(g),
+                        kayit::ses(&d["member"], u, eski.as_deref(), yeni, crate::db::simdi()),
+                    ) {
+                        isler.push(Is::Yaz { kanal, govde });
+                    }
+                }
                 if let Some(c) = yeni {
                     if !bot && self.kanallar.get(c).is_some_and(kur_kanali_mi) {
                         match self.sahibin_odasi(g, u) {
@@ -1137,6 +1246,13 @@ async fn baglan(bot: &Arc<Bot>, token: &str, kuyruk: &std::sync::mpsc::Sender<Is
                         let kod = c.as_ref().map(|c| u16::from(c.code)).unwrap_or(0);
                         return match kod {
                             4004 => Son::Kalici("bot şifresi (token) yanlış".into()),
+                            4014 if AYRICALIK_VAR.swap(false, std::sync::atomic::Ordering::Relaxed) => {
+                                eprintln!("[bot] Üye ve mesaj içeriği izinleri kapalı; onlarsız devam ediliyor. \
+                                    Üye katıldı/ayrıldı ve silinen mesajın içeriği de kaydedilsin istersen: Discord Developer \
+                                    Portal → uygulaman → Bot → \"Server Members Intent\" ve \"Message Content Intent\"i aç, \
+                                    sunucuyu yeniden başlat.");
+                                Son::Kopukluk("niyetler daraltıldı".into())
+                            }
                             4013 | 4014 => Son::Kalici("istenen izinler (niyetler) verilmemiş".into()),
                             4010..=4012 => Son::Kalici(format!("Discord bağlantıyı reddetti ({kod})")),
                             _ => Son::Kopukluk(format!("Discord bağlantıyı kapattı ({kod})")),
@@ -1154,7 +1270,11 @@ async fn baglan(bot: &Arc<Bot>, token: &str, kuyruk: &std::sync::mpsc::Sender<Is
                         kalp = Some(tokio::time::interval_at(tokio::time::Instant::now() + aralik, aralik));
                         let kimlik = json!({ "op": 2, "d": {
                             "token": token,
-                            "intents": NIYETLER,
+                            "intents": if AYRICALIK_VAR.load(std::sync::atomic::Ordering::Relaxed) {
+                                NIYETLER | AYRICALIKLI
+                            } else {
+                                NIYETLER
+                            },
                             "properties": { "os": std::env::consts::OS, "browser": "gmid", "device": "gmid" },
                         }});
                         if tx.send(Message::Text(kimlik.to_string().into())).await.is_err() {

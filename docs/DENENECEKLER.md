@@ -256,3 +256,12 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] 💾 Kaydet → odadan çık (oda kapanır) → "➕ Oda Kur"a tekrar gir: yeni oda aynı ad, sınır ve kilitle mi açıldı?
 - [ ] ↺ Sıfırla → oda açık, görünür, sınırsız ve varsayılan adla mı? Sonraki oda da varsayılan mı açılıyor?
 - [ ] Müzik panelindeki simgeler sade beyaz, durdur kırmızı mı? (İlk açılışta yeniden yüklenir; eski simgeleri görürsen botu bir kez kapatıp aç.)
+
+## Ayrıntılı kayıt (v0.239; sunucu 0.35.0)
+- [ ] Discord Developer Portal → uygulaman → **Bot** → "Server Members Intent" ve "Message Content Intent"i aç → Save. (Açmazsan bot yine çalışır; pencerede neyin eksik kaldığını yazar.)
+- [ ] Denetim-kaydı kanalında kartların üstünde sunucu adı ve simgesi, başlıkta "Kanal oluşturuldu: #ad", altta ID ve saat var mı?
+- [ ] Bir ses kanalına gir, çık, kanal değiştir → üçü de kaydediliyor mu?
+- [ ] Bir mesaj yaz, düzenle, sil → "Mesaj düzenlendi" (önce/sonra) ve "Mesaj silindi" (içeriğiyle) geldi mi?
+- [ ] Sunucuya yeni biri katılınca/ayrılınca hesap yaşıyla kart geliyor mu?
+- [ ] `/sil` sonrası kayıt kanalı tek tek silinen mesajlarla dolmuyor mu?
+- [ ] `/kur öneri` → 🌐 Sosyal Medya ve 🗿 meme/geek kanallarını var ✅ olarak görüyor mu?

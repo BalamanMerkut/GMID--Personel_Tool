@@ -78,6 +78,10 @@ impl Bot {
         adet: usize,
         eski_sinir: usize,
     ) -> Result<usize, String> {
+        // Bu arada silinen mesajlar tek tek kayda yazılmasın.
+        self.durum()
+            .temizlenen
+            .insert(kanal.to_string(), crate::db::simdi() + 30 * 60 * 1000);
         let mut once: Option<String> = None;
         let mut yeniler = Vec::new();
         let mut eskiler = Vec::new();

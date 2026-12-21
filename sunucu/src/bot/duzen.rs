@@ -7,6 +7,8 @@
 //! - 🎮 OYUN: oyuncu-ara, bot-komutları, ➕ Oda Kur
 //! - 🎫 DESTEK: destek (salt okunur; içine destek paneli konur)
 //! - 🎥 İÇERİK ÜRETİCİ: 🎥 Yayıncı Odası (herkes görür, yalnız YouTuber/Yayıncı girer), içerik-sohbet
+//! - 🌐 Sosyal Medya (herkes okur, yalnız bot yazar): bildirimler, youtube, kick, twitch, instagram, x
+//! - 🗿 meme/geek: videolar, fotoğraflar, postlar
 //!
 //! Yetkili rolü yoksa "Yetkili", içerik üretici rolleri yoksa "YouTuber" ve "Yayıncı" rolleri açılır.
 
@@ -45,13 +47,24 @@ pub struct Oge {
     pub var: bool,
 }
 
-const KATEGORILER: [(&str, &str, Izin); 5] = [
+const KATEGORILER: [(&str, &str, Izin); 7] = [
     ("yetkili", "🛡️ YETKİLİ", Izin::Gizli),
     ("duyuru", "📢 DUYURULAR", Izin::SaltOkunur),
     ("oyun", "🎮 OYUN", Izin::Acik),
     ("destek", "🎫 DESTEK", Izin::Acik),
     ("içerik", "🎥 İÇERİK ÜRETİCİ", Izin::Acik),
+    ("sosyal", "🌐 Sosyal Medya", Izin::SaltOkunur),
+    ("meme", "🗿 meme/geek", Izin::Acik),
 ];
+
+/// Adı (harf ve rakamlar, küçük) verilenlerden biriyle aynı yazı kanalı mı? ("📺│youtube" = "youtube")
+fn adi(k: &Kanal, l: &[&str]) -> bool {
+    let ad: String = kucuk(&k.ad)
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .collect();
+    k.tur == 0 && l.iter().any(|x| ad == *x)
+}
 
 /// Küçük harf ("İ" → "i", birleşik nokta olmadan).
 fn kucuk(s: &str) -> String {
@@ -210,6 +223,69 @@ impl Durum {
                 0,
                 Izin::Uretici,
                 var(&|k| k.tur == 0 && icerir(&k.ad, &["içerik", "icerik", "youtuber"])),
+            ),
+            oge(
+                "sosyal",
+                "bildirimler",
+                0,
+                Izin::SaltOkunur,
+                var(&|k| adi(k, &["bildirimler", "sosyalmedya"])),
+            ),
+            oge(
+                "sosyal",
+                "youtube",
+                0,
+                Izin::SaltOkunur,
+                var(&|k| adi(k, &["youtube"])),
+            ),
+            oge(
+                "sosyal",
+                "kick",
+                0,
+                Izin::SaltOkunur,
+                var(&|k| adi(k, &["kick"])),
+            ),
+            oge(
+                "sosyal",
+                "twitch",
+                0,
+                Izin::SaltOkunur,
+                var(&|k| adi(k, &["twitch"])),
+            ),
+            oge(
+                "sosyal",
+                "instagram",
+                0,
+                Izin::SaltOkunur,
+                var(&|k| adi(k, &["instagram"])),
+            ),
+            oge(
+                "sosyal",
+                "x",
+                0,
+                Izin::SaltOkunur,
+                var(&|k| adi(k, &["x", "twitter"])),
+            ),
+            oge(
+                "meme",
+                "videolar",
+                0,
+                Izin::Acik,
+                var(&|k| adi(k, &["videolar", "video"])),
+            ),
+            oge(
+                "meme",
+                "fotoğraflar",
+                0,
+                Izin::Acik,
+                var(&|k| adi(k, &["fotoğraflar", "fotograflar", "foto"])),
+            ),
+            oge(
+                "meme",
+                "postlar",
+                0,
+                Izin::Acik,
+                var(&|k| adi(k, &["postlar", "memeler", "meme"])),
             ),
         ]
     }
@@ -548,7 +624,7 @@ mod tests {
                 "destek"
             ]
         );
-        assert!(oneri_yazisi(&p).contains("9 eksik"));
+        assert!(oneri_yazisi(&p).contains("18 eksik"));
         // Kurulan adlar kendi bulucularına uyar (bir sonraki öneride ✅ çıksın).
         let mut d2 = Durum::default();
         for (i, o) in p.iter().enumerate() {
