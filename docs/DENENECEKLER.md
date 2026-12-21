@@ -207,3 +207,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Sunucu Ayarları → Roller'de botun rolünü en üste sürükle.
 - [ ] Bot sunucuya girince eksik kategori ve kanalları (🛡️ YETKİLİ, 📢 DUYURULAR, 🎮 OYUN, 🎫 DESTEK, 🎥 İÇERİK ÜRETİCİ) kendisi açtı mı, denetim-kaydı kanalına "🛠️ GMID botu sunucuyu kendisi düzenledi" yazdı mı? Var olan kanallarına dokunmadı mı?
 - [ ] "yama-notları" kanalını sil, `/yama ekle oyun:Rust` → kanalı kendisi yeniden açıp Rust'ı takibe alıyor mu?
+
+## Yerel sunucu düzeltmeleri (v0.232; uygulama + yeni sunucu .exe'si)
+- [ ] GMID'de sunucu adresi `http://127.0.0.1:8780` iken "Failed to fetch" artık çıkmıyor, Discord ile giriş oluyor mu?
+- [ ] Botun profil resmi GMID logosu oldu mu (Discord'da birkaç dakika sürebilir)?
+- [ ] `/temizle` son mesajları hemen siliyor, yanıt hemen geliyor mu? `/temizle hepsi:True` kanalı anında baştan açıyor mu (ad, konu, izinler aynı)?

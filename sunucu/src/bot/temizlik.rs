@@ -98,7 +98,11 @@ impl Bot {
             let (y, e) = ayir(&liste, crate::db::simdi() as u64);
             yeniler.extend(y);
             eskiler.extend(e);
-            if liste.len() < 100 || eskiler.len() >= eski_sinir {
+            // `eski_sinir` 0 ise eskilere varınca durulur (yalnız hızlı toplu silme).
+            if liste.len() < 100
+                || (eski_sinir == 0 && !eskiler.is_empty())
+                || (eski_sinir > 0 && eskiler.len() >= eski_sinir)
+            {
                 break;
             }
         }
@@ -149,7 +153,8 @@ impl Bot {
         }
     }
 
-    /// `/temizle`: önce "düşünüyor", silme arkada sürer, bitince yanıt düzenlenir.
+    /// `/temizle`: önce "düşünüyor"; son 14 günün mesajları topluca hemen silinir ve yanıt verilir, daha eskiler
+    /// (Discord tek tek ve yavaş sildirir) arkada silinmeye devam eder.
     pub(super) fn temizle_komutu(&self, id: &str, token: &str, kanal: String, adet: usize) {
         let bekle = json!({ "type": 5, "data": { "flags": 64 } });
         let yol = format!("/interactions/{id}/{token}/callback");
@@ -160,17 +165,75 @@ impl Bot {
         let token = token.to_string();
         std::thread::spawn(move || {
             let Some(b) = BOT.get() else { return };
-            let metin = match b.kanal_temizle(&kanal, adet, 100) {
-                Ok(0) => "Silinecek mesaj yok (sabitlenmiş mesajlar kalır).".to_string(),
-                Ok(n) => format!("🧹 {n} mesaj silindi (sabitlenmiş mesajlar kalır)."),
+            let ilk = b.kanal_temizle(&kanal, adet, 0);
+            let kalan = match &ilk {
+                Ok(n) => adet.saturating_sub(*n),
+                Err(_) => 0,
+            };
+            let metin = match ilk {
+                Ok(0) if kalan > 0 => "🧹 Eski mesajlar siliniyor; Discord bunları tek tek sildirdiği için biraz sürer.".to_string(),
+                Ok(0) => "Silinecek mesaj yok.".to_string(),
+                Ok(n) => format!("🧹 {n} mesaj silindi, efendim. Eskiler varsa arkada siliniyor."),
                 Err(e) => format!("Silinemedi: {e}. Botun bu kanalda Mesajları Yönet izni var mı?"),
             };
-            let govde = json!({ "content": metin, "allowed_mentions": { "parse": [] } });
+            let govde = json!({ "content": format!("{metin}\n-# Sabitlenmiş mesajlar kalır. Bu yanıt gibi \"yalnız sen görebilirsin\" yazanlar kanalda değildir; \"Bu mesajı sil\" ile kapanır."), "allowed_mentions": { "parse": [] } });
             let yol = format!("/webhooks/{uyg}/{token}/messages/@original");
             if let Err(e) = b.rest.iste("PATCH", &yol, Some(&govde)) {
                 eprintln!("[bot] Yanıt verilemedi: {e}");
             }
+            if kalan > 0 {
+                if let Err(e) = b.kanal_temizle(&kanal, kalan, 100) {
+                    eprintln!("[bot] Eski mesajlar silinemedi: {e}");
+                }
+            }
         });
+    }
+}
+
+impl Bot {
+    /// `/temizle hepsi:True`: kanalın aynısını (ad, konu, kategori, sıra, izinler) açıp eskisini siler.
+    /// Discord eski mesajları tek tek ve yavaş sildirdiği için kalabalık kanalda en hızlı yol budur.
+    pub(super) fn kanali_yenile_komutu(&self, id: &str, token: &str, kanal: String) {
+        let yanit = json!({ "type": 4, "data": { "flags": 64,
+            "content": "🧹 Kanal baştan açılıyor, efendim; birkaç saniye içinde yenisi gelecek." } });
+        let yol = format!("/interactions/{id}/{token}/callback");
+        if self.rest.iste("POST", &yol, Some(&yanit)).is_err() {
+            return;
+        }
+        std::thread::spawn(move || {
+            let Some(b) = BOT.get() else { return };
+            if let Err(e) = b.kanali_yenile(&kanal) {
+                eprintln!("[bot] Kanal yenilenemedi: {e}");
+            }
+        });
+    }
+
+    fn kanali_yenile(&self, kanal: &str) -> Result<String, String> {
+        let k = self.rest.iste("GET", &format!("/channels/{kanal}"), None)?;
+        let sunucu = k["guild_id"].as_str().ok_or("sunucu kanalı değil")?;
+        let mut govde = json!({
+            "name": k["name"], "type": k["type"], "topic": k["topic"], "nsfw": k["nsfw"],
+            "rate_limit_per_user": k["rate_limit_per_user"], "position": k["position"],
+            "permission_overwrites": k["permission_overwrites"],
+        });
+        if let Some(u) = k["parent_id"].as_str() {
+            govde["parent_id"] = json!(u);
+        }
+        let yeni = self
+            .rest
+            .iste("POST", &format!("/guilds/{sunucu}/channels"), Some(&govde))?;
+        let yeni_id = yeni["id"]
+            .as_str()
+            .ok_or("yeni kanal açılamadı")?
+            .to_string();
+        self.rest
+            .iste("DELETE", &format!("/channels/{kanal}"), None)?;
+        let not =
+            json!({ "content": "🧹 Kanal temizlendi, efendim. Malikânenin bu odası tertemiz." });
+        let _ = self
+            .rest
+            .iste("POST", &format!("/channels/{yeni_id}/messages"), Some(&not));
+        Ok(yeni_id)
     }
 }
 
@@ -198,7 +261,9 @@ pub fn komut() -> Value {
         "default_member_permissions": "8192",
         "options": [
             { "type": 4, "name": "adet", "description": "Kaç mesaj? (varsayılan 100)", "required": false,
-              "min_value": 1, "max_value": 1000 } ],
+              "min_value": 1, "max_value": 1000 },
+            { "type": 5, "name": "hepsi", "required": false,
+              "description": "Anında hepsini sil: kanal silinip aynısı açılır (sabitlenmişler de gider)" } ],
     })
 }
 

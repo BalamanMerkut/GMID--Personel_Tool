@@ -112,6 +112,8 @@ enum Is {
     KomutKaydet {
         uygulama: String,
     },
+    /// Botun profil resmini GMID logosu yapar (logo değişince bir kez).
+    Avatar,
     IlanAc {
         id: String,
     },
@@ -155,6 +157,8 @@ enum Is {
         token: String,
         kanal: String,
         adet: u64,
+        /// Kanalı silip aynısını açar: her şey anında gider.
+        hepsi: bool,
     },
     /// `/müzik sıra|geç|durdur`.
     Muzik {
@@ -261,6 +265,7 @@ impl Durum {
                     isler.push(Is::KomutKaydet {
                         uygulama: self.uygulama.clone(),
                     });
+                    isler.push(Is::Avatar);
                 }
             }
             "INTERACTION_CREATE" if d["data"]["name"] == "yama" => {
@@ -316,14 +321,21 @@ impl Durum {
             }
             "INTERACTION_CREATE" if d["data"]["name"] == "temizle" => {
                 if let (Some(id), Some(token)) = (d["id"].as_str(), d["token"].as_str()) {
+                    let secenek = |ad: &str| {
+                        d["data"]["options"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .find(|o| o["name"] == ad)
+                            .map(|o| o["value"].clone())
+                            .unwrap_or(Value::Null)
+                    };
                     isler.push(Is::Temizle {
                         id: id.to_string(),
                         token: token.to_string(),
                         kanal: d["channel_id"].as_str().unwrap_or("").to_string(),
-                        adet: d["data"]["options"][0]["value"]
-                            .as_u64()
-                            .unwrap_or(100)
-                            .clamp(1, 1000),
+                        adet: secenek("adet").as_u64().unwrap_or(100).clamp(1, 1000),
+                        hepsi: secenek("hepsi").as_bool().unwrap_or(false),
                     });
                 }
             }
@@ -735,6 +747,7 @@ impl Bot {
                     Err(e) => eprintln!("[bot] Komutlar kaydedilemedi: {e}"),
                 }
             }
+            Is::Avatar => self.avatar_yukle(),
             Is::Destek { id, token, talep } => self.destek(id, token, talep),
             Is::Kurulum {
                 id,
@@ -748,7 +761,14 @@ impl Bot {
                 token,
                 kanal,
                 adet,
-            } => self.temizle_komutu(&id, &token, kanal, adet as usize),
+                hepsi,
+            } => {
+                if hepsi {
+                    self.kanali_yenile_komutu(&id, &token, kanal)
+                } else {
+                    self.temizle_komutu(&id, &token, kanal, adet as usize)
+                }
+            }
             Is::Muzik {
                 id,
                 token,
@@ -1217,9 +1237,62 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
     true
 }
 
+/// Botun profil resmi (GMID logosu).
+const AVATAR: &[u8] = include_bytes!("../varlik/bot-avatar.png");
+
+fn base64(b: &[u8]) -> String {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut s = String::with_capacity(b.len().div_ceil(3) * 4);
+    for p in b.chunks(3) {
+        let n = (u32::from(p[0]) << 16)
+            | (u32::from(*p.get(1).unwrap_or(&0)) << 8)
+            | u32::from(*p.get(2).unwrap_or(&0));
+        for i in 0..4 {
+            if i <= p.len() {
+                s.push(A[(n >> (18 - 6 * i) & 63) as usize] as char);
+            } else {
+                s.push('=');
+            }
+        }
+    }
+    s
+}
+
+impl Bot {
+    fn avatar_yukle(&self) {
+        use sha2::Digest;
+        let ozet: String = sha2::Sha256::digest(AVATAR)
+            .iter()
+            .take(8)
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let anahtar = format!("avatar:{ozet}");
+        if self.goruldu(&anahtar) {
+            return;
+        }
+        let govde = json!({ "avatar": format!("data:image/png;base64,{}", base64(AVATAR)) });
+        match self.rest.iste("PATCH", "/users/@me", Some(&govde)) {
+            Ok(_) => {
+                self.gor(&anahtar);
+                eprintln!("[bot] Profil resmi GMID logosu yapıldı");
+            }
+            Err(e) => eprintln!("[bot] Profil resmi değiştirilemedi: {e}"),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn base64_dogru() {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foo"), "Zm9v");
+        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
+    }
 
     fn sunucu() -> Value {
         json!({
