@@ -41,6 +41,10 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [x] Hile yapanlar için yönetim paneli: yöneticiler Discord hesabıyla (sunucu ayarı `GMID_YONETICILER`); tikli işlemler (salondan uzaklaştır, Discord sunucusundan bot ile yasakla, masadan kaldır, altını sıfırla) tek "Uygula" ile. (v0.228)
 - [x] Hafif ceza: uzaklaştırılan kişi uygulamada kapatılamayan ekranda mikrofona N kez "özür dilerim" deyince yasak (Discord yasağı da) kalkar; yönetici istediği an elle kaldırır. (v0.229)
 - [x] Kendi sesli komutların: kullanıcı bir cümle yazar, duyunca açılacak bağlantıyı ya da programı kendisi seçer (bilgisayarda tanıma). (v0.230)
+- [ ] **Masa lobisi (sunucu listesi gibi):** her oyunun odaları liste/kart olarak; her odada koltuklar avatarla, boş koltuk gri **+**, tıklayınca katılınır (ör. Okey'de 4 oda, ikisinde toplam 2 kişi eksik). Lobi görselleri özenli (masa, keçe, ahşap; Malikâne teması). Poker de bu lobiye taşınır.
+- [ ] **Okey:** 4 kişilik, arkadaşlarla birlikte; boş yere isteğe bağlı bilgisayar oyuncusu; altınla masa.
+- [ ] **Rulet:** aynı masada birden çok kişi bahis koyar, çark herkes için birlikte döner.
+- [ ] **Emlak oyunu (Monopoly tarzı, kendi kurallarımız ve kendi tahtamız):** 2-6 kişi, kısa süren (30-40 dk) bir tur; özgün mülk adları ve kartlar.
 - [ ] Sonra: küçük bir idle MMO; en son, yalnızca ücretsiz kotayla çalışan yapay zekâ uşak.
 
 ## Faz 13 — Ses değiştirici (sunucu gerekmez; plan, onay bekliyor)

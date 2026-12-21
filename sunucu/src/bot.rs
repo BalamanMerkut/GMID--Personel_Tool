@@ -15,6 +15,7 @@
 //! Gece temizliği: bkz. `temizlik` (bot komutları kanalı 03:00'te boşalır; `/sil`).
 //! Duyurular: bkz. `duyuru` (ücretsiz oyunlar, Steam yama notları, GMID Tool sürümleri; `/yama`).
 
+mod anket;
 pub mod api;
 mod bakiye;
 mod calar;
@@ -143,6 +144,8 @@ enum Is {
         kullanici: String,
         eylem: String,
     },
+    /// `/anket` komutu ya da anket düğmesi (etkileşimin tamamı).
+    Anket(Value),
     /// `/bakiye [kişi]`.
     Bakiye {
         id: String,
@@ -392,6 +395,15 @@ impl Durum {
                         hepsi: secenek("hepsi").as_bool().unwrap_or(false),
                     });
                 }
+            }
+            "INTERACTION_CREATE"
+                if (d["type"] == 2 && d["data"]["name"] == "anket")
+                    || (d["type"] == 3
+                        && d["data"]["custom_id"]
+                            .as_str()
+                            .is_some_and(|c| c.starts_with("anket:"))) =>
+            {
+                isler.push(Is::Anket(d.clone()));
             }
             "INTERACTION_CREATE" if d["type"] == 2 && d["data"]["name"] == "bakiye" => {
                 if let (Some(id), Some(token)) = (d["id"].as_str(), d["token"].as_str()) {
@@ -952,6 +964,7 @@ impl Bot {
                 if let Some(a) = komutlar.as_array_mut() {
                     a.extend(muzik::komutlar());
                     a.push(bakiye::komut());
+                    a.push(anket::komut());
                     a.push(duyuru::komut());
                     a.push(yayin::komut());
                     a.push(destek::komut());
@@ -965,6 +978,7 @@ impl Bot {
             }
             Is::Avatar => self.avatar_yukle(),
             Is::MuzikSimgeleri => self.muzik_simgeleri(),
+            Is::Anket(d) => self.anket(&d),
             Is::Bakiye {
                 id,
                 token,
@@ -1381,7 +1395,7 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
     {
         let db = s.db();
         let _ = db.0.execute_batch(
-            &(oda::TABLO.to_string() + "CREATE TABLE IF NOT EXISTS bot_odalar (
+            &(oda::TABLO.to_string() + anket::TABLO + "CREATE TABLE IF NOT EXISTS bot_odalar (
                kanal TEXT PRIMARY KEY, sunucu TEXT NOT NULL, sahip TEXT NOT NULL, acilis INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS bot_ilanlar (
                id TEXT PRIMARY KEY, kanal TEXT NOT NULL, mesaj TEXT NOT NULL);
@@ -1483,6 +1497,12 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
                 tokio::task::spawn_blocking(move || b.muzik_paneli(&g));
             }
         }
+    });
+    // Süresi dolan anketler dakikada bir kapatılır.
+    let b4 = bot.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(60));
+        b4.anket_suresi_dolan();
     });
     // Süresi dolan oyuncu ilanları dakikada bir kapatılır.
     let (b2, k2) = (bot.clone(), kuyruk.clone());

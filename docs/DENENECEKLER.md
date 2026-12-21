@@ -269,3 +269,10 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## Ödül sayacı ve /bakiye (v0.240; uygulama + sunucu 0.36.0)
 - [ ] Altın Salonu'nda günlük ödülü al → haftalık (hazırsa) hemen "Al" olarak kalıyor, 1 dk beklemeden alınabiliyor mu?
 - [ ] Discord'da `/bakiye` → altın, sıralama ve ödüllerin durumu geliyor mu? `/bakiye kişi:@arkadaş` başkasınınkini gösteriyor mu?
+
+## /anket (v0.241; sunucu 0.37.0)
+- [ ] `/anket soru:Akşam ne oynayalım? seçenekler:CS2; Valorant; LoL` → düğmeli anket geldi mi?
+- [ ] Bir seçeneğe bas → çubuk, yüzde ve adın göründü mü? Başka seçeneğe basınca oy taşındı mı, aynısına basınca geri alındı mı?
+- [ ] `çoklu:True` ile birden çok seçenek seçilebiliyor mu? `gizli:True` ile adlar görünmüyor mu?
+- [ ] `süre:10 dakika` → süre dolunca kendiliğinden kapanıp 🏆 kazananı gösteriyor mu?
+- [ ] "Kapat" düğmesine başkası basınca engelleniyor, açan basınca kapanıyor mu?
