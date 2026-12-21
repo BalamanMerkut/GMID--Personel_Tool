@@ -125,6 +125,8 @@ jobs:
           $h = (Get-FileHash yayin/GMID-Tool-Kurulum.exe -Algorithm SHA256).Hash.ToLower()
           Set-Content -NoNewline -Path yayin/GMID-Tool-Kurulum.exe.sha256 -Value "$h  GMID-Tool-Kurulum.exe"
           Copy-Item sunucu/target/release/gmid-sunucu.exe yayin/gmid-sunucu-windows-x64.exe
+          $s = (Get-FileHash yayin/gmid-sunucu-windows-x64.exe -Algorithm SHA256).Hash.ToLower()
+          Set-Content -NoNewline -Path yayin/gmid-sunucu-windows-x64.exe.sha256 -Value "$s  gmid-sunucu-windows-x64.exe"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -146,6 +148,7 @@ jobs:
             yayin/GMID-Tool-Kurulum.exe
             yayin/GMID-Tool-Kurulum.exe.sha256
             yayin/gmid-sunucu-windows-x64.exe
+            yayin/gmid-sunucu-windows-x64.exe.sha256
 
   sunucu-yayin:
     name: Sunucu programını sürüme ekle

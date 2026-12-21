@@ -12,6 +12,7 @@ mod dinle;
 mod discord;
 mod durum;
 mod gece;
+mod guncelle;
 mod hafta;
 mod klip;
 mod oda;
@@ -214,6 +215,17 @@ fn cik(kod: i32) -> ! {
 
 #[tokio::main]
 async fn main() {
+    guncelle::artiklari_sil();
+    let yenilendi = std::env::var_os(guncelle::YENILENDI).is_some();
+    if yenilendi {
+        // Eski sürüm kapıyı ve bot bağlantısını bıraksın.
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        eprintln!(
+            "[güncelleme] Güncellendi: sürüm {}",
+            env!("CARGO_PKG_VERSION")
+        );
+    }
+    tokio::spawn(guncelle::dongu(bot::muzik_caliyor));
     #[cfg(windows)]
     if let Err(e) = ayar::yerel_dosyayi_yukle() {
         eprintln!("{e}");
@@ -297,11 +309,19 @@ async fn main() {
             }
         }
     });
-    let dinleyici = match tokio::net::TcpListener::bind(adres).await {
-        Ok(l) => l,
-        Err(e) => {
-            eprintln!("{adres} dinlenemedi: {e} (sunucu zaten açık olabilir)");
-            cik(1);
+    let mut deneme = 0;
+    let dinleyici = loop {
+        match tokio::net::TcpListener::bind(adres).await {
+            Ok(l) => break l,
+            // Güncellemeden sonra eski sürüm kapıyı birkaç saniye geç bırakabilir.
+            Err(_) if yenilendi && deneme < 15 => {
+                deneme += 1;
+                tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+            }
+            Err(e) => {
+                eprintln!("{adres} dinlenemedi: {e} (sunucu zaten açık olabilir)");
+                cik(1);
+            }
         }
     };
     eprintln!(

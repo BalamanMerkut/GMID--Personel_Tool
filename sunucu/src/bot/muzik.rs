@@ -285,6 +285,11 @@ impl Muzik {
         Ok(c.driver.queue().len().saturating_sub(1))
     }
 
+    /// Herhangi bir sunucuda çalar açık mı (kilit o an alınamıyorsa açık sayılır).
+    pub fn calisiyor(&self) -> bool {
+        self.calarlar.try_lock().map_or(true, |m| !m.is_empty())
+    }
+
     /// Botun bu sunucuda bulunduğu ses kanalı.
     pub async fn kanal(&self, g: &str) -> Option<String> {
         self.calarlar.lock().await.get(g).map(|c| c.kanal.clone())

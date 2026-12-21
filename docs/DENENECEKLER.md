@@ -245,3 +245,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## Örnek arka plan (v0.236; uygulama güncellemesi)
 - [ ] Kontrol Odası → Görünüm → "Kendi arka planın" → listede "Örnek · Pop-art" kutusu var mı, tıklayınca arka plan araba resmi oluyor mu?
 - [ ] Odak (Sol/Orta/Sağ), karartma ve bulanıklık bu resimle düzgün çalışıyor mu?
+
+## Bot kendini güncelliyor (v0.237; sunucu 0.33.0 bir kez elle indirilir)
+- [ ] 0.33.0'ı (ya da üstünü) indirip eskisinin yerine koy ve aç. Sonraki bir güncellemede, açılıştan 1 dakika sonra pencerede "[güncelleme] Yeni sürüm var, indiriliyor…" ve ardından "Güncellendi: sürüm …" yazıyor mu?
+- [ ] Güncellemeden sonra bot Discord'da birkaç saniye içinde yeniden çevrimiçi oluyor, GMID'den giriş çalışıyor mu?
+- [ ] Müzik çalarken güncelleme olmuyor, şarkı kesilmiyor mu?

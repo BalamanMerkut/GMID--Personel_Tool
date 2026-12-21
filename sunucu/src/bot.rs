@@ -647,6 +647,11 @@ struct Bot {
     rt: tokio::runtime::Handle,
 }
 
+/// Şu an bir sunucuda müzik çalıyor mu (güncelleme o sırada beklesin).
+pub fn muzik_caliyor() -> bool {
+    BOT.get().is_some_and(|b| b.muzik.calisiyor())
+}
+
 /// Müzik adresleri (`api`) bota buradan ulaşır.
 static BOT: std::sync::OnceLock<Arc<Bot>> = std::sync::OnceLock::new();
 
