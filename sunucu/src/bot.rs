@@ -24,6 +24,7 @@ mod duyuru;
 mod duzen;
 mod kayit;
 mod lfg;
+mod lobi;
 mod muzik;
 mod oda;
 mod temizlik;
@@ -671,9 +672,9 @@ impl Durum {
                 if eski.as_deref() == yeni {
                     return isler;
                 }
-                isler.extend(self.lfg_ses(g, u, yeni));
                 let bot =
                     d["member"]["user"]["bot"].as_bool().unwrap_or(false) || u == self.kendi_id;
+                isler.extend(self.lfg_ses(g, u, yeni, bot));
                 if !bot {
                     if let (Some(kanal), Some(govde)) = (
                         self.kayit_kanali(g),
@@ -788,6 +789,63 @@ impl Rest {
         }
         Err("hız sınırı".into())
     }
+
+    /// Dosyalı istek (multipart): `payload_json` + `files[0]`.
+    fn iste_dosya(
+        &self,
+        yontem: &str,
+        yol: &str,
+        govde: &Value,
+        ad: &str,
+        dosya: &[u8],
+    ) -> Result<Value, String> {
+        let sinir = format!(
+            "gmid{:016x}",
+            crate::db::simdi() as u64 ^ 0x9E37_79B9_7F4A_7C15
+        );
+        let mut b = Vec::with_capacity(dosya.len() + 1024);
+        b.extend_from_slice(
+            format!(
+                "--{sinir}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n{govde}\r\n--{sinir}\r\nContent-Disposition: form-data; name=\"files[0]\"; filename=\"{ad}\"\r\nContent-Type: image/png\r\n\r\n"
+            )
+            .as_bytes(),
+        );
+        b.extend_from_slice(dosya);
+        b.extend_from_slice(format!("\r\n--{sinir}--\r\n").as_bytes());
+        let tur = format!("multipart/form-data; boundary={sinir}");
+        for _ in 0..2 {
+            let url = format!("{}{yol}", adres("GMID_BOT_API", API));
+            let r = if yontem == "PATCH" {
+                self.ajan
+                    .patch(&url)
+                    .header("Authorization", &self.yetki)
+                    .header("Content-Type", &tur)
+                    .send(&b[..])
+            } else {
+                self.ajan
+                    .post(&url)
+                    .header("Authorization", &self.yetki)
+                    .header("Content-Type", &tur)
+                    .send(&b[..])
+            };
+            let mut r = r.map_err(|e| e.to_string())?;
+            let kod = r.status().as_u16();
+            let v: Value = r.body_mut().read_json().unwrap_or(Value::Null);
+            if kod == 429 {
+                let bekle = v["retry_after"].as_f64().unwrap_or(1.0).clamp(0.1, 30.0);
+                std::thread::sleep(Duration::from_secs_f64(bekle));
+                continue;
+            }
+            if (200..300).contains(&kod) {
+                return Ok(v);
+            }
+            return Err(format!(
+                "HTTP {kod}: {}",
+                v["message"].as_str().unwrap_or("bilinmeyen hata")
+            ));
+        }
+        Err("hız sınırı".into())
+    }
 }
 
 struct Bot {
@@ -874,6 +932,25 @@ pub fn discord_yasak(
 }
 
 impl Bot {
+    /// İlan kartını lobi resmiyle gönderir/günceller; resim gitmezse resimsiz kart.
+    fn ilan_yaz(&self, yontem: &str, yol: &str, id: &str, i: &lfg::Ilan) -> Result<Value, String> {
+        let kart = lfg::kart(id, i);
+        let png = self.lobi_resmi(i);
+        match self
+            .rest
+            .iste_dosya(yontem, yol, &kart, lfg::LOBI_DOSYASI, &png)
+        {
+            Ok(v) => Ok(v),
+            Err(e) => {
+                eprintln!("[bot] Lobi resmi gönderilemedi ({e}); resimsiz kart.");
+                let mut k = kart;
+                k["embeds"][0].as_object_mut().map(|e| e.remove("image"));
+                k["attachments"] = json!([]);
+                self.rest.iste(yontem, yol, Some(&k))
+            }
+        }
+    }
+
     /// Kişinin bulunduğu (sunucu, ses kanalı).
     fn ses_kanali(&self, kullanici: &str) -> Option<(String, String)> {
         self.durum()
@@ -1068,7 +1145,7 @@ impl Bot {
                     return;
                 };
                 let yol = format!("/channels/{}/messages", i.kanal);
-                match self.rest.iste("POST", &yol, Some(&lfg::kart(&id, &i))) {
+                match self.ilan_yaz("POST", &yol, &id, &i) {
                     Ok(v) => {
                         let Some(m) = v["id"].as_str() else { return };
                         let _ = self.s.db().0.execute(
@@ -1092,7 +1169,7 @@ impl Bot {
                 };
                 if let Some(m) = &i.mesaj {
                     let yol = format!("/channels/{}/messages/{m}", i.kanal);
-                    if let Err(e) = self.rest.iste("PATCH", &yol, Some(&lfg::kart(&id, &i))) {
+                    if let Err(e) = self.ilan_yaz("PATCH", &yol, &id, &i) {
                         eprintln!("[bot] İlan kartı güncellenemedi: {e}");
                     }
                 }

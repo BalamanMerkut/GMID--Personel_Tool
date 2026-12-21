@@ -3,11 +3,16 @@
 //! Bot küçük bir kart atar ("oyuncu-ara" / "lfg" adlı kanal varsa oraya, yoksa komutun yazıldığı kanala).
 //! Karttaki ➕ Katıl'a basan kişi ilan sahibinin ses odasına taşınır. İlan sahibi sesten çıkınca,
 //! aranan kişi sayısı dolunca (kart "doldu" olur), "Kapat"a basılınca ya da 1 saat sonra kapanır.
+//! Kartta lobi resmi var (`lobi.rs`): odadakiler avatarlı kareler, boş yerler gri **+**. Odaya düğmeyle ya da
+//! kendiliğinden giren koltuğa oturur, çıkan kalkar; ilan açılırken odada olanlar baştan oturur ve aranan
+//! kişi sayısı bunlara eklenir (2 kişiyle açıp 3 kişi arayan 6 koltuklu lobi açar).
 
 use super::{Durum, Is};
 use serde_json::{json, Value};
 
 pub const SURE_MS: i64 = 60 * 60 * 1000;
+/// Karttaki lobi resminin dosya adı.
+pub const LOBI_DOSYASI: &str = "lobi.png";
 const YESIL: u64 = 0x46A758;
 const SARI: u64 = 0xF5B841;
 const GRI: u64 = 0x8B8D98;
@@ -24,13 +29,30 @@ pub struct Ilan {
     pub kanal: String,
     pub mesaj: Option<String>,
     pub katilanlar: Vec<String>,
+    /// Sahip dışındaki koltuk sayısı (açılışta odada olanlar + aranan). Yoksa sınırsız.
+    pub kapasite: Option<u64>,
     pub acilis: i64,
     pub kapandi: bool,
 }
 
 impl Ilan {
     fn doldu(&self) -> bool {
-        self.kisi.is_some_and(|k| self.katilanlar.len() as u64 >= k)
+        self.kapasite
+            .is_some_and(|k| self.katilanlar.len() as u64 >= k)
+    }
+
+    /// Lobi koltukları: sahip, katılanlar, boş yerler (`None`). En çok 24.
+    pub fn koltuklar(&self) -> Vec<Option<String>> {
+        let mut v = vec![Some(self.sahip.clone())];
+        v.extend(self.katilanlar.iter().cloned().map(Some));
+        let bos = match self.kapasite {
+            Some(k) => (k as usize).saturating_sub(self.katilanlar.len()),
+            None if self.kapandi => 0,
+            None => 1,
+        };
+        v.extend(std::iter::repeat_n(None, bos));
+        v.truncate(24);
+        v
     }
 }
 
@@ -70,15 +92,13 @@ pub fn kart(id: &str, i: &Ilan) -> Value {
         format!("🔊 <#{}>", i.ses),
     ];
     let n = i.katilanlar.len();
-    match i.kisi {
-        Some(k) => satir.push(format!("👥 {n}/{k} kişi katıldı")),
-        None if n > 0 => satir.push(format!("👥 {n} kişi katıldı")),
-        None => {}
+    match i.kapasite {
+        Some(k) => satir.push(format!("👥 {}/{} kişi", n + 1, k + 1)),
+        None => satir.push(format!("👥 {} kişi", n + 1)),
     }
-    if n > 0 {
-        let adlar: Vec<String> = i.katilanlar.iter().map(|k| format!("<@{k}>")).collect();
-        satir.push(adlar.join(" "));
-    }
+    let mut adlar = vec![format!("<@{}> 👑", i.sahip)];
+    adlar.extend(i.katilanlar.iter().map(|k| format!("<@{k}>")));
+    satir.push(adlar.join(" · "));
     if let Some(not) = &i.not {
         satir.push(format!("📝 {not}"));
     }
@@ -95,17 +115,23 @@ pub fn kart(id: &str, i: &Ilan) -> Value {
             json!([{ "type": 1, "components": [kapat] }]),
         )
     } else {
+        let kalan = i.kapasite.map(|k| k.saturating_sub(n as u64));
         (
-            format!("🎮 {}", i.oyun),
+            match kalan {
+                Some(k) => format!("🎮 {} · {k} kişi aranıyor", i.oyun),
+                None => format!("🎮 {} · oyuncu aranıyor", i.oyun),
+            },
             YESIL,
             json!([{ "type": 1, "components": [katil, kapat] }]),
         )
     };
-    let mut gomulu = json!({ "title": baslik, "color": renk, "description": satir.join("\n") });
+    let mut gomulu = json!({ "title": baslik, "color": renk, "description": satir.join("\n"),
+                             "image": { "url": format!("attachment://{LOBI_DOSYASI}") } });
     if !i.kapandi && !i.doldu() {
-        gomulu["footer"] = json!({ "text": "➕ Katıl'a bas, seni odaya alayım (önce herhangi bir sesli kanalda ol)" });
+        gomulu["footer"] = json!({ "text": "➕ Katıl'a bas ya da odaya gir, koltuğun hazır (önce herhangi bir sesli kanalda ol)" });
     }
-    json!({ "embeds": [gomulu], "components": butonlar, "allowed_mentions": { "parse": [] } })
+    json!({ "embeds": [gomulu], "components": butonlar, "allowed_mentions": { "parse": [] },
+            "attachments": [{ "id": 0, "filename": LOBI_DOSYASI }] })
 }
 
 /// Yalnız basan kişinin göreceği kısa yanıt.
@@ -194,6 +220,8 @@ impl Durum {
                     .map(|(id, _)| id.clone())
                     .collect();
                 isler.extend(eskiler.iter().filter_map(|id| self.kapat(id)));
+                let odadakiler = self.odadakiler(g, &ses, u);
+                let kapasite = kisi.map(|k| odadakiler.len() as u64 + k);
                 self.ilanlar.insert(
                     iid.to_string(),
                     Ilan {
@@ -206,7 +234,8 @@ impl Durum {
                         ses,
                         kanal,
                         mesaj: None,
-                        katilanlar: Vec::new(),
+                        katilanlar: odadakiler,
+                        kapasite,
                         acilis: simdi,
                         kapandi: false,
                     },
@@ -277,26 +306,60 @@ impl Durum {
         }
     }
 
-    /// İlan sahibi sesten çıkınca ilan kapanır; başka odaya geçerse kart yeni odayı gösterir.
-    pub(super) fn lfg_ses(&mut self, g: &str, u: &str, yeni: Option<&str>) -> Vec<Is> {
+    /// Bir ses odasındaki kişiler (sahip ve bot hariç), sıralı.
+    fn odadakiler(&self, g: &str, oda: &str, sahip: &str) -> Vec<String> {
+        let mut v: Vec<String> = self
+            .ses
+            .iter()
+            .filter(|((s, k), c)| s == g && c.as_str() == oda && k != sahip && *k != self.kendi_id)
+            .map(|((_, k), _)| k.clone())
+            .collect();
+        v.sort();
+        v
+    }
+
+    /// İlan sahibi sesten çıkınca ilan kapanır; başka odaya geçerse kart yeni odayı ve oradakileri gösterir.
+    /// Başkası ilanın odasına girince koltuğa oturur (yer varsa), çıkınca kalkar.
+    pub(super) fn lfg_ses(&mut self, g: &str, u: &str, yeni: Option<&str>, bot: bool) -> Vec<Is> {
         let ids: Vec<String> = self
             .ilanlar
             .iter()
-            .filter(|(_, i)| i.sunucu == g && i.sahip == u && !i.kapandi)
+            .filter(|(_, i)| i.sunucu == g && !i.kapandi)
             .map(|(id, _)| id.clone())
             .collect();
         let mut isler = Vec::new();
         for id in ids {
-            match yeni {
-                None => isler.extend(self.kapat(&id)),
-                Some(c) => {
-                    if let Some(i) = self.ilanlar.get_mut(&id) {
-                        if i.ses != c {
+            let Some(i) = self.ilanlar.get(&id).cloned() else {
+                continue;
+            };
+            if i.sahip == u {
+                match yeni {
+                    None => isler.extend(self.kapat(&id)),
+                    Some(c) if i.ses != c => {
+                        let oradakiler = self.odadakiler(g, c, u);
+                        if let Some(i) = self.ilanlar.get_mut(&id) {
                             i.ses = c.to_string();
-                            isler.push(Is::IlanGuncelle { id });
+                            i.katilanlar = oradakiler;
                         }
+                        isler.push(Is::IlanGuncelle { id });
                     }
+                    Some(_) => {}
                 }
+                continue;
+            }
+            if bot {
+                continue;
+            }
+            let oturuyor = i.katilanlar.iter().any(|k| k == u);
+            let Some(i) = self.ilanlar.get_mut(&id) else {
+                continue;
+            };
+            if yeni == Some(i.ses.as_str()) && !oturuyor && !i.doldu() {
+                i.katilanlar.push(u.to_string());
+                isler.push(Is::IlanGuncelle { id });
+            } else if yeni != Some(i.ses.as_str()) && oturuyor {
+                i.katilanlar.retain(|k| k != u);
+                isler.push(Is::IlanGuncelle { id });
             }
         }
         isler
@@ -400,6 +463,7 @@ mod tests {
             }
         );
         assert!(d.ilanlar["i1"].doldu());
+        assert_eq!(d.ilanlar["i1"].koltuklar().len(), 2);
         let k = kart("i1", &d.ilanlar["i1"]);
         assert!(k["embeds"][0]["title"].as_str().unwrap().ends_with("doldu"));
         assert_eq!(
@@ -418,13 +482,26 @@ mod tests {
     fn sahip_sesten_cikinca_ya_da_sure_dolunca_kapanir() {
         let mut d = durum();
         d.etkilesim(&komut("sahip"), 0);
-        // Başka odaya geçti: kart güncellenir.
+        // Başka odaya geçti: kart güncellenir, oradaki "b" koltuğa oturur.
         let isler = d.isle(
             "VOICE_STATE_UPDATE",
             &json!({ "guild_id": "g", "user_id": "sahip", "channel_id": "s2", "member": { "user": {} } }),
         );
         assert_eq!(isler, vec![Is::IlanGuncelle { id: "i1".into() }]);
         assert_eq!(d.ilanlar["i1"].ses, "s2");
+        assert_eq!(d.ilanlar["i1"].katilanlar, ["b"]);
+        // "b" odadan çıkınca kalkar, "c" girince oturur.
+        let ses = |u: &str, c: Value| json!({ "guild_id": "g", "user_id": u, "channel_id": c, "member": { "user": {} } });
+        assert_eq!(
+            d.isle("VOICE_STATE_UPDATE", &ses("b", json!(null))),
+            vec![Is::IlanGuncelle { id: "i1".into() }]
+        );
+        assert!(d.ilanlar["i1"].katilanlar.is_empty());
+        d.isle("VOICE_STATE_UPDATE", &ses("c", json!("s2")));
+        assert_eq!(
+            d.ilanlar["i1"].koltuklar(),
+            [Some("sahip".to_string()), Some("c".to_string())]
+        );
         assert!(d.lfg_suresi_dolan(SURE_MS - 1).is_empty());
         assert_eq!(d.lfg_suresi_dolan(SURE_MS).len(), 1);
         // Yeni ilan açınca eskisi kapanır (kişi başı tek ilan).

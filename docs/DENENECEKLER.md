@@ -276,3 +276,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] `çoklu:True` ile birden çok seçenek seçilebiliyor mu? `gizli:True` ile adlar görünmüyor mu?
 - [ ] `süre:10 dakika` → süre dolunca kendiliğinden kapanıp 🏆 kazananı gösteriyor mu?
 - [ ] "Kapat" düğmesine başkası basınca engelleniyor, açan basınca kapanıyor mu?
+
+## LFG lobi kartı (v0.242; sunucu 0.38.0)
+- [ ] Bir sesli kanala gir, `/lfg oyun:CS2 kişi:2` → kartta senin resmin altın çerçeveli, yanında 2 gri + kare var mı?
+- [ ] Biri ➕ Katıl'a basınca ya da odaya kendisi girince bir + karesi onun resmiyle doluyor mu? Odadan çıkınca yeniden + oluyor mu?
+- [ ] Yerler dolunca başlık "doldu" oluyor, Katıl düğmesi kalkıyor mu? Kapanınca resim gri oluyor mu?
