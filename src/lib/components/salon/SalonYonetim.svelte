@@ -8,7 +8,7 @@
   import { istek, type Kisi } from "../../social.svelte";
   import { notify } from "../../toast.svelte";
 
-  type Satir = { kisi: Kisi; altin: number; yasak: { sebep: string; bitis: number | null } | null };
+  type Satir = { kisi: Kisi; altin: number; yasak: { sebep: string; bitis: number | null; ozur_hedef?: number | null; ozur_sayi?: number | null } | null };
   type Hizli = { kisi: Kisi; net: number; oyun: number };
   type Ozet = { oyuncular: Satir[]; hizli: Hizli[]; yapilan?: string[]; uyari?: string | null };
   type Hareket = { zaman: number; miktar: number; neden: string };
@@ -27,6 +27,8 @@
   let masa = $state(true);
   let sifirla = $state(false);
   let gun = $state(0);
+  let ozur = $state(false);
+  let ozurHedef = $state(100);
   let sebep = $state("Hile");
   let yeniAltin = $state(0);
 
@@ -72,10 +74,10 @@
 
   function uygula() {
     if (!secili) return;
-    const isler = [salon && `salondan ${gun > 0 ? gun + " gün" : "süresiz"} uzaklaştır`, discord && "Discord sunucusundan yasakla", masa && !salon && "masadan kaldır", sifirla && "altınını sıfırla"].filter(Boolean);
+    const isler = [salon && `salondan ${gun > 0 ? gun + " gün" : "süresiz"} uzaklaştır${ozur ? ` (${ozurHedef} kez özür dileyince kalkar)` : ""}`, discord && "Discord sunucusundan yasakla", masa && !salon && "masadan kaldır", sifirla && "altınını sıfırla"].filter(Boolean);
     if (!isler.length) return notify("Önce yapılacakları işaretle", "shield");
     if (!confirm(`${secili.ad}:\n• ${isler.join("\n• ")}\n\nUygulansın mı?`)) return;
-    void gonder({ eylem: "uygula", salon, discord, masa, sifirla, gun, sebep });
+    void gonder({ eylem: "uygula", salon, discord, masa, sifirla, gun, sebep, ozur: salon && ozur, ozur_hedef: ozurHedef });
   }
 
   onMount(() => void yukle());
@@ -121,7 +123,7 @@
         <div class="kim"><Avatar kisi={secili} boy={40} nokta={false} /><div><b>{secili.ad}</b><span class="sub small">Discord: {secili.id} · {sayi(seciliSatir?.altin ?? 0)} altın</span></div></div>
         {#if seciliSatir?.yasak}
           <div class="yasakli">
-            <span>Uzaklaştırıldı: {seciliSatir.yasak.sebep} · {seciliSatir.yasak.bitis ? `${tarih(seciliSatir.yasak.bitis)} tarihine kadar` : "süresiz"}</span>
+            <span>Uzaklaştırıldı: {seciliSatir.yasak.sebep} · {seciliSatir.yasak.bitis ? `${tarih(seciliSatir.yasak.bitis)} tarihine kadar` : "süresiz"}{#if seciliSatir.yasak.ozur_hedef} · özür: {seciliSatir.yasak.ozur_sayi ?? 0}/{seciliSatir.yasak.ozur_hedef}{/if}</span>
             <button class="btn ghost sm" disabled={mesgul} onclick={() => gonder({ eylem: "kaldir", discord: false })}>Kaldır</button>
             <button class="btn ghost sm" disabled={mesgul} onclick={() => gonder({ eylem: "kaldir", discord: true })} title="Discord sunucusundaki yasağı da kaldırır">Kaldır + Discord yasağını kaldır</button>
           </div>
@@ -138,6 +140,17 @@
               {/each}
             </div>
           </div>
+          <label class="tik ic2"><input type="checkbox" bind:checked={ozur} /><span><b>Hafif ceza: özür dileyince kalksın</b><small>Uygulamasında kapatılamayan bir ekran açılır; mikrofona bu kadar kez “özür dilerim” deyince yasak (Discord yasağı da) kendiliğinden kalkar. İstersen yine buradan elle kaldırırsın.</small></span></label>
+          {#if ozur}
+            <div class="ic">
+              <span class="sub small">Kaç kez</span>
+              <div class="seg">
+                {#each [25, 50, 100, 250] as n (n)}
+                  <button aria-pressed={ozurHedef === n} onclick={() => (ozurHedef = n)}>{n}</button>
+                {/each}
+              </div>
+            </div>
+          {/if}
         {/if}
         <label class="tik"><input type="checkbox" bind:checked={discord} /><span><b>Discord sunucusundan yasakla</b><small>GMID botu, botun olduğu Discord sunucularından yasaklar ve kayıt kanalına not düşer.</small></span></label>
         <label class="tik"><input type="checkbox" bind:checked={masa} disabled={salon} /><span><b>Poker masasından kaldır</b><small>{salon ? "Uzaklaştırma zaten masadan kaldırır." : "Fişi altınına döner."}</small></span></label>
@@ -185,6 +198,7 @@
   .tik input { accent-color: var(--gold); width: 18px; height: 18px; margin-top: 2px; flex: none; }
   .tik span { display: flex; flex-direction: column; }
   .tik small { color: var(--muted); font-size: 12px; }
+  .ic2 { margin-left: 28px; }
   .ic { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-left: 28px; }
   .sebep { display: flex; flex-direction: column; gap: 4px; }
   .tehlike { background: var(--bad); color: #fff; align-self: flex-start; }

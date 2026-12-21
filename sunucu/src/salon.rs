@@ -56,7 +56,20 @@ pub fn kur(c: &Connection) -> rusqlite::Result<()> {
          CREATE TABLE IF NOT EXISTS salon_yasak (
            kullanici TEXT PRIMARY KEY REFERENCES kullanicilar(id) ON DELETE CASCADE,
            sebep TEXT NOT NULL, bitis INTEGER NOT NULL, yasaklayan TEXT NOT NULL, zaman INTEGER NOT NULL);",
-    )
+    )?;
+    // v0.229: özür cezası (hedef kadar "özür dilerim" deyince kalkar) ve Discord yasağı da var mı.
+    let var: bool = c
+        .prepare("SELECT 1 FROM pragma_table_info('salon_yasak') WHERE name = 'ozur_hedef'")?
+        .exists([])?;
+    if !var {
+        c.execute_batch(
+            "ALTER TABLE salon_yasak ADD COLUMN ozur_hedef INTEGER NOT NULL DEFAULT 0;
+             ALTER TABLE salon_yasak ADD COLUMN ozur_sayi INTEGER NOT NULL DEFAULT 0;
+             ALTER TABLE salon_yasak ADD COLUMN ozur_son INTEGER NOT NULL DEFAULT 0;
+             ALTER TABLE salon_yasak ADD COLUMN discord INTEGER NOT NULL DEFAULT 0;",
+        )?;
+    }
+    Ok(())
 }
 
 /// 0..n arası eşit dağılımlı (kriptografik) sayı.
@@ -640,6 +653,113 @@ impl Db {
     }
 }
 
+// ---------------------------------------------------------------- Özür cezası
+
+/// Yönetici en çok bu kadar özür isteyebilir.
+pub const OZUR_EN_COK: i64 = 1_000;
+/// "Özür dilerim" demek ~1 sn sürer: sayaç bundan hızlı artamaz (elle istek atan da konuşan kadar bekler).
+const OZUR_ARA_MS: i64 = 800;
+
+impl Db {
+    /// Yasak varsa ayrıntısı (özür ilerlemesi dahil). Süresi geçmişse silinir.
+    pub fn yasak_ayrinti(&self, k: &str, t: i64) -> R<Option<Value>> {
+        if self.yasak(k, t)?.is_none() {
+            return Ok(None);
+        }
+        Ok(self
+            .0
+            .query_row(
+                "SELECT sebep, bitis, ozur_hedef, ozur_sayi, zaman FROM salon_yasak WHERE kullanici = ?1",
+                [k],
+                |r| {
+                    Ok(json!({ "sebep": r.get::<_, String>(0)?, "bitis": r.get::<_, i64>(1)?,
+                               "ozur_hedef": r.get::<_, i64>(2)?, "ozur_sayi": r.get::<_, i64>(3)?,
+                               "zaman": r.get::<_, i64>(4)? }))
+                },
+            )
+            .optional()?)
+    }
+
+    /// Duyulan özürleri sayar. Hedefe ulaşınca yasak silinir: `Some(discord)` döner (Discord yasağı da
+    /// kaldırılsın mı). Özürle kalkmayan yasakta ya da yasak yoksa hata.
+    pub fn ozur_ekle(&self, k: &str, adet: i64, t: i64) -> Result<(i64, i64, Option<bool>), Hata> {
+        let v: Option<(i64, i64, i64, bool)> = self
+            .0
+            .query_row(
+                "SELECT ozur_hedef, ozur_sayi, ozur_son, discord FROM salon_yasak WHERE kullanici = ?1",
+                [k],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .optional()
+            ?;
+        let Some((hedef, sayi, son, discord)) = v else {
+            return Err(Hata::Gecersiz("Uzaklaştırman yok"));
+        };
+        if hedef <= 0 {
+            return Err(Hata::Gecersiz("Bu uzaklaştırma özürle kalkmıyor"));
+        }
+        // Son bildirimden bu yana geçen süreye sığan kadar sayılır (ilk bildirimde en çok 3).
+        let sigan = if son == 0 {
+            3
+        } else {
+            ((t - son) / OZUR_ARA_MS).max(0)
+        };
+        let n = adet.clamp(0, 20).min(sigan);
+        let yeni = (sayi + n).min(hedef);
+        if yeni >= hedef {
+            self.0
+                .execute("DELETE FROM salon_yasak WHERE kullanici = ?1", [k])?;
+            return Ok((yeni, hedef, Some(discord)));
+        }
+        if n > 0 || son == 0 {
+            self.0.execute(
+                "UPDATE salon_yasak SET ozur_sayi = ?2, ozur_son = ?3 WHERE kullanici = ?1",
+                params![k, yeni, t],
+            )?;
+        }
+        Ok((yeni, hedef, None))
+    }
+}
+
+/// GET /api/salon/ozur: uzaklaştırma var mı, ayrıntısı (uzaklaştırılmış kişi de görebilir).
+pub async fn ozur_durum(State(s): State<Arc<Sunucu>>, h: HeaderMap) -> Sonuc {
+    let ben = kim(&s, &h)?;
+    let y = s.db().yasak_ayrinti(&ben.id, simdi()).map_err(hata_cevir)?;
+    Ok(Json(json!({ "yasak": y })))
+}
+
+#[derive(Deserialize)]
+pub struct OzurIstek {
+    adet: i64,
+}
+
+/// POST /api/salon/ozur {adet}: uygulamanın duyduğu "özür dilerim"ler. Hedefe varınca yasak kalkar.
+pub async fn ozur(State(s): State<Arc<Sunucu>>, h: HeaderMap, Json(i): Json<OzurIstek>) -> Sonuc {
+    let ben = kim(&s, &h)?;
+    let (sayi, hedef, bitti) = s
+        .db()
+        .ozur_ekle(&ben.id, i.adet, simdi())
+        .map_err(hata_cevir)?;
+    let mut uyari: Option<String> = None;
+    if let Some(discord) = bitti {
+        eprintln!("Salon: {} özür dileyerek uzaklaştırmayı kaldırdı", ben.ad);
+        if discord {
+            let k = ben.id.clone();
+            if let Err(e) = tokio::task::spawn_blocking(move || {
+                crate::bot::discord_yasak(&k, "Özür diledi", false, "Özür sistemi")
+            })
+            .await
+            .unwrap_or_else(|e| Err(e.to_string()))
+            {
+                uyari = Some(format!("Discord yasağı kaldırılamadı: {e}"));
+            }
+        }
+    }
+    Ok(Json(
+        json!({ "sayi": sayi, "hedef": hedef, "bitti": bitti.is_some(), "uyari": uyari }),
+    ))
+}
+
 // ---------------------------------------------------------------- Poker masaları
 
 const KORLER: [i64; 4] = [5, 25, 100, 500];
@@ -960,7 +1080,7 @@ impl Db {
             )
         };
         let mut q = self.0.prepare(
-            "SELECT k.id, k.ad, k.avatar, c.altin, y.sebep, y.bitis
+            "SELECT k.id, k.ad, k.avatar, c.altin, y.sebep, y.bitis, y.ozur_hedef, y.ozur_sayi
              FROM salon_cuzdan c JOIN kullanicilar k ON k.id = c.kullanici
              LEFT JOIN salon_yasak y ON y.kullanici = c.kullanici
              ORDER BY c.altin DESC LIMIT 300",
@@ -968,7 +1088,8 @@ impl Db {
         let oyuncular: Vec<Value> = q
             .query_map([], |r| {
                 Ok(json!({ "kisi": kisi(r)?, "altin": r.get::<_, i64>(3)?,
-                           "yasak": r.get::<_, Option<String>>(4)?.map(|s| json!({ "sebep": s, "bitis": r.get::<_, Option<i64>>(5).ok().flatten() })) }))
+                           "yasak": r.get::<_, Option<String>>(4)?.map(|s| json!({ "sebep": s, "bitis": r.get::<_, Option<i64>>(5).ok().flatten(),
+                               "ozur_hedef": r.get::<_, Option<i64>>(6).ok().flatten(), "ozur_sayi": r.get::<_, Option<i64>>(7).ok().flatten() })) }))
             })?
             .flatten()
             .collect();
@@ -989,11 +1110,24 @@ impl Db {
         Ok(json!({ "oyuncular": oyuncular, "hizli": hizli }))
     }
 
-    pub fn yasakla(&self, k: &str, sebep: &str, gun: i64, yasaklayan: &str, t: i64) -> R<()> {
+    /// `ozur`: bu kadar "özür dilerim" deyince kalkar (0 = kalkmaz). `discord`: Discord'dan da yasaklandı
+    /// (özürle kalkınca o yasak da kaldırılır).
+    #[allow(clippy::too_many_arguments)]
+    pub fn yasakla(
+        &self,
+        k: &str,
+        sebep: &str,
+        gun: i64,
+        yasaklayan: &str,
+        t: i64,
+        ozur: i64,
+        discord: bool,
+    ) -> R<()> {
         let bitis = if gun <= 0 { 0 } else { t + gun * GUN };
         self.0.execute(
-            "INSERT OR REPLACE INTO salon_yasak (kullanici, sebep, bitis, yasaklayan, zaman) VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![k, sebep, bitis, yasaklayan, t],
+            "INSERT OR REPLACE INTO salon_yasak (kullanici, sebep, bitis, yasaklayan, zaman, ozur_hedef, ozur_sayi, ozur_son, discord)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 0, ?7)",
+            params![k, sebep, bitis, yasaklayan, t, ozur.clamp(0, OZUR_EN_COK), discord],
         )?;
         // Masadaysa kaldırılır (fişi altınına döner; gerekirse yönetici altını ayrıca sıfırlar).
         self.masadan_cikar(k, t)?;
@@ -1074,6 +1208,11 @@ pub struct YonetimIstek {
     masa: bool,
     #[serde(default)]
     sifirla: bool,
+    /// Hafif ceza: `ozur_hedef` kez "özür dilerim" deyince uzaklaştırma kalkar.
+    #[serde(default)]
+    ozur: bool,
+    #[serde(default)]
+    ozur_hedef: i64,
 }
 
 /// POST /api/salon/yonetim
@@ -1102,13 +1241,29 @@ pub async fn yonetim_islem(
                     return Err(hata(StatusCode::BAD_REQUEST, "Hiçbir şey işaretlenmedi"));
                 }
                 if i.salon {
-                    db.yasakla(&i.kullanici, &sebep, i.gun.clamp(0, 3650), &ben.id, t)
-                        .map_err(hata_cevir)?;
+                    let ozur = if i.ozur {
+                        i.ozur_hedef.clamp(1, OZUR_EN_COK)
+                    } else {
+                        0
+                    };
+                    db.yasakla(
+                        &i.kullanici,
+                        &sebep,
+                        i.gun.clamp(0, 3650),
+                        &ben.id,
+                        t,
+                        ozur,
+                        i.discord,
+                    )
+                    .map_err(hata_cevir)?;
                     yapilan.push(if i.gun > 0 {
                         format!("salondan {} gün uzaklaştırıldı", i.gun)
                     } else {
                         "salondan süresiz uzaklaştırıldı".into()
                     });
+                    if ozur > 0 {
+                        yapilan.push(format!("{ozur} kez özür dileyince kalkacak"));
+                    }
                 } else if i.masa && db.masadan_cikar(&i.kullanici, t).map_err(hata_cevir)? {
                     yapilan.push("masadan kaldırıldı".into());
                 }
@@ -1266,6 +1421,31 @@ mod tests {
     }
 
     #[test]
+    fn ozur_ile_kalkar() {
+        let d = db();
+        let t = 1_000_000;
+        assert!(d.ozur_ekle("u", 5, t).is_err());
+        d.yasakla("u", "Küfür", 0, "y", t, 10, true).unwrap();
+        // İlk bildirimde en çok 3; ardından süreye sığan kadar (0,8 sn'de bir).
+        assert_eq!(d.ozur_ekle("u", 20, t).unwrap(), (3, 10, None));
+        assert_eq!(d.ozur_ekle("u", 20, t + 100).unwrap(), (3, 10, None));
+        assert_eq!(d.ozur_ekle("u", 2, t + 4_000).unwrap(), (5, 10, None));
+        assert_eq!(
+            d.yasak_ayrinti("u", t + 4_000).unwrap().unwrap()["ozur_sayi"],
+            5
+        );
+        assert_eq!(
+            d.ozur_ekle("u", 20, t + 60_000).unwrap(),
+            (10, 10, Some(true))
+        );
+        assert!(d.yasak("u", t + 60_000).unwrap().is_none());
+        // Özürsüz yasak özürle kalkmaz.
+        d.yasakla("u", "Hile", 0, "y", t, 0, false).unwrap();
+        assert!(d.ozur_ekle("u", 1, t + 70_000).is_err());
+        assert!(d.yasak("u", t + 70_000).unwrap().is_some());
+    }
+
+    #[test]
     fn yasak_ve_poker_masasi() {
         let d = db();
         d.0.execute(
@@ -1297,7 +1477,7 @@ mod tests {
         assert_eq!(m.asama, 0);
         assert_eq!(d.masalar().unwrap().len(), 1);
         // Veli hile yaptı: uzaklaştırılır, masadan kalkar, fişi döner (el sürdüğü için koyduğu kör gider).
-        d.yasakla("v", "Hile", 7, "u", simdi()).unwrap();
+        d.yasakla("v", "Hile", 7, "u", simdi(), 0, false).unwrap();
         assert!(d.yasak("v", simdi()).unwrap().is_some());
         assert!(d.yasak("v", simdi() + 8 * GUN).unwrap().is_none());
         assert!(d.oturdugu("v").unwrap().is_none());

@@ -377,6 +377,12 @@ export const api = {
     addArchive: (appid: number | null, name: string) => call<string>("games_add_archive", { appid, name }),
   },
 
+  /** Altın Salonu özür cezası: mikrofonda "özür dilerim" sayılır. */
+  ozur: {
+    dinle: (acik: boolean) => call<void>("ozur_dinle", { acik }),
+    sayac: () => call<{ sayi: number; durum: string | null }>("ozur_sayaci"),
+  },
+
   replay: {
     status: () => call<ReplayStatus>("replay_status"),
     start: () => call<ReplayStatus>("replay_start"),

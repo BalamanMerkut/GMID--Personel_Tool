@@ -9,7 +9,7 @@
 
 mod audio;
 mod sync;
-mod voice;
+pub mod voice;
 
 use crate::db::Db;
 use crate::paths::DataDir;

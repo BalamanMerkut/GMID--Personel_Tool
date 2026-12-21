@@ -1773,7 +1773,10 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
       return { app: "GMID Tool", version: "0.1.0", created: now() - 3 * 86_400_000, root: "C:\\Users\\Sen\\Documents\\GMID Tool", home: "C:\\Users\\Sen", folders: ["Notlar", "Arkaplanlar", "Kapaklar", "Sunucular", "Eklenti"] };
     case "backup_restore_cancel":
     case "backup_restore_apply":
+    case "ozur_dinle":
       return;
+    case "ozur_sayaci":
+      return { sayi: Math.floor((now() / 1500) % 1000), durum: "Dinliyor: \u201cözür dilerim\u201d" };
     default:
       throw new Error(`Taklit katmanda tanımsız komut: ${cmd}`);
   }

@@ -514,6 +514,8 @@ pub fn run() {
             commands::games::titles_set_poster,
             commands::clips::clips_list,
             commands::clips::replay_status,
+            commands::clips::ozur_dinle,
+            commands::clips::ozur_sayaci,
             commands::clips::replay_start,
             commands::clips::replay_stop,
             commands::clips::replay_save,

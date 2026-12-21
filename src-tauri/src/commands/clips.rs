@@ -204,6 +204,27 @@ pub fn clips_ready_reveal(app: AppHandle, path: String) -> CmdResult<()> {
         .map_err(|e| format!("Klasör açılamadı: {e}"))
 }
 
+// ---- Altın Salonu özür cezası (sesli komut dinleyicisiyle "özür dilerim" sayılır) ----
+
+/// Özür dinlemeyi açar/kapatır.
+#[tauri::command]
+pub fn ozur_dinle(acik: bool) {
+    crate::replay::voice::ozur_ac(acik);
+}
+
+#[derive(serde::Serialize)]
+pub struct OzurDurum {
+    sayi: u32,
+    durum: Option<String>,
+}
+
+/// Açıldığından beri duyulan "özür dilerim" sayısı ve dinleyicinin durumu ("Dinliyor…", hata).
+#[tauri::command]
+pub fn ozur_sayaci() -> OzurDurum {
+    let (sayi, durum) = crate::replay::voice::ozur_durum();
+    OzurDurum { sayi, durum }
+}
+
 // ---- Klip kaydı (son X dakikayı kaydet) ----
 
 /// Ana iş parçacığında çalışmasın: kayıt başlarken bile pencere donmasın.

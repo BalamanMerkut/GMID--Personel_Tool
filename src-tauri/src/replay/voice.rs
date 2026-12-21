@@ -89,6 +89,57 @@ pub fn state() -> Option<String> {
     STATE.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
+/// Altın Salonu özür cezası: açıkken mikrofonda "özür dilerim" sayılır (uygulama sayacı okuyup sunucuya bildirir).
+static OZUR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static OZUR_SAYI: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Özür dinlemeyi açar/kapatır; açılınca sayaç sıfırlanır.
+pub fn ozur_ac(acik: bool) {
+    use std::sync::atomic::Ordering;
+    if acik && !OZUR.load(Ordering::Relaxed) {
+        OZUR_SAYI.store(0, Ordering::Relaxed);
+    }
+    OZUR.store(acik, Ordering::Relaxed);
+}
+
+/// Açıldığından beri duyulan "özür dilerim" sayısı ve dinleyicinin durumu.
+pub fn ozur_durum() -> (u32, Option<String>) {
+    (
+        OZUR_SAYI.load(std::sync::atomic::Ordering::Relaxed),
+        state(),
+    )
+}
+
+/// Bir sonuçta kaç kez "özür dilerim" denmiş. Dilbilgisinde iki kelime de en az %60 güvenle; serbest tanımada
+/// "özür" kökü sayılır.
+pub fn ozur_say(json: &str, grammar: bool) -> u32 {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(json) else {
+        return 0;
+    };
+    let Some(words) = v["result"].as_array() else {
+        let text = v["text"].as_str().unwrap_or("").to_lowercase();
+        return text
+            .split_whitespace()
+            .filter(|w| w.starts_with("özür"))
+            .count() as u32;
+    };
+    let w: Vec<(&str, f64)> = words
+        .iter()
+        .map(|w| {
+            (
+                w["word"].as_str().unwrap_or(""),
+                w["conf"].as_f64().unwrap_or(1.0),
+            )
+        })
+        .collect();
+    if !grammar {
+        return w.iter().filter(|(x, _)| x.starts_with("özür")).count() as u32;
+    }
+    w.windows(2)
+        .filter(|p| p[0].0 == "özür" && p[1].0 == "dilerim" && p[0].1 >= 0.6 && p[1].1 >= 0.6)
+        .count() as u32
+}
+
 /// Tanıma sonucunda (Vosk JSON) cümle var mı. `grammar`: yalnız bu cümleyi arayan tanıma (kelime
 /// güvenleri de bakılır); değilse serbest tanımada kökler aranır ("kaset getir" ve "haset"/"sana"/"bana").
 pub fn heard(json: &str, grammar: bool) -> bool {
@@ -206,7 +257,7 @@ impl Engine {
 
     /// Kelimeler modelde varsa yalnız aranan sözleri tanıyan dilbilgisi (daha az yanlış tetikleme), yoksa serbest.
     /// `clip`: klip cümlesi; `calc`: "hesapla" ve sayı/işlem sözcükleri; `draw`: çizim tahtası cümleleri.
-    pub fn recognizer(&self, clip: bool, calc: bool, draw: bool) -> Result<Recognizer<'_>, String> {
+    pub fn recognizer(&self, (clip, calc, draw, ozur): Mode) -> Result<Recognizer<'_>, String> {
         unsafe {
             let mut phrases: Vec<String> = Vec::new();
             let mut known = true;
@@ -231,6 +282,10 @@ impl Engine {
                     .collect();
                 known &= !ok.is_empty();
                 phrases.extend(ok.into_iter().map(String::from));
+            }
+            if ozur {
+                known &= self.knows("özür") && self.knows("dilerim");
+                phrases.push("özür dilerim".into());
             }
             phrases.push("[unk]".into());
             let r = if known {
@@ -382,12 +437,21 @@ fn find_model(p: &Path, depth: u32) -> Option<PathBuf> {
         .find_map(|c| find_model(&c, depth - 1))
 }
 
-/// Hangi sesli komutlar dinlenmeli: (klip: sesli komut açık ve kayıt sürüyor, hesap makinesi, çizim tahtası).
-fn wanted(app: &AppHandle) -> (bool, bool, bool) {
+/// Dinleme kipi: (klip, hesap makinesi, çizim tahtası, özür sayacı).
+pub type Mode = (bool, bool, bool, bool);
+
+/// Hangi sesli komutlar dinlenmeli: (klip: sesli komut açık ve kayıt sürüyor, hesap makinesi, çizim tahtası,
+/// Altın Salonu özür cezası).
+fn wanted(app: &AppHandle) -> Mode {
     let clip = settings(app).voice && app.state::<Replay>().lock().child.is_some();
     let db = app.state::<crate::db::Db>();
     let on = |k: &str| db.setting_json::<bool>(k).unwrap_or(false);
-    (clip, on("dictation.voiceCalc"), on("dictation.voiceDraw"))
+    (
+        clip,
+        on("dictation.voiceCalc"),
+        on("dictation.voiceDraw"),
+        OZUR.load(std::sync::atomic::Ordering::Relaxed),
+    )
 }
 
 /// Dilbilgisi sonucunda "hesapla" güvenle duyulduysa ondan sonraki sözler (boş olabilir: duraksadı) ve
@@ -521,7 +585,7 @@ fn run(app: &AppHandle) {
     let mut engine: Option<Engine> = None;
     let mut retry: Option<Instant> = None;
     loop {
-        if wanted(app) == (false, false, false) {
+        if wanted(app) == (false, false, false, false) {
             set(None);
             std::thread::sleep(Duration::from_secs(2));
             continue;
@@ -559,10 +623,10 @@ fn run(app: &AppHandle) {
 fn listen(app: &AppHandle, e: &Engine) -> Result<(), String> {
     let mic = super::audio::Mic::open().ok_or("Mikrofon açılamadı")?;
     let mode = wanted(app);
-    let (clip, calc, draw) = mode;
-    let mut rec = e.recognizer(clip, calc, draw)?;
+    let (clip, calc, draw, ozur) = mode;
+    let mut rec = e.recognizer(mode)?;
     crate::log!(
-        "Sesli komut dinliyor (klip: {clip}, hesap: {calc}, çizim: {draw}, dilbilgisi: {})",
+        "Sesli komut dinliyor (klip: {clip}, hesap: {calc}, çizim: {draw}, özür: {ozur}, dilbilgisi: {})",
         rec.grammar
     );
     let names: Vec<&str> = [
@@ -572,6 +636,7 @@ fn listen(app: &AppHandle, e: &Engine) -> Result<(), String> {
         ),
         (calc, "\u{201c}hesapla \u{2026}\u{201d}"),
         (draw, "\u{201c}çizim tahtası\u{201d}"),
+        (ozur, "\u{201c}özür dilerim\u{201d}"),
     ]
     .into_iter()
     .filter_map(|(on, n)| on.then_some(n))
@@ -604,6 +669,12 @@ fn listen(app: &AppHandle, e: &Engine) -> Result<(), String> {
             hist.push(&buf);
             if let Some(r) = rec.feed(&buf) {
                 let ok = clip && heard(&r, rec.grammar);
+                if ozur {
+                    let n = ozur_say(&r, rec.grammar);
+                    if n > 0 {
+                        OZUR_SAYI.fetch_add(n, std::sync::atomic::Ordering::Relaxed);
+                    }
+                }
                 if draw && draw_heard(&r, rec.grammar) {
                     crate::log!("Sesli komut: çizim tahtası açılıyor");
                     crate::window::open_draw(app);

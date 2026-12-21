@@ -36,6 +36,7 @@
   import OdaPanel from "./lib/components/social/OdaPanel.svelte";
   import Fun from "./lib/screens/Fun.svelte";
   import Salon from "./lib/screens/Salon.svelte";
+  import OzurCezasi from "./lib/components/salon/OzurCezasi.svelte";
   import Draw from "./lib/screens/Draw.svelte";
   import Ping from "./lib/screens/Ping.svelte";
   import Convert from "./lib/screens/Convert.svelte";
@@ -316,6 +317,8 @@
   {#if showSplash}
     <Splash onleave={() => (revealed = true)} ondone={() => (showSplash = false)} />
   {/if}
+  <!-- Altın Salonu özür cezası: yasaklıysa her şeyin üstünde, kapatılamaz. -->
+  <OzurCezasi />
   <Toast />
 {/if}
 

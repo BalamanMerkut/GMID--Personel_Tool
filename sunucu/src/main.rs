@@ -160,6 +160,7 @@ pub fn uygulama(s: Arc<Sunucu>) -> Router {
         .route("/api/salon/odul", post(salon::odul))
         .route("/api/salon/yazitura", post(salon::yazitura))
         .route("/api/salon/blackjack", post(salon::blackjack))
+        .route("/api/salon/ozur", get(salon::ozur_durum).post(salon::ozur))
         .route(
             "/api/salon/yonetim",
             get(salon::yonetim).post(salon::yonetim_islem),

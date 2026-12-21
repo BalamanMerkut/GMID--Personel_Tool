@@ -72,6 +72,8 @@
       hata = "";
     } catch (e) {
       hata = String((e as Error).message ?? e);
+      // Uzaklaştırıldıysa özür cezası ekranı (varsa) hemen açılsın.
+      if (hata.includes("uzaklaştırıldın")) window.dispatchEvent(new Event("gmid-ozur-kontrol"));
     }
   }
 

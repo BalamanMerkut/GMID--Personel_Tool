@@ -184,3 +184,12 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Bir deneme hesabını seç, kutucukları işaretle, Uygula → salondan uzaklaştırıldı mı ("uzaklaştırıldın" yazısı), Discord sunucusundan yasaklandı mı, kayıt kanalına 🔨 notu düştü mü? Sonra "Kaldır + Discord yasağını kaldır".
 - [ ] Sunucu ayarında GMID_YONETICILER satırına kendi Discord kimliğini yaz (Discord → Ayarlar → Gelişmiş → Geliştirici Modu, sonra adına sağ tık → Kimliği Kopyala).
 
+
+## Özür cezası (v0.229; sunucu güncellemesi gerekir)
+- [ ] Sunucuyu ve uygulamayı güncelle.
+- [ ] Yönetim → deneme hesabını seç → "Altın Salonu'ndan uzaklaştır" + "Hafif ceza: özür dileyince kalksın" (ör. 25) → Uygula.
+- [ ] Deneme hesabının uygulamasında tüm ekranı kaplayan ceza penceresi açılıyor mu (en geç 3 dk; Altın Salonu'na girince hemen)? Esc ya da Ctrl+K ile kapanmıyor mu?
+- [ ] İlk seferde "Mikrofon hazırlanıyor…" sonra "Dinliyor: özür dilerim" yazıyor mu (ses modeli ilk kez iniyorsa biraz sürer)?
+- [ ] Mikrofona "özür dilerim" de → sayaç artıyor mu? Başka sözlerde artmıyor mu?
+- [ ] Sayaç dolunca pencere kapanıp "Uzaklaştırman kalktı" yazıyor mu? Discord yasağı da seçildiyse Discord'daki yasak kalkıyor mu?
+- [ ] Bir kez daha cezalandır, bu sefer yönetimden "Kaldır" → deneme hesabındaki pencere birkaç saniyede kapanıyor mu?
