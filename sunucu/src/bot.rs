@@ -5,6 +5,10 @@
 //! aynı kategoride kendine ait bir ses odası açılır ve oraya taşınır. Oda sahibi odasının adını, kişi
 //! sınırını değiştirebilir, kişi çıkarabilir. Oda boşalınca silinir. Açılan odalar veritabanında tutulur:
 //! bot kapalıyken boşalan odalar bir sonraki açılışta silinir.
+//!
+//! Kayıt botu: bkz. `kayit` (denetim kaydı → "denetim-kaydı" kanalı).
+
+mod kayit;
 
 use crate::Sunucu;
 use futures_util::{SinkExt, StreamExt};
@@ -21,11 +25,13 @@ const GECIT: &str = "wss://gateway.discord.gg/?v=10&encoding=json";
 fn adres(ad: &str, varsayilan: &str) -> String {
     std::env::var(ad).unwrap_or_else(|_| varsayilan.to_string())
 }
-/// GUILDS + GUILD_VOICE_STATES (ikisi de ayrıcalıksız).
-const NIYETLER: u64 = 1 | (1 << 7);
+/// GUILDS + GUILD_MODERATION + GUILD_VOICE_STATES (hiçbiri ayrıcalıklı değil).
+const NIYETLER: u64 = 1 | (1 << 2) | (1 << 7);
 /// Davet bağlantısındaki izinler: Kanalları Gör, Kanalları Yönet, Rolleri Yönet (oda sahibine izin
-/// verebilmek için), Bağlan, Üyeleri Taşı.
-pub const DAVET_IZINLERI: u64 = (1 << 10) | (1 << 4) | (1 << 28) | (1 << 20) | (1 << 24);
+/// verebilmek için), Bağlan, Üyeleri Taşı; kayıt için Denetim Kaydını Görüntüle, Mesaj Gönder,
+/// Bağlantı Yerleştir.
+pub const DAVET_IZINLERI: u64 =
+    (1 << 10) | (1 << 4) | (1 << 28) | (1 << 20) | (1 << 24) | (1 << 7) | (1 << 11) | (1 << 14);
 /// Oda sahibine verilen izinler: Kanalları Gör, Bağlan, Kanalı Yönet (ad, kişi sınırı), Üyeleri Taşı.
 const SAHIP_IZINLERI: u64 = (1 << 10) | (1 << 20) | (1 << 4) | (1 << 24);
 const SES_KANALI: u64 = 2;
@@ -73,6 +79,11 @@ enum Is {
     },
     Unut {
         kanal: String,
+    },
+    /// Kayıt kanalına mesaj.
+    Yaz {
+        kanal: String,
+        govde: Value,
     },
 }
 
@@ -135,6 +146,14 @@ impl Durum {
         !self.ses.values().any(|k| k == kanal)
     }
 
+    fn kayit_kanali(&self, sunucu: &str) -> Option<String> {
+        self.kanallar
+            .iter()
+            .filter(|(_, k)| k.sunucu == sunucu && kayit::kanal_mi(&k.ad, k.tur))
+            .map(|(id, _)| id.clone())
+            .min()
+    }
+
     fn sahibin_odasi(&self, sunucu: &str, kullanici: &str) -> Option<String> {
         self.odalar
             .iter()
@@ -168,6 +187,10 @@ impl Durum {
                             .insert((g.to_string(), u.to_string()), c.to_string());
                     }
                 }
+                if self.kayit_kanali(g).is_none() {
+                    let ad = d["name"].as_str().unwrap_or(g);
+                    eprintln!("[bot] {ad}: kayıt kanalı yok (\"denetim-kaydı\" adlı gizli bir yazı kanalı aç)");
+                }
                 // Bot kapalıyken silinen ya da boşalan odalar.
                 for (kanal, o) in &self.odalar {
                     if o.sunucu != g {
@@ -188,6 +211,14 @@ impl Durum {
                 if let Some(g) = d["id"].as_str() {
                     self.kanallar.retain(|_, k| k.sunucu != g);
                     self.ses.retain(|(s, _), _| s != g);
+                }
+            }
+            "GUILD_AUDIT_LOG_ENTRY_CREATE" => {
+                let g = d["guild_id"].as_str().unwrap_or("");
+                if let (Some(kanal), Some(govde)) =
+                    (self.kayit_kanali(g), kayit::mesaj(d, &self.kendi_id))
+                {
+                    isler.push(Is::Yaz { kanal, govde });
                 }
             }
             "CHANNEL_CREATE" | "CHANNEL_UPDATE" => {
@@ -377,6 +408,14 @@ impl Bot {
     fn calistir(&self, is: Is) {
         match is {
             Is::Unut { kanal } => self.oda_unut(&kanal),
+            Is::Yaz { kanal, govde } => {
+                if let Err(e) =
+                    self.rest
+                        .iste("POST", &format!("/channels/{kanal}/messages"), Some(&govde))
+                {
+                    eprintln!("[bot] Kayıt yazılamadı: {e} (botun o kanalı görme, Mesaj Gönder ve Bağlantı Yerleştir izni var mı?)");
+                }
+            }
             Is::Sil { kanal } => self.sil(&kanal),
             Is::Tasi {
                 sunucu,
@@ -445,7 +484,7 @@ enum Son {
     Kalici(String),
 }
 
-async fn baglan(bot: &Arc<Bot>, token: &str) -> Son {
+async fn baglan(bot: &Arc<Bot>, token: &str, kuyruk: &std::sync::mpsc::Sender<Is>) -> Son {
     let ws = match tokio_tungstenite::connect_async(adres("GMID_BOT_GECIT", GECIT)).await {
         Ok((ws, _)) => ws,
         Err(e) => return Son::Kopukluk(format!("bağlanılamadı: {e}")),
@@ -530,14 +569,9 @@ async fn baglan(bot: &Arc<Bot>, token: &str) -> Son {
                                 "[bot] Sunucuna eklemek için: https://discord.com/oauth2/authorize?client_id={uyg}&scope=bot&permissions={DAVET_IZINLERI}"
                             );
                         }
-                        let isler = bot.durum().isle(tur, d);
-                        if !isler.is_empty() {
-                            let b = bot.clone();
-                            tokio::task::spawn_blocking(move || {
-                                for is in isler {
-                                    b.calistir(is);
-                                }
-                            });
+                        // İşler tek sırada yapılır: kayıtlar olduğu sırayla yazılsın.
+                        for is in bot.durum().isle(tur, d) {
+                            let _ = kuyruk.send(is);
                         }
                     }
                     _ => {}
@@ -582,11 +616,18 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
         rest: Rest::new(&token),
         durum: Mutex::new(durum),
     });
+    let (kuyruk, gelen) = std::sync::mpsc::channel::<Is>();
+    let isci = bot.clone();
+    std::thread::spawn(move || {
+        while let Ok(is) = gelen.recv() {
+            isci.calistir(is);
+        }
+    });
     tokio::spawn(async move {
         let mut bekle = 2u64;
         loop {
             let basla = std::time::Instant::now();
-            match baglan(&bot, &token).await {
+            match baglan(&bot, &token, &kuyruk).await {
                 Son::Kalici(e) => {
                     eprintln!("[bot] Durdu: {e}. Ayarı düzeltip sunucuyu yeniden başlat.");
                     return;

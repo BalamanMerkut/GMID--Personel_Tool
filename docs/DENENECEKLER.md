@@ -108,3 +108,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Odadan herkes çıkınca oda siliniyor mu? Kendi odan dururken tekrar "Oda Kur"a girince yeni oda açmak yerine kendi odana mı taşınıyorsun?
 - [ ] Odada biri varken botu kapat, herkes çıksın, botu aç → boş oda silindi mi?
 
+## Discord botu — Kayıt botu (v0.219)
+- [ ] Botu pencerede çıkan YENİ davet bağlantısıyla yeniden ekle (yeni izinler: denetim kaydı, mesaj gönderme).
+- [ ] "denetim-kaydı" adlı, yalnız yetkililerin ve botun görebildiği bir yazı kanalı aç.
+- [ ] Birine rol ver/al, birini sustur, bir kanalın adını değiştir, bir kanalı sil, birini sesli kanalda taşı → her biri kanala kart olarak düşüyor mu? Kim yaptı doğru mu?
+- [ ] Botun açıp sildiği ses odaları kayda düşmüyor mu (gürültü olmasın)?
+
