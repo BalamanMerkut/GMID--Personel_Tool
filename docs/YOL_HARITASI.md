@@ -32,7 +32,7 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [x] Ücretsiz oyun duyuruları, oyun yama notları (ör. CS), kendi oyun deposunun güncellemeleri ve yayıncı bildirimleri kanallara düşsün. (v0.222, sunucu 0.20: ücretsiz oyunlar, Steam yama notları + `/yama`, GMID Tool sürümleri; v0.223, sunucu 0.21: yayıncı bildirimleri + `/yayıncı`: YouTube anahtarsız, Twitch/Kick resmî API anahtarıyla)
 - [x] Destek talebi (ticket) botu: her talebe yeni kanal, kapanınca silinir ya da arşivlenir. (v0.224, sunucu 0.22: `/destek panel`, form, özel kanal, kapatınca döküm "destek-kayıt" kanalına, kanal silinir)
 - [x] Bot komutları kanalı her gece 03:00'te temizlensin (kanal kalır). (v0.225, sunucu 0.23: sabitlenmiş mesajlar kalır; elle `/temizle [adet]`)
-- [ ] Topluluk sunucusu düzeni: kanal önerileri, yetkili özel sohbeti, YouTuber ve yayıncılara kilitli odalar.
+- [x] Topluluk sunucusu düzeni: kanal önerileri, yetkili özel sohbeti, YouTuber ve yayıncılara kilitli odalar. (v0.226, sunucu 0.24: `/kurulum öneri|yap`, yalnız eksikleri kurar)
 
 ## Faz 12 — Eğlence Salonu: "Oyun" sekmesi
 - [ ] Altın para birimi, saatlik/günlük/haftalık ödül; sunucuda veritabanı (gerçek para yok).

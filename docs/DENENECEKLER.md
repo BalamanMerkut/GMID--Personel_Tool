@@ -158,3 +158,10 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] O kanalda `/temizle` → mesajlar siliniyor, sabitlenen kalıyor mu? `/temizle adet:2` → yalnız son 2 mi siliniyor?
 - [ ] Bot gece açık kalırsa sabah bakınca kanal boş mu (sabitlenen hariç)?
 
+## Discord botu — Sunucu düzeni (v0.226)
+- [ ] `/kurulum öneri` (yönetici) → hangi kanallar var ✅, hangileri eksik ▫️ listesi geliyor mu?
+- [ ] `/kurulum yap` → eksikler kategorileriyle kuruluyor mu? Var olan kanallarına, rollerine DOKUNMADIĞINI kontrol et.
+- [ ] 🛡️ YETKİLİ kategorisini yetkisiz bir hesap göremiyor mu? 📢 DUYURULAR kanallarına sıradan üye yazamıyor mu?
+- [ ] 🎥 Yayıncı Odası'nı herkes görüyor ama YouTuber/Yayıncı rolü olmayan giremiyor mu?
+- [ ] "Kurulamayanlar" çıkarsa: Sunucu Ayarları → Roller'de GMID botunun rolünü en üste yakın sürükle, yeniden dene.
+

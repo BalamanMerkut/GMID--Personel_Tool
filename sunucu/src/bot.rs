@@ -11,12 +11,14 @@
 //! Müzik botu: bkz. `muzik` ve `api` (GMID Tool'dan gönderilen şarkılar, `/müzik`).
 //! Destek talepleri: bkz. `destek` (`/destek panel`, özel talep kanalı, döküm).
 //! Yayıncılar: bkz. `yayin`.
+//! Sunucu düzeni: bkz. `duzen` (`/kurulum öneri|yap`).
 //! Gece temizliği: bkz. `temizlik` (bot komutları kanalı 03:00'te boşalır; `/temizle`).
 //! Duyurular: bkz. `duyuru` (ücretsiz oyunlar, Steam yama notları, GMID Tool sürümleri; `/yama`).
 
 pub mod api;
 mod destek;
 mod duyuru;
+mod duzen;
 mod kayit;
 mod lfg;
 mod muzik;
@@ -145,6 +147,13 @@ enum Is {
         id: String,
         token: String,
         talep: destek::Talep,
+    },
+    /// `/kurulum öneri|yap`.
+    Kurulum {
+        id: String,
+        token: String,
+        sunucu: String,
+        eylem: String,
     },
     /// `/temizle [adet]`.
     Temizle {
@@ -293,6 +302,19 @@ impl Durum {
                         eylem: alt["name"].as_str().unwrap_or("liste").to_string(),
                         platform: secenek("platform"),
                         kanal: secenek("kanal"),
+                    });
+                }
+            }
+            "INTERACTION_CREATE" if d["data"]["name"] == "kurulum" => {
+                if let (Some(id), Some(token)) = (d["id"].as_str(), d["token"].as_str()) {
+                    isler.push(Is::Kurulum {
+                        id: id.to_string(),
+                        token: token.to_string(),
+                        sunucu: d["guild_id"].as_str().unwrap_or("").to_string(),
+                        eylem: d["data"]["options"][0]["name"]
+                            .as_str()
+                            .unwrap_or("öneri")
+                            .to_string(),
                     });
                 }
             }
@@ -645,6 +667,7 @@ impl Bot {
                     a.push(yayin::komut());
                     a.push(destek::komut());
                     a.push(temizlik::komut());
+                    a.push(duzen::komut());
                 }
                 match self.rest.iste("PUT", &yol, Some(&komutlar)) {
                     Ok(_) => eprintln!("[bot] Eğik çizgi komutları hazır"),
@@ -652,6 +675,12 @@ impl Bot {
                 }
             }
             Is::Destek { id, token, talep } => self.destek(id, token, talep),
+            Is::Kurulum {
+                id,
+                token,
+                sunucu,
+                eylem,
+            } => self.kurulum(&id, &token, &sunucu, &eylem),
             Is::Temizle {
                 id,
                 token,

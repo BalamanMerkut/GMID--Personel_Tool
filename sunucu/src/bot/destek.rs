@@ -95,7 +95,7 @@ pub enum Talep {
 
 impl Durum {
     /// Talep kanalını görecek roller ve etiketlenecekler (adıyla yetkili olanlar).
-    fn yetkili_rolleri(&self, sunucu: &str) -> (Vec<String>, Vec<String>) {
+    pub(super) fn yetkili_rolleri(&self, sunucu: &str) -> (Vec<String>, Vec<String>) {
         let mut gorecek = Vec::new();
         let mut etiket = Vec::new();
         for (id, r) in &self.roller {

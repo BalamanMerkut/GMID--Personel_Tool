@@ -1,0 +1,514 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
+//! Topluluk sunucusu düzeni: `/kurulum öneri` hangi GMID kanallarının olduğunu/eksik olduğunu gösterir,
+//! `/kurulum yap` eksikleri kategorileriyle kurar. **Var olan hiçbir kanala, role dokunmaz, silmez.**
+//!
+//! - 🛡️ YETKİLİ (gizli, yalnız yetkililer): yetkili-sohbet, denetim-kaydı, destek-kayıt, 🔊 Yetkili Odası
+//! - 📢 DUYURULAR (herkes okur, yalnız bot yazar): ücretsiz-oyunlar, yama-notları, gmid-güncelleme, yayın-bildirim
+//! - 🎮 OYUN: oyuncu-ara, bot-komutları, ➕ Oda Kur
+//! - 🎫 DESTEK: destek (salt okunur; içine destek paneli konur)
+//! - 🎥 İÇERİK ÜRETİCİ: 🎥 Yayıncı Odası (herkes görür, yalnız YouTuber/Yayıncı girer), içerik-sohbet
+//!
+//! Yetkili rolü yoksa "Yetkili", içerik üretici rolleri yoksa "YouTuber" ve "Yayıncı" rolleri açılır.
+
+use super::lfg::gizli;
+use super::{destek, duyuru, kayit, kur_kanali_mi, lfg, temizlik, yayin, Bot, Durum, Kanal};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+
+const GOR: u64 = 1 << 10;
+const YAZ: u64 = 1 << 11;
+const BAGLANTI: u64 = 1 << 14;
+const GECMIS: u64 = 1 << 16;
+const BAGLAN: u64 = 1 << 20;
+const KONUS: u64 = 1 << 21;
+const BOT_IZIN: u64 = GOR | YAZ | BAGLANTI | GECMIS | BAGLAN | KONUS;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Izin {
+    Acik,
+    /// Herkes okur, yalnız bot yazar.
+    SaltOkunur,
+    /// Yalnız yetkililer görür.
+    Gizli,
+    /// Herkes görür, yalnız içerik üreticiler girer.
+    Kilitli,
+    /// Yalnız içerik üreticiler görür.
+    Uretici,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Oge {
+    pub kategori: &'static str,
+    pub ad: &'static str,
+    pub tur: u64,
+    pub izin: Izin,
+    pub var: bool,
+}
+
+const KATEGORILER: [(&str, &str, Izin); 5] = [
+    ("yetkili", "🛡️ YETKİLİ", Izin::Gizli),
+    ("duyuru", "📢 DUYURULAR", Izin::SaltOkunur),
+    ("oyun", "🎮 OYUN", Izin::Acik),
+    ("destek", "🎫 DESTEK", Izin::Acik),
+    ("içerik", "🎥 İÇERİK ÜRETİCİ", Izin::Acik),
+];
+
+/// Küçük harf ("İ" → "i", birleşik nokta olmadan).
+fn kucuk(s: &str) -> String {
+    s.to_lowercase().replace("i\u{307}", "i")
+}
+
+fn icerir(ad: &str, l: &[&str]) -> bool {
+    let ad = kucuk(ad);
+    l.iter().any(|x| ad.contains(x))
+}
+
+fn destek_paneli_mi(k: &Kanal) -> bool {
+    k.tur == 0
+        && icerir(&k.ad, &["destek", "talep"])
+        && !icerir(&k.ad, &["kayıt", "kayit", "log", "arşiv", "arsiv"])
+        && !k.ad.contains("talep-")
+}
+
+fn rol_uretici(ad: &str) -> bool {
+    icerir(
+        ad,
+        &[
+            "youtuber",
+            "yayıncı",
+            "yayinci",
+            "streamer",
+            "içerik üretici",
+            "icerik uretici",
+        ],
+    )
+}
+
+impl Durum {
+    /// Sunucudaki düzen: her öğe için var mı.
+    pub(super) fn plan(&self, sunucu: &str) -> Vec<Oge> {
+        let kanallar: Vec<&Kanal> = self
+            .kanallar
+            .values()
+            .filter(|k| k.sunucu == sunucu)
+            .collect();
+        let var = |f: &dyn Fn(&Kanal) -> bool| kanallar.iter().any(|k| f(k));
+        let oge = |kategori, ad, tur, izin, var| Oge {
+            kategori,
+            ad,
+            tur,
+            izin,
+            var,
+        };
+        vec![
+            oge(
+                "yetkili",
+                "yetkili-sohbet",
+                0,
+                Izin::Gizli,
+                var(&|k| {
+                    k.tur == 0 && icerir(&k.ad, &["yetkili", "staff", "moderatör", "moderator"])
+                }),
+            ),
+            oge(
+                "yetkili",
+                "denetim-kaydı",
+                0,
+                Izin::Gizli,
+                var(&|k| kayit::kanal_mi(&k.ad, k.tur)),
+            ),
+            oge(
+                "yetkili",
+                "destek-kayıt",
+                0,
+                Izin::Gizli,
+                var(&|k| {
+                    k.tur == 0
+                        && icerir(&k.ad, &["destek", "talep"])
+                        && icerir(&k.ad, &["kayıt", "kayit", "log", "arşiv", "arsiv"])
+                }),
+            ),
+            oge(
+                "yetkili",
+                "🔊 Yetkili Odası",
+                2,
+                Izin::Gizli,
+                var(&|k| k.tur == 2 && icerir(&k.ad, &["yetkili", "staff", "moderatör"])),
+            ),
+            oge(
+                "duyuru",
+                "ücretsiz-oyunlar",
+                0,
+                Izin::SaltOkunur,
+                var(&|k| duyuru::kanal_turu(&k.ad, k.tur) == Some(duyuru::Tur::Ucretsiz)),
+            ),
+            oge(
+                "duyuru",
+                "yama-notları",
+                0,
+                Izin::SaltOkunur,
+                var(&|k| duyuru::kanal_turu(&k.ad, k.tur) == Some(duyuru::Tur::Yama)),
+            ),
+            oge(
+                "duyuru",
+                "gmid-güncelleme",
+                0,
+                Izin::SaltOkunur,
+                var(&|k| duyuru::kanal_turu(&k.ad, k.tur) == Some(duyuru::Tur::Gmid)),
+            ),
+            oge(
+                "duyuru",
+                "yayın-bildirim",
+                0,
+                Izin::SaltOkunur,
+                var(&|k| yayin::kanal_mi(&k.ad, k.tur)),
+            ),
+            oge(
+                "oyun",
+                "oyuncu-ara",
+                0,
+                Izin::Acik,
+                var(&|k| lfg::kanal_mi(&k.ad, k.tur)),
+            ),
+            oge(
+                "oyun",
+                "bot-komutları",
+                0,
+                Izin::Acik,
+                var(&|k| temizlik::kanal_mi(&k.ad, k.tur)),
+            ),
+            oge(
+                "oyun",
+                "➕ Oda Kur",
+                2,
+                Izin::Acik,
+                var(&|k| kur_kanali_mi(k)),
+            ),
+            oge(
+                "destek",
+                "destek",
+                0,
+                Izin::SaltOkunur,
+                var(&|k| destek_paneli_mi(k)),
+            ),
+            oge(
+                "içerik",
+                "🎥 Yayıncı Odası",
+                2,
+                Izin::Kilitli,
+                var(&|k| {
+                    k.tur == 2
+                        && icerir(
+                            &k.ad,
+                            &["yayıncı", "yayinci", "youtuber", "içerik", "icerik"],
+                        )
+                }),
+            ),
+            oge(
+                "içerik",
+                "içerik-sohbet",
+                0,
+                Izin::Uretici,
+                var(&|k| k.tur == 0 && icerir(&k.ad, &["içerik", "icerik", "youtuber"])),
+            ),
+        ]
+    }
+
+    fn uretici_rolleri(&self, sunucu: &str) -> Vec<String> {
+        let mut v: Vec<String> = self
+            .roller
+            .iter()
+            .filter(|(_, r)| r.sunucu == sunucu && !r.yonetilen && rol_uretici(&r.ad))
+            .map(|(id, _)| id.clone())
+            .collect();
+        v.sort();
+        v
+    }
+}
+
+/// Bir izin türü için kanal izinleri.
+pub fn izinler(
+    izin: Izin,
+    sunucu: &str,
+    bot: &str,
+    yetkili: &[String],
+    uretici: &[String],
+) -> Value {
+    let rol = |id: &str, allow: u64, deny: u64| json!({ "id": id, "type": 0, "allow": allow.to_string(), "deny": deny.to_string() });
+    let mut v = Vec::new();
+    let (herkes_red, liste, izin_ver): (u64, &[String], u64) = match izin {
+        Izin::Acik => return json!([]),
+        Izin::SaltOkunur => (YAZ, &[], 0),
+        Izin::Gizli => (GOR, yetkili, GOR | YAZ | GECMIS | BAGLAN | KONUS),
+        Izin::Kilitli => (BAGLAN, uretici, GOR | BAGLAN | KONUS),
+        Izin::Uretici => (GOR, uretici, GOR | YAZ | GECMIS),
+    };
+    v.push(rol(sunucu, 0, herkes_red));
+    for r in liste {
+        v.push(rol(r, izin_ver, 0));
+    }
+    if !bot.is_empty() {
+        v.push(json!({ "id": bot, "type": 1, "allow": BOT_IZIN.to_string(), "deny": "0" }));
+    }
+    json!(v)
+}
+
+pub fn oneri_yazisi(plan: &[Oge]) -> String {
+    let mut s = String::from("**GMID sunucu düzeni**\n");
+    for (anahtar, baslik, _) in KATEGORILER {
+        s += &format!("\n**{baslik}**\n");
+        for o in plan.iter().filter(|o| o.kategori == anahtar) {
+            let simge = if o.var { "✅" } else { "▫️" };
+            let ad = if o.tur == 2 {
+                o.ad.to_string()
+            } else {
+                format!("#{}", o.ad)
+            };
+            s += &format!("{simge} {ad}\n");
+        }
+    }
+    let eksik = plan.iter().filter(|o| !o.var).count();
+    if eksik == 0 {
+        s += "\nHer şey kurulu. 👍";
+    } else {
+        s += &format!(
+            "\n{eksik} eksik var. `/kurulum yap` yazarsan yalnız eksikleri kurarım; var olan kanallara ve rollere dokunmam."
+        );
+    }
+    s
+}
+
+impl Bot {
+    fn rol_ac(&self, sunucu: &str, ad: &str, renk: u32, izin: u64) -> Option<String> {
+        let govde =
+            json!({ "name": ad, "color": renk, "hoist": true, "permissions": izin.to_string() });
+        match self
+            .rest
+            .iste("POST", &format!("/guilds/{sunucu}/roles"), Some(&govde))
+        {
+            Ok(v) => v["id"].as_str().map(String::from),
+            Err(e) => {
+                eprintln!("[bot] Rol açılamadı ({ad}): {e}");
+                None
+            }
+        }
+    }
+
+    pub(super) fn kurulum(&self, id: &str, token: &str, sunucu: &str, eylem: &str) {
+        if eylem != "yap" {
+            let metin = oneri_yazisi(&self.durum().plan(sunucu));
+            let yol = format!("/interactions/{id}/{token}/callback");
+            if let Err(e) = self.rest.iste("POST", &yol, Some(&gizli(&metin))) {
+                eprintln!("[bot] Yanıt verilemedi: {e}");
+            }
+            return;
+        }
+        let bekle = json!({ "type": 5, "data": { "flags": 64 } });
+        let yol = format!("/interactions/{id}/{token}/callback");
+        if self.rest.iste("POST", &yol, Some(&bekle)).is_err() {
+            return;
+        }
+        let metin = self.kurulum_yap(sunucu);
+        let uyg = self.durum().uygulama.clone();
+        let govde = json!({ "content": metin, "allowed_mentions": { "parse": [] } });
+        let yol = format!("/webhooks/{uyg}/{token}/messages/@original");
+        if let Err(e) = self.rest.iste("PATCH", &yol, Some(&govde)) {
+            eprintln!("[bot] Yanıt verilemedi: {e}");
+        }
+    }
+
+    fn kurulum_yap(&self, sunucu: &str) -> String {
+        let (plan, bot, mut yetkili, mut uretici, mevcut_kat) = {
+            let d = self.durum();
+            let kat: HashMap<&'static str, String> = KATEGORILER
+                .iter()
+                .filter_map(|(anahtar, _, _)| {
+                    d.kanallar
+                        .iter()
+                        .filter(|(_, k)| {
+                            k.sunucu == sunucu && k.tur == 4 && kucuk(&k.ad).contains(anahtar)
+                        })
+                        .map(|(id, _)| id.clone())
+                        .min()
+                        .map(|id| (*anahtar, id))
+                })
+                .collect();
+            (
+                d.plan(sunucu),
+                d.kendi_id.clone(),
+                d.yetkili_rolleri(sunucu).0,
+                d.uretici_rolleri(sunucu),
+                kat,
+            )
+        };
+        let eksik: Vec<&Oge> = plan.iter().filter(|o| !o.var).collect();
+        if eksik.is_empty() {
+            return "Her şey zaten kurulu. 👍".into();
+        }
+        let mut yapilan: Vec<String> = Vec::new();
+        let mut hata: Vec<String> = Vec::new();
+        if yetkili.is_empty() && eksik.iter().any(|o| o.izin == Izin::Gizli) {
+            // Mesajları Yönet + Üyeleri Taşı (botun kendisinde olan izinler).
+            if let Some(r) = self.rol_ac(sunucu, "Yetkili", 0x3BA55D, (1 << 13) | (1 << 24)) {
+                yetkili.push(r);
+                yapilan.push("@Yetkili rolü".into());
+            }
+        }
+        if uretici.is_empty()
+            && eksik
+                .iter()
+                .any(|o| matches!(o.izin, Izin::Kilitli | Izin::Uretici))
+        {
+            for (ad, renk) in [("YouTuber", 0xFF0033), ("Yayıncı", 0x9146FF)] {
+                if let Some(r) = self.rol_ac(sunucu, ad, renk, 0) {
+                    uretici.push(r);
+                    yapilan.push(format!("@{ad} rolü"));
+                }
+            }
+        }
+        let mut kategoriler = mevcut_kat;
+        let yol = format!("/guilds/{sunucu}/channels");
+        for (anahtar, baslik, izin) in KATEGORILER {
+            let ogeler: Vec<&&Oge> = eksik.iter().filter(|o| o.kategori == anahtar).collect();
+            if ogeler.is_empty() {
+                continue;
+            }
+            if !kategoriler.contains_key(anahtar) {
+                let govde = json!({ "name": baslik, "type": 4,
+                    "permission_overwrites": izinler(izin, sunucu, &bot, &yetkili, &uretici) });
+                match self.rest.iste("POST", &yol, Some(&govde)) {
+                    Ok(v) => {
+                        if let Some(k) = v["id"].as_str() {
+                            kategoriler.insert(anahtar, k.to_string());
+                        }
+                    }
+                    Err(e) => hata.push(format!("{baslik}: {e}")),
+                }
+            }
+            for o in ogeler {
+                let mut govde = json!({ "name": o.ad, "type": o.tur,
+                    "permission_overwrites": izinler(o.izin, sunucu, &bot, &yetkili, &uretici) });
+                if let Some(k) = kategoriler.get(anahtar) {
+                    govde["parent_id"] = json!(k);
+                }
+                match self.rest.iste("POST", &yol, Some(&govde)) {
+                    Ok(v) => {
+                        yapilan.push(if o.tur == 2 {
+                            o.ad.to_string()
+                        } else {
+                            format!("#{}", o.ad)
+                        });
+                        if o.ad == "destek" {
+                            if let Some(k) = v["id"].as_str() {
+                                let _ = self.rest.iste(
+                                    "POST",
+                                    &format!("/channels/{k}/messages"),
+                                    Some(&destek::panel_mesaji()),
+                                );
+                            }
+                        }
+                    }
+                    Err(e) => hata.push(format!("{}: {e}", o.ad)),
+                }
+            }
+        }
+        let mut s = if yapilan.is_empty() {
+            "Hiçbir şey kurulamadı.".to_string()
+        } else {
+            format!("✅ Kuruldu: {}", yapilan.join(", "))
+        };
+        if !hata.is_empty() {
+            s += &format!(
+                "\n⚠️ Kurulamayanlar: {}\nBotun Kanalları Yönet ve Rolleri Yönet izni olmalı; botun rolü listede yukarıda olmalı.",
+                hata.join("; ")
+            );
+        }
+        if !yetkili.is_empty() || !uretici.is_empty() {
+            s += "\nYetkililere **Yetkili**, içerik üreticilere **YouTuber** / **Yayıncı** rolünü vermeyi unutma.";
+        }
+        s
+    }
+}
+
+pub fn komut() -> Value {
+    json!({
+        "name": "kurulum",
+        "type": 1,
+        "description": "GMID sunucu düzeni (kanallar, yetkili ve yayıncı odaları)",
+        "contexts": [0],
+        "default_member_permissions": "8",
+        "options": [
+            { "type": 1, "name": "öneri", "description": "Hangi GMID kanalları var, hangileri eksik?" },
+            { "type": 1, "name": "yap", "description": "Eksik kanalları kur (var olanlara dokunmaz)" },
+        ],
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn kanal(ad: &str, tur: u64) -> Kanal {
+        Kanal {
+            sunucu: "g".into(),
+            ad: ad.into(),
+            tur,
+            ust: None,
+            izinler: Value::Null,
+        }
+    }
+
+    #[test]
+    fn plan_var_olani_gorur() {
+        let mut d = Durum::default();
+        for (id, ad, tur) in [
+            ("1", "denetim-kaydı", 0),
+            ("2", "oyuncu-ara", 0),
+            ("3", "Oda Kur", 2),
+            ("4", "destek", 0),
+            ("5", "🔴yayın-bildirim", 0),
+        ] {
+            d.kanallar.insert(id.into(), kanal(ad, tur));
+        }
+        let p = d.plan("g");
+        let var: Vec<&str> = p.iter().filter(|o| o.var).map(|o| o.ad).collect();
+        assert_eq!(
+            var,
+            [
+                "denetim-kaydı",
+                "yayın-bildirim",
+                "oyuncu-ara",
+                "➕ Oda Kur",
+                "destek"
+            ]
+        );
+        assert!(oneri_yazisi(&p).contains("9 eksik"));
+        // Kurulan adlar kendi bulucularına uyar (bir sonraki öneride ✅ çıksın).
+        let mut d2 = Durum::default();
+        for (i, o) in p.iter().enumerate() {
+            d2.kanallar.insert(i.to_string(), kanal(o.ad, o.tur));
+        }
+        assert!(d2.plan("g").iter().all(|o| o.var), "{:?}", d2.plan("g"));
+        // "içerik-sohbet" yayın bildirim kanalı sanılmasın.
+        assert!(!yayin::kanal_mi("içerik-sohbet", 0));
+    }
+
+    #[test]
+    fn izinler_dogru() {
+        let v = izinler(Izin::Kilitli, "g", "bot", &[], &["yt".into()]);
+        assert_eq!(
+            v[0],
+            json!({ "id": "g", "type": 0, "allow": "0", "deny": BAGLAN.to_string() })
+        );
+        assert_eq!(v[1]["id"], "yt");
+        assert_eq!(v[2]["id"], "bot");
+        assert_eq!(izinler(Izin::Acik, "g", "bot", &[], &[]), json!([]));
+        assert_eq!(
+            izinler(Izin::SaltOkunur, "g", "", &[], &[])
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+    }
+}
