@@ -35,6 +35,7 @@
   import BirlikteCubuk from "./lib/components/social/BirlikteCubuk.svelte";
   import OdaPanel from "./lib/components/social/OdaPanel.svelte";
   import Fun from "./lib/screens/Fun.svelte";
+  import Salon from "./lib/screens/Salon.svelte";
   import Draw from "./lib/screens/Draw.svelte";
   import Ping from "./lib/screens/Ping.svelte";
   import Convert from "./lib/screens/Convert.svelte";
@@ -239,6 +240,8 @@
           <Profile />
         {:else if route === "fun"}
           <Fun />
+        {:else if route === "salon"}
+          <Salon />
         {:else if route === "draw"}
           <Draw />
         {:else if route === "photo"}

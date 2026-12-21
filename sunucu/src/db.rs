@@ -67,6 +67,7 @@ impl Db {
         crate::topluluk::kur(&c)?;
         crate::hafta::kur(&c)?;
         crate::turnuva::kur(&c)?;
+        crate::salon::kur(&c)?;
         Ok(Db(c))
     }
 

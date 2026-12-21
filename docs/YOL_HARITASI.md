@@ -35,8 +35,8 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [x] Topluluk sunucusu düzeni: kanal önerileri, yetkili özel sohbeti, YouTuber ve yayıncılara kilitli odalar. (v0.226, sunucu 0.24: `/kurulum öneri|yap`, yalnız eksikleri kurar)
 
 ## Faz 12 — Eğlence Salonu: "Oyun" sekmesi
-- [ ] Altın para birimi, saatlik/günlük/haftalık ödül; sunucuda veritabanı (gerçek para yok).
-- [ ] Blackjack, yazı tura, poker.
+- [x] Altın para birimi, saatlik/günlük/haftalık ödül; sunucuda veritabanı (gerçek para yok). (v0.227, sunucu 0.25: Eğlence Salonu → Oyun Masası → Altın Salonu; 1.000 başlangıç, günlük seri, en zenginler)
+- [ ] Blackjack, yazı tura, poker. (v0.227: yazı tura ve blackjack yapıldı; **poker kaldı**)
 - [ ] Sonra: küçük bir idle MMO; en son, yalnızca ücretsiz kotayla çalışan yapay zekâ uşak.
 
 ## Faz 13 — Ses değiştirici (sunucu gerekmez; plan, onay bekliyor)

@@ -16,6 +16,7 @@ mod hafta;
 mod klip;
 mod oda;
 mod oyna;
+mod salon;
 mod sayfa;
 mod sosyal;
 mod sosyal_api;
@@ -154,6 +155,10 @@ pub fn uygulama(s: Arc<Sunucu>) -> Router {
                 .post(bot::api::cal)
                 .layer(axum::extract::DefaultBodyLimit::max(bot::api::SINIR)),
         )
+        .route("/api/salon", get(salon::ozet))
+        .route("/api/salon/odul", post(salon::odul))
+        .route("/api/salon/yazitura", post(salon::yazitura))
+        .route("/api/salon/blackjack", post(salon::blackjack))
         .route("/api/muzik/gec", post(bot::api::gec))
         .route("/api/muzik/durdur", post(bot::api::durdur))
         .nest_service("/klip", klipler)

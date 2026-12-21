@@ -64,6 +64,8 @@ export const ROOMS: Room[] = [
         description: "Film ve dizileri aynı sade kartla puanla; afiş, özet, yönetmen ve oyuncular Vikipedi'den kendiliğinden gelir." },
       { id: "football", label: "Futbol", icon: "trophy", phase: null,
         description: "Süper Lig ve Avrupa ligleri: haftanın maçları, canlı skor ve dakika, golü kimin attığı, puan durumu." },
+      { id: "salon", label: "Altın Salonu", icon: "coin", phase: null,
+        description: "Altın topla (saatlik, günlük, haftalık ödül), yazı tura ve blackjack oyna; en zenginler listesi. Oyun parasıdır, gerçek para değildir." },
       { id: "fun", label: "Çark & Çekiliş", icon: "wheel", phase: null,
         description: "İsimleri, filmleri ya da oyunları yaz; çarkı çevir (ilk çıkan) ya da eleme yap (son kalan). Kura çek, takımlara böl, zar at, yazı-tura." },
       { id: "draw", label: "Çizim Tahtası", icon: "edit", phase: null,
@@ -176,6 +178,7 @@ export const NAV: NavRoom[] = [
         label: "Oyun Masası",
         icon: "dice",
         tabs: [
+          { id: "salon", label: "Altın Salonu", icon: "coin" },
           { id: "fun", label: "Çark & Çekiliş", icon: "wheel" },
           { id: "draw", label: "Çizim Tahtası", icon: "edit" },
         ],

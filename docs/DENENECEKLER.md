@@ -165,3 +165,11 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] 🎥 Yayıncı Odası'nı herkes görüyor ama YouTuber/Yayıncı rolü olmayan giremiyor mu?
 - [ ] "Kurulamayanlar" çıkarsa: Sunucu Ayarları → Roller'de GMID botunun rolünü en üste yakın sürükle, yeniden dene.
 
+## Altın Salonu (v0.227; sunucu güncellemesi gerekir)
+- [ ] Sunucuyu güncelle (aşağıdaki tek satır komut), uygulamayı güncelle.
+- [ ] Eğlence Salonu → Oyun Masası → Altın Salonu: Discord ile girişliyken 1.000 altın görünüyor mu?
+- [ ] Saatlik / Günlük / Haftalık ödüllere bas → altın artıyor, düğme geri sayıma geçiyor mu? Yarın günlük 600 oluyor mu?
+- [ ] Yazı tura: bahsi seç, Yazı/Tura → para dönüyor, sonuç ve altın doğru mu?
+- [ ] Blackjack: Dağıt → krupiyenin bir kartı kapalı mı? Kart çek / Dur / İkiye katla çalışıyor mu, sonuç ve ödeme doğru mu?
+- [ ] Uygulamayı kapatıp açınca süren blackjack eli kaldığı yerden devam ediyor mu? En zenginler listesi ve son hareketler doğru mu?
+
