@@ -152,3 +152,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Talep kanalında `/destek ekle kişi:@biri` → o kişi kanalı görüyor mu?
 - [ ] "destek-kayıt" adlı gizli bir kanal aç; 🔒 Talebi kapat → döküm oraya düşüyor, talep kanalı 5 saniyede siliniyor mu? (Kanal yoksa döküm denetim kaydı kanalına gider.)
 
+## Discord botu — Gece temizliği (v0.225)
+- [ ] Botu yeni davet bağlantısıyla bir kez daha ekle (Mesajları Yönet izni eklendi).
+- [ ] "bot-komutları" adlı bir yazı kanalı aç, birkaç mesaj yaz, birini sabitle.
+- [ ] O kanalda `/temizle` → mesajlar siliniyor, sabitlenen kalıyor mu? `/temizle adet:2` → yalnız son 2 mi siliniyor?
+- [ ] Bot gece açık kalırsa sabah bakınca kanal boş mu (sabitlenen hariç)?
+

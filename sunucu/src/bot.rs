@@ -11,6 +11,7 @@
 //! Müzik botu: bkz. `muzik` ve `api` (GMID Tool'dan gönderilen şarkılar, `/müzik`).
 //! Destek talepleri: bkz. `destek` (`/destek panel`, özel talep kanalı, döküm).
 //! Yayıncılar: bkz. `yayin`.
+//! Gece temizliği: bkz. `temizlik` (bot komutları kanalı 03:00'te boşalır; `/temizle`).
 //! Duyurular: bkz. `duyuru` (ücretsiz oyunlar, Steam yama notları, GMID Tool sürümleri; `/yama`).
 
 pub mod api;
@@ -19,6 +20,7 @@ mod duyuru;
 mod kayit;
 mod lfg;
 mod muzik;
+mod temizlik;
 mod yayin;
 
 use crate::Sunucu;
@@ -40,7 +42,7 @@ fn adres(ad: &str, varsayilan: &str) -> String {
 const NIYETLER: u64 = 1 | (1 << 2) | (1 << 7);
 /// Davet bağlantısındaki izinler: Kanalları Gör, Kanalları Yönet, Rolleri Yönet (oda sahibine izin
 /// verebilmek için), Bağlan, Üyeleri Taşı; kayıt için Denetim Kaydını Görüntüle, Mesaj Gönder,
-/// Bağlantı Yerleştir; müzik için Konuş; destek talepleri için Dosya Ekle ve Mesaj Geçmişini Oku.
+/// Bağlantı Yerleştir; müzik için Konuş; destek talepleri için Dosya Ekle ve Mesaj Geçmişini Oku; temizlik için Mesajları Yönet.
 pub const DAVET_IZINLERI: u64 = (1 << 10)
     | (1 << 4)
     | (1 << 28)
@@ -51,7 +53,8 @@ pub const DAVET_IZINLERI: u64 = (1 << 10)
     | (1 << 14)
     | (1 << 21)
     | (1 << 15)
-    | (1 << 16);
+    | (1 << 16)
+    | (1 << 13);
 /// Oda sahibine verilen izinler: Kanalları Gör, Bağlan, Kanalı Yönet (ad, kişi sınırı), Üyeleri Taşı.
 const SAHIP_IZINLERI: u64 = (1 << 10) | (1 << 20) | (1 << 4) | (1 << 24);
 const SES_KANALI: u64 = 2;
@@ -142,6 +145,13 @@ enum Is {
         id: String,
         token: String,
         talep: destek::Talep,
+    },
+    /// `/temizle [adet]`.
+    Temizle {
+        id: String,
+        token: String,
+        kanal: String,
+        adet: u64,
     },
     /// `/müzik sıra|geç|durdur`.
     Muzik {
@@ -283,6 +293,19 @@ impl Durum {
                         eylem: alt["name"].as_str().unwrap_or("liste").to_string(),
                         platform: secenek("platform"),
                         kanal: secenek("kanal"),
+                    });
+                }
+            }
+            "INTERACTION_CREATE" if d["data"]["name"] == "temizle" => {
+                if let (Some(id), Some(token)) = (d["id"].as_str(), d["token"].as_str()) {
+                    isler.push(Is::Temizle {
+                        id: id.to_string(),
+                        token: token.to_string(),
+                        kanal: d["channel_id"].as_str().unwrap_or("").to_string(),
+                        adet: d["data"]["options"][0]["value"]
+                            .as_u64()
+                            .unwrap_or(100)
+                            .clamp(1, 1000),
                     });
                 }
             }
@@ -621,6 +644,7 @@ impl Bot {
                     a.push(duyuru::komut());
                     a.push(yayin::komut());
                     a.push(destek::komut());
+                    a.push(temizlik::komut());
                 }
                 match self.rest.iste("PUT", &yol, Some(&komutlar)) {
                     Ok(_) => eprintln!("[bot] Eğik çizgi komutları hazır"),
@@ -628,6 +652,12 @@ impl Bot {
                 }
             }
             Is::Destek { id, token, talep } => self.destek(id, token, talep),
+            Is::Temizle {
+                id,
+                token,
+                kanal,
+                adet,
+            } => self.temizle_komutu(&id, &token, kanal, adet as usize),
             Is::Muzik {
                 id,
                 token,
@@ -1030,6 +1060,7 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
             tur += 1;
         }
     });
+    temizlik::zamanla(bot.clone());
     // Yayıncılar: açılıştan 1 dk sonra, sonra 3 dakikada bir (YouTube 9 dakikada bir).
     let (b5, k5) = (bot.clone(), kuyruk.clone());
     tokio::spawn(async move {
