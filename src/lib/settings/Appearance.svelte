@@ -9,6 +9,7 @@
   import { save, settings, type BgFocus, type BgKind, type Quality } from "../settings.svelte";
   import { notify } from "../toast.svelte";
   import type { Download } from "../types";
+  import ornekKucuk from "../../assets/ornek-pop-art-kucuk.webp";
 
   let { onreplay }: { onreplay: () => void } = $props();
 
@@ -86,13 +87,26 @@
     }
   }
 
+  /** Uygulamayla gelen örnek arka plan. */
+  async function useSample() {
+    try {
+      await use(await api.sampleBackground());
+      await loadLibrary();
+      notify("Arka plan değişti", "image");
+    } catch (e) {
+      notify(String(e), "info");
+    }
+  }
+  const isSample = (p: string) => /[\\/]ornek-pop-art\.webp$/.test(p);
+
   async function use(path: string) {
     await save("bgPath", path);
     await save("bgKind", "file");
   }
 
   async function setKind(kind: BgKind) {
-    if (kind === "file" && !settings.bgPath) return pickFile();
+    // Henüz arka plan seçilmediyse örnekle açılır; altındaki "Yeni ekle" ile kendi resmi seçilir.
+    if (kind === "file" && !settings.bgPath) return useSample();
     await save("bgKind", kind);
   }
 
@@ -197,6 +211,14 @@
         <button class="tile add" class:open={mediaOpen} onclick={openMedia} title="İndirdiğin videolardan birini arka plan yap">
           <Icon name="film" size={22} /><span>Videolarımdan</span>
         </button>
+        {#if !library.some((b) => isSample(b.path))}
+          <div class="tile">
+            <button class="pick" onclick={useSample} title="Örnek arka plan: pop-art">
+              <img src={ornekKucuk} alt="" loading="lazy" />
+              <span class="tag">Örnek · Pop-art</span>
+            </button>
+          </div>
+        {/if}
         {#each library as b (b.path)}
           <div class="tile" class:on={current === b.path}>
             <button class="pick" onclick={() => use(b.path)} title={fileName(b.path)}>

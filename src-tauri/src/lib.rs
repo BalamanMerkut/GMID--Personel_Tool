@@ -277,6 +277,7 @@ pub fn run() {
             commands::backgrounds_list,
             commands::background_remove,
             commands::import_background,
+            commands::sample_background,
             commands::open_url,
             commands::social_login,
             commands::social_music_send,

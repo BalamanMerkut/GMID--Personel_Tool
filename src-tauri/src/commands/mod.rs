@@ -284,6 +284,18 @@ pub async fn import_background(dir: State<'_, DataDir>, source: String) -> CmdRe
     Ok(dest.to_string_lossy().into_owned())
 }
 
+/// Uygulamayla gelen örnek arka plan (pop-art araba resmi). `Arkaplanlar` klasörüne bir kez yazılır; yolu döner.
+#[tauri::command]
+pub fn sample_background(dir: State<'_, DataDir>) -> CmdResult<String> {
+    const RESIM: &[u8] = include_bytes!("../../assets/ornek-pop-art.webp");
+    let dest = dir.backgrounds().join("ornek-pop-art.webp");
+    if std::fs::metadata(&dest).map_or(true, |m| m.len() != RESIM.len() as u64) {
+        let _ = std::fs::create_dir_all(dir.backgrounds());
+        std::fs::write(&dest, RESIM).map_err(|e| format!("Örnek arka plan kaydedilemedi: {e}"))?;
+    }
+    Ok(dest.to_string_lossy().into_owned())
+}
+
 /// `Arkaplanlar` klasöründeki arka planlar (en yeni başta): önceden seçilenlere tek tıkla dönülsün.
 #[tauri::command]
 pub fn backgrounds_list(dir: State<'_, DataDir>) -> Vec<serde_json::Value> {

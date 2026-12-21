@@ -114,6 +114,8 @@ export const api = {
   removeBackground: (path: string) => call<void>("background_remove", { path }),
   /** Uygulamadaki bir dosyayı (ör. Videolarım'daki video) `Arkaplanlar` klasörüne kopyalar. */
   importBackground: (source: string) => call<string>("import_background", { source }),
+  /** Uygulamayla gelen örnek arka planı `Arkaplanlar` klasörüne yazar; yolunu döner. */
+  sampleBackground: () => call<string>("sample_background"),
   /** Dosya seçtirir ve `Arkaplanlar` klasörüne kopyalar. Vazgeçilirse `null`. */
   pickBackground: async (): Promise<string | null> => {
     if (!inTauri) return null;

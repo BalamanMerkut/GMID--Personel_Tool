@@ -241,3 +241,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] `/yama dene oyun:Rust` → yama-notları kanalına altın kenarlı, üstünde "GMID Malikânesi · Yama notları" ve logo, altta Rust'ın kapak görseli olan bir mesaj geldi mi?
 - [ ] `/yama dene` (oyun boş) → yama + ücretsiz oyun + GMID sürümü, üç çerçeve birden geldi mi?
 - [ ] Logo görünmüyorsa botu bir kez kapatıp aç (logo ilk açılışta yükleniyor) ve tekrar dene.
+
+## Örnek arka plan (v0.236; uygulama güncellemesi)
+- [ ] Kontrol Odası → Görünüm → "Kendi arka planın" → listede "Örnek · Pop-art" kutusu var mı, tıklayınca arka plan araba resmi oluyor mu?
+- [ ] Odak (Sol/Orta/Sağ), karartma ve bulanıklık bu resimle düzgün çalışıyor mu?
