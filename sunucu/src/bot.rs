@@ -44,7 +44,7 @@ fn adres(ad: &str, varsayilan: &str) -> String {
 const NIYETLER: u64 = 1 | (1 << 2) | (1 << 7);
 /// Davet bağlantısındaki izinler: Kanalları Gör, Kanalları Yönet, Rolleri Yönet (oda sahibine izin
 /// verebilmek için), Bağlan, Üyeleri Taşı; kayıt için Denetim Kaydını Görüntüle, Mesaj Gönder,
-/// Bağlantı Yerleştir; müzik için Konuş; destek talepleri için Dosya Ekle ve Mesaj Geçmişini Oku; temizlik için Mesajları Yönet.
+/// Bağlantı Yerleştir; müzik için Konuş; destek talepleri için Dosya Ekle ve Mesaj Geçmişini Oku; temizlik için Mesajları Yönet; yönetim panelinden yasak için Üyeleri Yasakla.
 pub const DAVET_IZINLERI: u64 = (1 << 10)
     | (1 << 4)
     | (1 << 28)
@@ -56,7 +56,8 @@ pub const DAVET_IZINLERI: u64 = (1 << 10)
     | (1 << 21)
     | (1 << 15)
     | (1 << 16)
-    | (1 << 13);
+    | (1 << 13)
+    | (1 << 2);
 /// Oda sahibine verilen izinler: Kanalları Gör, Bağlan, Kanalı Yönet (ad, kişi sınırı), Üyeleri Taşı.
 const SAHIP_IZINLERI: u64 = (1 << 10) | (1 << 20) | (1 << 4) | (1 << 24);
 const SES_KANALI: u64 = 2;
@@ -572,6 +573,72 @@ struct Bot {
 
 /// Müzik adresleri (`api`) bota buradan ulaşır.
 static BOT: std::sync::OnceLock<Arc<Bot>> = std::sync::OnceLock::new();
+
+/// Yönetim panelinden: kişiyi botun bulunduğu bütün Discord sunucularından yasaklar (ya da yasağı kaldırır),
+/// kayıt kanalına not düşer. Kaç sunucuda yapıldığını döndürür.
+pub fn discord_yasak(
+    kullanici: &str,
+    sebep: &str,
+    yasakla: bool,
+    yonetici: &str,
+) -> Result<usize, String> {
+    let bot = BOT
+        .get()
+        .ok_or("GMID botu açık değil (sunucu ayarında GMID_BOT_TOKEN yok)")?;
+    if !kullanici.chars().all(|c| c.is_ascii_digit()) || kullanici.is_empty() {
+        return Err("Geçersiz Discord kimliği".into());
+    }
+    let sunucular: Vec<(String, Option<String>)> = {
+        let d = bot.durum();
+        let mut s: Vec<String> = d.kanallar.values().map(|k| k.sunucu.clone()).collect();
+        s.sort();
+        s.dedup();
+        s.into_iter()
+            .map(|g| {
+                let k = d.kayit_kanali(&g);
+                (g, k)
+            })
+            .collect()
+    };
+    if sunucular.is_empty() {
+        return Err("Bot hiçbir sunucuda değil".into());
+    }
+    let mut tamam = 0;
+    let mut son_hata = String::new();
+    for (g, kayit) in sunucular {
+        let yol = format!("/guilds/{g}/bans/{kullanici}");
+        let r = if yasakla {
+            bot.rest
+                .iste("PUT", &yol, Some(&json!({ "delete_message_seconds": 0 })))
+        } else {
+            bot.rest.iste("DELETE", &yol, None)
+        };
+        match r {
+            Ok(_) => {
+                tamam += 1;
+                if let Some(k) = kayit {
+                    let metin = if yasakla {
+                        format!("🔨 <@{kullanici}> GMID Altın Salonu yönetiminden **{yonetici}** tarafından yasaklandı. Sebep: {sebep}")
+                    } else {
+                        format!(
+                            "♻️ <@{kullanici}> için yasak **{yonetici}** tarafından kaldırıldı."
+                        )
+                    };
+                    let _ = bot.rest.iste(
+                        "POST",
+                        &format!("/channels/{k}/messages"),
+                        Some(&json!({ "content": metin, "allowed_mentions": { "parse": [] } })),
+                    );
+                }
+            }
+            Err(e) => son_hata = e,
+        }
+    }
+    if tamam == 0 {
+        return Err(format!("yapılamadı ({son_hata}). Botun Üyeleri Yasakla izni var mı, rolü kişinin rolünden yukarıda mı?"));
+    }
+    Ok(tamam)
+}
 
 impl Bot {
     /// Kişinin bulunduğu (sunucu, ses kanalı).

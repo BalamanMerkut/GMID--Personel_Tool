@@ -36,7 +36,8 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 
 ## Faz 12 — Eğlence Salonu: "Oyun" sekmesi
 - [x] Altın para birimi, saatlik/günlük/haftalık ödül; sunucuda veritabanı (gerçek para yok). (v0.227, sunucu 0.25: Eğlence Salonu → Oyun Masası → Altın Salonu; 1.000 başlangıç, günlük seri, en zenginler)
-- [ ] Blackjack, yazı tura, poker. (v0.227: yazı tura ve blackjack yapıldı; **poker kaldı**)
+- [x] Blackjack, yazı tura, poker. (v0.227: yazı tura ve blackjack; v0.228, sunucu 0.26: arkadaşlarla Texas Hold'em masası, 6 koltuk, isteğe bağlı bilgisayar oyuncuları, adım adım öğretici ve oyun içi ipuçları)
+- [x] Hile yapanlar için yönetim paneli: yöneticiler Discord hesabıyla (sunucu ayarı `GMID_YONETICILER`); tikli işlemler (salondan uzaklaştır, Discord sunucusundan bot ile yasakla, masadan kaldır, altını sıfırla) tek "Uygula" ile. (v0.228)
 - [ ] Sonra: küçük bir idle MMO; en son, yalnızca ücretsiz kotayla çalışan yapay zekâ uşak.
 
 ## Faz 13 — Ses değiştirici (sunucu gerekmez; plan, onay bekliyor)

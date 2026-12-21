@@ -6,11 +6,16 @@
 //!   haftalık 2.500.
 //! - Yazı tura: bahsi ikiye katlar ya da kaybettirir.
 //! - Blackjack: tek deste, krupiye 17'de durur, blackjack 3:2 öder, ilk iki kartta "ikiye katla".
+//! - Poker: arkadaşlarla aynı masada Texas Hold'em (kurallar `poker`da). Masaya oturan altınından fiş alır,
+//!   kalkınca fişi altına döner.
+//! - Yönetim: yöneticiler (Discord kimliği sunucu ayarında `GMID_YONETICILER`) hile yapanı uzaklaştırır,
+//!   altınını düzeltir. Yetki sunucuda denetlenir; kodun herkese açık olması kimseye yetki vermez.
 
 use crate::api::{hata, kim, Sonuc};
 use crate::db::{simdi, Db, Kullanici};
+use crate::poker::{Masa, Rng};
 use crate::Sunucu;
-use axum::extract::State;
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -43,7 +48,14 @@ pub fn kur(c: &Connection) -> rusqlite::Result<()> {
            id INTEGER PRIMARY KEY AUTOINCREMENT,
            kullanici TEXT NOT NULL REFERENCES kullanicilar(id) ON DELETE CASCADE,
            zaman INTEGER NOT NULL, miktar INTEGER NOT NULL, neden TEXT NOT NULL);
-         CREATE INDEX IF NOT EXISTS salon_hareket_kisi ON salon_hareket (kullanici, id);",
+         CREATE INDEX IF NOT EXISTS salon_hareket_kisi ON salon_hareket (kullanici, id);
+         CREATE TABLE IF NOT EXISTS salon_masa (
+           id INTEGER PRIMARY KEY AUTOINCREMENT, durum TEXT NOT NULL, guncelleme INTEGER NOT NULL);
+         CREATE TABLE IF NOT EXISTS salon_oturan (
+           kullanici TEXT PRIMARY KEY REFERENCES kullanicilar(id) ON DELETE CASCADE, masa INTEGER NOT NULL);
+         CREATE TABLE IF NOT EXISTS salon_yasak (
+           kullanici TEXT PRIMARY KEY REFERENCES kullanicilar(id) ON DELETE CASCADE,
+           sebep TEXT NOT NULL, bitis INTEGER NOT NULL, yasaklayan TEXT NOT NULL, zaman INTEGER NOT NULL);",
     )
 }
 
@@ -523,7 +535,7 @@ fn durum(db: &Db, k: &str) -> R<Value> {
 
 /// GET /api/salon
 pub async fn ozet(State(s): State<Arc<Sunucu>>, h: HeaderMap) -> Sonuc {
-    let ben = kim(&s, &h)?;
+    let ben = oyuncu(&s, &h)?;
     durum(&s.db(), &ben.id).map(Json).map_err(hata_cevir)
 }
 
@@ -534,7 +546,7 @@ pub struct OdulIstek {
 
 /// POST /api/salon/odul {tur: saatlik|gunluk|haftalik}
 pub async fn odul(State(s): State<Arc<Sunucu>>, h: HeaderMap, Json(i): Json<OdulIstek>) -> Sonuc {
-    let ben = kim(&s, &h)?;
+    let ben = oyuncu(&s, &h)?;
     let db = s.db();
     let (miktar, _) = db.odul_al(&ben.id, &i.tur, simdi()).map_err(hata_cevir)?;
     let mut v = durum(&db, &ben.id).map_err(hata_cevir)?;
@@ -554,7 +566,7 @@ pub async fn yazitura(
     h: HeaderMap,
     Json(i): Json<YaziTuraIstek>,
 ) -> Sonuc {
-    let ben = kim(&s, &h)?;
+    let ben = oyuncu(&s, &h)?;
     let db = s.db();
     let (sonuc, kazandi, altin) = db
         .yazitura(&ben.id, i.bahis, &i.secim, zar(2))
@@ -577,13 +589,580 @@ pub async fn blackjack(
     h: HeaderMap,
     Json(i): Json<BlackjackIstek>,
 ) -> Sonuc {
-    let ben = kim(&s, &h)?;
+    let ben = oyuncu(&s, &h)?;
     let db = s.db();
     let el = db
         .blackjack(&ben.id, &i.eylem, i.bahis, karisik_deste())
         .map_err(hata_cevir)?;
     let altin = db.altin(&ben.id).map_err(hata_cevir)?;
     Ok(Json(json!({ "el": el.gorunum(), "altin": altin })))
+}
+
+// ---------------------------------------------------------------- Uzaklaştırma
+
+/// Giriş yapmış ve Altın Salonu'ndan uzaklaştırılmamış kişi.
+fn oyuncu(s: &Sunucu, h: &HeaderMap) -> Result<Kullanici, (StatusCode, Json<Value>)> {
+    let ben = kim(s, h)?;
+    if let Some((sebep, bitis)) = s.db().yasak(&ben.id, simdi()).map_err(hata_cevir)? {
+        let ne_zaman = if bitis == 0 {
+            "süresiz".to_string()
+        } else {
+            let gun = ((bitis - simdi()) as f64 / GUN as f64).ceil() as i64;
+            format!("{gun} gün daha")
+        };
+        return Err(hata(
+            StatusCode::FORBIDDEN,
+            format!("Altın Salonu'ndan uzaklaştırıldın ({ne_zaman}). Sebep: {sebep}"),
+        ));
+    }
+    Ok(ben)
+}
+
+impl Db {
+    /// Yasaklıysa (sebep, bitiş; 0 = süresiz). Süresi geçmiş yasak silinir.
+    pub fn yasak(&self, k: &str, t: i64) -> R<Option<(String, i64)>> {
+        let v: Option<(String, i64)> = self
+            .0
+            .query_row(
+                "SELECT sebep, bitis FROM salon_yasak WHERE kullanici = ?1",
+                [k],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        match v {
+            Some((_, b)) if b != 0 && b <= t => {
+                self.0
+                    .execute("DELETE FROM salon_yasak WHERE kullanici = ?1", [k])?;
+                Ok(None)
+            }
+            v => Ok(v),
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Poker masaları
+
+const KORLER: [i64; 4] = [5, 25, 100, 500];
+/// Uzun süre bakmayan (uygulamayı kapatan) oyuncu masadan kaldırılır, fişi altınına döner.
+const UZAK_MS: i64 = 5 * 60_000;
+
+impl Db {
+    fn masa(&self, id: i64) -> R<Option<Masa>> {
+        let s: Option<String> = self
+            .0
+            .query_row("SELECT durum FROM salon_masa WHERE id = ?1", [id], |r| {
+                r.get(0)
+            })
+            .optional()?;
+        Ok(s.and_then(|s| serde_json::from_str(&s).ok()))
+    }
+
+    /// Masayı yazar; içinde insan kalmadıysa siler.
+    fn masa_yaz(&self, id: i64, m: &Masa) -> R<()> {
+        if m.insanlar().next().is_none() {
+            self.0
+                .execute("DELETE FROM salon_masa WHERE id = ?1", [id])?;
+            self.0
+                .execute("DELETE FROM salon_oturan WHERE masa = ?1", [id])?;
+        } else {
+            self.0.execute(
+                "UPDATE salon_masa SET durum = ?2, guncelleme = ?3 WHERE id = ?1",
+                params![id, serde_json::to_string(m).unwrap_or_default(), simdi()],
+            )?;
+        }
+        Ok(())
+    }
+
+    pub fn oturdugu(&self, k: &str) -> R<Option<i64>> {
+        Ok(self
+            .0
+            .query_row(
+                "SELECT masa FROM salon_oturan WHERE kullanici = ?1",
+                [k],
+                |r| r.get(0),
+            )
+            .optional()?)
+    }
+
+    fn masadan_kaldir(&self, m: &mut Masa, id: i64, k: &str, t: i64, rng: &mut Rng) -> R<i64> {
+        let geri = m.kalk(k, t, rng);
+        self.0.execute(
+            "DELETE FROM salon_oturan WHERE kullanici = ?1 AND masa = ?2",
+            params![k, id],
+        )?;
+        if geri > 0 {
+            self.ekle(k, geri, "Poker masasından kalktın")?;
+        }
+        Ok(geri)
+    }
+
+    /// Masa aç ve otur.
+    pub fn masa_ac(&self, ben: &Kullanici, kucuk: i64, alis: i64) -> R<i64> {
+        if !KORLER.contains(&kucuk) {
+            return Err(Hata::Gecersiz("Geçersiz kör"));
+        }
+        if self.oturdugu(&ben.id)?.is_some() {
+            return Err(Hata::Gecersiz("Zaten bir masadasın; önce kalk"));
+        }
+        alis_denetle(kucuk * 2, alis)?;
+        if self.altin(&ben.id)? < alis {
+            return Err(Hata::Yetersiz);
+        }
+        let mut m = Masa::yeni(&ben.id, kucuk);
+        m.otur(&ben.id, &ben.ad, ben.avatar.clone(), alis, simdi())
+            .map_err(Hata::Gecersiz)?;
+        self.0.execute(
+            "INSERT INTO salon_masa (durum, guncelleme) VALUES (?1, ?2)",
+            params![serde_json::to_string(&m).unwrap_or_default(), simdi()],
+        )?;
+        let id = self.0.last_insert_rowid();
+        self.0.execute(
+            "INSERT OR REPLACE INTO salon_oturan (kullanici, masa) VALUES (?1, ?2)",
+            params![ben.id, id],
+        )?;
+        self.ekle(&ben.id, -alis, "Poker masasına oturdun")?;
+        Ok(id)
+    }
+
+    /// Masanın zamanla olanlarını işler (süre, yeni el, uzaktakileri kaldırma) ve yazar.
+    fn masa_isle(&self, id: i64, ben: Option<&str>, rng: &mut Rng) -> R<Option<Masa>> {
+        let Some(mut m) = self.masa(id)? else {
+            return Ok(None);
+        };
+        let t = simdi();
+        if let Some(i) = ben.and_then(|b| m.koltugu(b)) {
+            m.oyuncular[i].gorulme = t;
+        }
+        let uzak: Vec<String> = m
+            .oyuncular
+            .iter()
+            .filter(|o| !o.bot && !o.ayrildi && o.gorulme < t - UZAK_MS)
+            .filter_map(|o| o.kullanici.clone())
+            .collect();
+        for k in uzak {
+            self.masadan_kaldir(&mut m, id, &k, t, rng)?;
+        }
+        while m.zaman(simdi(), karisik_deste, rng) {}
+        self.masa_yaz(id, &m)?;
+        Ok(Some(m))
+    }
+
+    pub fn masa_hamle(
+        &self,
+        id: i64,
+        ben: &Kullanici,
+        eylem: &str,
+        miktar: i64,
+    ) -> R<Option<Masa>> {
+        let mut rng = Rng::yeni();
+        let Some(mut m) = self.masa_isle(id, Some(&ben.id), &mut rng)? else {
+            return Err(Hata::Gecersiz("Masa kapanmış"));
+        };
+        let t = simdi();
+        let koltuk = m.koltugu(&ben.id);
+        match eylem {
+            "otur" => {
+                if koltuk.is_none() && self.oturdugu(&ben.id)?.is_some() {
+                    return Err(Hata::Gecersiz("Zaten başka bir masadasın; önce kalk"));
+                }
+                alis_denetle(m.buyuk, miktar)?;
+                if self.altin(&ben.id)? < miktar {
+                    return Err(Hata::Yetersiz);
+                }
+                m.otur(&ben.id, &ben.ad, ben.avatar.clone(), miktar, t)
+                    .map_err(Hata::Gecersiz)?;
+                self.0.execute(
+                    "INSERT OR REPLACE INTO salon_oturan (kullanici, masa) VALUES (?1, ?2)",
+                    params![ben.id, id],
+                )?;
+                self.ekle(&ben.id, -miktar, "Poker masasına oturdun")?;
+            }
+            "kalk" => {
+                self.masadan_kaldir(&mut m, id, &ben.id, t, &mut rng)?;
+                self.masa_yaz(id, &m)?;
+                return Ok(None);
+            }
+            "basla" | "bot_ekle" | "bot_cikar" => {
+                if koltuk.is_none() {
+                    return Err(Hata::Gecersiz("Önce masaya otur"));
+                }
+                if m.sahip != ben.id {
+                    return Err(Hata::Gecersiz("Bunu yalnız masayı açan yapabilir"));
+                }
+                match eylem {
+                    "bot_ekle" => m.bot_ekle(&mut rng).map_err(Hata::Gecersiz)?,
+                    "bot_cikar" => m.bot_cikar().map_err(Hata::Gecersiz)?,
+                    _ => {
+                        if m.asama < 4 {
+                            return Err(Hata::Gecersiz("El zaten sürüyor"));
+                        }
+                        if !m.yeni_el(karisik_deste(), t, &mut rng) {
+                            return Err(Hata::Gecersiz("Başlamak için fişi olan en az 2 oyuncu gerekli (arkadaşını çağır ya da bilgisayar ekle)"));
+                        }
+                    }
+                }
+            }
+            _ => {
+                let Some(i) = koltuk else {
+                    return Err(Hata::Gecersiz("Masada değilsin"));
+                };
+                if m.asama == 4 || m.sira != i {
+                    return Err(Hata::Gecersiz("Sıra sende değil"));
+                }
+                m.uygula(i, eylem, miktar).map_err(Hata::Gecersiz)?;
+                m.sira_ilerle();
+                m.ilerle(t, &mut rng);
+            }
+        }
+        self.masa_yaz(id, &m)?;
+        Ok(Some(m))
+    }
+
+    pub fn masalar(&self) -> R<Vec<Value>> {
+        let mut q = self
+            .0
+            .prepare("SELECT id FROM salon_masa ORDER BY id DESC LIMIT 50")?;
+        let idler: Vec<i64> = q.query_map([], |r| r.get(0))?.flatten().collect();
+        let mut rng = Rng::yeni();
+        let mut v = Vec::new();
+        for id in idler {
+            // Uzaktakiler kalksın, boş masa silinsin.
+            if let Some(m) = self.masa_isle(id, None, &mut rng)? {
+                if m.insanlar().next().is_none() {
+                    continue;
+                }
+                let sahip = m
+                    .oyuncular
+                    .iter()
+                    .find(|o| o.kullanici.as_deref() == Some(m.sahip.as_str()))
+                    .map(|o| o.ad.clone())
+                    .unwrap_or_default();
+                v.push(json!({
+                    "id": id, "sahip": sahip, "kucuk": m.kucuk, "buyuk": m.buyuk,
+                    "oyuncular": m.oyuncular.iter().filter(|o| !o.ayrildi).map(|o| json!({ "ad": o.ad, "avatar": o.avatar, "bot": o.bot })).collect::<Vec<_>>(),
+                    "oynaniyor": m.asama < 4,
+                }));
+            }
+        }
+        Ok(v)
+    }
+}
+
+fn alis_denetle(buyuk: i64, alis: i64) -> R<()> {
+    if alis < buyuk * 40 || alis > buyuk * 200 {
+        return Err(Hata::Gecersiz(
+            "Masaya en az 40, en çok 200 büyük kör kadar fişle oturulur",
+        ));
+    }
+    Ok(())
+}
+
+fn masa_cevap(db: &Db, id: i64, m: &Masa, ben: &Kullanici) -> R<Value> {
+    let mut rng = Rng::yeni();
+    Ok(json!({
+        "id": id,
+        "masa": m.gorunum(m.koltugu(&ben.id), simdi(), &mut rng),
+        "sahip": m.sahip == ben.id,
+        "altin": db.altin(&ben.id)?,
+    }))
+}
+
+/// GET /api/poker → açık masalar ve oturduğum masa.
+pub async fn poker_liste(State(s): State<Arc<Sunucu>>, h: HeaderMap) -> Sonuc {
+    let ben = oyuncu(&s, &h)?;
+    let db = s.db();
+    let masalar = db.masalar().map_err(hata_cevir)?;
+    let benim = db.oturdugu(&ben.id).map_err(hata_cevir)?;
+    Ok(Json(json!({ "masalar": masalar, "benim": benim })))
+}
+
+#[derive(Deserialize)]
+pub struct MasaAcIstek {
+    kucuk: i64,
+    alis: i64,
+}
+
+/// POST /api/poker {kucuk, alis} → masa aç ve otur.
+pub async fn poker_ac(
+    State(s): State<Arc<Sunucu>>,
+    h: HeaderMap,
+    Json(i): Json<MasaAcIstek>,
+) -> Sonuc {
+    let ben = oyuncu(&s, &h)?;
+    let db = s.db();
+    let id = db.masa_ac(&ben, i.kucuk, i.alis).map_err(hata_cevir)?;
+    let m = db
+        .masa(id)
+        .map_err(hata_cevir)?
+        .ok_or_else(|| hata(StatusCode::NOT_FOUND, "Masa yok"))?;
+    masa_cevap(&db, id, &m, &ben).map(Json).map_err(hata_cevir)
+}
+
+/// GET /api/poker/{id}
+pub async fn poker_masa(State(s): State<Arc<Sunucu>>, h: HeaderMap, Path(id): Path<i64>) -> Sonuc {
+    let ben = oyuncu(&s, &h)?;
+    let db = s.db();
+    let mut rng = Rng::yeni();
+    match db
+        .masa_isle(id, Some(&ben.id), &mut rng)
+        .map_err(hata_cevir)?
+    {
+        Some(m) => masa_cevap(&db, id, &m, &ben).map(Json).map_err(hata_cevir),
+        None => Err(hata(StatusCode::NOT_FOUND, "Bu masa kapanmış")),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct HamleIstek {
+    eylem: String,
+    #[serde(default)]
+    miktar: i64,
+}
+
+/// POST /api/poker/{id} {eylem: otur|kalk|basla|bot_ekle|bot_cikar|cekil|gor|artir|hepsi, miktar}
+pub async fn poker_hamle(
+    State(s): State<Arc<Sunucu>>,
+    h: HeaderMap,
+    Path(id): Path<i64>,
+    Json(i): Json<HamleIstek>,
+) -> Sonuc {
+    let ben = oyuncu(&s, &h)?;
+    let db = s.db();
+    match db
+        .masa_hamle(id, &ben, &i.eylem, i.miktar)
+        .map_err(hata_cevir)?
+    {
+        Some(m) => masa_cevap(&db, id, &m, &ben).map(Json).map_err(hata_cevir),
+        None => Ok(Json(
+            json!({ "id": id, "masa": null, "altin": db.altin(&ben.id).map_err(hata_cevir)? }),
+        )),
+    }
+}
+
+// ---------------------------------------------------------------- Yönetim (yalnız yöneticiler)
+
+fn yonetici(s: &Sunucu, h: &HeaderMap) -> Result<Kullanici, (StatusCode, Json<Value>)> {
+    let ben = kim(s, h)?;
+    if !s.yonetici_mi(&ben.id) {
+        return Err(hata(
+            StatusCode::FORBIDDEN,
+            "Bu bölüm yalnız yöneticiler için",
+        ));
+    }
+    Ok(ben)
+}
+
+impl Db {
+    pub fn yonetim_ozet(&self, t: i64) -> R<Value> {
+        let kisi = |r: &rusqlite::Row| -> rusqlite::Result<Value> {
+            Ok(
+                json!({ "id": r.get::<_, String>(0)?, "ad": r.get::<_, String>(1)?, "avatar": r.get::<_, Option<String>>(2)? }),
+            )
+        };
+        let mut q = self.0.prepare(
+            "SELECT k.id, k.ad, k.avatar, c.altin, y.sebep, y.bitis
+             FROM salon_cuzdan c JOIN kullanicilar k ON k.id = c.kullanici
+             LEFT JOIN salon_yasak y ON y.kullanici = c.kullanici
+             ORDER BY c.altin DESC LIMIT 300",
+        )?;
+        let oyuncular: Vec<Value> = q
+            .query_map([], |r| {
+                Ok(json!({ "kisi": kisi(r)?, "altin": r.get::<_, i64>(3)?,
+                           "yasak": r.get::<_, Option<String>>(4)?.map(|s| json!({ "sebep": s, "bitis": r.get::<_, Option<i64>>(5).ok().flatten() })) }))
+            })?
+            .flatten()
+            .collect();
+        // Son 24 saatte ödüller dışında en çok kazananlar (şüpheli hızlı kazanç).
+        let mut q = self.0.prepare(
+            "SELECT k.id, k.ad, k.avatar, SUM(h.miktar) AS net, COUNT(*) FROM salon_hareket h
+             JOIN kullanicilar k ON k.id = h.kullanici
+             WHERE h.zaman > ?1 AND h.neden NOT LIKE '%ödül%' AND h.neden NOT LIKE 'Hoş geldin%'
+               AND h.neden NOT LIKE 'Poker masası%' AND h.neden NOT LIKE 'Yönetici%'
+             GROUP BY h.kullanici HAVING net > 0 ORDER BY net DESC LIMIT 10",
+        )?;
+        let hizli: Vec<Value> = q
+            .query_map([t - GUN], |r| {
+                Ok(json!({ "kisi": kisi(r)?, "net": r.get::<_, i64>(3)?, "oyun": r.get::<_, i64>(4)? }))
+            })?
+            .flatten()
+            .collect();
+        Ok(json!({ "oyuncular": oyuncular, "hizli": hizli }))
+    }
+
+    pub fn yasakla(&self, k: &str, sebep: &str, gun: i64, yasaklayan: &str, t: i64) -> R<()> {
+        let bitis = if gun <= 0 { 0 } else { t + gun * GUN };
+        self.0.execute(
+            "INSERT OR REPLACE INTO salon_yasak (kullanici, sebep, bitis, yasaklayan, zaman) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![k, sebep, bitis, yasaklayan, t],
+        )?;
+        // Masadaysa kaldırılır (fişi altınına döner; gerekirse yönetici altını ayrıca sıfırlar).
+        self.masadan_cikar(k, t)?;
+        self.0
+            .execute("DELETE FROM salon_el WHERE kullanici = ?1", [k])?;
+        Ok(())
+    }
+
+    /// Poker masasındaysa kaldırır; fişi altınına döner. Masadaydıysa `true`.
+    pub fn masadan_cikar(&self, k: &str, t: i64) -> R<bool> {
+        let Some(id) = self.oturdugu(k)? else {
+            return Ok(false);
+        };
+        let mut rng = Rng::yeni();
+        match self.masa(id)? {
+            Some(mut m) => {
+                self.masadan_kaldir(&mut m, id, k, t, &mut rng)?;
+                self.masa_yaz(id, &m)?;
+            }
+            None => {
+                self.0
+                    .execute("DELETE FROM salon_oturan WHERE kullanici = ?1", [k])?;
+            }
+        }
+        Ok(true)
+    }
+
+    pub fn altin_duzelt(&self, k: &str, yeni: i64) -> R<i64> {
+        let eski = self.altin(k)?;
+        self.ekle(k, yeni.max(0) - eski, "Yönetici düzeltmesi")
+    }
+}
+
+#[derive(Deserialize)]
+pub struct KisiSorgu {
+    kisi: Option<String>,
+}
+
+/// GET /api/salon/yonetim[?kisi=id]
+pub async fn yonetim(
+    State(s): State<Arc<Sunucu>>,
+    h: HeaderMap,
+    Query(q): Query<KisiSorgu>,
+) -> Sonuc {
+    yonetici(&s, &h)?;
+    let db = s.db();
+    if let Some(k) = q.kisi {
+        let mut st = db
+            .0
+            .prepare("SELECT zaman, miktar, neden FROM salon_hareket WHERE kullanici = ?1 ORDER BY id DESC LIMIT 50")
+            .map_err(|e| hata_cevir(e.into()))?;
+        let v: Vec<Value> = st
+            .query_map([&k], |r| Ok(json!({ "zaman": r.get::<_, i64>(0)?, "miktar": r.get::<_, i64>(1)?, "neden": r.get::<_, String>(2)? })))
+            .map_err(|e| hata_cevir(e.into()))?
+            .flatten()
+            .collect();
+        return Ok(Json(json!({ "hareketler": v })));
+    }
+    db.yonetim_ozet(simdi()).map(Json).map_err(hata_cevir)
+}
+
+#[derive(Deserialize)]
+pub struct YonetimIstek {
+    eylem: String,
+    kullanici: String,
+    #[serde(default)]
+    sebep: String,
+    #[serde(default)]
+    gun: i64,
+    #[serde(default)]
+    miktar: i64,
+    /// "uygula": işaretlenenler tek seferde.
+    #[serde(default)]
+    salon: bool,
+    #[serde(default)]
+    discord: bool,
+    #[serde(default)]
+    masa: bool,
+    #[serde(default)]
+    sifirla: bool,
+}
+
+/// POST /api/salon/yonetim
+/// - {eylem: "uygula", kullanici, salon, discord, masa, sifirla, sebep, gun (0 = süresiz)}: işaretlenenlerin hepsi
+/// - {eylem: "kaldir", kullanici, discord}: uzaklaştırmayı (istenirse Discord yasağını da) kaldır
+/// - {eylem: "altin", kullanici, miktar}: altını düzelt
+pub async fn yonetim_islem(
+    State(s): State<Arc<Sunucu>>,
+    h: HeaderMap,
+    Json(i): Json<YonetimIstek>,
+) -> Sonuc {
+    let ben = yonetici(&s, &h)?;
+    let t = simdi();
+    let sebep: String = i.sebep.trim().chars().take(200).collect();
+    let sebep = if sebep.is_empty() {
+        "Hile".to_string()
+    } else {
+        sebep
+    };
+    let mut yapilan: Vec<String> = Vec::new();
+    {
+        let db = s.db();
+        match i.eylem.as_str() {
+            "uygula" => {
+                if !(i.salon || i.discord || i.masa || i.sifirla) {
+                    return Err(hata(StatusCode::BAD_REQUEST, "Hiçbir şey işaretlenmedi"));
+                }
+                if i.salon {
+                    db.yasakla(&i.kullanici, &sebep, i.gun.clamp(0, 3650), &ben.id, t)
+                        .map_err(hata_cevir)?;
+                    yapilan.push(if i.gun > 0 {
+                        format!("salondan {} gün uzaklaştırıldı", i.gun)
+                    } else {
+                        "salondan süresiz uzaklaştırıldı".into()
+                    });
+                } else if i.masa && db.masadan_cikar(&i.kullanici, t).map_err(hata_cevir)? {
+                    yapilan.push("masadan kaldırıldı".into());
+                }
+                if i.sifirla {
+                    db.altin_duzelt(&i.kullanici, 0).map_err(hata_cevir)?;
+                    yapilan.push("altını sıfırlandı".into());
+                }
+            }
+            "kaldir" => {
+                db.0.execute(
+                    "DELETE FROM salon_yasak WHERE kullanici = ?1",
+                    [&i.kullanici],
+                )
+                .map_err(|e| hata_cevir(e.into()))?;
+                yapilan.push("uzaklaştırması kaldırıldı".into());
+            }
+            "altin" => {
+                if !(0..=1_000_000_000).contains(&i.miktar) {
+                    return Err(hata(StatusCode::BAD_REQUEST, "Geçersiz miktar"));
+                }
+                db.altin_duzelt(&i.kullanici, i.miktar)
+                    .map_err(hata_cevir)?;
+                yapilan.push(format!("altını {} yapıldı", i.miktar));
+            }
+            _ => return Err(hata(StatusCode::BAD_REQUEST, "Geçersiz işlem")),
+        }
+    }
+    // Discord sunucusundan yasak / yasağı kaldırma: GMID botu (açıksa) yapar.
+    let mut uyari: Option<String> = None;
+    if i.discord && matches!(i.eylem.as_str(), "uygula" | "kaldir") {
+        let yasakla = i.eylem == "uygula";
+        let (k, sb, ad) = (i.kullanici.clone(), sebep.clone(), ben.ad.clone());
+        match tokio::task::spawn_blocking(move || crate::bot::discord_yasak(&k, &sb, yasakla, &ad))
+            .await
+            .unwrap_or_else(|e| Err(e.to_string()))
+        {
+            Ok(n) => yapilan.push(if yasakla {
+                format!("{n} Discord sunucusundan yasaklandı")
+            } else {
+                format!("{n} Discord sunucusunda yasağı kaldırıldı")
+            }),
+            Err(e) => uyari = Some(format!("Discord: {e}")),
+        }
+    }
+    eprintln!(
+        "Salon yönetimi: {} → {}: {} ({sebep})",
+        ben.ad,
+        i.kullanici,
+        yapilan.join(", ")
+    );
+    let mut v = s.db().yonetim_ozet(t).map_err(hata_cevir)?;
+    v["yapilan"] = json!(yapilan);
+    v["uyari"] = json!(uyari);
+    Ok(Json(v))
 }
 
 #[cfg(test)]
@@ -684,5 +1263,50 @@ mod tests {
         d.sort();
         assert_eq!(d, (0..52).collect::<Vec<u8>>());
         assert!((0..1000).all(|_| zar(2) < 2));
+    }
+
+    #[test]
+    fn yasak_ve_poker_masasi() {
+        let d = db();
+        d.0.execute(
+            "INSERT INTO kullanicilar (id, ad, ilk, son) VALUES ('v', 'Veli', 0, 0)",
+            [],
+        )
+        .unwrap();
+        let ali = Kullanici {
+            id: "u".into(),
+            ad: "Ali".into(),
+            avatar: None,
+        };
+        let veli = Kullanici {
+            id: "v".into(),
+            ad: "Veli".into(),
+            avatar: None,
+        };
+        assert!(matches!(d.masa_ac(&ali, 7, 1000), Err(Hata::Gecersiz(_))));
+        let id = d.masa_ac(&ali, 5, 1000).unwrap();
+        assert_eq!(d.altin("u").unwrap(), 0);
+        assert!(matches!(d.masa_ac(&ali, 5, 500), Err(Hata::Gecersiz(_))));
+        d.masa_hamle(id, &veli, "otur", 600).unwrap();
+        assert_eq!(d.altin("v").unwrap(), 400);
+        assert!(matches!(
+            d.masa_hamle(id, &veli, "basla", 0),
+            Err(Hata::Gecersiz(_))
+        ));
+        let m = d.masa_hamle(id, &ali, "basla", 0).unwrap().unwrap();
+        assert_eq!(m.asama, 0);
+        assert_eq!(d.masalar().unwrap().len(), 1);
+        // Veli hile yaptı: uzaklaştırılır, masadan kalkar, fişi döner (el sürdüğü için koyduğu kör gider).
+        d.yasakla("v", "Hile", 7, "u", simdi()).unwrap();
+        assert!(d.yasak("v", simdi()).unwrap().is_some());
+        assert!(d.yasak("v", simdi() + 8 * GUN).unwrap().is_none());
+        assert!(d.oturdugu("v").unwrap().is_none());
+        let veli_altin = d.altin("v").unwrap();
+        assert!((990..=1000).contains(&veli_altin), "{veli_altin}");
+        // Ali kalkınca masa silinir; toplam altın korunur.
+        d.masa_hamle(id, &ali, "kalk", 0).unwrap();
+        assert_eq!(d.altin("u").unwrap() + veli_altin, 2000);
+        assert!(d.masalar().unwrap().is_empty());
+        assert_eq!(d.altin_duzelt("v", 50).unwrap(), 50);
     }
 }

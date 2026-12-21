@@ -16,6 +16,7 @@ mod hafta;
 mod klip;
 mod oda;
 mod oyna;
+mod poker;
 mod salon;
 mod sayfa;
 mod sosyal;
@@ -159,6 +160,15 @@ pub fn uygulama(s: Arc<Sunucu>) -> Router {
         .route("/api/salon/odul", post(salon::odul))
         .route("/api/salon/yazitura", post(salon::yazitura))
         .route("/api/salon/blackjack", post(salon::blackjack))
+        .route(
+            "/api/salon/yonetim",
+            get(salon::yonetim).post(salon::yonetim_islem),
+        )
+        .route("/api/poker", get(salon::poker_liste).post(salon::poker_ac))
+        .route(
+            "/api/poker/{id}",
+            get(salon::poker_masa).post(salon::poker_hamle),
+        )
         .route("/api/muzik/gec", post(bot::api::gec))
         .route("/api/muzik/durdur", post(bot::api::durdur))
         .nest_service("/klip", klipler)

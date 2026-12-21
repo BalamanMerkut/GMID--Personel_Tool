@@ -173,3 +173,14 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Blackjack: Dağıt → krupiyenin bir kartı kapalı mı? Kart çek / Dur / İkiye katla çalışıyor mu, sonuç ve ödeme doğru mu?
 - [ ] Uygulamayı kapatıp açınca süren blackjack eli kaldığı yerden devam ediyor mu? En zenginler listesi ve son hareketler doğru mu?
 
+## Poker ve yönetim paneli (v0.228; sunucu güncellemesi gerekir)
+- [ ] Sunucuyu güncelle, botu yeni davet bağlantısıyla bir kez daha ekle (Üyeleri Yasakla izni eklendi).
+- [ ] Altın Salonu → Poker → "Nasıl oynanır?": 6 adım okunaklı mı, kartlı örnekler doğru mu?
+- [ ] "Pratik masası": 3 bilgisayar oyuncusuyla el başlıyor mu? Sıra sana gelince düğmeler (Çekil / Gör / Kontrol / Artır / Hepsi) ve 30 sn süre çıkıyor mu?
+- [ ] İpuçları açıkken "Elin", "Kazanma şansın" ve öneri mantıklı mı?
+- [ ] Arkadaşınla: biri "Arkadaş masası aç", diğeri "Açık masalar"dan otur → masayı açan "Eli başlat" → sırayla oynanıyor mu, kartlar birbirine gizli mi, el sonunda açılıyor mu?
+- [ ] El bitince 6 sn sonra yeni el kendiliğinden başlıyor mu? "Kalk" deyince kalan fiş altınına dönüyor mu?
+- [ ] Yönetim sekmesi yalnız sende görünüyor mu (arkadaşında görünmemeli)?
+- [ ] Bir deneme hesabını seç, kutucukları işaretle, Uygula → salondan uzaklaştırıldı mı ("uzaklaştırıldın" yazısı), Discord sunucusundan yasaklandı mı, kayıt kanalına 🔨 notu düştü mü? Sonra "Kaldır + Discord yasağını kaldır".
+- [ ] Sunucu ayarında GMID_YONETICILER satırına kendi Discord kimliğini yaz (Discord → Ayarlar → Gelişmiş → Geliştirici Modu, sonra adına sağ tık → Kimliği Kopyala).
+

@@ -5,6 +5,9 @@
   import { onMount } from "svelte";
   import Icon from "../Icon.svelte";
   import Avatar from "../components/social/Avatar.svelte";
+  import Poker from "../components/salon/Poker.svelte";
+  import SalonYonetim from "../components/salon/SalonYonetim.svelte";
+  import { getJson, setJson } from "../settings.svelte";
   import { istek, sosyal, type Kisi } from "../social.svelte";
   import { nav } from "../player.svelte";
   import { notify } from "../toast.svelte";
@@ -43,6 +46,11 @@
   let bahis = $state(100);
   let ytSonuc = $state<{ sonuc: string; kazandi: boolean } | null>(null);
   let donuyor = $state(false);
+  let sekme = $state<"altin" | "poker" | "yonetim">(getJson("salon.sekme", "altin"));
+  function sekmeSec(s: typeof sekme) {
+    sekme = s;
+    void setJson("salon.sekme", s);
+  }
 
   const altin = (n: number) => n.toLocaleString("tr-TR");
   const kalanYazi = (ms: number) => {
@@ -161,6 +169,17 @@
     </section>
     {#if hata}<p class="err">{hata}</p>{/if}
 
+    <nav class="seg sekmeler">
+      <button aria-pressed={sekme === "altin"} onclick={() => sekmeSec("altin")}><Icon name="coin" size={14} />Yazı Tura & Blackjack</button>
+      <button aria-pressed={sekme === "poker"} onclick={() => sekmeSec("poker")}><Icon name="grid" size={14} />Poker</button>
+      {#if sosyal.yonetici}<button aria-pressed={sekme === "yonetim"} onclick={() => sekmeSec("yonetim")}><Icon name="shield" size={14} />Yönetim</button>{/if}
+    </nav>
+
+    {#if sekme === "poker" && o}
+      <Poker bind:altin={o.altin} />
+    {:else if sekme === "yonetim" && sosyal.yonetici}
+      <SalonYonetim />
+    {:else}
     <section class="panel bahis">
       <span class="sub">Bahis</span>
       <input type="number" min="10" max="100000" step="10" bind:value={bahis} disabled={mesgul || !!o?.el} />
@@ -250,10 +269,12 @@
         {/each}
       </section>
     </div>
+    {/if}
   </div>
 {/if}
 
 <style>
+  .sekmeler button { display: inline-flex; align-items: center; gap: 6px; }
   .salon { display: flex; flex-direction: column; gap: 14px; max-width: 1100px; margin: 0 auto; }
   .bos { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; max-width: 520px; margin: 40px auto; color: var(--gold); }
   .bos b { color: var(--text); font-size: 18px; }
