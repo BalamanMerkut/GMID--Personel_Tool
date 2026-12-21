@@ -38,6 +38,8 @@ export interface Puan {
   durum: string | null;
   yil: number | null;
   guncelleme: number;
+  /** Film/dizide oyuncular ve yönetmenler (Discord'da /öner kişi: için). */
+  kisiler?: string[];
 }
 
 export interface ProfilOyun {
@@ -584,6 +586,7 @@ export async function esitleSimdi(): Promise<void> {
     const t = film.get(r.subjectId);
     if (!t) continue;
     const x = puan(r, t.kind === "series" ? "series" : "movie", t.name, t.year);
+    x.kisiler = [...t.directors, ...t.cast].slice(0, 16);
     kapak(t.poster, null, (u) => (x.kapak = u));
     profil.puanlar.push(x);
   }
@@ -722,7 +725,7 @@ export async function klipPaylas(p: {
   return r;
 }
 
-/** Seçilen resmi gönderi için küçültür (en çok 1280 px, ≤ ~390 KB JPEG). */
+/** Seçilen resmi gönderi için küçültür (en çok 1280 px, ≤ ~390 KB; WebP, olmazsa JPEG). */
 async function gonderiResmi(dosya: Blob): Promise<Blob> {
   const bmp = await createImageBitmap(dosya);
   for (const [en, kalite] of [[1280, 0.85], [1280, 0.72], [1024, 0.7], [800, 0.65], [640, 0.6]] as const) {
@@ -731,6 +734,9 @@ async function gonderiResmi(dosya: Blob): Promise<Blob> {
     c.width = Math.round(bmp.width * olcek);
     c.height = Math.round(bmp.height * olcek);
     c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+    // WebP aynı kalitede JPEG'den ~%30 küçük (sunucuda daha az yer); desteklenmezse JPEG.
+    const w = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/webp", Math.min(0.9, kalite + 0.05)));
+    if (w && w.type === "image/webp" && w.size <= 390 * 1024) return w;
     const b = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/jpeg", kalite));
     if (b && b.size <= 390 * 1024) return b;
   }

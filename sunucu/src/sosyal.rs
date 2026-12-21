@@ -99,6 +99,9 @@ pub struct Puan {
     /// Son değişiklik (ms).
     #[serde(default)]
     pub guncelleme: i64,
+    /// Film/dizide oyuncular ve yönetmenler.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kisiler: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -127,6 +130,10 @@ impl Profil {
             kisa(&mut p.anahtar, 120);
             if let Some(y) = &mut p.yorum {
                 kisa(y, 500);
+            }
+            p.kisiler.truncate(16);
+            for k in &mut p.kisiler {
+                kisa(k, 80);
             }
         }
         self
@@ -1203,6 +1210,7 @@ mod tests {
             durum: Some("finished".into()),
             yil: None,
             guncelleme: ne_zaman,
+            kisiler: vec![],
         }
     }
 

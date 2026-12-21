@@ -29,6 +29,7 @@ mod lfg;
 mod lobi;
 mod muzik;
 mod oda;
+mod puan;
 mod temizlik;
 mod yayin;
 mod ytdlp;
@@ -147,6 +148,8 @@ enum Is {
         kullanici: String,
         eylem: String,
     },
+    /// `/puan` ya da `/öner` (etkileşimin tamamı).
+    Puan(Value),
     /// `/futbol …` (etkileşimin tamamı).
     Futbol(Value),
     /// `/anket` komutu ya da anket düğmesi (etkileşimin tamamı).
@@ -409,6 +412,12 @@ impl Durum {
                             .is_some_and(|c| c.starts_with("anket:"))) =>
             {
                 isler.push(Is::Anket(d.clone()));
+            }
+            "INTERACTION_CREATE"
+                if d["type"] == 2
+                    && (d["data"]["name"] == "puan" || d["data"]["name"] == "öner") =>
+            {
+                isler.push(Is::Puan(d.clone()));
             }
             "INTERACTION_CREATE" if d["type"] == 2 && d["data"]["name"] == "futbol" => {
                 isler.push(Is::Futbol(d.clone()));
@@ -1050,6 +1059,7 @@ impl Bot {
                     a.push(bakiye::komut());
                     a.push(anket::komut());
                     a.push(futbol::komut());
+                    a.extend(puan::komutlar());
                     a.push(duyuru::komut());
                     a.push(yayin::komut());
                     a.push(destek::komut());
@@ -1065,6 +1075,7 @@ impl Bot {
             Is::MuzikSimgeleri => self.muzik_simgeleri(),
             Is::Anket(d) => self.anket(&d),
             Is::Futbol(d) => self.futbol_komutu(&d),
+            Is::Puan(d) => self.puan_komutu(&d),
             Is::Bakiye {
                 id,
                 token,

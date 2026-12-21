@@ -18,6 +18,7 @@ mod klip;
 mod oda;
 mod oyna;
 mod poker;
+mod puanlar;
 mod salon;
 mod sayfa;
 mod sosyal;
@@ -157,6 +158,8 @@ pub fn uygulama(s: Arc<Sunucu>) -> Router {
                 .post(bot::api::cal)
                 .layer(axum::extract::DefaultBodyLimit::max(bot::api::SINIR)),
         )
+        .route("/api/topluluk/puanlar", get(puanlar::liste))
+        .route("/api/topluluk/puan", get(puanlar::tek))
         .route("/api/salon", get(salon::ozet))
         .route("/api/salon/odul", post(salon::odul))
         .route("/api/salon/yazitura", post(salon::yazitura))

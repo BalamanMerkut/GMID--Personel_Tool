@@ -7,6 +7,8 @@
   import { api } from "../api";
   import { on } from "../bus";
   import RatingCard from "../components/RatingCard.svelte";
+  import ToplulukPuani from "../components/ToplulukPuani.svelte";
+  import { topluluk, toplulukYukle } from "../topluluk-puan.svelte";
   import Icon from "../Icon.svelte";
   import { RECOMMEND, TITLE_QUESTIONS, TITLE_STATUS, fmtScore, recommendLabel, recommendOf, scoreTone, spoilerParts, statusLabel } from "../review";
   import { getJson, setJson } from "../settings.svelte";
@@ -99,6 +101,7 @@
 
   onMount(() => {
     void load();
+    void toplulukYukle();
     const stops = [on("titles-changed", () => void load()), on("reviews-changed", () => void load())];
     return () => {
       for (const s of stops) void s.then((f) => f());
@@ -325,6 +328,7 @@
                 <span class={`score tone-${scoreTone(i.r.overall)}`}>{i.r.overall == null ? "İzlenecek" : fmtScore(i.r.overall)}</span>
                 {#if rec}<span class="rec" title={recommendLabel(rec.id, "title")}>{rec.icon}</span>{/if}
                 <span class="st">{progress(i.r) ?? (i.t.kind === "series" ? "Dizi" : "Film")}</span>
+                {#if topluluk.puanlar[`${i.r.subjectKind}:${i.r.subjectId}`]}{@const tp = topluluk.puanlar[`${i.r.subjectKind}:${i.r.subjectId}`]}<span class="tpr" title={`Topluluk ortalaması · ${tp.sayi} kişi`}><Icon name="users" size={12} />{fmtScore(tp.ort)}</span>{/if}
               </div>
               <b class="nm">{i.t.name}</b>
               {#if i.r.oneLiner}<span class="one">“{i.r.oneLiner}”</span>{/if}
@@ -482,6 +486,8 @@
         </div>
       </div>
       {#if d.t.summary}<p class="summary">{d.t.summary}</p>{/if}
+      <ToplulukPuani anahtar={`${d.r.subjectKind}:${d.r.subjectId}`} />
+
       <div class="meta small sub">
         {#if d.t.directors.length}
           <span>{d.t.kind === "series" ? "Yaratıcı" : "Yönetmen"}: {#each d.t.directors as p, i (p)}{#if i}, {/if}<button class="pn" title="Arşivdeki diğer yapımları" onclick={() => showPerson(p)}>{p}</button>{/each}</span>
@@ -603,6 +609,8 @@
   .card.picked .cv { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold), 0 0 24px rgba(227, 194, 112, 0.35); }
   .cv img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ph { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; text-align: center; font-family: var(--f-display); font-weight: 700; color: var(--muted); }
+  .tpr { position: absolute; left: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px;
+    background: rgba(12, 14, 17, 0.86); border: 1px solid rgba(227, 194, 112, 0.45); color: var(--gold); font-family: var(--f-display); font-weight: 700; font-size: 12.5px; }
   .score { position: absolute; top: 8px; right: 8px; min-width: 38px; text-align: center; padding: 3px 8px; border-radius: 10px; background: rgba(12, 14, 17, 0.9); font-family: var(--f-display); font-weight: 800; font-size: 17px; border: 1px solid currentColor; }
   .rec { position: absolute; left: 8px; bottom: 8px; font-size: 18px; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8)); }
   .st { position: absolute; right: 6px; bottom: 6px; background: rgba(12, 14, 17, 0.82); color: var(--muted); font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 5px; }

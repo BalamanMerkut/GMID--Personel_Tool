@@ -290,3 +290,10 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] YouTube/Twitch/Kick bildirimleri Sosyal Medya altındaki kendi kanalına mı düşüyor?
 - [ ] X ya da Instagram: rss.app'te hesabın RSS adresini al → `/yayın ekle platform:X kanal:<adres>` → yeni paylaşım `x` kanalına resmiyle geliyor mu?
 - [ ] `/lfg` kartındaki lobi resminde oyun adı, "3 / 5", koltuk altında adlar ve "Boş" yazıları görünüyor mu?
+
+## Topluluk puanları (v0.244; uygulama + sunucu 0.40.0)
+- [ ] Oyun Arşivi / Film & Dizi Arşivi'nde başkalarının da puanladığı bir kartın sol altında altın "👥 8,4" rozeti var mı?
+- [ ] Karta tıkla → "Malikâne'nin görüşü" kutusunda ortalama, dağılım çubukları ve kimin kaç verdiği, yorumu görünüyor mu?
+- [ ] Discord'da `/puan ad:<film ya da oyun>` → kapaklı puan kartı resmi ve altında yorumlar geliyor mu?
+- [ ] `/öner` → puanlamadığın ama topluluğun sevdiği şeyler; `/öner kişi:Tom Hardy` → o oyuncunun arşivdeki yapımları geliyor mu? (Film puanlarının yeniden paylaşılması için uygulamayı bir kez açman yeterli.)
+- [ ] Topluluk'ta resimli gönderi paylaş → resim düzgün görünüyor mu (artık WebP)?

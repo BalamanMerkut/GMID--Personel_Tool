@@ -7,6 +7,8 @@
   import { api } from "../api";
   import { on } from "../bus";
   import RatingCard from "../components/RatingCard.svelte";
+  import ToplulukPuani from "../components/ToplulukPuani.svelte";
+  import { topluluk, toplulukYukle } from "../topluluk-puan.svelte";
   import Icon from "../Icon.svelte";
   import { QUESTIONS, RECOMMEND, STATUS, fmtScore, recommendOf, scoreTone, spoilerParts, statusLabel } from "../review";
   import { getJson, setJson } from "../settings.svelte";
@@ -72,6 +74,7 @@
 
   onMount(() => {
     void load();
+    void toplulukYukle();
     const stops = [on("games-changed", () => void load()), on("reviews-changed", () => void load())];
     const timer = setInterval(() => (now = Date.now()), 60_000);
     return () => {
@@ -311,6 +314,7 @@
                 <span class={`score tone-${scoreTone(i.r.overall)}`}>{i.r.overall == null ? "İstiyorum" : fmtScore(i.r.overall)}</span>
                 {#if rec}<span class="rec" title={rec.label}>{rec.icon}</span>{/if}
                 {#if i.r.status}<span class="st">{statusLabel(i.r.status)}</span>{/if}
+                {#if topluluk.puanlar[`${i.r.subjectKind}:${i.r.subjectId}`]}{@const tp = topluluk.puanlar[`${i.r.subjectKind}:${i.r.subjectId}`]}<span class="tpr" title={`Topluluk ortalaması · ${tp.sayi} kişi`}><Icon name="users" size={12} />{fmtScore(tp.ort)}</span>{/if}
               </div>
               <b class="nm">{i.g.name}</b>
               {#if i.r.oneLiner}<span class="one">“{i.r.oneLiner}”</span>{/if}
@@ -451,6 +455,8 @@
       </div>
       {/if}
 
+      <ToplulukPuani anahtar={`${d.r.subjectKind}:${d.r.subjectId}`} />
+
       <div class="meta small sub">
         {#if playedOf(d.g)}<span>Oynama: <b>{playtime(playedOf(d.g))}</b></span>{/if}
         {#if d.g.lastPlayed}<span>Son oynama: {ago(d.g.lastPlayed, now)}</span>{/if}
@@ -560,6 +566,8 @@
   .card.picked .cv { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold), 0 0 24px rgba(227, 194, 112, 0.35); }
   .cv img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ph { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; text-align: center; font-family: var(--f-display); font-weight: 700; color: var(--muted); }
+  .tpr { position: absolute; left: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px;
+    background: rgba(12, 14, 17, 0.86); border: 1px solid rgba(227, 194, 112, 0.45); color: var(--gold); font-family: var(--f-display); font-weight: 700; font-size: 12.5px; }
   .score { position: absolute; top: 8px; right: 8px; min-width: 38px; text-align: center; padding: 3px 8px; border-radius: 10px; background: rgba(12, 14, 17, 0.9); font-family: var(--f-display); font-weight: 800; font-size: 17px; border: 1px solid currentColor; }
   .rec { position: absolute; left: 8px; bottom: 8px; font-size: 18px; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8)); }
   .st { position: absolute; right: 6px; bottom: 6px; background: rgba(12, 14, 17, 0.82); color: var(--muted); font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 5px; }

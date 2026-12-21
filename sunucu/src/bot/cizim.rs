@@ -208,6 +208,36 @@ pub fn yapistir_yuvarlak(
     kutu(t, ox, oy, boy, boy, yaricap, &|x, y| *rs.get_pixel(x, y));
 }
 
+/// Resmi `gen`×`yuk` kutuyu dolduracak şekilde ortadan keser, ölçekler, köşelerini yuvarlar.
+pub fn yapistir_kapla(
+    t: &mut RgbaImage,
+    r: &RgbaImage,
+    ox: i64,
+    oy: i64,
+    gen: u32,
+    yuk: u32,
+    yaricap: f32,
+) {
+    let k = kapla(r, gen, yuk);
+    kutu(t, ox, oy, gen, yuk, yaricap, &|x, y| *k.get_pixel(x, y));
+}
+
+/// Resmi kutuyu dolduracak şekilde keser ve ölçekler.
+pub fn kapla(r: &RgbaImage, gen: u32, yuk: u32) -> RgbaImage {
+    let (w, h) = r.dimensions();
+    if w == 0 || h == 0 {
+        return RgbaImage::from_pixel(gen, yuk, Rgba([0x30, 0x30, 0x30, 255]));
+    }
+    let hedef = gen as f32 / yuk as f32;
+    let (kw, kh) = if w as f32 / h as f32 > hedef {
+        (((h as f32 * hedef) as u32).max(1), h)
+    } else {
+        (w, ((w as f32 / hedef) as u32).max(1))
+    };
+    let kirp = imageops::crop_imm(r, (w - kw) / 2, (h - kh) / 2, kw, kh).to_image();
+    imageops::resize(&kirp, gen, yuk, imageops::FilterType::Triangle)
+}
+
 /// Dikey degrade zemin.
 pub fn degrade(gen: u32, yuk: u32, ust: [u8; 3], alt: [u8; 3]) -> RgbaImage {
     RgbaImage::from_fn(gen, yuk, |_, y| {
