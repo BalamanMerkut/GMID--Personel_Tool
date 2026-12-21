@@ -68,7 +68,7 @@
     if (!sosyal.anahtar) return;
     try {
       o = await istek<Ozet>("GET", "/api/salon");
-      alindi = Date.now();
+      alindi = simdi = Date.now();
       hata = "";
     } catch (e) {
       hata = String((e as Error).message ?? e);
@@ -78,7 +78,9 @@
   }
 
   function kalan(od: Odul) {
-    return Math.max(0, od.kalan - (simdi - alindi));
+    // Sayaç saati (15 sn'de bir) yanıttan geride kalabilir: geçen süre eksiye düşmesin, yoksa hazır ödül
+    // bir an "1 dk" görünüp kilitleniyordu.
+    return Math.max(0, od.kalan - Math.max(0, simdi - alindi));
   }
 
   async function odulAl(od: Odul) {
@@ -86,7 +88,7 @@
     try {
       const v = await istek<Ozet & { kazanilan: number }>("POST", "/api/salon/odul", { tur: od.ad });
       o = v;
-      alindi = Date.now();
+      alindi = simdi = Date.now();
       notify(`+${altin(v.kazanilan)} altın`, "coin");
     } catch (e) {
       notify(String((e as Error).message ?? e), "coin");

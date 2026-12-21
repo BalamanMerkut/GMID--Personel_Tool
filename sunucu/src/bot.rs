@@ -16,6 +16,7 @@
 //! Duyurular: bkz. `duyuru` (ücretsiz oyunlar, Steam yama notları, GMID Tool sürümleri; `/yama`).
 
 pub mod api;
+mod bakiye;
 mod calar;
 mod destek;
 mod duyuru;
@@ -141,6 +142,14 @@ enum Is {
         sunucu: String,
         kullanici: String,
         eylem: String,
+    },
+    /// `/bakiye [kişi]`.
+    Bakiye {
+        id: String,
+        token: String,
+        kim: String,
+        ad: String,
+        resim: Option<String>,
     },
     /// Müzik düğmelerinin simgeleri (uygulama emojileri).
     MuzikSimgeleri,
@@ -381,6 +390,28 @@ impl Durum {
                         kanal: d["channel_id"].as_str().unwrap_or("").to_string(),
                         adet: secenek("adet").as_u64().unwrap_or(100).clamp(1, 1000),
                         hepsi: secenek("hepsi").as_bool().unwrap_or(false),
+                    });
+                }
+            }
+            "INTERACTION_CREATE" if d["type"] == 2 && d["data"]["name"] == "bakiye" => {
+                if let (Some(id), Some(token)) = (d["id"].as_str(), d["token"].as_str()) {
+                    let ben = &d["member"]["user"];
+                    let hedef = d["data"]["options"][0]["value"].as_str();
+                    let k = match hedef {
+                        Some(h) => &d["data"]["resolved"]["users"][h],
+                        None => ben,
+                    };
+                    let kim = hedef.or(ben["id"].as_str()).unwrap_or("").to_string();
+                    isler.push(Is::Bakiye {
+                        id: id.to_string(),
+                        token: token.to_string(),
+                        ad: k["global_name"]
+                            .as_str()
+                            .or(k["username"].as_str())
+                            .unwrap_or("Üye")
+                            .to_string(),
+                        resim: kayit::avatar(k),
+                        kim,
                     });
                 }
             }
@@ -920,6 +951,7 @@ impl Bot {
                 let mut komutlar = lfg::komutlar();
                 if let Some(a) = komutlar.as_array_mut() {
                     a.extend(muzik::komutlar());
+                    a.push(bakiye::komut());
                     a.push(duyuru::komut());
                     a.push(yayin::komut());
                     a.push(destek::komut());
@@ -933,6 +965,13 @@ impl Bot {
             }
             Is::Avatar => self.avatar_yukle(),
             Is::MuzikSimgeleri => self.muzik_simgeleri(),
+            Is::Bakiye {
+                id,
+                token,
+                kim,
+                ad,
+                resim,
+            } => self.bakiye_komutu(&id, &token, &kim, &ad, resim),
             Is::MuzikCal {
                 id,
                 token,

@@ -265,3 +265,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Sunucuya yeni biri katılınca/ayrılınca hesap yaşıyla kart geliyor mu?
 - [ ] `/sil` sonrası kayıt kanalı tek tek silinen mesajlarla dolmuyor mu?
 - [ ] `/kur öneri` → 🌐 Sosyal Medya ve 🗿 meme/geek kanallarını var ✅ olarak görüyor mu?
+
+## Ödül sayacı ve /bakiye (v0.240; uygulama + sunucu 0.36.0)
+- [ ] Altın Salonu'nda günlük ödülü al → haftalık (hazırsa) hemen "Al" olarak kalıyor, 1 dk beklemeden alınabiliyor mu?
+- [ ] Discord'da `/bakiye` → altın, sıralama ve ödüllerin durumu geliyor mu? `/bakiye kişi:@arkadaş` başkasınınkini gösteriyor mu?
