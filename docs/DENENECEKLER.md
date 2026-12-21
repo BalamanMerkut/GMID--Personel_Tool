@@ -212,3 +212,15 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] GMID'de sunucu adresi `http://127.0.0.1:8780` iken "Failed to fetch" artık çıkmıyor, Discord ile giriş oluyor mu?
 - [ ] Botun profil resmi GMID logosu oldu mu (Discord'da birkaç dakika sürebilir)?
 - [ ] `/temizle` son mesajları hemen siliyor, yanıt hemen geliyor mu? `/temizle hepsi:True` kanalı anında baştan açıyor mu (ad, konu, izinler aynı)?
+
+## Oda kontrol paneli (v0.233; yeni sunucu .exe'si, penceresinde 0.30.0)
+- [ ] "➕ Oda Kur"a gir → açılan odanın sohbetinde (ses kanalına tıklayınca sağdaki sohbet) altın renkli panel ve seni etiketleyen mesaj çıktı mı?
+- [ ] 🔒 Kilitle → başka hesap odaya giremiyor mu? 🔓 Aç → girebiliyor mu?
+- [ ] 👻 Gizle → başka hesap odayı listede görmüyor mu? 👁️ Göster → geri geliyor mu?
+- [ ] ✏️ Ad → yeni adı yaz → oda adı değişti mi? (10 dakikada en çok 2 kez)
+- [ ] 👥 Sınır → 3 yaz → oda 3 kişilik oldu mu? ➖ ➕ birer birer değiştiriyor mu?
+- [ ] Kilitliyken ✅ İzin ver'den bir kişi seç → o kişi girebiliyor mu?
+- [ ] 🚪 At'tan içerideki birini seç → sesten düştü ve tekrar giremiyor mu?
+- [ ] Başka hesap Kilitle'ye basınca "yalnız odanın sahibi…" uyarısı mı alıyor?
+- [ ] Sahip odadan çıkınca (oda boşalmadan) içerideki kişi 👑 Sahiplen → paneli artık o kullanabiliyor mu?
+- [ ] ℹ️ Bilgi sahibi, kişi sayısını, sınırı, kilit durumunu doğru gösteriyor mu?

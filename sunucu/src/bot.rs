@@ -22,6 +22,7 @@ mod duzen;
 mod kayit;
 mod lfg;
 mod muzik;
+mod oda;
 mod temizlik;
 mod yayin;
 
@@ -108,6 +109,15 @@ enum Is {
         id: String,
         token: String,
         govde: Value,
+    },
+    /// Oda paneli işlemi.
+    OdaAyar {
+        id: String,
+        token: String,
+        sunucu: String,
+        kanal: String,
+        kullanici: String,
+        islem: oda::Islem,
     },
     KomutKaydet {
         uygulama: String,
@@ -354,7 +364,7 @@ impl Durum {
                 }
             }
             "INTERACTION_CREATE" => {
-                isler = match self.destek_etkilesim(d) {
+                isler = match self.oda_etkilesim(d).or_else(|| self.destek_etkilesim(d)) {
                     Some(x) => x,
                     None => self.etkilesim(d, crate::db::simdi()),
                 }
@@ -748,6 +758,14 @@ impl Bot {
                 }
             }
             Is::Avatar => self.avatar_yukle(),
+            Is::OdaAyar {
+                id,
+                token,
+                sunucu,
+                kanal,
+                kullanici,
+                islem,
+            } => self.oda_ayar(&id, &token, &sunucu, &kanal, &kullanici, islem),
             Is::Destek { id, token, talep } => self.destek(id, token, talep),
             Is::Kurulum {
                 id,
@@ -963,7 +981,14 @@ impl Bot {
                     // Kişi bu arada çıktıysa oda boş kalmasın.
                     eprintln!("[bot] Kişi odaya taşınamadı ({e}); oda siliniyor");
                     self.sil(&kanal);
+                    return;
                 }
+                // Odanın kendi sohbetine kontrol paneli.
+                let _ = self.rest.iste(
+                    "POST",
+                    &format!("/channels/{kanal}/messages"),
+                    Some(&oda::panel(&kullanici)),
+                );
             }
         }
     }
