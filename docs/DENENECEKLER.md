@@ -114,3 +114,10 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Birine rol ver/al, birini sustur, bir kanalın adını değiştir, bir kanalı sil, birini sesli kanalda taşı → her biri kanala kart olarak düşüyor mu? Kim yaptı doğru mu?
 - [ ] Botun açıp sildiği ses odaları kayda düşmüyor mu (gürültü olmasın)?
 
+## Discord botu — Oyuncu aranıyor (v0.220)
+- [ ] Botu penceredeki YENİ davet bağlantısıyla yeniden ekle (komut izni eklendi). "oyuncu-ara" adlı bir yazı kanalı aç.
+- [ ] Sesli kanaldayken `/oyuncu-ara oyun:CS2 kişi:2 not:mikrofon şart` yaz → "oyuncu-ara" kanalına kart düştü mü?
+- [ ] Sesli kanalda değilken komutu yazınca "önce bir sesli kanala gir" uyarısı çıkıyor mu?
+- [ ] Başka biri (başka bir sesli kanaldayken) ➕ Katıl'a basınca senin odana taşınıyor mu, kartta sayı artıyor mu? Seste olmayan basınca odanın bağlantısı geliyor mu?
+- [ ] Sayı dolunca kart "doldu" oluyor mu? Sen sesten çıkınca / Kapat'a basınca "kapandı" oluyor mu?
+
