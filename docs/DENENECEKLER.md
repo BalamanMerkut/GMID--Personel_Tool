@@ -224,3 +224,15 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Başka hesap Kilitle'ye basınca "yalnız odanın sahibi…" uyarısı mı alıyor?
 - [ ] Sahip odadan çıkınca (oda boşalmadan) içerideki kişi 👑 Sahiplen → paneli artık o kullanabiliyor mu?
 - [ ] ℹ️ Bilgi sahibi, kişi sayısını, sınırı, kilit durumunu doğru gösteriyor mu?
+
+## Discord'dan müzik ve kısa komutlar (v0.234; yeni sunucu .exe'si, penceresinde 0.31.0)
+- [ ] Discord'da `/` yazınca komutlar kısa adlarla mı: `/p`, `/s`, `/q`, `/dc`, `/lfg`, `/sil`, `/kur`, `/yayın`, `/yama`, `/destek`? (Eski adlar birkaç dakika içinde kaybolur; kaybolmazsa Discord'u Ctrl+R ile yenile.)
+- [ ] Bir ses kanalına gir, `/p tarkan kuzu kuzu` → bot birkaç saniyede odaya gelip çalıyor mu? (İlk seferde yt-dlp yoksa .exe'nin yanına iner, biraz uzun sürebilir.)
+- [ ] Komutu yazdığın kanalda altın çerçeveli "🎶 Şimdi çalıyor" paneli, YouTube kapağı ve neon düğmeler çıktı mı? (Simgeler ilk açılışta yükleniyor; düz emoji görürsen botu bir kez kapatıp aç.)
+- [ ] ⏯️ duraklatıp devam ettiriyor, panelin başlığı "Duraklatıldı" oluyor mu?
+- [ ] İkinci şarkıyı `/p` ile ekle → panelde "Sıradakiler" görünüyor mu? ⏭️ geçince panel yeni şarkıya dönüyor mu?
+- [ ] 🔁 açıkken şarkı bitince başa sarıyor mu? 🔀 sırayı karıştırıyor mu? 📜 Sıra listesi yalnız sana mı görünüyor?
+- [ ] ⏹️ ya da `/dc` → bot çıkıyor, panel "⏹️ Müzik bitti" oluyor mu?
+- [ ] Spotify'da bir şarkının "Bağlantıyı kopyala"sını `/p`'ye yapıştır → aynı şarkı YouTube'dan çalıyor mu?
+- [ ] Odada olmayan biri düğmeye basınca "yalnız botla aynı odadakiler…" uyarısı mı alıyor?
+- [ ] GMID Tool'dan "Discord'da çal" ile gönderilen şarkıda panel ses kanalının sohbetinde çıkıyor mu?

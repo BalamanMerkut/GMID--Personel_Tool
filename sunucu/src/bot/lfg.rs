@@ -1,5 +1,5 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-//! Oyuncu aranıyor (LFG). `/oyuncu-ara oyun:<ad> kişi:<sayı> not:<yazı>` yalnız sesli kanaldayken açılır.
+//! Oyuncu aranıyor (LFG). `/lfg oyun:<ad> kişi:<sayı> not:<yazı>` yalnız sesli kanaldayken açılır.
 //! Bot küçük bir kart atar ("oyuncu-ara" / "lfg" adlı kanal varsa oraya, yoksa komutun yazıldığı kanala).
 //! Karttaki ➕ Katıl'a basan kişi ilan sahibinin ses odasına taşınır. İlan sahibi sesten çıkınca,
 //! aranan kişi sayısı dolunca (kart "doldu" olur), "Kapat"a basılınca ya da 1 saat sonra kapanır.
@@ -37,7 +37,7 @@ impl Ilan {
 /// Discord'a kaydedilen eğik çizgi komutu.
 pub fn komutlar() -> Value {
     json!([{
-        "name": "oyuncu-ara",
+        "name": "lfg",
         "type": 1,
         "description": "Oyun için oyuncu ara (önce bir sesli kanala gir)",
         "contexts": [0],
@@ -155,7 +155,7 @@ impl Durum {
         let u = uye["user"]["id"].as_str().unwrap_or("");
         let ses = self.ses.get(&(g.to_string(), u.to_string())).cloned();
         match d["type"].as_u64() {
-            Some(2) if d["data"]["name"] == "oyuncu-ara" => {
+            Some(2) if d["data"]["name"] == "lfg" => {
                 let Some(ses) = ses else {
                     return vec![cevap(gizli(
                         "İlan açmak için önce bir sesli kanala gir, sonra yeniden dene.",
@@ -345,7 +345,7 @@ mod tests {
     fn komut(u: &str) -> Value {
         json!({ "id": "i1", "token": "t", "type": 2, "guild_id": "g", "channel_id": "genel",
                 "member": { "user": { "id": u, "username": "merkut" }, "permissions": "0" },
-                "data": { "name": "oyuncu-ara", "options": [
+                "data": { "name": "lfg", "options": [
                     { "name": "oyun", "value": "CS2" }, { "name": "kişi", "value": 1 }] } })
     }
 

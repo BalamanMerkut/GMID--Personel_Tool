@@ -93,6 +93,9 @@ pub async fn cal(State(s): State<Arc<Sunucu>>, Query(q): Query<CalSorgu>, istek:
         ad: ad.clone(),
         isteyen: ben.id.clone(),
         dosya,
+        sure: None,
+        resim: None,
+        baglanti: None,
     };
     let b2 = bot.clone();
     let g2 = g.clone();
@@ -103,6 +106,8 @@ pub async fn cal(State(s): State<Arc<Sunucu>>, Query(q): Query<CalSorgu>, istek:
     {
         Ok(sira) => {
             eprintln!("[bot] Müzik: {ad} · {}", ben.ad);
+            // Düğmeli çalar paneli ses kanalının kendi sohbetine.
+            bot.muzik.panel_kanali(&g, &kanal);
             Ok(Json(
                 json!({ "sira": sira, "kanal": bot.kanal_adi(&kanal) }),
             ))

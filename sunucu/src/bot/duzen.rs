@@ -1,6 +1,6 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-//! Topluluk sunucusu düzeni: `/kurulum öneri` hangi GMID kanallarının olduğunu/eksik olduğunu gösterir,
-//! `/kurulum yap` eksikleri kategorileriyle kurar. **Var olan hiçbir kanala, role dokunmaz, silmez.**
+//! Topluluk sunucusu düzeni: `/kur öneri` hangi GMID kanallarının olduğunu/eksik olduğunu gösterir,
+//! `/kur yap` eksikleri kategorileriyle kurar. **Var olan hiçbir kanala, role dokunmaz, silmez.**
 //!
 //! - 🛡️ YETKİLİ (gizli, yalnız yetkililer): yetkili-sohbet, denetim-kaydı, destek-kayıt, 🔊 Yetkili Odası
 //! - 📢 DUYURULAR (herkes okur, yalnız bot yazar): ücretsiz-oyunlar, yama-notları, gmid-güncelleme, yayın-bildirim
@@ -272,7 +272,7 @@ pub fn oneri_yazisi(plan: &[Oge]) -> String {
         s += "\nHer şey kurulu. 👍";
     } else {
         s += &format!(
-            "\n{eksik} eksik var. `/kurulum yap` yazarsan yalnız eksikleri kurarım; var olan kanallara ve rollere dokunmam."
+            "\n{eksik} eksik var. `/kur yap` yazarsan yalnız eksikleri kurarım; var olan kanallara ve rollere dokunmam."
         );
     }
     s
@@ -498,7 +498,7 @@ impl Bot {
 
 pub fn komut() -> Value {
     json!({
-        "name": "kurulum",
+        "name": "kur",
         "type": 1,
         "description": "GMID sunucu düzeni (kanallar, yetkili ve yayıncı odaları)",
         "contexts": [0],

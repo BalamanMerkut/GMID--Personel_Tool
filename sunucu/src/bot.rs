@@ -7,15 +7,16 @@
 //! bot kapalıyken boşalan odalar bir sonraki açılışta silinir.
 //!
 //! Kayıt botu: bkz. `kayit` (denetim kaydı → "denetim-kaydı" kanalı).
-//! Oyuncu aranıyor: bkz. `lfg` (`/oyuncu-ara`, kart, ➕ Katıl ile odaya alma).
-//! Müzik botu: bkz. `muzik` ve `api` (GMID Tool'dan gönderilen şarkılar, `/müzik`).
+//! Oyuncu aranıyor: bkz. `lfg` (`/lfg`, kart, ➕ Katıl ile odaya alma).
+//! Müzik botu: bkz. `muzik` ve `api` (GMID Tool'dan gönderilen şarkılar, `/p`, `/s`, `/q`, `/dc`, düğmeli panel: `calar`).
 //! Destek talepleri: bkz. `destek` (`/destek panel`, özel talep kanalı, döküm).
 //! Yayıncılar: bkz. `yayin`.
-//! Sunucu düzeni: bkz. `duzen` (`/kurulum öneri|yap`).
-//! Gece temizliği: bkz. `temizlik` (bot komutları kanalı 03:00'te boşalır; `/temizle`).
+//! Sunucu düzeni: bkz. `duzen` (`/kur öneri|yap`).
+//! Gece temizliği: bkz. `temizlik` (bot komutları kanalı 03:00'te boşalır; `/sil`).
 //! Duyurular: bkz. `duyuru` (ücretsiz oyunlar, Steam yama notları, GMID Tool sürümleri; `/yama`).
 
 pub mod api;
+mod calar;
 mod destek;
 mod duyuru;
 mod duzen;
@@ -25,6 +26,7 @@ mod muzik;
 mod oda;
 mod temizlik;
 mod yayin;
+mod ytdlp;
 
 use crate::Sunucu;
 use futures_util::{SinkExt, StreamExt};
@@ -110,6 +112,24 @@ enum Is {
         token: String,
         govde: Value,
     },
+    /// `/p şarkı`.
+    MuzikCal {
+        id: String,
+        token: String,
+        kullanici: String,
+        kanal: String,
+        sorgu: String,
+    },
+    /// Müzik panelindeki düğme.
+    MuzikDugme {
+        id: String,
+        token: String,
+        sunucu: String,
+        kullanici: String,
+        eylem: String,
+    },
+    /// Müzik düğmelerinin simgeleri (uygulama emojileri).
+    MuzikSimgeleri,
     /// Oda paneli işlemi.
     OdaAyar {
         id: String,
@@ -135,7 +155,7 @@ enum Is {
         eylem: String,
         oyun: String,
     },
-    /// `/yayıncı ekle|çıkar|liste` (Yama gibi: önce "düşünüyor", sonra düzenleme).
+    /// `/yayın ekle|çıkar|liste` (Yama gibi: önce "düşünüyor", sonra düzenleme).
     Yayinci {
         id: String,
         token: String,
@@ -154,14 +174,14 @@ enum Is {
         token: String,
         talep: destek::Talep,
     },
-    /// `/kurulum öneri|yap`.
+    /// `/kur öneri|yap`.
     Kurulum {
         id: String,
         token: String,
         sunucu: String,
         eylem: String,
     },
-    /// `/temizle [adet]`.
+    /// `/sil [adet]`.
     Temizle {
         id: String,
         token: String,
@@ -170,7 +190,7 @@ enum Is {
         /// Kanalı silip aynısını açar: her şey anında gider.
         hepsi: bool,
     },
-    /// `/müzik sıra|geç|durdur`.
+    /// `/s`, `/q`, `/dc`.
     Muzik {
         id: String,
         token: String,
@@ -276,6 +296,7 @@ impl Durum {
                         uygulama: self.uygulama.clone(),
                     });
                     isler.push(Is::Avatar);
+                    isler.push(Is::MuzikSimgeleri);
                 }
             }
             "INTERACTION_CREATE" if d["data"]["name"] == "yama" => {
@@ -293,7 +314,7 @@ impl Durum {
                     });
                 }
             }
-            "INTERACTION_CREATE" if d["data"]["name"] == "yayıncı" => {
+            "INTERACTION_CREATE" if d["data"]["name"] == "yayın" => {
                 if let (Some(id), Some(token)) = (d["id"].as_str(), d["token"].as_str()) {
                     let alt = &d["data"]["options"][0];
                     let secenek = |ad: &str| {
@@ -316,7 +337,7 @@ impl Durum {
                     });
                 }
             }
-            "INTERACTION_CREATE" if d["data"]["name"] == "kurulum" => {
+            "INTERACTION_CREATE" if d["data"]["name"] == "kur" => {
                 if let (Some(id), Some(token)) = (d["id"].as_str(), d["token"].as_str()) {
                     isler.push(Is::Kurulum {
                         id: id.to_string(),
@@ -329,7 +350,7 @@ impl Durum {
                     });
                 }
             }
-            "INTERACTION_CREATE" if d["data"]["name"] == "temizle" => {
+            "INTERACTION_CREATE" if d["data"]["name"] == "sil" => {
                 if let (Some(id), Some(token)) = (d["id"].as_str(), d["token"].as_str()) {
                     let secenek = |ad: &str| {
                         d["data"]["options"]
@@ -349,16 +370,55 @@ impl Durum {
                     });
                 }
             }
-            "INTERACTION_CREATE" if d["data"]["name"] == "müzik" => {
+            "INTERACTION_CREATE" if d["type"] == 2 && d["data"]["name"] == "p" => {
+                if let (Some(id), Some(token)) = (d["id"].as_str(), d["token"].as_str()) {
+                    isler.push(Is::MuzikCal {
+                        id: id.to_string(),
+                        token: token.to_string(),
+                        kullanici: d["member"]["user"]["id"].as_str().unwrap_or("").to_string(),
+                        kanal: d["channel_id"].as_str().unwrap_or("").to_string(),
+                        sorgu: d["data"]["options"][0]["value"]
+                            .as_str()
+                            .unwrap_or("")
+                            .to_string(),
+                    });
+                }
+            }
+            "INTERACTION_CREATE"
+                if d["type"] == 2
+                    && matches!(d["data"]["name"].as_str(), Some("s" | "q" | "dc")) =>
+            {
                 if let (Some(id), Some(token)) = (d["id"].as_str(), d["token"].as_str()) {
                     isler.push(Is::Muzik {
                         id: id.to_string(),
                         token: token.to_string(),
                         sunucu: d["guild_id"].as_str().unwrap_or("").to_string(),
                         kullanici: d["member"]["user"]["id"].as_str().unwrap_or("").to_string(),
-                        eylem: d["data"]["options"][0]["name"]
+                        eylem: match d["data"]["name"].as_str() {
+                            Some("s") => "geç",
+                            Some("dc") => "durdur",
+                            _ => "sıra",
+                        }
+                        .to_string(),
+                    });
+                }
+            }
+            "INTERACTION_CREATE"
+                if d["type"] == 3
+                    && d["data"]["custom_id"]
+                        .as_str()
+                        .is_some_and(|c| c.starts_with("muzik:")) =>
+            {
+                if let (Some(id), Some(token)) = (d["id"].as_str(), d["token"].as_str()) {
+                    isler.push(Is::MuzikDugme {
+                        id: id.to_string(),
+                        token: token.to_string(),
+                        sunucu: d["guild_id"].as_str().unwrap_or("").to_string(),
+                        kullanici: d["member"]["user"]["id"].as_str().unwrap_or("").to_string(),
+                        eylem: d["data"]["custom_id"]
                             .as_str()
-                            .unwrap_or("sıra")
+                            .unwrap_or("")
+                            .trim_start_matches("muzik:")
                             .to_string(),
                     });
                 }
@@ -745,7 +805,7 @@ impl Bot {
                 let yol = format!("/applications/{uygulama}/commands");
                 let mut komutlar = lfg::komutlar();
                 if let Some(a) = komutlar.as_array_mut() {
-                    a.push(muzik::komut());
+                    a.extend(muzik::komutlar());
                     a.push(duyuru::komut());
                     a.push(yayin::komut());
                     a.push(destek::komut());
@@ -758,6 +818,21 @@ impl Bot {
                 }
             }
             Is::Avatar => self.avatar_yukle(),
+            Is::MuzikSimgeleri => self.muzik_simgeleri(),
+            Is::MuzikCal {
+                id,
+                token,
+                kullanici,
+                kanal,
+                sorgu,
+            } => self.muzik_cal(&id, &token, &kullanici, &kanal, sorgu),
+            Is::MuzikDugme {
+                id,
+                token,
+                sunucu,
+                kullanici,
+                eylem,
+            } => self.muzik_dugme(&id, &token, &sunucu, &kullanici, &eylem),
             Is::OdaAyar {
                 id,
                 token,
@@ -819,6 +894,7 @@ impl Bot {
                 if let Err(e) = self.rest.iste("POST", &yol, Some(&govde)) {
                     eprintln!("[bot] Yanıt verilemedi: {e}");
                 }
+                self.muzik_paneli(&sunucu);
             }
             Is::IlanAc { id } => {
                 let Some(i) = self.durum().ilanlar.get(&id).cloned() else {
@@ -1222,10 +1298,15 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
     // Müzik: biten şarkılar silinir, boş/yalnız kalan odadan çıkılır.
     let b3 = bot.clone();
     tokio::spawn(async move {
-        let mut t = tokio::time::interval(Duration::from_secs(15));
+        let mut t = tokio::time::interval(Duration::from_secs(5));
         loop {
             t.tick().await;
             b3.muzik.denetle(|g, k| b3.dinleyici(g, k)).await;
+            // Şarkı değişti ya da müzik bitti: çalar paneli yenilenir.
+            for g in b3.muzik.degisenler().await {
+                let b = b3.clone();
+                tokio::task::spawn_blocking(move || b.muzik_paneli(&g));
+            }
         }
     });
     // Süresi dolan oyuncu ilanları dakikada bir kapatılır.

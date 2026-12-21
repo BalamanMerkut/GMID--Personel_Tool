@@ -3,7 +3,7 @@
 //! (Türkiye saati) boşaltılır; kanal kalır, **sabitlenmiş mesajlar kalır** (kurallar notu gibi).
 //!
 //! 14 günden yeni mesajlar 100'erli toplu silinir; daha eskiler tek tek (Discord sınırı), gecede en çok 300.
-//! `/temizle [adet]` (Mesajları Yönet izni): bulunduğu kanalda son mesajları hemen siler.
+//! `/sil [adet]` (Mesajları Yönet izni): bulunduğu kanalda son mesajları hemen siler.
 
 use super::{Bot, BOT};
 use serde_json::{json, Value};
@@ -153,7 +153,7 @@ impl Bot {
         }
     }
 
-    /// `/temizle`: önce "düşünüyor"; son 14 günün mesajları topluca hemen silinir ve yanıt verilir, daha eskiler
+    /// `/sil`: önce "düşünüyor"; son 14 günün mesajları topluca hemen silinir ve yanıt verilir, daha eskiler
     /// (Discord tek tek ve yavaş sildirir) arkada silinmeye devam eder.
     pub(super) fn temizle_komutu(&self, id: &str, token: &str, kanal: String, adet: usize) {
         let bekle = json!({ "type": 5, "data": { "flags": 64 } });
@@ -191,7 +191,7 @@ impl Bot {
 }
 
 impl Bot {
-    /// `/temizle hepsi:True`: kanalın aynısını (ad, konu, kategori, sıra, izinler) açıp eskisini siler.
+    /// `/sil hepsi:True`: kanalın aynısını (ad, konu, kategori, sıra, izinler) açıp eskisini siler.
     /// Discord eski mesajları tek tek ve yavaş sildirdiği için kalabalık kanalda en hızlı yol budur.
     pub(super) fn kanali_yenile_komutu(&self, id: &str, token: &str, kanal: String) {
         let yanit = json!({ "type": 4, "data": { "flags": 64,
@@ -254,7 +254,7 @@ pub(super) fn zamanla(bot: std::sync::Arc<Bot>) {
 
 pub fn komut() -> Value {
     json!({
-        "name": "temizle",
+        "name": "sil",
         "type": 1,
         "description": "Bu kanaldaki son mesajları sil (sabitlenmişler kalır)",
         "contexts": [0],

@@ -7,7 +7,7 @@
 //! - **Twitch**: resmî Helix API (`GMID_TWITCH_CLIENT_ID` / `GMID_TWITCH_CLIENT_SECRET`, dev.twitch.tv'den ücretsiz).
 //! - **Kick**: resmî genel API (`GMID_KICK_CLIENT_ID` / `GMID_KICK_CLIENT_SECRET`, kick.com geliştirici ayarlarından).
 //!
-//! Twitch ve Kick 3 dakikada bir. `/yayıncı ekle|çıkar|liste` yalnız Kanalları Yönet izni olanlara.
+//! Twitch ve Kick 3 dakikada bir. `/yayın ekle|çıkar|liste` yalnız Kanalları Yönet izni olanlara.
 
 use super::duyuru::{ajan, al_metin};
 use super::{Bot, Is};
@@ -406,7 +406,7 @@ impl Bot {
         isler
     }
 
-    /// `/yayıncı ekle|çıkar|liste`; yanıt metni.
+    /// `/yayın ekle|çıkar|liste`; yanıt metni.
     pub(super) fn yayinci_komutu(&self, eylem: &str, platform: &str, girdi: &str) -> String {
         let kanal = self.yayin_kanallari().first().map(|k| format!("<#{k}>"));
         let nereye = match &kanal {
@@ -491,13 +491,13 @@ impl Bot {
                         );
                         format!("🗑️ **{ad}** ({p}) takipten çıktı.")
                     }
-                    None => "Listede böyle bir yayıncı yok. `/yayıncı liste` ile bak.".into(),
+                    None => "Listede böyle bir yayıncı yok. `/yayın liste` ile bak.".into(),
                 }
             }
             _ => {
                 let l = self.yayincilar();
                 if l.is_empty() {
-                    format!("Takip edilen yayıncı yok. `/yayıncı ekle platform:youtube kanal:youtube.com/@ad` gibi ekle; {nereye}.")
+                    format!("Takip edilen yayıncı yok. `/yayın ekle platform:youtube kanal:youtube.com/@ad` gibi ekle; {nereye}.")
                 } else {
                     let satirlar: Vec<String> =
                         l.iter().map(|(p, _, ad)| format!("• {ad} · {p}")).collect();
@@ -515,7 +515,7 @@ pub fn komut() -> Value {
     let kanal = json!({ "type": 3, "name": "kanal", "description": "Kanal adresi ya da adı",
                         "required": true, "max_length": 120 });
     json!({
-        "name": "yayıncı",
+        "name": "yayın",
         "type": 1,
         "description": "Canlı yayın ve yeni video bildirimleri",
         "contexts": [0],

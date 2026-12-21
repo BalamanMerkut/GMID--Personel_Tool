@@ -29,6 +29,34 @@ pub struct Parca {
     pub ad: String,
     pub isteyen: String,
     pub dosya: PathBuf,
+    /// Saniye.
+    pub sure: Option<u64>,
+    pub resim: Option<String>,
+    pub baglanti: Option<String>,
+}
+
+/// Çalan şarkının panelde gösterilecek hâli.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Simdi {
+    pub kimlik: String,
+    pub ad: String,
+    pub isteyen: String,
+    pub sure: Option<u64>,
+    pub resim: Option<String>,
+    pub baglanti: Option<String>,
+    pub kanal: String,
+    pub sonraki: Vec<String>,
+    pub duraklatildi: bool,
+    pub dongu: bool,
+}
+
+/// Çalar panelinin (düğmeli "şimdi çalıyor" mesajı) yeri.
+#[derive(Debug, Clone, Default)]
+pub struct Panel {
+    pub kanal: String,
+    pub mesaj: Option<String>,
+    /// Panelde en son gösterilen parça (değişince panel yenilenir).
+    pub gosterilen: Option<String>,
 }
 
 struct Calar {
@@ -38,6 +66,9 @@ struct Calar {
     parcalar: HashMap<String, Parca>,
     bos_beri: Option<Instant>,
     yalniz_beri: Option<Instant>,
+    duraklatildi: bool,
+    dongu: bool,
+    son: Option<String>,
 }
 
 #[derive(Default)]
@@ -60,6 +91,11 @@ pub struct Muzik {
     bekleyen: Mutex<HashMap<String, Bekleyen>>,
     /// Ana ağ geçidine mesaj (op 4) göndermek için; bağlantı her kurulduğunda yenilenir.
     pub gecit: Mutex<Option<mpsc::UnboundedSender<String>>>,
+    paneller: Mutex<HashMap<String, Panel>>,
+    /// Paneli aynı anda iki yerden yazmamak için.
+    pub panel_kilidi: Mutex<()>,
+    /// Düğme simgeleri (uygulama emojileri): ad → kimlik.
+    pub emojiler: Mutex<HashMap<String, String>>,
 }
 
 fn id(s: &str) -> Result<NonZeroU64, Hata> {
@@ -233,6 +269,9 @@ impl Muzik {
                     parcalar: HashMap::new(),
                     bos_beri: None,
                     yalniz_beri: None,
+                    duraklatildi: false,
+                    dongu: false,
+                    son: None,
                 },
             );
         }
@@ -302,6 +341,16 @@ impl Muzik {
                 }
                 kalsin
             });
+            let simdiki = c.driver.queue().current();
+            let kimlik = simdiki.as_ref().map(|h| h.uuid().to_string());
+            if kimlik != c.son {
+                // Yeni şarkı başladı: duraklatma biter, tekrar açıksa bu şarkı da tekrarlanır.
+                c.son = kimlik;
+                c.duraklatildi = false;
+            }
+            if let (true, Some(h)) = (c.dongu, simdiki) {
+                let _ = h.enable_loop();
+            }
             c.bos_beri = if c.driver.queue().is_empty() {
                 c.bos_beri.or(Some(simdi))
             } else {
@@ -326,6 +375,123 @@ impl Muzik {
         }
     }
 
+    pub async fn simdi(&self, g: &str) -> Option<Simdi> {
+        let m = self.calarlar.lock().await;
+        let c = m.get(g)?;
+        let sira = c.driver.queue().current_queue();
+        let h = sira.first()?;
+        let kimlik = h.uuid().to_string();
+        let p = c.parcalar.get(&kimlik)?;
+        Some(Simdi {
+            kimlik,
+            ad: p.ad.clone(),
+            isteyen: p.isteyen.clone(),
+            sure: p.sure,
+            resim: p.resim.clone(),
+            baglanti: p.baglanti.clone(),
+            kanal: c.kanal.clone(),
+            sonraki: sira
+                .iter()
+                .skip(1)
+                .filter_map(|h| c.parcalar.get(&h.uuid().to_string()))
+                .map(|p| p.ad.clone())
+                .collect(),
+            duraklatildi: c.duraklatildi,
+            dongu: c.dongu,
+        })
+    }
+
+    /// Duraklat / devam; dönüş: şimdi duraklatılmış mı.
+    pub async fn duraklat(&self, g: &str) -> Option<bool> {
+        let mut m = self.calarlar.lock().await;
+        let c = m.get_mut(g)?;
+        c.duraklatildi = !c.duraklatildi;
+        let q = c.driver.queue();
+        let _ = if c.duraklatildi {
+            q.pause()
+        } else {
+            q.resume()
+        };
+        Some(c.duraklatildi)
+    }
+
+    /// Çalan şarkıyı tekrarla aç/kapat.
+    pub async fn dongu(&self, g: &str) -> Option<bool> {
+        let mut m = self.calarlar.lock().await;
+        let c = m.get_mut(g)?;
+        c.dongu = !c.dongu;
+        if let Some(h) = c.driver.queue().current() {
+            let _ = if c.dongu {
+                h.enable_loop()
+            } else {
+                h.disable_loop()
+            };
+        }
+        Some(c.dongu)
+    }
+
+    /// Sıradaki şarkıları karıştırır (çalan yerinde kalır).
+    pub async fn karistir(&self, g: &str) -> usize {
+        let m = self.calarlar.lock().await;
+        let Some(c) = m.get(g) else { return 0 };
+        c.driver.queue().modify_queue(|q| {
+            let n = q.len();
+            for i in (2..n).rev() {
+                let mut r = [0u8; 4];
+                let _ = getrandom::fill(&mut r);
+                let j = 1 + (u32::from_le_bytes(r) as usize) % i;
+                q.swap(i, j);
+            }
+            n.saturating_sub(1)
+        })
+    }
+
+    fn paneller(&self) -> std::sync::MutexGuard<'_, HashMap<String, Panel>> {
+        self.paneller.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Panel yoksa bu kanala açılacak diye kaydeder.
+    pub fn panel_kanali(&self, g: &str, kanal: &str) {
+        self.paneller()
+            .entry(g.to_string())
+            .or_insert_with(|| Panel {
+                kanal: kanal.to_string(),
+                ..Default::default()
+            });
+    }
+
+    pub fn panel(&self, g: &str) -> Option<Panel> {
+        self.paneller().get(g).cloned()
+    }
+
+    pub fn panel_yaz(&self, g: &str, p: Option<Panel>) {
+        match p {
+            Some(p) => self.paneller().insert(g.to_string(), p),
+            None => self.paneller().remove(g),
+        };
+    }
+
+    /// Paneli yenilenmesi gereken sunucular (şarkı değişti ya da müzik bitti).
+    pub async fn degisenler(&self) -> Vec<String> {
+        let paneller: Vec<(String, Option<String>)> = self
+            .paneller()
+            .iter()
+            .map(|(g, p)| (g.clone(), p.gosterilen.clone()))
+            .collect();
+        let m = self.calarlar.lock().await;
+        paneller
+            .into_iter()
+            .filter(|(g, gosterilen)| {
+                let simdiki = m
+                    .get(g)
+                    .and_then(|c| c.driver.queue().current())
+                    .map(|h| h.uuid().to_string());
+                simdiki != *gosterilen
+            })
+            .map(|(g, _)| g)
+            .collect()
+    }
+
     /// Bot sesten atıldı: çalar kapatılır (sese yeniden girmeye çalışmadan).
     pub async fn atildi(&self, g: &str) {
         if let Some(mut c) = self.calarlar.lock().await.remove(g) {
@@ -338,25 +504,131 @@ impl Muzik {
     }
 }
 
-/// `/müzik` komutu.
-pub fn komut() -> Value {
+/// Müzik komutları: `/p`, `/s`, `/q`, `/dc`.
+pub fn komutlar() -> Vec<Value> {
+    let k = |ad: &str, aciklama: &str| json!({ "name": ad, "type": 1, "description": aciklama, "contexts": [0] });
+    let mut p = k("p", "Şarkı çal: adını yaz ya da YouTube / Spotify bağlantısı yapıştır (ses kanalında olmalısın)");
+    p["options"] = json!([{ "type": 3, "name": "şarkı", "description": "Şarkı adı ya da bağlantı", "required": true, "max_length": 300 }]);
+    vec![
+        p,
+        k("s", "Sıradaki şarkıya geç (botla aynı odada olmalısın)"),
+        k("q", "Çalan ve sıradaki şarkılar"),
+        k(
+            "dc",
+            "Müziği durdur, bot odadan çıksın (botla aynı odada olmalısın)",
+        ),
+    ]
+}
+
+/// Düğme simgeleri: (düğme, uygulama emojisi adı, yedek).
+pub const SIMGELER: [(&str, &str, &str); 6] = [
+    ("oynat", "gmid_play", "▶️"),
+    ("dur", "gmid_pause", "⏸️"),
+    ("bitir", "gmid_stop", "⏹️"),
+    ("gec", "gmid_skip", "⏭️"),
+    ("dongu", "gmid_loop", "🔁"),
+    ("karistir", "gmid_shuffle", "🔀"),
+];
+
+pub fn sure_yazisi(s: u64) -> String {
+    if s >= 3600 {
+        format!("{}:{:02}:{:02}", s / 3600, s % 3600 / 60, s % 60)
+    } else {
+        format!("{}:{:02}", s / 60, s % 60)
+    }
+}
+
+/// "Şimdi çalıyor" paneli (GMID altın çerçeve, düğmeler); `None` = müzik bitti.
+pub fn panel_govdesi(s: Option<&Simdi>, emojiler: &HashMap<String, String>) -> Value {
+    let simge = |dugme: &str| {
+        let (_, ad, yedek) = SIMGELER
+            .iter()
+            .find(|x| x.0 == dugme)
+            .copied()
+            .unwrap_or(("", "", "🎵"));
+        match emojiler.get(ad) {
+            Some(id) => json!({ "id": id, "name": ad }),
+            None => json!({ "name": yedek }),
+        }
+    };
+    let resim = |dugme: &str| {
+        let (_, ad, _) = SIMGELER
+            .iter()
+            .find(|x| x.0 == dugme)
+            .copied()
+            .unwrap_or(("", "", ""));
+        emojiler
+            .get(ad)
+            .map(|id| json!({ "url": format!("https://cdn.discordapp.com/emojis/{id}.png") }))
+    };
+    let Some(s) = s else {
+        let mut e = json!({ "color": super::oda::RENK, "title": "⏹️ Müzik bitti",
+            "description": "Salon sessizliğe büründü, efendim. Yeni bir şarkı için `/p` yazmanız yeterli.",
+            "footer": { "text": "GMID Malikânesi · Müzik salonu" } });
+        if let Some(r) = resim("bitir") {
+            e["thumbnail"] = r;
+        }
+        return json!({ "content": "", "embeds": [e], "components": [] });
+    };
+    let (baslik, durum) = if s.duraklatildi {
+        ("⏸️ Duraklatıldı", "oynat")
+    } else if s.dongu {
+        ("🔁 Tekrar çalıyor", "dongu")
+    } else {
+        ("🎶 Şimdi çalıyor", "oynat")
+    };
+    let ad = match &s.baglanti {
+        Some(b) => format!("**[{}]({b})**", s.ad.replace(['[', ']'], "")),
+        None => format!("**{}**", s.ad),
+    };
+    let mut aciklama = format!("{ad}\n\n");
+    if let Some(t) = s.sure {
+        aciklama += &format!("⏱️ {} · ", sure_yazisi(t));
+    }
+    aciklama += &format!("İsteyen: <@{}> · 🔊 <#{}>", s.isteyen, s.kanal);
+    let mut e = json!({ "color": super::oda::RENK, "title": baslik, "description": aciklama,
+        "footer": { "text": "GMID Malikânesi · Müzik salonu · /p ile şarkı ekleyin" } });
+    if !s.sonraki.is_empty() {
+        let mut liste: String = s
+            .sonraki
+            .iter()
+            .take(5)
+            .enumerate()
+            .map(|(i, a)| format!("`{}.` {a}\n", i + 1))
+            .collect();
+        if s.sonraki.len() > 5 {
+            liste += &format!("… ve {} şarkı daha", s.sonraki.len() - 5);
+        }
+        e["fields"] =
+            json!([{ "name": format!("Sıradakiler ({})", s.sonraki.len()), "value": liste }]);
+    }
+    if let Some(r) = resim(durum) {
+        e["thumbnail"] = r;
+    }
+    if let Some(r) = &s.resim {
+        e["image"] = json!({ "url": r });
+    }
+    let dugme = |id: &str, simge_adi: &str, stil: u8| json!({ "type": 2, "style": stil, "custom_id": format!("muzik:{id}"), "emoji": simge(simge_adi) });
     json!({
-        "name": "müzik",
-        "type": 1,
-        "description": "GMID müzik botu (şarkıyı GMID Tool'dan \"Discord'da çal\" ile gönder)",
-        "contexts": [0],
-        "options": [
-            { "type": 1, "name": "sıra", "description": "Çalan ve sıradaki şarkılar" },
-            { "type": 1, "name": "geç", "description": "Sıradaki şarkıya geç (botla aynı odada olmalısın)" },
-            { "type": 1, "name": "durdur", "description": "Müziği durdur, bot odadan çıksın (botla aynı odada olmalısın)" },
-        ],
+        "content": "",
+        "allowed_mentions": { "parse": [] },
+        "embeds": [e],
+        "components": [{ "type": 1, "components": [
+            dugme("dur", if s.duraklatildi { "oynat" } else { "dur" }, 1),
+            dugme("gec", "gec", 2),
+            dugme("bitir", "bitir", 4),
+            dugme("dongu", "dongu", if s.dongu { 3 } else { 2 }),
+            dugme("karistir", "karistir", 2),
+        ] }, { "type": 1, "components": [
+            { "type": 2, "style": 2, "custom_id": "muzik:sira", "label": "Sıra", "emoji": { "name": "📜" } },
+        ] }],
     })
 }
 
 /// Sıra listesinin yazısı.
 pub fn liste_yazisi(kanal: Option<&str>, liste: &[(String, String)]) -> String {
     let Some(k) = kanal else {
-        return "Şu an çalan bir şey yok. GMID Tool'da bir şarkıya \"Discord'da çal\" de.".into();
+        return "Şu an çalan bir şey yok. `/p şarkı adı` yazın ya da GMID Tool'da bir şarkıya \"Discord'da çal\" deyin.".into();
     };
     if liste.is_empty() {
         return format!("🔊 <#{k}> · sıra boş");
@@ -383,6 +655,39 @@ mod tests {
         assert_eq!(ses_turu(b"OggS\0\x02"), Some("ogg"));
         assert_eq!(ses_turu(b"RIFF\0\0\0\0WAVEfmt "), Some("wav"));
         assert_eq!(ses_turu(b"<html>"), None);
+    }
+
+    #[test]
+    fn panel_govdesi_bicimi() {
+        let mut s = Simdi {
+            kimlik: "k".into(),
+            ad: "Şarkı".into(),
+            isteyen: "u".into(),
+            sure: Some(225),
+            resim: Some("https://i.ytimg.com/x.jpg".into()),
+            baglanti: Some("https://youtu.be/x".into()),
+            kanal: "c".into(),
+            sonraki: vec!["B".into()],
+            duraklatildi: false,
+            dongu: false,
+        };
+        let mut em = HashMap::new();
+        let p = panel_govdesi(Some(&s), &em);
+        assert!(p["embeds"][0]["description"]
+            .as_str()
+            .unwrap()
+            .contains("3:45"));
+        assert_eq!(p["components"][0]["components"][0]["emoji"]["name"], "⏸️");
+        em.insert("gmid_play".to_string(), "99".to_string());
+        s.duraklatildi = true;
+        let p = panel_govdesi(Some(&s), &em);
+        assert_eq!(p["components"][0]["components"][0]["emoji"]["id"], "99");
+        assert_eq!(
+            p["embeds"][0]["thumbnail"]["url"],
+            "https://cdn.discordapp.com/emojis/99.png"
+        );
+        assert_eq!(panel_govdesi(None, &em)["components"], json!([]));
+        assert_eq!(sure_yazisi(3725), "1:02:05");
     }
 
     #[test]
