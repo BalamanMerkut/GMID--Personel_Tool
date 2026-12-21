@@ -29,7 +29,7 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [x] Kayıt botu: yasak, rol, kanal silme, taşıma vb. gizli bir kanala yazılır. (v0.219, sunucu 0.17: Discord denetim kaydı → "denetim-kaydı" adlı yazı kanalı)
 - [x] Oyuncu aranıyor (LFG): küçük kartlar, "+" ile kişi sesli odaya alınır; istek açmak için sesli odada olmak gerekir. (v0.220, sunucu 0.18: `/oyuncu-ara`, ➕ Katıl, doldu/kapandı)
 - [x] Müzik botu uygulamayla bağlantılı: indirilen şarkıları çalar, bulunduğun kanala gelir; aynı odadan iki kişi çağırınca iki kere girmez. (v0.221, sunucu 0.19: Medya → Discord simgesi; `/müzik sıra|geç|durdur`)
-- [ ] Ücretsiz oyun duyuruları, oyun yama notları (ör. CS), kendi oyun deposunun güncellemeleri ve yayıncı bildirimleri kanallara düşsün. (v0.222, sunucu 0.20: ücretsiz oyunlar, Steam yama notları + `/yama`, GMID Tool sürümleri yapıldı; **yayıncı bildirimleri kaldı**)
+- [x] Ücretsiz oyun duyuruları, oyun yama notları (ör. CS), kendi oyun deposunun güncellemeleri ve yayıncı bildirimleri kanallara düşsün. (v0.222, sunucu 0.20: ücretsiz oyunlar, Steam yama notları + `/yama`, GMID Tool sürümleri; v0.223, sunucu 0.21: yayıncı bildirimleri + `/yayıncı`: YouTube anahtarsız, Twitch/Kick resmî API anahtarıyla)
 - [ ] Destek talebi (ticket) botu: her talebe yeni kanal, kapanınca silinir ya da arşivlenir.
 - [ ] Bot komutları kanalı her gece 03:00'te temizlensin (kanal kalır).
 - [ ] Topluluk sunucusu düzeni: kanal önerileri, yetkili özel sohbeti, YouTuber ve yayıncılara kilitli odalar.

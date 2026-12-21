@@ -137,3 +137,10 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] `/yama liste` → Counter-Strike 2 görünüyor mu? `/yama ekle oyun:Rust` → "takipte" diyor mu? `/yama çıkar oyun:Rust`?
 - [ ] Birkaç gün içinde yeni bir ücretsiz oyun / CS2 güncellemesi / GMID sürümü çıkınca kart kanala düşüyor mu, görünüşü güzel mi?
 
+## Discord botu — Yayıncı bildirimleri (v0.223)
+- [ ] "yayın-bildirim" adlı bir yazı kanalı aç, botu yeniden başlat.
+- [ ] `/yayıncı ekle platform:YouTube kanal:youtube.com/@kanaladı` → "takipte" diyor mu? `/yayıncı liste` ve `/yayıncı çıkar` çalışıyor mu?
+- [ ] O kanal yeni video koyunca / yayına girince en geç ~9 dakikada kart düşüyor mu (eski videolar yağmamalı)?
+- [ ] Twitch için: dev.twitch.tv → Console → uygulama oluştur (OAuth Redirect: http://localhost), Client ID ve New Secret'ı `gmid-sunucu.env` içindeki GMID_TWITCH_ satırlarına yaz. Sonra `/yayıncı ekle platform:Twitch kanal:ad` → yayına girince ~3 dakikada kart.
+- [ ] Kick için: kick.com → Ayarlar → Developer → uygulama, anahtarları GMID_KICK_ satırlarına yaz; aynı deneme. (Kick'in API'si yeni, çalışmazsa söyle.)
+

@@ -447,7 +447,7 @@ fn temizle_satir(s: &str, en_cok: usize) -> String {
 
 // ---------------------------------------------------------------- Ağ ve kayıt
 
-fn ajan() -> ureq::Agent {
+pub(super) fn ajan() -> ureq::Agent {
     ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(20)))
         .http_status_as_error(false)
@@ -472,6 +472,28 @@ fn al(url: &str) -> Result<Value, String> {
         .map_err(|e| e.to_string())
 }
 
+/// Sayfa / RSS metni (YouTube için tarayıcı gibi görünür, çerez onayı geçilir).
+pub(super) fn al_metin(url: &str) -> Result<String, String> {
+    let mut r = ajan()
+        .get(url)
+        .header(
+            "User-Agent",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+        )
+        .header("Accept-Language", "tr-TR,tr;q=0.9,en;q=0.8")
+        .header("Cookie", "CONSENT=YES+")
+        .call()
+        .map_err(|e| e.to_string())?;
+    if !r.status().is_success() {
+        return Err(format!("HTTP {}", r.status().as_u16()));
+    }
+    r.body_mut()
+        .with_config()
+        .limit(8 * 1024 * 1024)
+        .read_to_string()
+        .map_err(|e| e.to_string())
+}
+
 fn haberler(appid: u64) -> Result<Vec<Haber>, String> {
     al(&format!(
         "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid={appid}&count=10&maxlength=0&feeds=steam_community_announcements"
@@ -480,7 +502,7 @@ fn haberler(appid: u64) -> Result<Vec<Haber>, String> {
 }
 
 impl Bot {
-    fn goruldu(&self, anahtar: &str) -> bool {
+    pub(super) fn goruldu(&self, anahtar: &str) -> bool {
         self.s
             .db()
             .0
@@ -492,7 +514,7 @@ impl Bot {
             .is_ok()
     }
 
-    fn gor(&self, anahtar: &str) {
+    pub(super) fn gor(&self, anahtar: &str) {
         let _ = self.s.db().0.execute(
             "INSERT OR IGNORE INTO bot_gorulen (anahtar, zaman) VALUES (?1, ?2)",
             rusqlite::params![anahtar, crate::db::simdi()],
