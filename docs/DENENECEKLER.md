@@ -1,10 +1,10 @@
 # Denenecekler (geri dönüş bekleyenler)
 
 Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe yanına ✅ / ❌ ve kısa not yazabilirsin.
-Önce Kontrol Odası → "Şimdi denetle" → "Güncelle" ile en son sürüme geç.
+Önce Kontrol Odası → "Şimdi denetle" → "Güncelle" ile en son sürüme geç. Sunucu ve bot denemeleri kendi bilgisayarında, `gmid-sunucu-windows-x64.exe` ile yapılır (GMID'de sunucu adresi `http://127.0.0.1:8780`).
 
 ## Canlı altyazı (Chrome eklentisi)
-Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (↻) → YouTube sekmesinde F5. Eklenti sürümü 1.10.0 olmalı.
+Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (↻) → YouTube sekmesinde F5. Eklenti en son sürümde (1.12.0) olmalı.
 - [ ] Şarkılarda paketler arası yazı kaybı düzeldi mi? (v0.199)
 - [ ] Yaş sınırlı video (ör. 2Pac – Hit 'Em Up) artık altyazı veriyor mu? (v0.198)
 - [ ] Videonun ortasına atlayınca hazırlanmış kısımlar hemen görünüyor, baştan almıyor mu? (v0.197)
@@ -165,16 +165,16 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] 🎥 Yayıncı Odası'nı herkes görüyor ama YouTuber/Yayıncı rolü olmayan giremiyor mu?
 - [ ] "Kurulamayanlar" çıkarsa: Sunucu Ayarları → Roller'de GMID botunun rolünü en üste yakın sürükle, yeniden dene.
 
-## Altın Salonu (v0.227; sunucu güncellemesi gerekir)
-- [ ] Sunucuyu güncelle (aşağıdaki tek satır komut), uygulamayı güncelle.
+## Altın Salonu (v0.227; yeni sunucu .exe'si gerekir)
+- [ ] Uygulamayı güncelle; en son `gmid-sunucu-windows-x64.exe`'yi indirip eskisinin üstüne koy ve çalıştır (sunucu kendi bilgisayarında).
 - [ ] Eğlence Salonu → Oyun Masası → Altın Salonu: Discord ile girişliyken 1.000 altın görünüyor mu?
 - [ ] Saatlik / Günlük / Haftalık ödüllere bas → altın artıyor, düğme geri sayıma geçiyor mu? Yarın günlük 600 oluyor mu?
 - [ ] Yazı tura: bahsi seç, Yazı/Tura → para dönüyor, sonuç ve altın doğru mu?
 - [ ] Blackjack: Dağıt → krupiyenin bir kartı kapalı mı? Kart çek / Dur / İkiye katla çalışıyor mu, sonuç ve ödeme doğru mu?
 - [ ] Uygulamayı kapatıp açınca süren blackjack eli kaldığı yerden devam ediyor mu? En zenginler listesi ve son hareketler doğru mu?
 
-## Poker ve yönetim paneli (v0.228; sunucu güncellemesi gerekir)
-- [ ] Sunucuyu güncelle, botu yeni davet bağlantısıyla bir kez daha ekle (Üyeleri Yasakla izni eklendi).
+## Poker ve yönetim paneli (v0.228; yeni sunucu .exe'si gerekir)
+- [ ] En son `gmid-sunucu-windows-x64.exe`'yi çalıştır, botu penceredeki yeni davet bağlantısıyla bir kez daha ekle (Üyeleri Yasakla izni eklendi).
 - [ ] Altın Salonu → Poker → "Nasıl oynanır?": 6 adım okunaklı mı, kartlı örnekler doğru mu?
 - [ ] "Pratik masası": 3 bilgisayar oyuncusuyla el başlıyor mu? Sıra sana gelince düğmeler (Çekil / Gör / Kontrol / Artır / Hepsi) ve 30 sn süre çıkıyor mu?
 - [ ] İpuçları açıkken "Elin", "Kazanma şansın" ve öneri mantıklı mı?
@@ -182,11 +182,11 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] El bitince 6 sn sonra yeni el kendiliğinden başlıyor mu? "Kalk" deyince kalan fiş altınına dönüyor mu?
 - [ ] Yönetim sekmesi yalnız sende görünüyor mu (arkadaşında görünmemeli)?
 - [ ] Bir deneme hesabını seç, kutucukları işaretle, Uygula → salondan uzaklaştırıldı mı ("uzaklaştırıldın" yazısı), Discord sunucusundan yasaklandı mı, kayıt kanalına 🔨 notu düştü mü? Sonra "Kaldır + Discord yasağını kaldır".
-- [ ] Sunucu ayarında GMID_YONETICILER satırına kendi Discord kimliğini yaz (Discord → Ayarlar → Gelişmiş → Geliştirici Modu, sonra adına sağ tık → Kimliği Kopyala).
+- [ ] `gmid-sunucu.env` içindeki GMID_YONETICILER satırına kendi Discord kimliğini yaz (Discord → Ayarlar → Gelişmiş → Geliştirici Modu, sonra adına sağ tık → Kimliği Kopyala).
 
 
-## Özür cezası (v0.229; sunucu güncellemesi gerekir)
-- [ ] Sunucuyu ve uygulamayı güncelle.
+## Özür cezası (v0.229; yeni sunucu .exe'si gerekir)
+- [ ] Uygulamayı ve `gmid-sunucu-windows-x64.exe`'yi güncelle.
 - [ ] Yönetim → deneme hesabını seç → "Altın Salonu'ndan uzaklaştır" + "Hafif ceza: özür dileyince kalksın" (ör. 25) → Uygula.
 - [ ] Deneme hesabının uygulamasında tüm ekranı kaplayan ceza penceresi açılıyor mu (en geç 3 dk; Altın Salonu'na girince hemen)? Esc ya da Ctrl+K ile kapanmıyor mu?
 - [ ] İlk seferde "Mikrofon hazırlanıyor…" sonra "Dinliyor: özür dilerim" yazıyor mu (ses modeli ilk kez iniyorsa biraz sürer)?
