@@ -429,6 +429,21 @@ pub async fn social_login(server: String) -> CmdResult<serde_json::Value> {
         .map_err(|e| e.to_string())?
 }
 
+/// Müzik botu: indirilen şarkıyı Discord'da, kişinin bulunduğu ses kanalında çaldırır.
+#[tauri::command]
+pub async fn social_music_send(
+    server: String,
+    token: String,
+    path: String,
+    title: String,
+) -> CmdResult<serde_json::Value> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::social::muzik_gonder(&server, &token, std::path::Path::new(&path), &title)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Birlikte dinleme: kaynak sayfanın (YouTube vb.) doğrudan ses adresi (yt-dlp ile; birkaç saat geçerli).
 /// Dinleyen kendi bilgisayarında bu adresten çalar; dosya paylaşılmaz.
 #[tauri::command]

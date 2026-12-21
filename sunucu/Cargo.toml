@@ -1,6 +1,6 @@
 [package]
 name = "gmid-sunucu"
-version = "0.18.0"
+version = "0.19.0"
 edition = "2021"
 description = "GMID sunucusu: Discord ile giriş, kim çevrim içi / ne oynuyor (ileride sohbet, ortak arşiv, oyun gecesi)"
 publish = false
@@ -17,6 +17,9 @@ sha2 = "0.10"
 tower-http = { version = "0.6", features = ["cors", "fs"] }
 # Discord botu: ağ geçidine (wss) bağlanır.
 tokio-tungstenite = { version = "0.29", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
+# Müzik botu: Discord ses bağlantısı (DAVE uçtan uca şifreleme dahil), Opus kodlama, mp3/m4a çözme.
+songbird = { version = "0.6.1", default-features = false, features = ["driver", "rustls", "tungstenite", "builtin-queue"] }
+symphonia = { version = "0.5", default-features = false, features = ["mp3", "aac", "isomp4", "flac", "wav", "ogg", "vorbis", "pcm"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 
 [profile.release]

@@ -157,6 +157,46 @@ pub fn klip_yukle(
     }
 }
 
+/// Müzik botu: şarkı dosyası GMID sunucusuna gönderilir; bot gönderenin Discord'daki ses kanalına
+/// gelip çalar. `{ sira, kanal }` (sira 0: hemen çalıyor).
+pub fn muzik_gonder(
+    sunucu: &str,
+    anahtar: &str,
+    dosya: &std::path::Path,
+    ad: &str,
+) -> Result<Value, String> {
+    let sunucu = adres(sunucu)?;
+    let uzanti = dosya
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if !["mp3", "m4a", "ogg", "opus", "flac", "wav"].contains(&uzanti.as_str()) {
+        return Err("Yalnız ses dosyaları Discord'da çalınabilir".into());
+    }
+    let govde = std::fs::read(dosya).map_err(|e| format!("Şarkı okunamadı: {e}"))?;
+    if govde.len() > 60 * 1024 * 1024 {
+        return Err("Şarkı çok büyük (en çok 60 MB)".into());
+    }
+    let r = crate::net::agent_upload()
+        .post(&format!("{sunucu}/api/muzik?ad={}", kodla(ad)))
+        .header("Authorization", &format!("Bearer {anahtar}"))
+        .header("Content-Type", "application/octet-stream")
+        .send(&govde[..]);
+    let (kod, v) = json_al(r, "Şarkı")?;
+    match kod {
+        200 => Ok(v),
+        401 => Err("Oturum kapanmış; Topluluk'tan yeniden giriş yap".into()),
+        404 | 405 if v["hata"].is_null() => {
+            Err("GMID sunucusunda müzik botu henüz yok (sunucunun güncellenmesi gerekiyor)".into())
+        }
+        _ => Err(v["hata"]
+            .as_str()
+            .map(String::from)
+            .unwrap_or_else(|| format!("Şarkı gönderilemedi ({kod})"))),
+    }
+}
+
 const SAYFA: &str = r#"<!doctype html><meta charset="utf-8"><title>GMID</title>
 <body style="font-family:system-ui;background:#16181c;color:#eee;display:grid;place-items:center;height:100vh;margin:0">
 <div style="text-align:center"><h2 style="color:#e3c270">{BASLIK}</h2><p>{METIN}</p></div></body>"#;

@@ -483,6 +483,9 @@ export const api = {
     /** Discord ile giriş: tarayıcıda onay beklenir. */
     login: (server: string) =>
       call<{ anahtar: string; kullanici: { id: string; ad: string; avatar: string | null } }>("social_login", { server }),
+    /** Müzik botu: şarkıyı Discord'da, kişinin bulunduğu ses kanalında çaldırır. */
+    musicSend: (server: string, token: string, path: string, title: string) =>
+      call<{ sira: number; kanal: string }>("social_music_send", { server, token, path, title }),
   },
   openUrl: (url: string) => (inTauri ? invoke<void>("open_url", { url }) : (window.open(url, "_blank"), Promise.resolve())),
 

@@ -279,6 +279,7 @@ pub fn run() {
             commands::import_background,
             commands::open_url,
             commands::social_login,
+            commands::social_music_send,
             commands::social_image,
             commands::social_stream,
             commands::social_resolve,

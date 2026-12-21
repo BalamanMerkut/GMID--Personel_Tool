@@ -675,6 +675,19 @@ function baslat() {
   }
 }
 
+/** Gelişmiş: başka bir GMID sunucusuna bağlan (ör. botu kendi bilgisayarında denerken
+ * http://127.0.0.1:8780). Boş bırakılırsa varsayılan sunucuya döner. Oturum kapanır. */
+export function sunucuDegistir(adres: string): string | null {
+  const a = adres.trim().replace(/\/+$/, "") || VARSAYILAN_SUNUCU;
+  if (!/^https:\/\/[^\s/]+$/.test(a) && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(a))
+    return "Adres https:// ile başlamalı (kendi bilgisayarın için http://127.0.0.1:8780)";
+  if (a === sosyal.sunucu) return null;
+  cikis(true);
+  sosyal.sunucu = a;
+  void setJson(SUNUCU, a === VARSAYILAN_SUNUCU ? null : a);
+  return null;
+}
+
 /** Uygulama açılışında bir kez: kayıtlı oturum varsa bağlanır. */
 export function sosyalBaslat() {
   sosyal.sunucu = getJson<string>(SUNUCU, VARSAYILAN_SUNUCU) || VARSAYILAN_SUNUCU;

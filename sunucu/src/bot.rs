@@ -8,9 +8,12 @@
 //!
 //! Kayıt botu: bkz. `kayit` (denetim kaydı → "denetim-kaydı" kanalı).
 //! Oyuncu aranıyor: bkz. `lfg` (`/oyuncu-ara`, kart, ➕ Katıl ile odaya alma).
+//! Müzik botu: bkz. `muzik` ve `api` (GMID Tool'dan gönderilen şarkılar, `/müzik`).
 
+pub mod api;
 mod kayit;
 mod lfg;
+mod muzik;
 
 use crate::Sunucu;
 use futures_util::{SinkExt, StreamExt};
@@ -31,9 +34,16 @@ fn adres(ad: &str, varsayilan: &str) -> String {
 const NIYETLER: u64 = 1 | (1 << 2) | (1 << 7);
 /// Davet bağlantısındaki izinler: Kanalları Gör, Kanalları Yönet, Rolleri Yönet (oda sahibine izin
 /// verebilmek için), Bağlan, Üyeleri Taşı; kayıt için Denetim Kaydını Görüntüle, Mesaj Gönder,
-/// Bağlantı Yerleştir.
-pub const DAVET_IZINLERI: u64 =
-    (1 << 10) | (1 << 4) | (1 << 28) | (1 << 20) | (1 << 24) | (1 << 7) | (1 << 11) | (1 << 14);
+/// Bağlantı Yerleştir; müzik için Konuş.
+pub const DAVET_IZINLERI: u64 = (1 << 10)
+    | (1 << 4)
+    | (1 << 28)
+    | (1 << 20)
+    | (1 << 24)
+    | (1 << 7)
+    | (1 << 11)
+    | (1 << 14)
+    | (1 << 21);
 /// Oda sahibine verilen izinler: Kanalları Gör, Bağlan, Kanalı Yönet (ad, kişi sınırı), Üyeleri Taşı.
 const SAHIP_IZINLERI: u64 = (1 << 10) | (1 << 20) | (1 << 4) | (1 << 24);
 const SES_KANALI: u64 = 2;
@@ -101,6 +111,14 @@ enum Is {
     },
     IlanAc {
         id: String,
+    },
+    /// `/müzik sıra|geç|durdur`.
+    Muzik {
+        id: String,
+        token: String,
+        sunucu: String,
+        kullanici: String,
+        eylem: String,
     },
     IlanGuncelle {
         id: String,
@@ -198,6 +216,20 @@ impl Durum {
                 if !self.uygulama.is_empty() {
                     isler.push(Is::KomutKaydet {
                         uygulama: self.uygulama.clone(),
+                    });
+                }
+            }
+            "INTERACTION_CREATE" if d["data"]["name"] == "müzik" => {
+                if let (Some(id), Some(token)) = (d["id"].as_str(), d["token"].as_str()) {
+                    isler.push(Is::Muzik {
+                        id: id.to_string(),
+                        token: token.to_string(),
+                        sunucu: d["guild_id"].as_str().unwrap_or("").to_string(),
+                        kullanici: d["member"]["user"]["id"].as_str().unwrap_or("").to_string(),
+                        eylem: d["data"]["options"][0]["name"]
+                            .as_str()
+                            .unwrap_or("sıra")
+                            .to_string(),
                     });
                 }
             }
@@ -392,9 +424,41 @@ struct Bot {
     s: Arc<Sunucu>,
     rest: Rest,
     durum: Mutex<Durum>,
+    muzik: muzik::Muzik,
+    /// Sıradaki işler ayrı bir iş parçacığında; müzik işleri bu çalışma zamanında yürür.
+    rt: tokio::runtime::Handle,
 }
 
+/// Müzik adresleri (`api`) bota buradan ulaşır.
+static BOT: std::sync::OnceLock<Arc<Bot>> = std::sync::OnceLock::new();
+
 impl Bot {
+    /// Kişinin bulunduğu (sunucu, ses kanalı).
+    fn ses_kanali(&self, kullanici: &str) -> Option<(String, String)> {
+        self.durum()
+            .ses
+            .iter()
+            .find(|((_, u), _)| u == kullanici)
+            .map(|((g, _), c)| (g.clone(), c.clone()))
+    }
+
+    /// Kanalda bot dışında kaç kişi var.
+    fn dinleyici(&self, sunucu: &str, kanal: &str) -> usize {
+        let d = self.durum();
+        d.ses
+            .iter()
+            .filter(|((g, u), c)| g == sunucu && *c == kanal && *u != d.kendi_id)
+            .count()
+    }
+
+    fn kanal_adi(&self, kanal: &str) -> String {
+        self.durum()
+            .kanallar
+            .get(kanal)
+            .map(|k| k.ad.clone())
+            .unwrap_or_else(|| "ses kanalı".into())
+    }
+
     fn durum(&self) -> std::sync::MutexGuard<'_, Durum> {
         self.durum.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -455,9 +519,46 @@ impl Bot {
             }
             Is::KomutKaydet { uygulama } => {
                 let yol = format!("/applications/{uygulama}/commands");
-                match self.rest.iste("PUT", &yol, Some(&lfg::komutlar())) {
-                    Ok(_) => eprintln!("[bot] /oyuncu-ara komutu hazır"),
+                let mut komutlar = lfg::komutlar();
+                if let Some(a) = komutlar.as_array_mut() {
+                    a.push(muzik::komut());
+                }
+                match self.rest.iste("PUT", &yol, Some(&komutlar)) {
+                    Ok(_) => eprintln!("[bot] /oyuncu-ara ve /müzik komutları hazır"),
                     Err(e) => eprintln!("[bot] Komutlar kaydedilemedi: {e}"),
+                }
+            }
+            Is::Muzik {
+                id,
+                token,
+                sunucu,
+                kullanici,
+                eylem,
+            } => {
+                let kanal = self.rt.block_on(self.muzik.kanal(&sunucu));
+                let odada = kanal.is_some() && self.ses_kanali(&kullanici).map(|(_, c)| c) == kanal;
+                let metin = match eylem.as_str() {
+                    "geç" | "durdur" if !odada => {
+                        "Müziği yalnız botla aynı odadakiler yönetebilir.".to_string()
+                    }
+                    "geç" => {
+                        self.rt.block_on(self.muzik.gec(&sunucu));
+                        "⏭️ Sıradaki şarkıya geçildi.".to_string()
+                    }
+                    "durdur" => {
+                        self.rt.block_on(self.muzik.durdur(&sunucu));
+                        "⏹️ Müzik durduruldu.".to_string()
+                    }
+                    _ => {
+                        let liste = self.rt.block_on(self.muzik.liste(&sunucu));
+                        muzik::liste_yazisi(kanal.as_deref(), &liste)
+                    }
+                };
+                let govde = json!({ "type": 4, "data": {
+                    "content": metin, "flags": 64, "allowed_mentions": { "parse": [] } } });
+                let yol = format!("/interactions/{id}/{token}/callback");
+                if let Err(e) = self.rest.iste("POST", &yol, Some(&govde)) {
+                    eprintln!("[bot] Yanıt verilemedi: {e}");
                 }
             }
             Is::IlanAc { id } => {
@@ -597,6 +698,9 @@ async fn baglan(bot: &Arc<Bot>, token: &str, kuyruk: &std::sync::mpsc::Sender<Is
         Err(e) => return Son::Kopukluk(format!("bağlanılamadı: {e}")),
     };
     let (mut tx, mut rx) = ws.split();
+    // Müzik botunun ses kanalına girme/çıkma istekleri (op 4) bu bağlantıdan gider.
+    let (gtx, mut grx) = tokio::sync::mpsc::unbounded_channel::<String>();
+    *bot.muzik.gecit.lock().unwrap_or_else(|e| e.into_inner()) = Some(gtx);
     let mut sira: Option<u64> = None;
     let mut cevap_geldi = true;
     let mut kalp: Option<tokio::time::Interval> = None;
@@ -616,6 +720,11 @@ async fn baglan(bot: &Arc<Bot>, token: &str, kuyruk: &std::sync::mpsc::Sender<Is
                 }
                 cevap_geldi = false;
                 let m = json!({ "op": 1, "d": sira }).to_string();
+                if tx.send(Message::Text(m.into())).await.is_err() {
+                    return Son::Kopukluk("gönderilemedi".into());
+                }
+            }
+            Some(m) = grx.recv() => {
                 if tx.send(Message::Text(m.into())).await.is_err() {
                     return Son::Kopukluk("gönderilemedi".into());
                 }
@@ -676,6 +785,16 @@ async fn baglan(bot: &Arc<Bot>, token: &str, kuyruk: &std::sync::mpsc::Sender<Is
                                 "[bot] Sunucuna eklemek için: https://discord.com/oauth2/authorize?client_id={uyg}&scope=bot%20applications.commands&permissions={DAVET_IZINLERI}"
                             );
                         }
+                        if tur == "VOICE_SERVER_UPDATE" {
+                            bot.muzik.ses_sunucusu(d);
+                        }
+                        let kendi = bot.durum().kendi_id.clone();
+                        if tur == "VOICE_STATE_UPDATE" && d["user_id"].as_str() == Some(kendi.as_str()) {
+                            if let Some(g) = bot.muzik.kendi_ses_durumu(d) {
+                                let b = bot.clone();
+                                tokio::spawn(async move { b.muzik.atildi(&g).await });
+                            }
+                        }
                         // İşler tek sırada yapılır: kayıtlar olduğu sırayla yazılsın.
                         for is in bot.durum().isle(tur, d) {
                             let _ = kuyruk.send(is);
@@ -726,11 +845,15 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
             }
         };
     }
+    let _ = std::fs::remove_dir_all(api::gecici_klasor(&s));
     let bot = Arc::new(Bot {
         s,
         rest: Rest::new(&token),
         durum: Mutex::new(durum),
+        muzik: muzik::Muzik::default(),
+        rt: tokio::runtime::Handle::current(),
     });
+    let _ = BOT.set(bot.clone());
     let (kuyruk, gelen) = std::sync::mpsc::channel::<Is>();
     let isci = bot.clone();
     std::thread::spawn(move || {
@@ -741,6 +864,15 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
     for (kanal, mesaj) in eski_ilanlar {
         let _ = kuyruk.send(Is::EskiIlan { kanal, mesaj });
     }
+    // Müzik: biten şarkılar silinir, boş/yalnız kalan odadan çıkılır.
+    let b3 = bot.clone();
+    tokio::spawn(async move {
+        let mut t = tokio::time::interval(Duration::from_secs(15));
+        loop {
+            t.tick().await;
+            b3.muzik.denetle(|g, k| b3.dinleyici(g, k)).await;
+        }
+    });
     // Süresi dolan oyuncu ilanları dakikada bir kapatılır.
     let (b2, k2) = (bot.clone(), kuyruk.clone());
     tokio::spawn(async move {

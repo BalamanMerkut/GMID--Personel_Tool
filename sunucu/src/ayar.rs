@@ -57,7 +57,13 @@ pub fn yerel_dosyayi_yukle() -> Result<(), String> {
 # Discord Developer Portal -> deneme botun -> Bot -> Reset Token ile aldigin sifreyi\r\n\
 # asagida = isaretinin sagina yapistir, kaydet, sonra gmid-sunucu.exe'yi yeniden calistir.\r\n\
 # Bu dosyayi kimseyle paylasma.\r\n\
-GMID_BOT_TOKEN=\r\n";
+GMID_BOT_TOKEN=\r\n\
+\r\n\
+# Muzik botunu denemek icin (GMID Tool'dan \"Discord'da cal\"): ayni uygulamanin OAuth2 sayfasindaki\r\n\
+# Client ID ve Client Secret; ayrica OAuth2 -> Redirects'e http://127.0.0.1:53682/giris ekle.\r\n\
+# GMID Tool'da: Kontrol Odasi -> Topluluk -> Gelismis: sunucu adresi = http://127.0.0.1:8780\r\n\
+DISCORD_CLIENT_ID=\r\n\
+DISCORD_CLIENT_SECRET=\r\n";
             let _ = std::fs::write(&yol, ornek);
             Err(format!(
                 "Ayar dosyası oluşturuldu: {}\nNot Defteri ile aç, bot şifresini (token) yapıştır, kaydet ve yeniden çalıştır.",

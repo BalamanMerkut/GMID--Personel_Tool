@@ -1050,6 +1050,9 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
     case "social_login":
       await wait(600);
       throw "Önizlemede Discord girişi yok";
+    case "social_music_send":
+      await wait(500);
+      return { sira: 1, kanal: "Sohbet" };
     case "football_leagues":
       return [["tur.1", "Süper Lig"], ["uefa.champions", "Şampiyonlar Ligi"], ["eng.1", "Premier Lig"], ["esp.1", "La Liga"], ["ita.1", "Serie A"], ["ger.1", "Bundesliga"]];
     case "football_week":

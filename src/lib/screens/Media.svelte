@@ -17,6 +17,7 @@
   import { getJson, setJson } from "../settings.svelte";
   import { birlikte, ekleListe } from "../birlikte.svelte";
   import { sosyal } from "../social.svelte";
+  import { discordaCal, dm, durdur as dmDurdur, gec as dmGec, yenile as dmYenile } from "../discordMuzik.svelte";
   import { ago } from "../time";
   import { notify } from "../toast.svelte";
   import type { Clip, Download, UserPlaylist } from "../types";
@@ -77,6 +78,7 @@
   onMount(() => {
     loadStats();
     void loadLists();
+    void dmYenile();
   });
   // Şarkı silinince listelerden de düşer: sayılar tazelensin.
   let seenCount = -1;
@@ -279,6 +281,9 @@
         </div>
       {/if}
     </span>
+    {#if d.audioOnly && sosyal.anahtar}
+      <button class="mini" title="Discord'da çal (bulunduğun ses kanalında GMID botu çalar)" disabled={dm.gonderiliyor === d.id} onclick={() => discordaCal(d)}><Icon name="discord" size={16} /></button>
+    {/if}
     <button class="mini" title="Klasörde göster" onclick={() => act(api.videos.reveal(d.id))}><Icon name="folder" size={16} /></button>
     <button class="mini" class:armed={armed === d.id} title="Sil" onclick={() => remove(d)}>
       <Icon name="trash" size={16} />{#if armed === d.id}<span>Sil?</span>{/if}
@@ -377,6 +382,21 @@
             </div>
           {/if}
         </section>
+        {#if dm.durum?.kanal}
+          {@const ilk = dm.durum.liste[0]}
+          <div class="dstrip">
+            <Icon name="discord" size={18} />
+            <span class="dtx">
+              <b>Discord'da çalıyor</b><span class="sub"> · {dm.durum.kanal}</span>
+              {#if ilk}<span class="dsong" title={ilk.ad}>{ilk.ad}{#if ilk.isteyen}<span class="sub"> · {ilk.isteyen}</span>{/if}</span>{/if}
+              {#if dm.durum.liste.length > 1}<span class="sub tnum">+{dm.durum.liste.length - 1} sırada</span>{/if}
+            </span>
+            {#if dm.durum.odada}
+              <button class="btn ghost sm" onclick={dmGec}><Icon name="next" size={15} />Geç</button>
+              <button class="btn ghost sm" onclick={dmDurdur}><Icon name="x" size={15} />Durdur</button>
+            {/if}
+          </div>
+        {/if}
 
         <div class="bar">
           <div class="btitle">
@@ -674,6 +694,9 @@
   .addmenu button:hover { background: rgba(255, 255, 255, 0.06); }
   .addmenu button.on { color: var(--gold); }
   .addmenu .ck { width: 16px; display: inline-grid; }
+  .dstrip { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(88, 101, 242, 0.45); background: rgba(88, 101, 242, 0.12); color: #c9cdfb; }
+  .dtx { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; }
+  .dsong { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
   .addmenu .new { color: var(--gold); border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; margin-top: 4px; }
 
   /* Kapak görünümü */

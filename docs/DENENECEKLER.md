@@ -121,3 +121,13 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Başka biri (başka bir sesli kanaldayken) ➕ Katıl'a basınca senin odana taşınıyor mu, kartta sayı artıyor mu? Seste olmayan basınca odanın bağlantısı geliyor mu?
 - [ ] Sayı dolunca kart "doldu" oluyor mu? Sen sesten çıkınca / Kapat'a basınca "kapandı" oluyor mu?
 
+## Discord botu — Müzik (v0.221)
+- [ ] Discord Developer Portal → deneme uygulaman → OAuth2: Client ID ve Client Secret'ı `gmid-sunucu.env`'ye yaz (DISCORD_CLIENT_ID=, DISCORD_CLIENT_SECRET=); Redirects'e `http://127.0.0.1:53682/giris` ekle.
+- [ ] Botu penceredeki YENİ davet bağlantısıyla yeniden ekle (Konuş izni eklendi).
+- [ ] GMID Tool → Kontrol Odası → Topluluk → Gelişmiş: sunucu adresi `http://127.0.0.1:8780` → Kaydet → Discord ile giriş yap.
+- [ ] Discord'da bir sesli kanala gir; Medya'da bir şarkının üstündeki Discord simgesine bas → bot kanala gelip çalıyor mu? Ses net mi?
+- [ ] İkinci şarkıyı gönder → sıraya giriyor mu (bot ikinci kez girmiyor)? Medya'daki mavi şeritte çalan ve sıra görünüyor mu, Geç/Durdur çalışıyor mu?
+- [ ] Discord'da `/müzik sıra`, `/müzik geç`, `/müzik durdur` çalışıyor mu?
+- [ ] Sıra bitince ~2 dk sonra, herkes odadan çıkınca ~30 sn sonra bot çıkıyor mu?
+- [ ] Denemeler bitince sunucu adresini boşaltıp Kaydet → asıl sunucuya dönüp yeniden giriş yap.
+

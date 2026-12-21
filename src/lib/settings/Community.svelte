@@ -5,10 +5,20 @@
   import Switch from "../components/Switch.svelte";
   import Avatar from "../components/social/Avatar.svelte";
   import { nav } from "../player.svelte";
-  import { cikis, esitleSimdi, girisYap, oyunHaberiDegistir, paylasimDegistir, profilGoster, sosyal } from "../social.svelte";
+  import { cikis, esitleSimdi, girisYap, oyunHaberiDegistir, paylasimDegistir, profilGoster, sosyal, sunucuDegistir, VARSAYILAN_SUNUCU } from "../social.svelte";
   import { notify } from "../toast.svelte";
 
   let esitleniyor = $state(false);
+  let gelismis = $state(false);
+  let adres = $state(sosyal.sunucu);
+  function adresKaydet() {
+    const h = sunucuDegistir(adres);
+    if (h) notify(h, "info");
+    else {
+      adres = sosyal.sunucu;
+      notify(`Sunucu: ${sosyal.sunucu} · yeniden giriş yap`, "check");
+    }
+  }
   const hata = (e: unknown) => notify(String(e instanceof Error ? e.message : e), "info");
 
   async function simdiEsitle() {
@@ -77,7 +87,22 @@
   </div>
 </section>
 
+<section class="panel">
+  <button class="gel" onclick={() => (gelismis = !gelismis)}><Icon name="server" size={16} />Gelişmiş: sunucu adresi<Icon name={gelismis ? "up" : "chevr"} size={14} /></button>
+  {#if gelismis}
+    <p class="sub small">Yalnız Discord botunu kendi bilgisayarında denerken değiştir: <code>http://127.0.0.1:8780</code>. Boş bırakıp kaydedince asıl GMID sunucusuna döner. Değiştirince oturum kapanır, yeniden giriş yaparsın.</p>
+    <div class="row">
+      <input class="adres" bind:value={adres} placeholder={VARSAYILAN_SUNUCU} spellcheck="false" />
+      <button class="btn sm" onclick={adresKaydet}>Kaydet</button>
+    </div>
+    {#if sosyal.sunucu !== VARSAYILAN_SUNUCU}<p class="sub small uyari">Şu an deneme sunucusuna bağlısın: {sosyal.sunucu}</p>{/if}
+  {/if}
+</section>
+
 <style>
+  .gel { display: flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--muted); padding: 0; font-size: 13.5px; font-weight: 600; }
+  .adres { flex: 1; min-width: 0; background: var(--coal-2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; color: var(--text); font-family: inherit; }
+  .uyari { color: var(--gold); }
   .panel { display: flex; flex-direction: column; gap: 12px; }
   .hesap { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .hesap-yazi { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

@@ -148,6 +148,14 @@ pub fn uygulama(s: Arc<Sunucu>) -> Router {
             "/api/klip",
             post(klip::yukle).layer(axum::extract::DefaultBodyLimit::max(klip::KLIP_SINIRI)),
         )
+        .route(
+            "/api/muzik",
+            get(bot::api::durum)
+                .post(bot::api::cal)
+                .layer(axum::extract::DefaultBodyLimit::max(bot::api::SINIR)),
+        )
+        .route("/api/muzik/gec", post(bot::api::gec))
+        .route("/api/muzik/durdur", post(bot::api::durdur))
         .nest_service("/klip", klipler)
         .layer(axum::extract::DefaultBodyLimit::max(2 * 1024 * 1024))
         // GMID Tool'un penceresi (tauri.localhost) sunucuya doğrudan istek atar. Giriş çerez değil
