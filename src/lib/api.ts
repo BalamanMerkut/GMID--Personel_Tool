@@ -377,6 +377,19 @@ export const api = {
     addArchive: (appid: number | null, name: string) => call<string>("games_add_archive", { appid, name }),
   },
 
+  /** Kendi sesli komutları: cümleyi duyunca bağlantı ya da program açılır. */
+  voiceCommands: {
+    /** Komutu dener (ayar ekranındaki "Dene"). */
+    run: (kind: "url" | "app", target: string) => call<void>("voice_custom_run", { kind, target }),
+    /** Açılacak programı/dosyayı seçtirir. Vazgeçilirse `null`. */
+    pick: async (): Promise<string | null> => {
+      if (!inTauri) return "C:\\Program Files\\Ornek\\ornek.exe";
+      const { open } = await import("@tauri-apps/plugin-dialog");
+      const picked = await open({ multiple: false, directory: false, title: "Açılacak programı ya da dosyayı seç" });
+      return typeof picked === "string" ? picked : null;
+    },
+  },
+
   /** Altın Salonu özür cezası: mikrofonda "özür dilerim" sayılır. */
   ozur: {
     dinle: (acik: boolean) => call<void>("ozur_dinle", { acik }),

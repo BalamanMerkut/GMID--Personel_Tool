@@ -1774,6 +1774,7 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
     case "backup_restore_cancel":
     case "backup_restore_apply":
     case "ozur_dinle":
+    case "voice_custom_run":
       return;
     case "ozur_sayaci":
       return { sayi: Math.floor((now() / 1500) % 1000), durum: "Dinliyor: \u201cözür dilerim\u201d" };

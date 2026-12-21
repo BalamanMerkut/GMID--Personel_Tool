@@ -257,10 +257,29 @@ impl Engine {
 
     /// Kelimeler modelde varsa yalnız aranan sözleri tanıyan dilbilgisi (daha az yanlış tetikleme), yoksa serbest.
     /// `clip`: klip cümlesi; `calc`: "hesapla" ve sayı/işlem sözcükleri; `draw`: çizim tahtası cümleleri.
-    pub fn recognizer(&self, (clip, calc, draw, ozur): Mode) -> Result<Recognizer<'_>, String> {
+    /// `custom`: kullanıcının kendi komut cümleleri. Döner: tanıyıcı ve modelde olmayan kelimeler (varsa serbest
+    /// tanımaya geçilir).
+    pub fn recognizer(&self, mode: &Mode) -> Result<(Recognizer<'_>, Vec<String>), String> {
+        let Mode {
+            clip,
+            calc,
+            draw,
+            ozur,
+            ..
+        } = *mode;
         unsafe {
             let mut phrases: Vec<String> = Vec::new();
             let mut known = true;
+            let mut unknown: Vec<String> = Vec::new();
+            for c in &mode.custom {
+                for w in c.phrase.split(' ') {
+                    if !self.knows(w) && !unknown.iter().any(|u| u == w) {
+                        unknown.push(w.to_string());
+                    }
+                }
+                phrases.push(c.phrase.clone());
+            }
+            known &= unknown.is_empty();
             if clip {
                 known &= WORDS.iter().all(|w| self.knows(w));
                 phrases.push(PHRASE.into());
@@ -299,11 +318,14 @@ impl Engine {
                 return Err("Tanıyıcı açılamadı".into());
             }
             (self.set_words)(r, 1);
-            Ok(Recognizer {
-                e: self,
-                r,
-                grammar: known,
-            })
+            Ok((
+                Recognizer {
+                    e: self,
+                    r,
+                    grammar: known,
+                },
+                unknown,
+            ))
         }
     }
 }
@@ -437,8 +459,116 @@ fn find_model(p: &Path, depth: u32) -> Option<PathBuf> {
         .find_map(|c| find_model(&c, depth - 1))
 }
 
-/// Dinleme kipi: (klip, hesap makinesi, çizim tahtası, özür sayacı).
-pub type Mode = (bool, bool, bool, bool);
+/// Dinleme kipi: klip, hesap makinesi, çizim tahtası, özür sayacı ve kullanıcının kendi komutları.
+#[derive(Clone, PartialEq, Default)]
+pub struct Mode {
+    pub clip: bool,
+    pub calc: bool,
+    pub draw: bool,
+    pub ozur: bool,
+    pub custom: Vec<Custom>,
+}
+
+impl Mode {
+    fn any(&self) -> bool {
+        self.clip || self.calc || self.draw || self.ozur || !self.custom.is_empty()
+    }
+}
+
+/// Kullanıcının kendi sesli komutu: cümleyi duyunca bağlantıyı ya da programı açar
+/// (ayar `dictation.voiceCommands`; açık/kapalı `dictation.voiceCustom`).
+#[derive(Clone, PartialEq, serde::Deserialize)]
+pub struct Custom {
+    pub phrase: String,
+    /// "url" ya da "app".
+    pub kind: String,
+    pub target: String,
+    #[serde(default = "yes")]
+    pub on: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// Komut cümlesini tanımanın biçimine getirir: Türkçe küçük harf, yalnız harf/rakam, tek boşluk.
+pub fn normalize(s: &str) -> String {
+    s.chars()
+        .map(|c| match c {
+            'İ' => 'i',
+            'I' => 'ı',
+            c if c.is_alphanumeric() => c.to_lowercase().next().unwrap_or(c),
+            _ => ' ',
+        })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Kayıtlı komutlardan dinlenecek olanlar: açık, en az iki kelime, hedefi dolu.
+fn custom_commands(db: &crate::db::Db) -> Vec<Custom> {
+    db.setting_json::<Vec<Custom>>("dictation.voiceCommands")
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|c| c.on && !c.target.trim().is_empty())
+        .map(|c| Custom {
+            phrase: normalize(&c.phrase),
+            ..c
+        })
+        .filter(|c| c.phrase.split(' ').count() >= 2)
+        .take(30)
+        .collect()
+}
+
+/// Sonuçta komut cümlelerinden biri duyulduysa (en uzun eşleşen) sırası. Dilbilgisinde cümlenin kelimeleri
+/// ortalama en az `MIN_CONF` güvenle duyulmalı.
+pub fn custom_hit(json: &str, phrases: &[&str], grammar: bool) -> Option<usize> {
+    let v = serde_json::from_str::<serde_json::Value>(json).ok()?;
+    let text = format!(" {} ", normalize(v["text"].as_str().unwrap_or("")));
+    let (i, p) = phrases
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| text.contains(&format!(" {p} ")))
+        .max_by_key(|(_, p)| p.len())?;
+    if grammar {
+        let words: Vec<&str> = p.split(' ').collect();
+        let confs: Vec<f64> = v["result"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter(|w| words.contains(&w["word"].as_str().unwrap_or("")))
+                    .filter_map(|w| w["conf"].as_f64())
+                    .collect()
+            })
+            .unwrap_or_default();
+        if !confs.is_empty() && confs.iter().sum::<f64>() / (confs.len() as f64) < MIN_CONF {
+            return None;
+        }
+    }
+    Some(i)
+}
+
+/// Komutun hedefini açar: bağlantı (yalnız http/https) ya da kullanıcının seçtiği program/dosya.
+pub fn run_custom(kind: &str, target: &str) -> Result<(), String> {
+    let t = target.trim();
+    match kind {
+        "url" => {
+            let l = t.to_ascii_lowercase();
+            if !(l.starts_with("https://") || l.starts_with("http://")) {
+                return Err("Bağlantı http:// ya da https:// ile başlamalı".into());
+            }
+            tauri_plugin_opener::open_url(t, None::<&str>).map_err(|e| e.to_string())
+        }
+        "app" => {
+            if !Path::new(t).exists() {
+                return Err(format!("Bulunamadı: {t}"));
+            }
+            tauri_plugin_opener::open_path(t, None::<&str>).map_err(|e| e.to_string())
+        }
+        _ => Err("Bilinmeyen komut türü".into()),
+    }
+}
 
 /// Hangi sesli komutlar dinlenmeli: (klip: sesli komut açık ve kayıt sürüyor, hesap makinesi, çizim tahtası,
 /// Altın Salonu özür cezası).
@@ -446,12 +576,17 @@ fn wanted(app: &AppHandle) -> Mode {
     let clip = settings(app).voice && app.state::<Replay>().lock().child.is_some();
     let db = app.state::<crate::db::Db>();
     let on = |k: &str| db.setting_json::<bool>(k).unwrap_or(false);
-    (
+    Mode {
         clip,
-        on("dictation.voiceCalc"),
-        on("dictation.voiceDraw"),
-        OZUR.load(std::sync::atomic::Ordering::Relaxed),
-    )
+        calc: on("dictation.voiceCalc"),
+        draw: on("dictation.voiceDraw"),
+        ozur: OZUR.load(std::sync::atomic::Ordering::Relaxed),
+        custom: if on("dictation.voiceCustom") {
+            custom_commands(&db)
+        } else {
+            Vec::new()
+        },
+    }
 }
 
 /// Dilbilgisi sonucunda "hesapla" güvenle duyulduysa ondan sonraki sözler (boş olabilir: duraksadı) ve
@@ -585,7 +720,7 @@ fn run(app: &AppHandle) {
     let mut engine: Option<Engine> = None;
     let mut retry: Option<Instant> = None;
     loop {
-        if wanted(app) == (false, false, false, false) {
+        if !wanted(app).any() {
             set(None);
             std::thread::sleep(Duration::from_secs(2));
             continue;
@@ -623,13 +758,22 @@ fn run(app: &AppHandle) {
 fn listen(app: &AppHandle, e: &Engine) -> Result<(), String> {
     let mic = super::audio::Mic::open().ok_or("Mikrofon açılamadı")?;
     let mode = wanted(app);
-    let (clip, calc, draw, ozur) = mode;
-    let mut rec = e.recognizer(mode)?;
+    let Mode {
+        clip,
+        calc,
+        draw,
+        ozur,
+        ..
+    } = mode;
+    let (mut rec, unknown) = e.recognizer(&mode)?;
     crate::log!(
-        "Sesli komut dinliyor (klip: {clip}, hesap: {calc}, çizim: {draw}, özür: {ozur}, dilbilgisi: {})",
+        "Sesli komut dinliyor (klip: {clip}, hesap: {calc}, çizim: {draw}, özür: {ozur}, kendi komutları: {}, dilbilgisi: {})",
+        mode.custom.len(),
         rec.grammar
     );
-    let names: Vec<&str> = [
+    let phrases: Vec<&str> = mode.custom.iter().map(|c| c.phrase.as_str()).collect();
+    let mine = (!phrases.is_empty()).then(|| format!("{} kendi komutun", phrases.len()));
+    let mut names: Vec<&str> = [
         (
             clip,
             "\u{201c}Bana haset getir, sana kaset getirdim\u{201d}",
@@ -641,7 +785,14 @@ fn listen(app: &AppHandle, e: &Engine) -> Result<(), String> {
     .into_iter()
     .filter_map(|(on, n)| on.then_some(n))
     .collect();
-    let ready = format!("Dinliyor: {}", names.join(", "));
+    names.extend(mine.as_deref());
+    let mut ready = format!("Dinliyor: {}", names.join(", "));
+    if !unknown.is_empty() {
+        ready += &format!(
+            " \u{b7} Ses modelinin bilmediği kelime: {} (daha az isabetli serbest tanıma)",
+            unknown.join(", ")
+        );
+    }
     let ready = ready.as_str();
     set(Some(ready.into()));
     // "hesapla" deyip duraksayınca işlem bir sonraki sözde gelir (o andan itibaren ses alınır).
@@ -653,6 +804,8 @@ fn listen(app: &AppHandle, e: &Engine) -> Result<(), String> {
     let mut q = std::collections::VecDeque::new();
     let mut buf: Vec<i16> = Vec::new();
     let mut checked = Instant::now();
+    // Aynı komut art arda iki kez açılmasın.
+    let mut last_run: Option<(usize, Instant)> = None;
     loop {
         std::thread::sleep(Duration::from_millis(50));
         if checked.elapsed() >= Duration::from_secs(1) {
@@ -673,6 +826,26 @@ fn listen(app: &AppHandle, e: &Engine) -> Result<(), String> {
                     let n = ozur_say(&r, rec.grammar);
                     if n > 0 {
                         OZUR_SAYI.fetch_add(n, std::sync::atomic::Ordering::Relaxed);
+                    }
+                }
+                if let Some(i) = custom_hit(&r, &phrases, rec.grammar).filter(|i| {
+                    !last_run.is_some_and(|(j, t)| j == *i && t.elapsed() < Duration::from_secs(4))
+                }) {
+                    last_run = Some((i, Instant::now()));
+                    let c = &mode.custom[i];
+                    crate::log!(
+                        "Kendi sesli komutu: \u{201c}{}\u{201d} \u{2192} {}",
+                        c.phrase,
+                        c.target
+                    );
+                    match run_custom(&c.kind, &c.target) {
+                        Ok(()) => crate::overlay::show_toast(
+                            app,
+                            "mic",
+                            &format!("\u{201c}{}\u{201d}", c.phrase),
+                            "Açılıyor\u{2026}",
+                        ),
+                        Err(e) => crate::overlay::show_toast(app, "mic", "Komut açılamadı", e),
                     }
                 }
                 if draw && draw_heard(&r, rec.grammar) {
@@ -754,6 +927,49 @@ mod tests {
         assert!(!heard("bozuk", false));
         assert_eq!(said(r#"{"text":"[unk] kaset [unk]"}"#), "kaset");
         assert_eq!(said(r#"{"text":"[unk]"}"#), "");
+    }
+
+    #[test]
+    fn kendi_komutlari() {
+        assert_eq!(normalize("  YouTube'u   AÇ! "), "youtube u aç");
+        assert_eq!(normalize("İnternet IŞIK"), "internet ışık");
+        let p = ["müzik aç", "oyun müzik aç"];
+        let j = |t: &str, c: f64| {
+            let w: Vec<String> = t
+                .split(' ')
+                .map(|w| format!(r#"{{"word":"{w}","conf":{c}}}"#))
+                .collect();
+            format!(r#"{{"text":"{t}","result":[{}]}}"#, w.join(","))
+        };
+        assert_eq!(custom_hit(&j("müzik aç", 0.9), &p, true), Some(0));
+        assert_eq!(custom_hit(&j("oyun müzik aç", 0.9), &p, true), Some(1));
+        assert_eq!(custom_hit(&j("müzik aç", 0.4), &p, true), None);
+        assert_eq!(
+            custom_hit(r#"{"text":"şimdi müzik açsana"}"#, &p, false),
+            None
+        );
+        assert_eq!(
+            custom_hit(r#"{"text":"tamam müzik aç lütfen"}"#, &p, false),
+            Some(0)
+        );
+        assert!(run_custom("url", "javascript:alert(1)").is_err());
+        assert!(run_custom("url", "file:///c:/x").is_err());
+        assert!(run_custom("app", "/yok/boyle/bir/dosya.exe").is_err());
+        assert!(run_custom("komut", "x").is_err());
+    }
+
+    #[test]
+    fn ozur_sayilir() {
+        let j = |c: f64| {
+            format!(
+                r#"{{"text":"özür dilerim özür dilerim","result":[{{"word":"özür","conf":1.0}},{{"word":"dilerim","conf":{c}}},{{"word":"özür","conf":0.9}},{{"word":"dilerim","conf":0.8}}]}}"#
+            )
+        };
+        assert_eq!(ozur_say(&j(0.9), true), 2);
+        assert_eq!(ozur_say(&j(0.3), true), 1);
+        assert_eq!(ozur_say(r#"{"text":"özür dilerim"}"#, false), 1);
+        assert_eq!(ozur_say(r#"{"text":"[unk]","result":[]}"#, true), 0);
+        assert_eq!(ozur_say("bozuk", true), 0);
     }
 
     #[test]

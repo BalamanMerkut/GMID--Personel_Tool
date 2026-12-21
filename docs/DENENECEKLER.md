@@ -193,3 +193,11 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Mikrofona "özür dilerim" de → sayaç artıyor mu? Başka sözlerde artmıyor mu?
 - [ ] Sayaç dolunca pencere kapanıp "Uzaklaştırman kalktı" yazıyor mu? Discord yasağı da seçildiyse Discord'daki yasak kalkıyor mu?
 - [ ] Bir kez daha cezalandır, bu sefer yönetimden "Kaldır" → deneme hesabındaki pencere birkaç saniyede kapanıyor mu?
+
+## Kendi sesli komutların (v0.230)
+- [ ] Kontrol Odası → Sesle yazma → "Kendi sesli komutların"ı aç.
+- [ ] Cümle "video sitesini aç", Bağlantı "youtube.com" → Ekle → "Dene" tarayıcıda açıyor mu?
+- [ ] Program sekmesi → "Program seç…" ile bir .exe ya da kısayol seç → Ekle → Dene açıyor mu?
+- [ ] Mikrofona cümleyi söyle → birkaç saniye içinde açılıyor, sağ altta bildirim çıkıyor mu? Sohbette cümle geçmeyince açılmıyor mu?
+- [ ] Durum satırında "Ses modelinin bilmediği kelime: …" yazıyorsa o kelimeyi Türkçe bir sözle değiştir, tanıma daha iyi oluyor mu?
+- [ ] Bir komutun kutucuğunu kaldır → o cümle artık bir şey açmıyor mu?

@@ -5,6 +5,7 @@
   import { api } from "../api";
   import { on } from "../bus";
   import Switch from "../components/Switch.svelte";
+  import SesliKomutlar from "./SesliKomutlar.svelte";
   import Icon from "../Icon.svelte";
   import { getJson, setJson } from "../settings.svelte";
   import { ago } from "../time";
@@ -247,6 +248,7 @@
       </div>
       <Switch label="Sesli çizim tahtası" checked={voiceDraw} onchange={(v) => ((voiceDraw = v), void setJson("dictation.voiceDraw", v))} />
     </div>
+    <SesliKomutlar />
     <div class="line">
       <div><b>Ses efekti</b><span class="sub small">Dinlemeye başlarken ve bırakınca kısa bir "tık" sesi.</span></div>
       <Switch label="Ses efekti" checked={sounds} onchange={(v) => ((sounds = v), void setJson("dictation.sounds", v))} />

@@ -39,6 +39,7 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [x] Blackjack, yazı tura, poker. (v0.227: yazı tura ve blackjack; v0.228, sunucu 0.26: arkadaşlarla Texas Hold'em masası, 6 koltuk, isteğe bağlı bilgisayar oyuncuları, adım adım öğretici ve oyun içi ipuçları)
 - [x] Hile yapanlar için yönetim paneli: yöneticiler Discord hesabıyla (sunucu ayarı `GMID_YONETICILER`); tikli işlemler (salondan uzaklaştır, Discord sunucusundan bot ile yasakla, masadan kaldır, altını sıfırla) tek "Uygula" ile. (v0.228)
 - [x] Hafif ceza: uzaklaştırılan kişi uygulamada kapatılamayan ekranda mikrofona N kez "özür dilerim" deyince yasak (Discord yasağı da) kalkar; yönetici istediği an elle kaldırır. (v0.229)
+- [x] Kendi sesli komutların: kullanıcı bir cümle yazar, duyunca açılacak bağlantıyı ya da programı kendisi seçer (bilgisayarda tanıma). (v0.230)
 - [ ] Sonra: küçük bir idle MMO; en son, yalnızca ücretsiz kotayla çalışan yapay zekâ uşak.
 
 ## Faz 13 — Ses değiştirici (sunucu gerekmez; plan, onay bekliyor)

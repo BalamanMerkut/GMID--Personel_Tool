@@ -516,6 +516,7 @@ pub fn run() {
             commands::clips::replay_status,
             commands::clips::ozur_dinle,
             commands::clips::ozur_sayaci,
+            commands::clips::voice_custom_run,
             commands::clips::replay_start,
             commands::clips::replay_stop,
             commands::clips::replay_save,

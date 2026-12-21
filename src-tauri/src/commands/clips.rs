@@ -225,6 +225,12 @@ pub fn ozur_sayaci() -> OzurDurum {
     OzurDurum { sayi, durum }
 }
 
+/// Kendi sesli komutunu dener (ayar ekranındaki "Dene"): bağlantıyı ya da programı açar.
+#[tauri::command]
+pub fn voice_custom_run(kind: String, target: String) -> CmdResult<()> {
+    crate::replay::voice::run_custom(&kind, &target)
+}
+
 // ---- Klip kaydı (son X dakikayı kaydet) ----
 
 /// Ana iş parçacığında çalışmasın: kayıt başlarken bile pencere donmasın.
