@@ -42,22 +42,9 @@ fn adres(ad: &str, varsayilan: &str) -> String {
 }
 /// GUILDS + GUILD_MODERATION + GUILD_VOICE_STATES (hiçbiri ayrıcalıklı değil).
 const NIYETLER: u64 = 1 | (1 << 2) | (1 << 7);
-/// Davet bağlantısındaki izinler: Kanalları Gör, Kanalları Yönet, Rolleri Yönet (oda sahibine izin
-/// verebilmek için), Bağlan, Üyeleri Taşı; kayıt için Denetim Kaydını Görüntüle, Mesaj Gönder,
-/// Bağlantı Yerleştir; müzik için Konuş; destek talepleri için Dosya Ekle ve Mesaj Geçmişini Oku; temizlik için Mesajları Yönet; yönetim panelinden yasak için Üyeleri Yasakla.
-pub const DAVET_IZINLERI: u64 = (1 << 10)
-    | (1 << 4)
-    | (1 << 28)
-    | (1 << 20)
-    | (1 << 24)
-    | (1 << 7)
-    | (1 << 11)
-    | (1 << 14)
-    | (1 << 21)
-    | (1 << 15)
-    | (1 << 16)
-    | (1 << 13)
-    | (1 << 2);
+/// Davet bağlantısındaki izin: Yönetici. Bot kanal, rol, yasak, temizlik… her işi kendisi yapsın
+/// (sahibin isteği). Rol sıralaması yine geçerli: botun rolü, yöneteceği rollerin üstünde olmalı.
+pub const DAVET_IZINLERI: u64 = 1 << 3;
 /// Oda sahibine verilen izinler: Kanalları Gör, Bağlan, Kanalı Yönet (ad, kişi sınırı), Üyeleri Taşı.
 const SAHIP_IZINLERI: u64 = (1 << 10) | (1 << 20) | (1 << 4) | (1 << 24);
 const SES_KANALI: u64 = 2;
@@ -132,6 +119,7 @@ enum Is {
     Yama {
         id: String,
         token: String,
+        sunucu: String,
         eylem: String,
         oyun: String,
     },
@@ -139,9 +127,14 @@ enum Is {
     Yayinci {
         id: String,
         token: String,
+        sunucu: String,
         eylem: String,
         platform: String,
         kanal: String,
+    },
+    /// Bot bir sunucuyu ilk kez görünce GMID düzenini kendisi kurar (bir kez; var olana dokunmaz).
+    OtoKurulum {
+        sunucu: String,
     },
     /// Destek talebi işleri (panel, aç, kapat, ekle).
     Destek {
@@ -276,6 +269,7 @@ impl Durum {
                     isler.push(Is::Yama {
                         id: id.to_string(),
                         token: token.to_string(),
+                        sunucu: d["guild_id"].as_str().unwrap_or("").to_string(),
                         eylem: alt["name"].as_str().unwrap_or("liste").to_string(),
                         oyun: alt["options"][0]["value"]
                             .as_str()
@@ -300,6 +294,7 @@ impl Durum {
                     isler.push(Is::Yayinci {
                         id: id.to_string(),
                         token: token.to_string(),
+                        sunucu: d["guild_id"].as_str().unwrap_or("").to_string(),
                         eylem: alt["name"].as_str().unwrap_or("liste").to_string(),
                         platform: secenek("platform"),
                         kanal: secenek("kanal"),
@@ -375,10 +370,9 @@ impl Durum {
                             .insert((g.to_string(), u.to_string()), c.to_string());
                     }
                 }
-                if self.kayit_kanali(g).is_none() {
-                    let ad = d["name"].as_str().unwrap_or(g);
-                    eprintln!("[bot] {ad}: kayıt kanalı yok (\"denetim-kaydı\" adlı gizli bir yazı kanalı aç)");
-                }
+                isler.push(Is::OtoKurulum {
+                    sunucu: g.to_string(),
+                });
                 // Bot kapalıyken silinen ya da boşalan odalar.
                 for (kanal, o) in &self.odalar {
                     if o.sunucu != g {
@@ -748,6 +742,7 @@ impl Bot {
                 sunucu,
                 eylem,
             } => self.kurulum(&id, &token, &sunucu, &eylem),
+            Is::OtoKurulum { sunucu } => self.oto_kurulum(&sunucu),
             Is::Temizle {
                 id,
                 token,
@@ -854,6 +849,7 @@ impl Bot {
             Is::Yama {
                 id,
                 token,
+                sunucu,
                 eylem,
                 oyun,
             } => {
@@ -862,7 +858,8 @@ impl Bot {
                 if self.rest.iste("POST", &yol, Some(&bekle)).is_err() {
                     return;
                 }
-                let metin = self.yama_komutu(&eylem, &oyun);
+                let on = self.kanal_yoksa_kur(&sunucu, &eylem, "yama-notları");
+                let metin = on + &self.yama_komutu(&eylem, &oyun);
                 let uyg = self.durum().uygulama.clone();
                 let govde = json!({ "content": metin, "allowed_mentions": { "parse": [] } });
                 let yol = format!("/webhooks/{uyg}/{token}/messages/@original");
@@ -873,6 +870,7 @@ impl Bot {
             Is::Yayinci {
                 id,
                 token,
+                sunucu,
                 eylem,
                 platform,
                 kanal,
@@ -882,7 +880,8 @@ impl Bot {
                 if self.rest.iste("POST", &yol, Some(&bekle)).is_err() {
                     return;
                 }
-                let metin = self.yayinci_komutu(&eylem, &platform, &kanal);
+                let on = self.kanal_yoksa_kur(&sunucu, &eylem, "yayın-bildirim");
+                let metin = on + &self.yayinci_komutu(&eylem, &platform, &kanal);
                 let uyg = self.durum().uygulama.clone();
                 let govde = json!({ "content": metin, "allowed_mentions": { "parse": [] } });
                 let yol = format!("/webhooks/{uyg}/{token}/messages/@original");
@@ -1091,6 +1090,7 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
              CREATE TABLE IF NOT EXISTS bot_ilanlar (
                id TEXT PRIMARY KEY, kanal TEXT NOT NULL, mesaj TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS bot_yama (appid INTEGER PRIMARY KEY, ad TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS bot_kurulan (sunucu TEXT PRIMARY KEY, zaman INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS bot_gorulen (anahtar TEXT PRIMARY KEY, zaman INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS bot_yayinci (
                platform TEXT NOT NULL, kimlik TEXT NOT NULL, ad TEXT NOT NULL, PRIMARY KEY (platform, kimlik));
@@ -1244,7 +1244,12 @@ mod tests {
     fn oda_kur_kanalina_girene_oda_acilir_bosalinca_silinir() {
         let mut d = Durum::default();
         d.isle("READY", &json!({ "user": { "id": "bot" } }));
-        assert!(d.isle("GUILD_CREATE", &sunucu()).is_empty());
+        assert_eq!(
+            d.isle("GUILD_CREATE", &sunucu()),
+            vec![Is::OtoKurulum {
+                sunucu: "g1".into()
+            }]
+        );
         let isler = d.isle("VOICE_STATE_UPDATE", &ses("u1", Some("kur")));
         assert_eq!(
             isler,
@@ -1317,6 +1322,7 @@ mod tests {
             },
         );
         let mut isler = d.isle("GUILD_CREATE", &sunucu());
+        isler.retain(|i| !matches!(i, Is::OtoKurulum { .. }));
         isler.sort_by_key(|i| format!("{i:?}"));
         // "genel"de biri var: kalır. "kur" boş: silinir. "yok" artık yok: unutulur.
         assert_eq!(

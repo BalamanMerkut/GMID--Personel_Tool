@@ -308,7 +308,7 @@ impl Bot {
         if self.rest.iste("POST", &yol, Some(&bekle)).is_err() {
             return;
         }
-        let metin = self.kurulum_yap(sunucu);
+        let (metin, _) = self.kurulum_yap(sunucu);
         let uyg = self.durum().uygulama.clone();
         let govde = json!({ "content": metin, "allowed_mentions": { "parse": [] } });
         let yol = format!("/webhooks/{uyg}/{token}/messages/@original");
@@ -317,7 +317,62 @@ impl Bot {
         }
     }
 
-    fn kurulum_yap(&self, sunucu: &str) -> String {
+    /// Bot bu sunucuyu ilk kez görüyorsa düzeni kendisi kurar ve kayıt kanalına yazar. Tamamı kurulamadıysa
+    /// (ör. eski davetle izin yok) bir sonraki bağlanışta yeniden dener.
+    pub(super) fn oto_kurulum(&self, sunucu: &str) {
+        let kuruldu = self
+            .s
+            .db()
+            .0
+            .query_row(
+                "SELECT 1 FROM bot_kurulan WHERE sunucu = ?1",
+                [sunucu],
+                |_| Ok(()),
+            )
+            .is_ok();
+        if kuruldu {
+            return;
+        }
+        let (metin, tamam) = self.kurulum_yap(sunucu);
+        eprintln!("[bot] Sunucu düzeni kendiliğinden: {metin}");
+        if tamam {
+            let _ = self.s.db().0.execute(
+                "INSERT OR IGNORE INTO bot_kurulan (sunucu, zaman) VALUES (?1, ?2)",
+                rusqlite::params![sunucu, crate::db::simdi()],
+            );
+        }
+        if metin.starts_with("Her şey zaten") {
+            return;
+        }
+        let kanal = self.durum().kayit_kanali(sunucu);
+        if let Some(k) = kanal {
+            let govde = json!({ "content": format!("🛠️ **GMID botu sunucuyu kendisi düzenledi.**\n{metin}"),
+                                "allowed_mentions": { "parse": [] } });
+            let _ = self
+                .rest
+                .iste("POST", &format!("/channels/{k}/messages"), Some(&govde));
+        }
+    }
+
+    /// Komut bir kanala yazacaksa ve o kanal yoksa önce eksik düzeni kurar; yanıtın başına eklenecek not.
+    pub(super) fn kanal_yoksa_kur(&self, sunucu: &str, eylem: &str, kanal: &str) -> String {
+        if sunucu.is_empty() || eylem != "ekle" {
+            return String::new();
+        }
+        let eksik = self
+            .durum()
+            .plan(sunucu)
+            .iter()
+            .any(|o| o.ad == kanal && !o.var);
+        if !eksik {
+            return String::new();
+        }
+        let (metin, _) = self.kurulum_yap(sunucu);
+        format!("{metin}\n\n")
+    }
+
+    /// Eksikleri kurar; (yanıt metni, hepsi kuruldu mu).
+    fn kurulum_yap(&self, sunucu: &str) -> (String, bool) {
         let (plan, bot, mut yetkili, mut uretici, mevcut_kat) = {
             let d = self.durum();
             let kat: HashMap<&'static str, String> = KATEGORILER
@@ -343,7 +398,7 @@ impl Bot {
         };
         let eksik: Vec<&Oge> = plan.iter().filter(|o| !o.var).collect();
         if eksik.is_empty() {
-            return "Her şey zaten kurulu. 👍".into();
+            return ("Her şey zaten kurulu. 👍".into(), true);
         }
         let mut yapilan: Vec<String> = Vec::new();
         let mut hata: Vec<String> = Vec::new();
@@ -381,6 +436,7 @@ impl Bot {
                         if let Some(k) = v["id"].as_str() {
                             kategoriler.insert(anahtar, k.to_string());
                         }
+                        self.tanit(&v, sunucu);
                     }
                     Err(e) => hata.push(format!("{baslik}: {e}")),
                 }
@@ -393,6 +449,8 @@ impl Bot {
                 }
                 match self.rest.iste("POST", &yol, Some(&govde)) {
                     Ok(v) => {
+                        // Komutlar (ör. /yama ekle) yeni kanalı hemen bulsun.
+                        self.tanit(&v, sunucu);
                         yapilan.push(if o.tur == 2 {
                             o.ad.to_string()
                         } else {
@@ -426,7 +484,15 @@ impl Bot {
         if !yetkili.is_empty() || !uretici.is_empty() {
             s += "\nYetkililere **Yetkili**, içerik üreticilere **YouTuber** / **Yayıncı** rolünü vermeyi unutma.";
         }
-        s
+        let tamam = hata.is_empty();
+        (s, tamam)
+    }
+
+    /// Açılan kanalı ağ geçidi olayını beklemeden bilinenlere ekler.
+    fn tanit(&self, v: &Value, sunucu: &str) {
+        if let Some((id, k)) = super::kanal_oku(v, sunucu) {
+            self.durum().kanallar.insert(id, k);
+        }
     }
 }
 

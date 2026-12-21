@@ -201,3 +201,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Mikrofona cümleyi söyle → birkaç saniye içinde açılıyor, sağ altta bildirim çıkıyor mu? Sohbette cümle geçmeyince açılmıyor mu?
 - [ ] Durum satırında "Ses modelinin bilmediği kelime: …" yazıyorsa o kelimeyi Türkçe bir sözle değiştir, tanıma daha iyi oluyor mu?
 - [ ] Bir komutun kutucuğunu kaldır → o cümle artık bir şey açmıyor mu?
+
+## Bot her şeyi kendisi kursun (v0.231; yeni sunucu .exe'si gerekir)
+- [ ] Yeni `gmid-sunucu-windows-x64.exe`'yi indir (penceresinde 0.28.0), botu sunucudan çıkar, penceredeki yeni davet bağlantısıyla ekle: Discord artık **Yönetici** izni soruyor mu?
+- [ ] Sunucu Ayarları → Roller'de botun rolünü en üste sürükle.
+- [ ] Bot sunucuya girince eksik kategori ve kanalları (🛡️ YETKİLİ, 📢 DUYURULAR, 🎮 OYUN, 🎫 DESTEK, 🎥 İÇERİK ÜRETİCİ) kendisi açtı mı, denetim-kaydı kanalına "🛠️ GMID botu sunucuyu kendisi düzenledi" yazdı mı? Var olan kanallarına dokunmadı mı?
+- [ ] "yama-notları" kanalını sil, `/yama ekle oyun:Rust` → kanalı kendisi yeniden açıp Rust'ı takibe alıyor mu?
