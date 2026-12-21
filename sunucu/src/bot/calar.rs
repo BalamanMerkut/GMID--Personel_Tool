@@ -41,8 +41,22 @@ impl Bot {
             })
             .collect();
         for (ad, png) in SIMGE_DOSYALARI {
-            if var.contains_key(ad) {
-                continue;
+            // Simge değiştiyse (yeni çizim) eskisi silinip yenisi yüklenir.
+            use sha2::Digest;
+            let ozet: String = sha2::Sha256::digest(png)
+                .iter()
+                .take(6)
+                .map(|b| format!("{b:02x}"))
+                .collect();
+            let anahtar = format!("simge:{ad}:{ozet}");
+            if let Some(id) = var.get(ad).cloned() {
+                if self.goruldu(&anahtar) {
+                    continue;
+                }
+                let _ = self
+                    .rest
+                    .iste("DELETE", &format!("/applications/{uyg}/emojis/{id}"), None);
+                var.remove(ad);
             }
             let govde =
                 json!({ "name": ad, "image": format!("data:image/png;base64,{}", base64(png)) });
@@ -53,6 +67,7 @@ impl Bot {
                 Ok(v) => {
                     if let Some(id) = v["id"].as_str() {
                         var.insert(ad.to_string(), id.to_string());
+                        self.gor(&anahtar);
                     }
                 }
                 Err(e) => eprintln!("[bot] Müzik simgesi yüklenemedi ({ad}): {e}"),

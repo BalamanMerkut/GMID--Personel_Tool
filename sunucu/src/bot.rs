@@ -1024,10 +1024,18 @@ impl Bot {
                 kur_kanal,
             } => {
                 let kur = self.durum().kanallar.get(&kur_kanal).cloned();
+                // Sahibin kaydettiği ayar varsa oda onunla açılır.
+                let kayit = self.oda_kayit(&sunucu, &kullanici).unwrap_or_default();
+                let ad = kayit.ad.clone().unwrap_or(ad);
                 let mut govde = json!({
                     "name": ad,
                     "type": SES_KANALI,
-                    "permission_overwrites": oda_izinleri(kur.as_ref(), &kullanici),
+                    "user_limit": kayit.sinir,
+                    "permission_overwrites": oda::kayitla_izinler(
+                        oda_izinleri(kur.as_ref(), &kullanici),
+                        &sunucu,
+                        &kayit
+                    ),
                 });
                 if let Some(ust) = kur.as_ref().and_then(|k| k.ust.clone()) {
                     govde["parent_id"] = json!(ust);
@@ -1064,12 +1072,15 @@ impl Bot {
                     self.sil(&kanal);
                     return;
                 }
-                // Odanın kendi sohbetine kontrol paneli.
-                let _ = self.rest.iste(
-                    "POST",
-                    &format!("/channels/{kanal}/messages"),
-                    Some(&oda::panel(&kullanici)),
-                );
+                // Odanın kendi sohbetine kontrol paneli (sahibi etiketlenir).
+                if let Some(h) = self.oda_hali(&sunucu, &kanal, None) {
+                    let mut m = oda::panel(&h);
+                    m["content"] = json!(format!("<@{kullanici}>"));
+                    m["allowed_mentions"] = json!({ "users": [kullanici] });
+                    let _ =
+                        self.rest
+                            .iste("POST", &format!("/channels/{kanal}/messages"), Some(&m));
+                }
             }
         }
     }
@@ -1211,7 +1222,7 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
     {
         let db = s.db();
         let _ = db.0.execute_batch(
-            "CREATE TABLE IF NOT EXISTS bot_odalar (
+            &(oda::TABLO.to_string() + "CREATE TABLE IF NOT EXISTS bot_odalar (
                kanal TEXT PRIMARY KEY, sunucu TEXT NOT NULL, sahip TEXT NOT NULL, acilis INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS bot_ilanlar (
                id TEXT PRIMARY KEY, kanal TEXT NOT NULL, mesaj TEXT NOT NULL);
@@ -1225,7 +1236,7 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
                konu TEXT NOT NULL, acilis INTEGER NOT NULL, kapandi INTEGER NOT NULL DEFAULT 0);
              INSERT INTO bot_yama (appid, ad) SELECT 730, 'Counter-Strike 2'
                WHERE NOT EXISTS (SELECT 1 FROM bot_gorulen WHERE anahtar = 'yama-tohum');
-             INSERT OR IGNORE INTO bot_gorulen (anahtar, zaman) VALUES ('yama-tohum', 0);",
+             INSERT OR IGNORE INTO bot_gorulen (anahtar, zaman) VALUES ('yama-tohum', 0);"),
         );
         if let Ok(mut q) = db.0.prepare("SELECT kanal, mesaj FROM bot_ilanlar") {
             if let Ok(satirlar) = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?))) {

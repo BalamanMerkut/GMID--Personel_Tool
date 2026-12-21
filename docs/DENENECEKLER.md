@@ -250,3 +250,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] 0.33.0'ı (ya da üstünü) indirip eskisinin yerine koy ve aç. Sonraki bir güncellemede, açılıştan 1 dakika sonra pencerede "[güncelleme] Yeni sürüm var, indiriliyor…" ve ardından "Güncellendi: sürüm …" yazıyor mu?
 - [ ] Güncellemeden sonra bot Discord'da birkaç saniye içinde yeniden çevrimiçi oluyor, GMID'den giriş çalışıyor mu?
 - [ ] Müzik çalarken güncelleme olmuyor, şarkı kesilmiyor mu?
+
+## Oda paneli v2 ve yeni müzik simgeleri (v0.238; sunucu 0.34.0)
+- [ ] Odada ➕ ➕ ➖ ve Kilitle'ye bas: sohbete yeni mesaj düşmüyor, panelin kendisi "Kişi: 1 / 2", "Kapı: Kilitli" diye değişiyor mu?
+- [ ] 💾 Kaydet → odadan çık (oda kapanır) → "➕ Oda Kur"a tekrar gir: yeni oda aynı ad, sınır ve kilitle mi açıldı?
+- [ ] ↺ Sıfırla → oda açık, görünür, sınırsız ve varsayılan adla mı? Sonraki oda da varsayılan mı açılıyor?
+- [ ] Müzik panelindeki simgeler sade beyaz, durdur kırmızı mı? (İlk açılışta yeniden yüklenir; eski simgeleri görürsen botu bir kez kapatıp aç.)

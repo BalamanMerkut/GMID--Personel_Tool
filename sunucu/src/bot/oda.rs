@@ -24,33 +24,77 @@ pub enum Islem {
     Sahiplen,
     Izin(String),
     At(String),
-    Bilgi,
+    Kaydet,
+    Sifirla,
 }
 
-/// Oda açılınca sohbetine konan panel.
-pub fn panel(sahip: &str) -> Value {
+/// Odanın şu anki hâli (panelde gösterilir).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct OdaHali {
+    pub ad: String,
+    pub sahip: String,
+    pub sinir: i64,
+    pub kilitli: bool,
+    pub gizli: bool,
+    pub kisi: usize,
+    /// Son yapılan işlem (panelin altında tek satır).
+    pub son: Option<String>,
+    /// Sahibin kayıtlı ayarı var mı.
+    pub kayitli: bool,
+}
+
+/// Sahibin kaydettiği oda ayarı: bir sonraki odası böyle açılır.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Kayit {
+    pub ad: Option<String>,
+    pub sinir: i64,
+    pub kilitli: bool,
+    pub gizli: bool,
+}
+
+/// Oda paneli: her işlemde yeni mesaj atılmaz, bu mesaj yerinde güncellenir.
+pub fn panel(h: &OdaHali) -> Value {
     let dugme = |id: &str, etiket: &str, stil: u8| json!({ "type": 2, "style": stil, "custom_id": format!("oda:{id}"), "label": etiket });
+    let sinir = if h.sinir == 0 {
+        "sınırsız".to_string()
+    } else {
+        format!("{} / {}", h.kisi, h.sinir)
+    };
+    let mut aciklama = format!(
+        "Malikânenin bu odası <@{}> efendimizin. Değişiklikler hemen uygulanır; **💾 Kaydet** derseniz bir sonraki odanız da böyle açılır.",
+        h.sahip
+    );
+    if let Some(son) = &h.son {
+        aciklama += &format!("\n\n> {son}");
+    }
     json!({
-        "content": format!("<@{sahip}>"),
-        "allowed_mentions": { "users": [sahip] },
+        "content": "",
+        "allowed_mentions": { "parse": [] },
         "embeds": [{
             "color": RENK,
-            "title": "🕯️ Odanızın anahtarı sizde, efendim",
-            "description": "Malikânenin bu odası sizin. Aşağıdaki düğmelerle yönetebilirsiniz:\n\
-                🔒 **Kilitle** / 🔓 **Aç**: kimse giremesin / herkes girebilsin\n\
-                👻 **Gizle** / 👁️ **Göster**: oda listede görünmesin / görünsün\n\
-                ✏️ **Ad**, 👥 **Sınır**, ➖ ➕: adı ve kişi sınırı\n\
-                ✅ **İzin ver**: kilitliyken biri girebilsin · 🚪 **At**: biri çıkarılıp engellensin\n\
-                👑 **Sahiplen**: sahip odadan çıktıysa oda sizin olsun",
-            "footer": { "text": "GMID Malikânesi · Oda herkes çıkınca kendiliğinden kapanır" },
+            "title": format!("🕯️ {}", h.ad),
+            "description": aciklama,
+            "fields": [
+                { "name": "Kapı", "value": if h.kilitli { "🔒 Kilitli" } else { "🔓 Açık" }, "inline": true },
+                { "name": "Görünürlük", "value": if h.gizli { "👻 Gizli" } else { "👁️ Görünür" }, "inline": true },
+                { "name": "Kişi", "value": format!("👥 {sinir}"), "inline": true },
+            ],
+            "footer": { "text": if h.kayitli {
+                "GMID Malikânesi · Kayıtlı ayarınız var · Oda herkes çıkınca kapanır"
+            } else {
+                "GMID Malikânesi · Oda herkes çıkınca kendiliğinden kapanır"
+            } },
         }],
         "components": [
             { "type": 1, "components": [
-                dugme("kilit", "🔒 Kilitle", 2), dugme("ac", "🔓 Aç", 2),
-                dugme("gizle", "👻 Gizle", 2), dugme("goster", "👁️ Göster", 2), dugme("ad", "✏️ Ad", 1) ] },
+                if h.kilitli { dugme("ac", "🔓 Kilidi aç", 3) } else { dugme("kilit", "🔒 Kilitle", 2) },
+                if h.gizli { dugme("goster", "👁️ Göster", 3) } else { dugme("gizle", "👻 Gizle", 2) },
+                dugme("ad", "✏️ Ad", 2),
+                dugme("kaydet", "💾 Kaydet", 1),
+                dugme("sifirla", "↺ Sıfırla", 4) ] },
             { "type": 1, "components": [
-                dugme("eksi", "➖", 2), dugme("sinir", "👥 Sınır", 1), dugme("arti", "➕", 2),
-                dugme("sahiplen", "👑 Sahiplen", 3), dugme("bilgi", "ℹ️ Bilgi", 2) ] },
+                dugme("eksi", "➖", 2), dugme("sinir", "👥 Sınır", 2), dugme("arti", "➕", 2),
+                dugme("sahiplen", "👑 Sahiplen", 2) ] },
             { "type": 1, "components": [
                 { "type": 5, "custom_id": "oda:izin", "placeholder": "✅ İzin ver: kilitliyken bu kişi girebilsin" } ] },
             { "type": 1, "components": [
@@ -114,7 +158,6 @@ impl Durum {
                 }
                 Islem::Sahiplen
             }
-            "bilgi" => Islem::Bilgi,
             _ if oda.sahip != u && !yetkili => {
                 return cevap(gizli(&format!(
                     "Bu düğmeleri yalnız odanın sahibi <@{}> kullanabilir, efendim.",
@@ -131,6 +174,8 @@ impl Durum {
                     2,
                 ))
             }
+            "kaydet" => Islem::Kaydet,
+            "sifirla" => Islem::Sifirla,
             "kilit" => Islem::Kilit(true),
             "ac" => Islem::Kilit(false),
             "gizle" => Islem::Gizle(true),
@@ -192,7 +237,98 @@ pub fn herkes_izni(izinler: &Value, sunucu: &str, bit: u64, kapat: bool) -> (u64
     }
 }
 
+/// `bot_oda_ayar` tablosu.
+pub const TABLO: &str = "CREATE TABLE IF NOT EXISTS bot_oda_ayar (
+    sunucu TEXT NOT NULL, sahip TEXT NOT NULL, ad TEXT, sinir INTEGER NOT NULL,
+    kilitli INTEGER NOT NULL, gizli INTEGER NOT NULL, PRIMARY KEY (sunucu, sahip));";
+
+/// Odayı açarken @everyone kaydına kayıtlı kilit/gizlilik eklenir.
+pub fn kayitla_izinler(mut izinler: Value, sunucu: &str, k: &Kayit) -> Value {
+    let mut bit = 0;
+    if k.kilitli {
+        bit |= BAGLAN;
+    }
+    if k.gizli {
+        bit |= GOR;
+    }
+    if bit == 0 {
+        return izinler;
+    }
+    let (a, d) = herkes_izni(&izinler, sunucu, bit, true);
+    if let Some(l) = izinler.as_array_mut() {
+        l.retain(|o| o["id"].as_str() != Some(sunucu));
+        l.push(json!({ "id": sunucu, "type": 0, "allow": a.to_string(), "deny": d.to_string() }));
+    }
+    izinler
+}
+
 impl Bot {
+    /// Üyenin sunucudaki görünen adı (Discord'dan okunur).
+    fn uye_adi_kimlikten(&self, sunucu: &str, kullanici: &str) -> String {
+        let v = self
+            .rest
+            .iste(
+                "GET",
+                &format!("/guilds/{sunucu}/members/{kullanici}"),
+                None,
+            )
+            .unwrap_or_default();
+        super::uye_adi(&v, kullanici)
+    }
+
+    pub(super) fn oda_kayit(&self, sunucu: &str, sahip: &str) -> Option<Kayit> {
+        self.s
+            .db()
+            .0
+            .query_row(
+                "SELECT ad, sinir, kilitli, gizli FROM bot_oda_ayar WHERE sunucu = ?1 AND sahip = ?2",
+                [sunucu, sahip],
+                |r| {
+                    Ok(Kayit {
+                        ad: r.get(0)?,
+                        sinir: r.get(1)?,
+                        kilitli: r.get::<_, i64>(2)? != 0,
+                        gizli: r.get::<_, i64>(3)? != 0,
+                    })
+                },
+            )
+            .ok()
+    }
+
+    /// Kanalın şu anki hâli (Discord'dan okunur).
+    pub(super) fn oda_hali(
+        &self,
+        sunucu: &str,
+        kanal: &str,
+        son: Option<String>,
+    ) -> Option<OdaHali> {
+        let k = self
+            .rest
+            .iste("GET", &format!("/channels/{kanal}"), None)
+            .ok()?;
+        let (_, d) = izin_degerleri(&k["permission_overwrites"], sunucu);
+        let (sahip, kisi) = {
+            let durum = self.durum();
+            let sahip = durum
+                .odalar
+                .get(kanal)
+                .map(|o| o.sahip.clone())
+                .unwrap_or_default();
+            let kisi = durum.ses.values().filter(|c| *c == kanal).count();
+            (sahip, kisi)
+        };
+        Some(OdaHali {
+            ad: k["name"].as_str().unwrap_or("Oda").to_string(),
+            kayitli: self.oda_kayit(sunucu, &sahip).is_some(),
+            sahip,
+            sinir: k["user_limit"].as_i64().unwrap_or(0),
+            kilitli: d & BAGLAN != 0,
+            gizli: d & GOR != 0,
+            kisi,
+            son,
+        })
+    }
+
     pub(super) fn oda_ayar(
         &self,
         id: &str,
@@ -202,23 +338,26 @@ impl Bot {
         kullanici: &str,
         islem: Islem,
     ) {
-        let bekle = json!({ "type": 5, "data": { "flags": 64 } });
+        // Paneli yerinde güncellemek için "düşünüyor" yerine sessiz bekleme (yeni mesaj yok).
+        let bekle = json!({ "type": 6 });
         let yol = format!("/interactions/{id}/{token}/callback");
         if self.rest.iste("POST", &yol, Some(&bekle)).is_err() {
             return;
         }
-        let metin = match self.oda_uygula(sunucu, kanal, kullanici, &islem) {
+        let son = match self.oda_uygula(sunucu, kanal, kullanici, &islem) {
             Ok(m) => m,
             Err(e) if e.contains("429") || e.to_lowercase().contains("rate") => {
-                "Discord bu değişikliği şu an sınırladı (ör. ad 10 dakikada en çok 2 kez değişir). Biraz sonra yeniden deneyin, efendim.".into()
+                "⏳ Discord bunu şu an sınırladı (oda adı 10 dakikada en çok 2 kez değişir). Biraz sonra yeniden deneyin, efendim.".into()
             }
-            Err(e) => format!("Yapılamadı: {e}"),
+            Err(e) => format!("⚠️ Yapılamadı: {e}"),
+        };
+        let Some(h) = self.oda_hali(sunucu, kanal, Some(son)) else {
+            return;
         };
         let uyg = self.durum().uygulama.clone();
-        let govde = json!({ "content": metin, "allowed_mentions": { "parse": [] } });
         let yol = format!("/webhooks/{uyg}/{token}/messages/@original");
-        if let Err(e) = self.rest.iste("PATCH", &yol, Some(&govde)) {
-            eprintln!("[bot] Yanıt verilemedi: {e}");
+        if let Err(e) = self.rest.iste("PATCH", &yol, Some(&panel(&h))) {
+            eprintln!("[bot] Oda paneli güncellenemedi: {e}");
         }
     }
 
@@ -250,23 +389,24 @@ impl Bot {
         let k = self.rest.iste("GET", &format!("/channels/{kanal}"), None)?;
         let izinler = &k["permission_overwrites"];
         let sinir = k["user_limit"].as_i64().unwrap_or(0);
+        let kim = format!("<@{kullanici}>");
         Ok(match islem {
             Islem::Kilit(kapat) => {
                 let (a, d) = herkes_izni(izinler, sunucu, BAGLAN, *kapat);
                 self.izin_yaz(kanal, sunucu, 0, a, d)?;
                 if *kapat {
-                    "🔒 Oda kilitlendi; içeridekiler kalır, yeni kimse giremez. Birine izin vermek için ✅ İzin ver.".into()
+                    format!("🔒 {kim} kapıyı kilitledi; birine izin vermek için ✅ İzin ver.")
                 } else {
-                    "🔓 Oda açıldı; herkes girebilir.".into()
+                    format!("🔓 {kim} kapıyı açtı.")
                 }
             }
             Islem::Gizle(kapat) => {
                 let (a, d) = herkes_izni(izinler, sunucu, GOR, *kapat);
                 self.izin_yaz(kanal, sunucu, 0, a, d)?;
                 if *kapat {
-                    "👻 Oda gizlendi; listede yalnız izinliler görür.".into()
+                    format!("👻 {kim} odayı gizledi.")
                 } else {
-                    "👁️ Oda yeniden görünüyor.".into()
+                    format!("👁️ {kim} odayı görünür yaptı.")
                 }
             }
             Islem::Sinir(n) | Islem::SinirDegis(n) => {
@@ -280,9 +420,9 @@ impl Bot {
                     Some(&json!({ "user_limit": yeni })),
                 )?;
                 if yeni == 0 {
-                    "👥 Kişi sınırı kaldırıldı.".into()
+                    format!("👥 {kim} kişi sınırını kaldırdı.")
                 } else {
-                    format!("👥 Kişi sınırı: {yeni}")
+                    format!("👥 {kim} kişi sınırını {yeni} yaptı.")
                 }
             }
             Islem::Ad(ad) => {
@@ -291,7 +431,61 @@ impl Bot {
                     &format!("/channels/{kanal}"),
                     Some(&json!({ "name": ad })),
                 )?;
-                format!("✏️ Odanın yeni adı: **{ad}**")
+                format!("✏️ {kim} odanın adını değiştirdi.")
+            }
+            Islem::Kaydet => {
+                let sahip = self
+                    .durum()
+                    .odalar
+                    .get(kanal)
+                    .map(|o| o.sahip.clone())
+                    .unwrap_or_default();
+                let (_, d) = izin_degerleri(izinler, sunucu);
+                let _ = self.s.db().0.execute(
+                    "INSERT OR REPLACE INTO bot_oda_ayar (sunucu, sahip, ad, sinir, kilitli, gizli)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    rusqlite::params![
+                        sunucu,
+                        sahip,
+                        k["name"].as_str(),
+                        sinir,
+                        (d & BAGLAN != 0) as i64,
+                        (d & GOR != 0) as i64
+                    ],
+                );
+                "💾 Kaydedildi, efendim: bir sonraki odanız bu ad, sınır, kilit ve görünürlükle açılacak.".into()
+            }
+            Islem::Sifirla => {
+                let sahip = self
+                    .durum()
+                    .odalar
+                    .get(kanal)
+                    .map(|o| o.sahip.clone())
+                    .unwrap_or_default();
+                let _ = self.s.db().0.execute(
+                    "DELETE FROM bot_oda_ayar WHERE sunucu = ?1 AND sahip = ?2",
+                    [sunucu, sahip.as_str()],
+                );
+                let (a, d) = herkes_izni(izinler, sunucu, BAGLAN | GOR, false);
+                self.izin_yaz(kanal, sunucu, 0, a, d)?;
+                let mut govde = json!({ "user_limit": 0 });
+                let varsayilan = super::oda_adi(&self.uye_adi_kimlikten(sunucu, &sahip));
+                if k["name"].as_str() != Some(varsayilan.as_str()) {
+                    govde["name"] = json!(varsayilan);
+                }
+                // Ad değişimi sınırlıysa en azından sınır ve izinler sıfırlansın.
+                if self
+                    .rest
+                    .iste("PATCH", &format!("/channels/{kanal}"), Some(&govde))
+                    .is_err()
+                {
+                    self.rest.iste(
+                        "PATCH",
+                        &format!("/channels/{kanal}"),
+                        Some(&json!({ "user_limit": 0 })),
+                    )?;
+                }
+                "↺ Varsayılana dönüldü ve kayıtlı ayar silindi: açık, görünür, sınırsız.".into()
             }
             Islem::Sahiplen => {
                 let eski = self
@@ -315,12 +509,12 @@ impl Bot {
                         sahip: kullanici.to_string(),
                     },
                 );
-                "👑 Oda artık sizin, efendim.".into()
+                format!("👑 Oda artık {kim} efendimizin.")
             }
             Islem::Izin(h) => {
                 let (a, d) = izin_degerleri(izinler, h);
                 self.izin_yaz(kanal, h, 1, a | GOR | BAGLAN, d & !(GOR | BAGLAN))?;
-                format!("✅ <@{h}> artık oda kilitli ya da gizliyken de girebilir.")
+                format!("✅ <@{h}> kilitli ya da gizliyken de girebilir.")
             }
             Islem::At(h) => {
                 let (a, d) = izin_degerleri(izinler, h);
@@ -335,23 +529,6 @@ impl Bot {
                     )?;
                 }
                 format!("🚪 <@{h}> odadan çıkarıldı ve bir daha giremez.")
-            }
-            Islem::Bilgi => {
-                let sahip = self
-                    .durum()
-                    .odalar
-                    .get(kanal)
-                    .map(|o| o.sahip.clone())
-                    .unwrap_or_default();
-                let (_, d) = izin_degerleri(izinler, sunucu);
-                let kisi = self.durum().ses.values().filter(|c| *c == kanal).count();
-                format!(
-                    "ℹ️ **{}**\nSahibi: <@{sahip}>\nİçeride: {kisi} kişi · Sınır: {}\nKilit: {} · Görünürlük: {}",
-                    k["name"].as_str().unwrap_or(""),
-                    if sinir == 0 { "yok".to_string() } else { sinir.to_string() },
-                    if d & BAGLAN != 0 { "🔒 kilitli" } else { "🔓 açık" },
-                    if d & GOR != 0 { "👻 gizli" } else { "👁️ görünür" },
-                )
             }
         })
     }
@@ -380,13 +557,33 @@ mod tests {
 
     #[test]
     fn panel_bes_satir_ve_dugmeler() {
-        let p = panel("u1");
+        let mut h = OdaHali {
+            ad: "Oda".into(),
+            sahip: "u1".into(),
+            ..Default::default()
+        };
+        let p = panel(&h);
         assert_eq!(p["components"].as_array().unwrap().len(), 4);
         assert!(p["components"][0]["components"]
             .as_array()
             .unwrap()
             .iter()
             .any(|b| b["custom_id"] == "oda:kilit"));
+        h.kilitli = true;
+        h.sinir = 5;
+        h.kisi = 2;
+        let p = panel(&h);
+        assert_eq!(p["components"][0]["components"][0]["custom_id"], "oda:ac");
+        assert_eq!(p["embeds"][0]["fields"][2]["value"], "👥 2 / 5");
+        let iz = kayitla_izinler(
+            json!([{ "id": "g", "type": 0, "deny": "1024" }]),
+            "g",
+            &Kayit {
+                kilitli: true,
+                ..Default::default()
+            },
+        );
+        assert_eq!(iz[0]["deny"], (BAGLAN | GOR).to_string());
     }
 
     #[test]

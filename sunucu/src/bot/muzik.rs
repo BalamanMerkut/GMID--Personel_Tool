@@ -621,7 +621,8 @@ pub fn panel_govdesi(s: Option<&Simdi>, emojiler: &HashMap<String, String>) -> V
         "components": [{ "type": 1, "components": [
             dugme("dur", if s.duraklatildi { "oynat" } else { "dur" }, 1),
             dugme("gec", "gec", 2),
-            dugme("bitir", "bitir", 4),
+            // Kırmızı durdur simgesi gri düğmede seçilsin.
+            dugme("bitir", "bitir", 2),
             dugme("dongu", "dongu", if s.dongu { 3 } else { 2 }),
             dugme("karistir", "karistir", 2),
         ] }, { "type": 1, "components": [
