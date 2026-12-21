@@ -236,3 +236,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Spotify'da bir şarkının "Bağlantıyı kopyala"sını `/p`'ye yapıştır → aynı şarkı YouTube'dan çalıyor mu?
 - [ ] Odada olmayan biri düğmeye basınca "yalnız botla aynı odadakiler…" uyarısı mı alıyor?
 - [ ] GMID Tool'dan "Discord'da çal" ile gönderilen şarkıda panel ses kanalının sohbetinde çıkıyor mu?
+
+## GMID çerçeveli duyurular (v0.235; yeni sunucu .exe'si, penceresinde 0.32.0)
+- [ ] `/yama dene oyun:Rust` → yama-notları kanalına altın kenarlı, üstünde "GMID Malikânesi · Yama notları" ve logo, altta Rust'ın kapak görseli olan bir mesaj geldi mi?
+- [ ] `/yama dene` (oyun boş) → yama + ücretsiz oyun + GMID sürümü, üç çerçeve birden geldi mi?
+- [ ] Logo görünmüyorsa botu bir kez kapatıp aç (logo ilk açılışta yükleniyor) ve tekrar dene.

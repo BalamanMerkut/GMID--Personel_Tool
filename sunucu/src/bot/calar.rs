@@ -9,7 +9,8 @@ use super::{base64, ytdlp, Bot, BOT};
 use serde_json::{json, Value};
 use std::time::Duration;
 
-const SIMGE_DOSYALARI: [(&str, &[u8]); 6] = [
+const SIMGE_DOSYALARI: [(&str, &[u8]); 7] = [
+    ("gmid_logo", include_bytes!("../../varlik/bot-avatar.png")),
     ("gmid_play", include_bytes!("../../varlik/muzik/play.png")),
     ("gmid_pause", include_bytes!("../../varlik/muzik/pause.png")),
     ("gmid_stop", include_bytes!("../../varlik/muzik/stop.png")),
