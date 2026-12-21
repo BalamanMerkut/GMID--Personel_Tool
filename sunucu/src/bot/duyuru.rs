@@ -1,0 +1,791 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
+//! Duyuru botu: kanallara kendiliğinden düşen kartlar. Kanal adla bulunur (yazı ya da duyuru kanalı):
+//!
+//! - **Ücretsiz oyunlar** ("ücretsiz-oyunlar", "bedava"…): GamerPower + Epic'in kendi listesi (uygulamadaki
+//!   Fırsatlar ile aynı kaynaklar, anahtarsız). Saatte bir.
+//! - **Yama notları** ("yama-notları", "patch"…): takip edilen Steam oyunlarının resmî duyuruları
+//!   (GetNewsForApp). Varsayılan CS2; `/yama ekle|çıkar|liste` (yalnız Kanalları Yönet izni olanlar). Yarım saatte bir.
+//! - **GMID Tool güncellemeleri** ("gmid-güncelleme", "gmid-duyuru"): bu deponun en son GitHub sürümü. 3 saatte bir
+//!   (her derleme sürüm olduğu için ara sürümler atlanır, yalnız en yenisi yazılır).
+//!
+//! Görülenler `bot_gorulen` tablosunda; bir kaynağa ilk bakışta mevcutlar sessizce "görüldü" sayılır (kanal yağmuru olmasın).
+
+use super::{kayit, Bot, Is};
+use serde_json::{json, Value};
+use std::time::Duration;
+
+const GAMERPOWER: &str = "https://www.gamerpower.com/api/giveaways?type=game";
+const EPIC: &str = "https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=tr&country=TR&allowCountries=TR";
+const GMID_SURUM: &str =
+    "https://api.github.com/repos/BalamanMerkut/GMID--Personel_Tool/releases/latest";
+const GMID_INDIR: &str = "https://github.com/BalamanMerkut/GMID--Personel_Tool/releases/latest/download/GMID-Tool-Kurulum.exe";
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Tur {
+    Ucretsiz,
+    Yama,
+    Gmid,
+}
+
+/// Kanal adından duyuru türü (yazı: 0, duyuru: 5).
+pub fn kanal_turu(ad: &str, tur: u64) -> Option<Tur> {
+    if tur != 0 && tur != 5 {
+        return None;
+    }
+    let ad = ad.to_lowercase();
+    let var = |l: &[&str]| l.iter().any(|x| ad.contains(x));
+    if var(&["gmid-güncelleme", "gmid-guncelleme", "gmid-duyuru"]) {
+        Some(Tur::Gmid)
+    } else if var(&["ücretsiz", "ucretsiz", "bedava", "free-game"]) {
+        Some(Tur::Ucretsiz)
+    } else if var(&["yama", "patch"]) {
+        Some(Tur::Yama)
+    } else {
+        None
+    }
+}
+
+// ---------------------------------------------------------------- Ücretsiz oyunlar
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Hediye {
+    pub id: String,
+    pub ad: String,
+    pub magaza: &'static str,
+    pub deger: Option<String>,
+    pub resim: Option<String>,
+    pub url: String,
+    /// Bitiş (unix saniye).
+    pub bitis: Option<i64>,
+}
+
+fn magaza(platformlar: &str, ad: &str) -> &'static str {
+    let p = format!("{platformlar} {ad}").to_lowercase();
+    let var = |s: &str| p.contains(s);
+    if var("epic") {
+        "Epic Games"
+    } else if var("steam") {
+        "Steam"
+    } else if var("gog") {
+        "GOG"
+    } else if var("ubisoft") || var("uplay") {
+        "Ubisoft"
+    } else if var("origin") || var("ea app") {
+        "EA"
+    } else if var("prime") || var("amazon") {
+        "Prime Gaming"
+    } else if var("itch") {
+        "itch.io"
+    } else if var("battle.net") {
+        "Battle.net"
+    } else if var("playstation") || var("ps4") || var("ps5") {
+        "PlayStation"
+    } else if var("xbox") {
+        "Xbox"
+    } else {
+        ""
+    }
+}
+
+/// "Sniper Elite 4 (Epic Games) Giveaway" → "Sniper Elite 4"
+fn ad_temizle(t: &str) -> String {
+    let mut s = t.trim().to_string();
+    for son in [" Key Giveaway", " Giveaway", " giveaway", " (Steam Key)"] {
+        if let Some(x) = s.strip_suffix(son) {
+            s = x.trim().to_string();
+        }
+    }
+    if s.ends_with(')') {
+        if let Some(i) = s.rfind(" (") {
+            let ic = s[i + 2..s.len() - 1].to_lowercase();
+            if [
+                "epic",
+                "steam",
+                "gog",
+                "ubisoft",
+                "origin",
+                "itch",
+                "prime",
+                "xbox",
+                "playstation",
+            ]
+            .iter()
+            .any(|k| ic.contains(k))
+            {
+                s.truncate(i);
+            }
+        }
+    }
+    s
+}
+
+/// Rastgele sitelerin anahtar dağıtımları (Alienware, Gleam…) değil, mağazanın kendi ücretsizleri.
+fn guvenilir(metin: &str) -> bool {
+    let t = metin.to_lowercase();
+    !["alienware", "steelseries", "keyhub", "gleam", "mobile"]
+        .iter()
+        .any(|k| t.contains(k))
+}
+
+pub fn gamerpower(v: &Value) -> Vec<Hediye> {
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .filter(|g| {
+            g["status"]
+                .as_str()
+                .is_none_or(|s| s.eq_ignore_ascii_case("active"))
+        })
+        .filter_map(|g| {
+            let ham = g["title"].as_str()?;
+            let platform = g["platforms"].as_str().unwrap_or("");
+            let hakkinda = format!(
+                "{ham} {} {}",
+                g["description"].as_str().unwrap_or(""),
+                g["instructions"].as_str().unwrap_or("")
+            );
+            let m = magaza(platform, ham);
+            if m.is_empty() || !guvenilir(&hakkinda) {
+                return None;
+            }
+            Some(Hediye {
+                id: format!(
+                    "gp-{}",
+                    g["id"]
+                        .as_i64()
+                        .map(|i| i.to_string())
+                        .or_else(|| g["id"].as_str().map(String::from))?
+                ),
+                ad: ad_temizle(ham),
+                magaza: m,
+                deger: g["worth"]
+                    .as_str()
+                    .filter(|w| !w.is_empty() && !w.eq_ignore_ascii_case("n/a"))
+                    .map(String::from),
+                resim: g["image"].as_str().map(String::from),
+                url: g["open_giveaway_url"]
+                    .as_str()
+                    .or(g["gamerpower_url"].as_str())?
+                    .to_string(),
+                bitis: g["end_date"].as_str().and_then(kayit::unix),
+            })
+        })
+        .collect()
+}
+
+/// Epic'in şu an ücretsiz olanları.
+pub fn epic(v: &Value, simdi: i64) -> Vec<Hediye> {
+    let mut out = Vec::new();
+    for e in v["data"]["Catalog"]["searchStore"]["elements"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        let Some(ad) = e["title"].as_str() else {
+            continue;
+        };
+        let donem = e["promotions"]["promotionalOffers"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(|o| o["promotionalOffers"].as_array().into_iter().flatten())
+            .filter(|o| o["discountSetting"]["discountPercentage"].as_i64() == Some(0))
+            .map(|o| {
+                (
+                    o["startDate"].as_str().and_then(kayit::unix),
+                    o["endDate"].as_str().and_then(kayit::unix),
+                )
+            })
+            .find(|(b, s)| b.is_none_or(|b| b <= simdi) && s.is_none_or(|s| s > simdi));
+        let Some((_, bitis)) = donem else { continue };
+        let slug = e["offerMappings"][0]["pageSlug"]
+            .as_str()
+            .or(e["catalogNs"]["mappings"][0]["pageSlug"].as_str())
+            .or(e["productSlug"].as_str())
+            .map(|s| s.trim_end_matches("/home").to_string())
+            .filter(|s| !s.is_empty());
+        let resim = ["OfferImageWide", "DieselStoreFrontWide", "Thumbnail"]
+            .iter()
+            .find_map(|k| {
+                e["keyImages"]
+                    .as_array()?
+                    .iter()
+                    .find(|i| i["type"].as_str() == Some(k))?["url"]
+                    .as_str()
+                    .map(String::from)
+            });
+        out.push(Hediye {
+            id: format!("epic-{}", e["id"].as_str().unwrap_or(ad)),
+            ad: ad.to_string(),
+            magaza: "Epic Games",
+            deger: e["price"]["totalPrice"]["fmtPrice"]["originalPrice"]
+                .as_str()
+                .filter(|p| *p != "0" && !p.is_empty())
+                .map(String::from),
+            resim,
+            url: match slug {
+                Some(s) => format!("https://store.epicgames.com/tr/p/{s}"),
+                None => "https://store.epicgames.com/tr/free-games".into(),
+            },
+            bitis,
+        });
+    }
+    out
+}
+
+fn sade(s: &str) -> String {
+    s.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+/// Epic'in kendi kaydı önce; aynı oyun (aynı mağazada) bir kez.
+pub fn birlestir(epic: Vec<Hediye>, diger: Vec<Hediye>) -> Vec<Hediye> {
+    let mut out: Vec<Hediye> = Vec::new();
+    for h in epic.into_iter().chain(diger) {
+        if !out
+            .iter()
+            .any(|x| x.magaza == h.magaza && sade(&x.ad) == sade(&h.ad))
+        {
+            out.push(h);
+        }
+    }
+    out
+}
+
+pub fn hediye_mesaji(h: &Hediye) -> Value {
+    let mut satir = vec![format!("**{}** · ücretsiz", h.magaza)];
+    if let Some(d) = &h.deger {
+        satir[0] = format!("**{}** · ~~{d}~~ → ücretsiz", h.magaza);
+    }
+    if let Some(b) = h.bitis {
+        satir.push(format!("⏳ <t:{b}:R> bitiyor (<t:{b}:f>)"));
+    }
+    let mut gomulu = json!({
+        "title": format!("🎁 {}", h.ad),
+        "url": h.url,
+        "color": 0x46A758,
+        "description": satir.join("\n"),
+    });
+    if let Some(r) = &h.resim {
+        gomulu["image"] = json!({ "url": r });
+    }
+    json!({ "embeds": [gomulu], "allowed_mentions": { "parse": [] } })
+}
+
+// ---------------------------------------------------------------- Yama notları
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Haber {
+    pub gid: String,
+    pub baslik: String,
+    pub url: String,
+    pub tarih: i64,
+    pub ozet: String,
+    pub tur: &'static str,
+}
+
+/// Steam haber metnini (BBCode/HTML) kısa bir özete çevirir.
+pub fn temizle(metin: &str, en_cok: usize) -> String {
+    let mut out = String::with_capacity(metin.len());
+    let (mut koseli, mut acili) = (0usize, 0usize);
+    for c in metin.chars() {
+        match c {
+            '[' => koseli += 1,
+            ']' if koseli > 0 => koseli -= 1,
+            '<' => acili += 1,
+            '>' if acili > 0 => acili -= 1,
+            _ if koseli == 0 && acili == 0 => out.push(c),
+            _ => {}
+        }
+    }
+    let s = out
+        .split_whitespace()
+        .filter(|w| !w.starts_with("http") && !w.starts_with("{STEAM_") && !w.starts_with("www."))
+        .collect::<Vec<_>>()
+        .join(" ")
+        .replace("&amp;", "&")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'");
+    if s.chars().count() <= en_cok {
+        return s;
+    }
+    let kes: String = s.chars().take(en_cok).collect();
+    let kes = kes
+        .rsplit_once(' ')
+        .map_or(kes.as_str(), |(a, _)| a)
+        .trim_end_matches(['.', ',', ';', ':']);
+    format!("{kes}…")
+}
+
+fn haber_turu(baslik: &str, govde: &str, etiketler: &[&str]) -> &'static str {
+    let t = baslik.to_lowercase();
+    let hepsi = format!("{t} {}", govde.to_lowercase());
+    if hepsi.contains("twitch drop") || t.contains("drops") {
+        "drops"
+    } else if ["season", "sezon", "battle pass", "operation", "episode"]
+        .iter()
+        .any(|k| t.contains(k))
+    {
+        "sezon"
+    } else if etiketler.contains(&"patchnotes")
+        || ["patch", "update", "hotfix", "güncelleme", "yama"]
+            .iter()
+            .any(|k| t.contains(k))
+    {
+        "yama"
+    } else {
+        "haber"
+    }
+}
+
+/// GetNewsForApp → eskiden yeniye resmî duyurular.
+pub fn steam_haberleri(v: &Value) -> Vec<Haber> {
+    let mut out: Vec<Haber> = v["appnews"]["newsitems"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|i| i["feedname"].as_str() == Some("steam_community_announcements"))
+        .filter_map(|i| {
+            let baslik = i["title"].as_str()?.trim().to_string();
+            let govde = i["contents"].as_str().unwrap_or("");
+            let etiketler: Vec<&str> = i["tags"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|x| x.as_str())
+                .collect();
+            Some(Haber {
+                gid: i["gid"].as_str()?.to_string(),
+                tur: haber_turu(&baslik, govde, &etiketler),
+                url: i["url"].as_str().unwrap_or("").to_string(),
+                tarih: i["date"].as_i64().unwrap_or(0),
+                ozet: temizle(govde, 350),
+                baslik,
+            })
+        })
+        .collect();
+    out.sort_by_key(|h| h.tarih);
+    out
+}
+
+pub fn haber_mesaji(oyun: &str, h: &Haber) -> Value {
+    let (simge, renk) = match h.tur {
+        "yama" => ("🛠️", 0xF5B841),
+        "sezon" => ("🏆", 0x8E4EC6),
+        "drops" => ("🎁", 0x46A758),
+        _ => ("📰", 0x8B8D98),
+    };
+    let mut gomulu = json!({
+        "author": { "name": oyun },
+        "title": format!("{simge} {}", h.baslik.chars().take(240).collect::<String>()),
+        "color": renk,
+        "description": h.ozet,
+        "footer": { "text": "Steam duyurusu" },
+    });
+    if h.url.starts_with("http") {
+        gomulu["url"] = json!(h.url);
+    }
+    json!({ "embeds": [gomulu], "allowed_mentions": { "parse": [] } })
+}
+
+/// Steam mağaza aramasının ilk sonucu: (appid, ad).
+pub fn steam_arama(v: &Value) -> Option<(u64, String)> {
+    let i = v["items"].as_array()?.first()?;
+    Some((i["id"].as_u64()?, i["name"].as_str()?.to_string()))
+}
+
+// ---------------------------------------------------------------- GMID Tool güncellemeleri
+
+/// GitHub "en son sürüm" → (etiket, mesaj).
+pub fn gmid_mesaji(v: &Value) -> Option<(String, Value)> {
+    let etiket = v["tag_name"].as_str()?.to_string();
+    let govde = v["body"].as_str().unwrap_or("");
+    // Kayıt mesajının ilk satırı başlık, gerisi madde madde; imza satırları atılır.
+    let mut satirlar = govde.lines().map(str::trim).filter(|l| {
+        !l.is_empty() && !l.starts_with("Co-Authored-By") && !l.starts_with("Claude-Session")
+    });
+    let baslik = satirlar.next().unwrap_or("Yeni sürüm").to_string();
+    // Satır sonuna sarılmış maddeler birleşir.
+    let mut maddeler: Vec<String> = Vec::new();
+    for l in satirlar {
+        match maddeler.last_mut() {
+            Some(son) if !l.starts_with("- ") => {
+                son.push(' ');
+                son.push_str(l);
+            }
+            _ => maddeler.push(l.to_string()),
+        }
+    }
+    let ayrinti = maddeler.into_iter().take(10).collect::<Vec<_>>().join("\n");
+    let ayrinti = temizle_satir(&ayrinti, 1500);
+    let derleme = etiket.trim_start_matches("build-");
+    let aciklama =
+        format!("{ayrinti}\n\n[⬇️ İndir]({GMID_INDIR}) · yüklüyse Kontrol Odası → **Güncelle**");
+    Some((
+        etiket.clone(),
+        json!({
+            "embeds": [{
+                "title": format!("🆕 GMID Tool · Sürüm {derleme}"),
+                "description": format!("**{baslik}**\n{}", aciklama.trim_start()),
+                "color": 0xE3C270,
+                "url": v["html_url"].as_str().unwrap_or(GMID_INDIR),
+            }],
+            "allowed_mentions": { "parse": [] },
+        }),
+    ))
+}
+
+fn temizle_satir(s: &str, en_cok: usize) -> String {
+    let mut t: String = s.chars().take(en_cok).collect();
+    if s.chars().count() > en_cok {
+        t.push('…');
+    }
+    t
+}
+
+// ---------------------------------------------------------------- Ağ ve kayıt
+
+fn ajan() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(20)))
+        .http_status_as_error(false)
+        .build()
+        .into()
+}
+
+fn al(url: &str) -> Result<Value, String> {
+    let mut r = ajan()
+        .get(url)
+        .header("User-Agent", "gmid-sunucu")
+        .header("Accept", "application/json")
+        .call()
+        .map_err(|e| e.to_string())?;
+    if !r.status().is_success() {
+        return Err(format!("HTTP {}", r.status().as_u16()));
+    }
+    r.body_mut()
+        .with_config()
+        .limit(16 * 1024 * 1024)
+        .read_json()
+        .map_err(|e| e.to_string())
+}
+
+fn haberler(appid: u64) -> Result<Vec<Haber>, String> {
+    al(&format!(
+        "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid={appid}&count=10&maxlength=0&feeds=steam_community_announcements"
+    ))
+    .map(|v| steam_haberleri(&v))
+}
+
+impl Bot {
+    fn goruldu(&self, anahtar: &str) -> bool {
+        self.s
+            .db()
+            .0
+            .query_row(
+                "SELECT 1 FROM bot_gorulen WHERE anahtar = ?1",
+                [anahtar],
+                |_| Ok(()),
+            )
+            .is_ok()
+    }
+
+    fn gor(&self, anahtar: &str) {
+        let _ = self.s.db().0.execute(
+            "INSERT OR IGNORE INTO bot_gorulen (anahtar, zaman) VALUES (?1, ?2)",
+            rusqlite::params![anahtar, crate::db::simdi()],
+        );
+    }
+
+    /// Bu önekle hiç kayıt yok mu (kaynağa ilk bakış).
+    fn ilk_bakis(&self, onek: &str) -> bool {
+        self.s
+            .db()
+            .0
+            .query_row(
+                "SELECT 1 FROM bot_gorulen WHERE anahtar >= ?1 AND anahtar < ?2 LIMIT 1",
+                [onek.to_string(), format!("{onek}\u{10FFFF}")],
+                |_| Ok(()),
+            )
+            .is_err()
+    }
+
+    /// Her Discord sunucusunda bu türün kanalı (birden çoksa ilki).
+    fn duyuru_kanallari(&self, tur: Tur) -> Vec<String> {
+        let d = self.durum();
+        let mut bulunan: std::collections::HashMap<&str, &str> = Default::default();
+        for (id, k) in &d.kanallar {
+            if kanal_turu(&k.ad, k.tur) == Some(tur) {
+                let e = bulunan.entry(k.sunucu.as_str()).or_insert(id.as_str());
+                if id.as_str() < *e {
+                    *e = id.as_str();
+                }
+            }
+        }
+        bulunan.values().map(|s| s.to_string()).collect()
+    }
+
+    fn yazilacak(&self, tur: Tur, mesajlar: Vec<Value>, isler: &mut Vec<Is>) {
+        for kanal in self.duyuru_kanallari(tur) {
+            for m in &mesajlar {
+                isler.push(Is::Yaz {
+                    kanal: kanal.clone(),
+                    govde: m.clone(),
+                });
+            }
+        }
+    }
+
+    pub(super) fn takip_edilen(&self) -> Vec<(u64, String)> {
+        let db = self.s.db();
+        let Ok(mut q) = db.0.prepare("SELECT appid, ad FROM bot_yama ORDER BY ad") else {
+            return Vec::new();
+        };
+        q.query_map([], |r| Ok((r.get::<_, i64>(0)? as u64, r.get(1)?)))
+            .map(|x| x.flatten().collect())
+            .unwrap_or_default()
+    }
+
+    /// Kaynaklara bakar; yeni olanlar için kanallara yazılacak mesajlar. `tur_sayisi`: kaçıncı tur
+    /// (yarım saatte bir artar): yamalar her tur, ücretsizler 2, GMID sürümü 6 turda bir.
+    pub(super) fn duyuru_tara(&self, tur_sayisi: u64) -> Vec<Is> {
+        let mut isler = Vec::new();
+        let _ = self.s.db().0.execute(
+            "DELETE FROM bot_gorulen WHERE zaman > 0 AND zaman < ?1",
+            [crate::db::simdi() - 180 * 24 * 3600 * 1000],
+        );
+        if !self.duyuru_kanallari(Tur::Yama).is_empty() {
+            for (appid, ad) in self.takip_edilen() {
+                let Ok(liste) = haberler(appid) else { continue };
+                let onek = format!("yama:{appid}:");
+                let ilk = self.ilk_bakis(&onek);
+                let mut yeni = Vec::new();
+                for h in liste {
+                    let k = format!("{onek}{}", h.gid);
+                    if !self.goruldu(&k) {
+                        self.gor(&k);
+                        if !ilk {
+                            yeni.push(haber_mesaji(&ad, &h));
+                        }
+                    }
+                }
+                self.yazilacak(Tur::Yama, yeni, &mut isler);
+            }
+        }
+        if tur_sayisi.is_multiple_of(2) && !self.duyuru_kanallari(Tur::Ucretsiz).is_empty() {
+            let simdi = crate::db::simdi() / 1000;
+            let e = al(EPIC).map(|v| epic(&v, simdi)).unwrap_or_default();
+            let g = al(GAMERPOWER).map(|v| gamerpower(&v)).unwrap_or_default();
+            let ilk = self.ilk_bakis("free:");
+            let mut yeni = Vec::new();
+            for h in birlestir(e, g) {
+                let k = format!("free:{}", h.id);
+                if !self.goruldu(&k) {
+                    self.gor(&k);
+                    if !ilk {
+                        yeni.push(hediye_mesaji(&h));
+                    }
+                }
+            }
+            self.yazilacak(Tur::Ucretsiz, yeni, &mut isler);
+        }
+        if tur_sayisi.is_multiple_of(6) && !self.duyuru_kanallari(Tur::Gmid).is_empty() {
+            if let Some((etiket, m)) = al(GMID_SURUM).ok().as_ref().and_then(gmid_mesaji) {
+                let k = format!("gmid:{etiket}");
+                let ilk = self.ilk_bakis("gmid:");
+                if !self.goruldu(&k) {
+                    self.gor(&k);
+                    if !ilk {
+                        self.yazilacak(Tur::Gmid, vec![m], &mut isler);
+                    }
+                }
+            }
+        }
+        isler
+    }
+
+    /// `/yama ekle|çıkar|liste`; yanıt metni.
+    pub(super) fn yama_komutu(&self, eylem: &str, oyun: &str) -> String {
+        let kanal = self
+            .duyuru_kanallari(Tur::Yama)
+            .first()
+            .map(|k| format!("<#{k}>"));
+        match eylem {
+            "ekle" => {
+                let o = oyun.trim();
+                let bulunan = if !o.is_empty() && o.chars().all(|c| c.is_ascii_digit()) {
+                    let id: u64 = o.parse().unwrap_or(0);
+                    al(&format!(
+                        "https://store.steampowered.com/api/appdetails?appids={id}&filters=basic&l=turkish"
+                    ))
+                    .ok()
+                    .and_then(|v| v[o]["data"]["name"].as_str().map(|n| (id, n.to_string())))
+                } else {
+                    let mut q = String::new();
+                    for b in o.bytes() {
+                        if b.is_ascii_alphanumeric() {
+                            q.push(b as char);
+                        } else {
+                            q += &format!("%{b:02X}");
+                        }
+                    }
+                    al(&format!(
+                        "https://store.steampowered.com/api/storesearch/?l=turkish&cc=TR&term={q}"
+                    ))
+                    .ok()
+                    .as_ref()
+                    .and_then(steam_arama)
+                };
+                let Some((appid, ad)) = bulunan else {
+                    return format!("Steam'de \"{o}\" bulunamadı. Steam mağazasındaki adını ya da sayı kimliğini (ör. 730) yaz.");
+                };
+                let _ = self.s.db().0.execute(
+                    "INSERT OR REPLACE INTO bot_yama (appid, ad) VALUES (?1, ?2)",
+                    rusqlite::params![appid as i64, ad],
+                );
+                // Eski duyurular yağmasın: şimdiye kadarkiler görüldü sayılır.
+                for h in haberler(appid).unwrap_or_default() {
+                    self.gor(&format!("yama:{appid}:{}", h.gid));
+                }
+                self.gor(&format!("yama:{appid}:+"));
+                match kanal {
+                    Some(k) => format!("✅ **{ad}** takipte; yeni duyuruları {k} kanalına düşecek."),
+                    None => format!("✅ **{ad}** takipte. Duyuruların düşmesi için \"yama-notları\" adlı bir yazı kanalı aç."),
+                }
+            }
+            "çıkar" => {
+                let o = oyun.trim().to_lowercase();
+                let hedef = self
+                    .takip_edilen()
+                    .into_iter()
+                    .find(|(id, ad)| id.to_string() == o || ad.to_lowercase().contains(&o));
+                match hedef {
+                    Some((id, ad)) if !o.is_empty() => {
+                        let _ = self
+                            .s
+                            .db()
+                            .0
+                            .execute("DELETE FROM bot_yama WHERE appid = ?1", [id as i64]);
+                        format!("🗑️ **{ad}** takipten çıktı.")
+                    }
+                    _ => "Takip listesinde böyle bir oyun yok. `/yama liste` ile bak.".into(),
+                }
+            }
+            _ => {
+                let l = self.takip_edilen();
+                if l.is_empty() {
+                    "Takip edilen oyun yok. `/yama ekle oyun:Counter-Strike 2` gibi ekle.".into()
+                } else {
+                    let adlar: Vec<String> =
+                        l.iter().map(|(id, ad)| format!("• {ad} ({id})")).collect();
+                    format!(
+                        "Takip edilen oyunlar{}:\n{}",
+                        kanal.map(|k| format!(" → {k}")).unwrap_or_default(),
+                        adlar.join("\n")
+                    )
+                }
+            }
+        }
+    }
+}
+
+/// `/yama` komutu (yalnız Kanalları Yönet izni olanlar görür).
+pub fn komut() -> Value {
+    let oyun = json!({ "type": 3, "name": "oyun", "description": "Steam'deki adı ya da kimliği (ör. 730)",
+                       "required": true, "max_length": 80 });
+    json!({
+        "name": "yama",
+        "type": 1,
+        "description": "Yama notları kanalına düşecek Steam oyunları",
+        "contexts": [0],
+        "default_member_permissions": "16",
+        "options": [
+            { "type": 1, "name": "ekle", "description": "Oyunu takibe al", "options": [oyun.clone()] },
+            { "type": 1, "name": "çıkar", "description": "Oyunu takipten çıkar", "options": [oyun] },
+            { "type": 1, "name": "liste", "description": "Takip edilen oyunlar" },
+        ],
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kanal_turleri() {
+        assert_eq!(kanal_turu("🎁ücretsiz-oyunlar", 0), Some(Tur::Ucretsiz));
+        assert_eq!(kanal_turu("yama-notları", 5), Some(Tur::Yama));
+        assert_eq!(kanal_turu("gmid-güncelleme", 0), Some(Tur::Gmid));
+        assert_eq!(kanal_turu("yama-notları", 2), None);
+        assert_eq!(kanal_turu("genel", 0), None);
+    }
+
+    #[test]
+    fn gamerpower_ve_epic_birlesir() {
+        let gp = json!([
+            { "id": 1, "title": "Sniper Elite 4 (Epic Games) Giveaway", "platforms": "PC, Epic Games Store",
+              "worth": "$29.99", "image": "i.jpg", "open_giveaway_url": "https://g/1", "status": "Active",
+              "end_date": "2026-12-24 15:00:00" },
+            { "id": 2, "title": "Keyhub Game", "platforms": "PC, Steam", "description": "via Keyhub",
+              "open_giveaway_url": "https://g/2", "status": "Active" },
+            { "id": 3, "title": "Phone Game", "platforms": "Android", "open_giveaway_url": "https://g/3", "status": "Active" },
+        ]);
+        let g = gamerpower(&gp);
+        assert_eq!(g.len(), 1);
+        assert_eq!(
+            (g[0].ad.as_str(), g[0].magaza),
+            ("Sniper Elite 4", "Epic Games")
+        );
+        assert_eq!(g[0].bitis, kayit::unix("2026-12-24T15:00:00Z"));
+        let ep = json!({ "data": { "Catalog": { "searchStore": { "elements": [
+            { "id": "x", "title": "Sniper Elite 4", "productSlug": "sniper-elite-4",
+              "promotions": { "promotionalOffers": [{ "promotionalOffers": [{
+                  "startDate": "2026-12-17T16:00:00.000Z", "endDate": "2026-12-24T16:00:00.000Z",
+                  "discountSetting": { "discountPercentage": 0 } }] }] } },
+            { "id": "y", "title": "Gelecek", "promotions": { "promotionalOffers": [] } },
+        ] } } } });
+        let e = epic(&ep, kayit::unix("2026-12-21T00:00:00Z").unwrap());
+        assert_eq!(e.len(), 1);
+        assert_eq!(e[0].url, "https://store.epicgames.com/tr/p/sniper-elite-4");
+        let hepsi = birlestir(e, g);
+        assert_eq!(hepsi.len(), 1);
+        assert_eq!(hepsi[0].id, "epic-x");
+        let m = hediye_mesaji(&hepsi[0]);
+        assert!(m["embeds"][0]["description"]
+            .as_str()
+            .unwrap()
+            .contains("bitiyor"));
+    }
+
+    #[test]
+    fn steam_haberleri_ve_gmid_surumu() {
+        let v = json!({ "appnews": { "newsitems": [
+            { "gid": "2", "title": "Counter-Strike 2 Update", "contents": "[p]Fixed <b>bugs</b>[/p] https://x",
+              "feedname": "steam_community_announcements", "date": 20, "url": "https://s/2", "tags": ["patchnotes"] },
+            { "gid": "1", "title": "Basın", "contents": "x", "feedname": "pcgamer", "date": 10 },
+            { "gid": "0", "title": "New Operation", "contents": "y", "feedname": "steam_community_announcements", "date": 5 },
+        ] } });
+        let h = steam_haberleri(&v);
+        assert_eq!(
+            h.iter().map(|x| x.gid.as_str()).collect::<Vec<_>>(),
+            ["0", "2"]
+        );
+        assert_eq!(
+            (h[0].tur, h[1].tur, h[1].ozet.as_str()),
+            ("sezon", "yama", "Fixed bugs")
+        );
+        let (etiket, m) = gmid_mesaji(&json!({ "tag_name": "build-261", "html_url": "https://r",
+            "body": "v0.222: Duyuru botu\n\n- Ücretsiz oyunlar,\n  yamalar\n\nCo-Authored-By: X\nClaude-Session: y" })).unwrap();
+        assert_eq!(etiket, "build-261");
+        let d = m["embeds"][0]["description"].as_str().unwrap();
+        assert!(d.starts_with("**v0.222: Duyuru botu**\n- Ücretsiz oyunlar, yamalar\n"));
+        assert!(!d.contains("Co-Authored"));
+        assert_eq!(m["embeds"][0]["title"], "🆕 GMID Tool · Sürüm 261");
+        assert_eq!(
+            steam_arama(&json!({ "items": [{ "id": 730, "name": "Counter-Strike 2" }] })),
+            Some((730, "Counter-Strike 2".into()))
+        );
+    }
+}

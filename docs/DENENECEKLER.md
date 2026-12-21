@@ -131,3 +131,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Sıra bitince ~2 dk sonra, herkes odadan çıkınca ~30 sn sonra bot çıkıyor mu?
 - [ ] Denemeler bitince sunucu adresini boşaltıp Kaydet → asıl sunucuya dönüp yeniden giriş yap.
 
+## Discord botu — Duyurular (v0.222)
+- [ ] "ücretsiz-oyunlar", "yama-notları" ve "gmid-güncelleme" adlı yazı kanallarını aç, botu yeniden başlat.
+- [ ] İlk turda kanallara eski şeyler YAĞMIYOR mu (bilerek: yalnız bundan sonra gelen yeniler düşer)?
+- [ ] `/yama liste` → Counter-Strike 2 görünüyor mu? `/yama ekle oyun:Rust` → "takipte" diyor mu? `/yama çıkar oyun:Rust`?
+- [ ] Birkaç gün içinde yeni bir ücretsiz oyun / CS2 güncellemesi / GMID sürümü çıkınca kart kanala düşüyor mu, görünüşü güzel mi?
+

@@ -9,8 +9,10 @@
 //! Kayıt botu: bkz. `kayit` (denetim kaydı → "denetim-kaydı" kanalı).
 //! Oyuncu aranıyor: bkz. `lfg` (`/oyuncu-ara`, kart, ➕ Katıl ile odaya alma).
 //! Müzik botu: bkz. `muzik` ve `api` (GMID Tool'dan gönderilen şarkılar, `/müzik`).
+//! Duyurular: bkz. `duyuru` (ücretsiz oyunlar, Steam yama notları, GMID Tool sürümleri; `/yama`).
 
 pub mod api;
+mod duyuru;
 mod kayit;
 mod lfg;
 mod muzik;
@@ -111,6 +113,13 @@ enum Is {
     },
     IlanAc {
         id: String,
+    },
+    /// `/yama ekle|çıkar|liste` (Steam'e soracağı için önce "düşünüyor" yanıtı, sonra düzenleme).
+    Yama {
+        id: String,
+        token: String,
+        eylem: String,
+        oyun: String,
     },
     /// `/müzik sıra|geç|durdur`.
     Muzik {
@@ -216,6 +225,20 @@ impl Durum {
                 if !self.uygulama.is_empty() {
                     isler.push(Is::KomutKaydet {
                         uygulama: self.uygulama.clone(),
+                    });
+                }
+            }
+            "INTERACTION_CREATE" if d["data"]["name"] == "yama" => {
+                if let (Some(id), Some(token)) = (d["id"].as_str(), d["token"].as_str()) {
+                    let alt = &d["data"]["options"][0];
+                    isler.push(Is::Yama {
+                        id: id.to_string(),
+                        token: token.to_string(),
+                        eylem: alt["name"].as_str().unwrap_or("liste").to_string(),
+                        oyun: alt["options"][0]["value"]
+                            .as_str()
+                            .unwrap_or("")
+                            .to_string(),
                     });
                 }
             }
@@ -522,6 +545,7 @@ impl Bot {
                 let mut komutlar = lfg::komutlar();
                 if let Some(a) = komutlar.as_array_mut() {
                     a.push(muzik::komut());
+                    a.push(duyuru::komut());
                 }
                 match self.rest.iste("PUT", &yol, Some(&komutlar)) {
                     Ok(_) => eprintln!("[bot] /oyuncu-ara ve /müzik komutları hazır"),
@@ -621,10 +645,29 @@ impl Bot {
                     self.rest
                         .iste("POST", &format!("/channels/{kanal}/messages"), Some(&govde))
                 {
-                    eprintln!("[bot] Kayıt yazılamadı: {e} (botun o kanalı görme, Mesaj Gönder ve Bağlantı Yerleştir izni var mı?)");
+                    eprintln!("[bot] Kanala yazılamadı: {e} (botun o kanalı görme, Mesaj Gönder ve Bağlantı Yerleştir izni var mı?)");
                 }
             }
             Is::Sil { kanal } => self.sil(&kanal),
+            Is::Yama {
+                id,
+                token,
+                eylem,
+                oyun,
+            } => {
+                let bekle = json!({ "type": 5, "data": { "flags": 64 } });
+                let yol = format!("/interactions/{id}/{token}/callback");
+                if self.rest.iste("POST", &yol, Some(&bekle)).is_err() {
+                    return;
+                }
+                let metin = self.yama_komutu(&eylem, &oyun);
+                let uyg = self.durum().uygulama.clone();
+                let govde = json!({ "content": metin, "allowed_mentions": { "parse": [] } });
+                let yol = format!("/webhooks/{uyg}/{token}/messages/@original");
+                if let Err(e) = self.rest.iste("PATCH", &yol, Some(&govde)) {
+                    eprintln!("[bot] Yanıt verilemedi: {e}");
+                }
+            }
             Is::Tasi {
                 sunucu,
                 kullanici,
@@ -824,7 +867,12 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
             "CREATE TABLE IF NOT EXISTS bot_odalar (
                kanal TEXT PRIMARY KEY, sunucu TEXT NOT NULL, sahip TEXT NOT NULL, acilis INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS bot_ilanlar (
-               id TEXT PRIMARY KEY, kanal TEXT NOT NULL, mesaj TEXT NOT NULL);",
+               id TEXT PRIMARY KEY, kanal TEXT NOT NULL, mesaj TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS bot_yama (appid INTEGER PRIMARY KEY, ad TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS bot_gorulen (anahtar TEXT PRIMARY KEY, zaman INTEGER NOT NULL);
+             INSERT INTO bot_yama (appid, ad) SELECT 730, 'Counter-Strike 2'
+               WHERE NOT EXISTS (SELECT 1 FROM bot_gorulen WHERE anahtar = 'yama-tohum');
+             INSERT OR IGNORE INTO bot_gorulen (anahtar, zaman) VALUES ('yama-tohum', 0);",
         );
         if let Ok(mut q) = db.0.prepare("SELECT kanal, mesaj FROM bot_ilanlar") {
             if let Ok(satirlar) = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?))) {
@@ -864,6 +912,23 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
     for (kanal, mesaj) in eski_ilanlar {
         let _ = kuyruk.send(Is::EskiIlan { kanal, mesaj });
     }
+    // Duyurular: açılıştan 1 dk sonra (kanallar öğrenilsin), sonra yarım saatte bir.
+    let (b4, k4) = (bot.clone(), kuyruk.clone());
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        let mut t = tokio::time::interval(Duration::from_secs(30 * 60));
+        let mut tur = 0u64;
+        loop {
+            t.tick().await;
+            let b = b4.clone();
+            if let Ok(isler) = tokio::task::spawn_blocking(move || b.duyuru_tara(tur)).await {
+                for is in isler {
+                    let _ = k4.send(is);
+                }
+            }
+            tur += 1;
+        }
+    });
     // Müzik: biten şarkılar silinir, boş/yalnız kalan odadan çıkılır.
     let b3 = bot.clone();
     tokio::spawn(async move {

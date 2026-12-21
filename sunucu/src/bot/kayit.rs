@@ -182,12 +182,23 @@ fn deger(anahtar: &str, v: &Value) -> String {
 
 /// ISO tarih ("2026-12-21T10:00:00.000+00:00") → Discord zaman etiketi (izleyenin saatinde gösterilir).
 fn zaman(iso: &str) -> String {
+    match unix(iso) {
+        Some(t) => format!("<t:{t}:f>"),
+        None => kisa(iso, 40),
+    }
+}
+
+/// "2026-12-21T10:00:00.000Z" / "2026-12-21 10:00:00" (UTC) → unix saniye.
+pub(super) fn unix(iso: &str) -> Option<i64> {
     let p = |a: usize, b: usize| iso.get(a..b).and_then(|x| x.parse::<i64>().ok());
-    let (Some(y), Some(m), Some(d), Some(h), Some(dk), Some(sn)) =
-        (p(0, 4), p(5, 7), p(8, 10), p(11, 13), p(14, 16), p(17, 19))
-    else {
-        return kisa(iso, 40);
-    };
+    let (y, m, d, h, dk, sn) = (
+        p(0, 4)?,
+        p(5, 7)?,
+        p(8, 10)?,
+        p(11, 13)?,
+        p(14, 16)?,
+        p(17, 19)?,
+    );
     // Tarihten gün sayısı (Howard Hinnant, days_from_civil).
     let y2 = if m <= 2 { y - 1 } else { y };
     let era = y2.div_euclid(400);
@@ -196,8 +207,7 @@ fn zaman(iso: &str) -> String {
     let doy = (153 * mp + 2) / 5 + d - 1;
     let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
     let gun = era * 146_097 + doe - 719_468;
-    let unix = gun * 86_400 + h * 3600 + dk * 60 + sn;
-    format!("<t:{unix}:f>")
+    Some(gun * 86_400 + h * 3600 + dk * 60 + sn)
 }
 
 /// Denetim kaydı girdisinden kanala gönderilecek mesaj. Botun kendi işlemleri (ses odası aç/sil) `None`.
