@@ -144,3 +144,11 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Twitch için: dev.twitch.tv → Console → uygulama oluştur (OAuth Redirect: http://localhost), Client ID ve New Secret'ı `gmid-sunucu.env` içindeki GMID_TWITCH_ satırlarına yaz. Sonra `/yayıncı ekle platform:Twitch kanal:ad` → yayına girince ~3 dakikada kart.
 - [ ] Kick için: kick.com → Ayarlar → Developer → uygulama, anahtarları GMID_KICK_ satırlarına yaz; aynı deneme. (Kick'in API'si yeni, çalışmazsa söyle.)
 
+## Discord botu — Destek talebi (v0.224)
+- [ ] Botu yeni davet bağlantısıyla bir kez daha ekle (Dosya Ekle ve Mesaj Geçmişini Oku izinleri eklendi; bağlantı bot açılınca pencerede yazıyor).
+- [ ] "destek" adlı bir yazı kanalı aç, orada `/destek panel` yaz → "🎫 Destek talebi aç" düğmeli kart geliyor mu? (Yetkisiz biri yazınca "yalnız yetkililer" demeli.)
+- [ ] Yetkisiz bir hesapla düğmeye bas → form çıkıyor mu? Gönderince "🎫talep-0001" kanalı açılıyor mu, yalnız o kişi ve yetkililer mi görüyor? "Yetkili" adlı rol etiketleniyor mu?
+- [ ] Aynı kişi ikinci talep açmaya çalışınca "Zaten açık bir talebin var" diyor mu?
+- [ ] Talep kanalında `/destek ekle kişi:@biri` → o kişi kanalı görüyor mu?
+- [ ] "destek-kayıt" adlı gizli bir kanal aç; 🔒 Talebi kapat → döküm oraya düşüyor, talep kanalı 5 saniyede siliniyor mu? (Kanal yoksa döküm denetim kaydı kanalına gider.)
+

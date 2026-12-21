@@ -9,9 +9,12 @@
 //! Kayıt botu: bkz. `kayit` (denetim kaydı → "denetim-kaydı" kanalı).
 //! Oyuncu aranıyor: bkz. `lfg` (`/oyuncu-ara`, kart, ➕ Katıl ile odaya alma).
 //! Müzik botu: bkz. `muzik` ve `api` (GMID Tool'dan gönderilen şarkılar, `/müzik`).
+//! Destek talepleri: bkz. `destek` (`/destek panel`, özel talep kanalı, döküm).
+//! Yayıncılar: bkz. `yayin`.
 //! Duyurular: bkz. `duyuru` (ücretsiz oyunlar, Steam yama notları, GMID Tool sürümleri; `/yama`).
 
 pub mod api;
+mod destek;
 mod duyuru;
 mod kayit;
 mod lfg;
@@ -37,7 +40,7 @@ fn adres(ad: &str, varsayilan: &str) -> String {
 const NIYETLER: u64 = 1 | (1 << 2) | (1 << 7);
 /// Davet bağlantısındaki izinler: Kanalları Gör, Kanalları Yönet, Rolleri Yönet (oda sahibine izin
 /// verebilmek için), Bağlan, Üyeleri Taşı; kayıt için Denetim Kaydını Görüntüle, Mesaj Gönder,
-/// Bağlantı Yerleştir; müzik için Konuş.
+/// Bağlantı Yerleştir; müzik için Konuş; destek talepleri için Dosya Ekle ve Mesaj Geçmişini Oku.
 pub const DAVET_IZINLERI: u64 = (1 << 10)
     | (1 << 4)
     | (1 << 28)
@@ -46,7 +49,9 @@ pub const DAVET_IZINLERI: u64 = (1 << 10)
     | (1 << 7)
     | (1 << 11)
     | (1 << 14)
-    | (1 << 21);
+    | (1 << 21)
+    | (1 << 15)
+    | (1 << 16);
 /// Oda sahibine verilen izinler: Kanalları Gör, Bağlan, Kanalı Yönet (ad, kişi sınırı), Üyeleri Taşı.
 const SAHIP_IZINLERI: u64 = (1 << 10) | (1 << 20) | (1 << 4) | (1 << 24);
 const SES_KANALI: u64 = 2;
@@ -77,6 +82,8 @@ struct Durum {
     uygulama: String,
     /// Oyuncu arama ilanları: ilan (komutun etkileşim kimliği) → ilan.
     ilanlar: HashMap<String, lfg::Ilan>,
+    /// Sunucu rolleri (destek talebinde yetkilileri bulmak için).
+    roller: HashMap<String, destek::Rol>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -129,6 +136,12 @@ enum Is {
         eylem: String,
         platform: String,
         kanal: String,
+    },
+    /// Destek talebi işleri (panel, aç, kapat, ekle).
+    Destek {
+        id: String,
+        token: String,
+        talep: destek::Talep,
     },
     /// `/müzik sıra|geç|durdur`.
     Muzik {
@@ -287,13 +300,24 @@ impl Durum {
                     });
                 }
             }
-            "INTERACTION_CREATE" => isler = self.etkilesim(d, crate::db::simdi()),
+            "INTERACTION_CREATE" => {
+                isler = match self.destek_etkilesim(d) {
+                    Some(x) => x,
+                    None => self.etkilesim(d, crate::db::simdi()),
+                }
+            }
             "GUILD_CREATE" => {
                 let Some(g) = d["id"].as_str() else {
                     return isler;
                 };
                 self.kanallar.retain(|_, k| k.sunucu != g);
                 self.ses.retain(|(s, _), _| s != g);
+                self.roller.retain(|_, r| r.sunucu != g);
+                for r in d["roles"].as_array().into_iter().flatten() {
+                    if let Some((id, rol)) = destek::rol_oku(r, g) {
+                        self.roller.insert(id, rol);
+                    }
+                }
                 for c in d["channels"].as_array().into_iter().flatten() {
                     if let Some((id, k)) = kanal_oku(c, g) {
                         self.kanallar.insert(id, k);
@@ -329,6 +353,19 @@ impl Durum {
                 if let Some(g) = d["id"].as_str() {
                     self.kanallar.retain(|_, k| k.sunucu != g);
                     self.ses.retain(|(s, _), _| s != g);
+                    self.roller.retain(|_, r| r.sunucu != g);
+                }
+            }
+            "GUILD_ROLE_CREATE" | "GUILD_ROLE_UPDATE" => {
+                if let Some((id, r)) =
+                    destek::rol_oku(&d["role"], d["guild_id"].as_str().unwrap_or(""))
+                {
+                    self.roller.insert(id, r);
+                }
+            }
+            "GUILD_ROLE_DELETE" => {
+                if let Some(id) = d["role_id"].as_str() {
+                    self.roller.remove(id);
                 }
             }
             "GUILD_AUDIT_LOG_ENTRY_CREATE" => {
@@ -450,6 +487,11 @@ impl Rest {
                     .patch(&url)
                     .header("Authorization", &self.yetki)
                     .send_json(b),
+                ("GET", _) => self
+                    .ajan
+                    .get(&url)
+                    .header("Authorization", &self.yetki)
+                    .call(),
                 _ => self
                     .ajan
                     .delete(&url)
@@ -578,12 +620,14 @@ impl Bot {
                     a.push(muzik::komut());
                     a.push(duyuru::komut());
                     a.push(yayin::komut());
+                    a.push(destek::komut());
                 }
                 match self.rest.iste("PUT", &yol, Some(&komutlar)) {
                     Ok(_) => eprintln!("[bot] Eğik çizgi komutları hazır"),
                     Err(e) => eprintln!("[bot] Komutlar kaydedilemedi: {e}"),
                 }
             }
+            Is::Destek { id, token, talep } => self.destek(id, token, talep),
             Is::Muzik {
                 id,
                 token,
@@ -924,6 +968,9 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
              CREATE TABLE IF NOT EXISTS bot_gorulen (anahtar TEXT PRIMARY KEY, zaman INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS bot_yayinci (
                platform TEXT NOT NULL, kimlik TEXT NOT NULL, ad TEXT NOT NULL, PRIMARY KEY (platform, kimlik));
+             CREATE TABLE IF NOT EXISTS bot_talepler (
+               kanal TEXT PRIMARY KEY, sunucu TEXT NOT NULL, sahip TEXT NOT NULL, no INTEGER NOT NULL,
+               konu TEXT NOT NULL, acilis INTEGER NOT NULL, kapandi INTEGER NOT NULL DEFAULT 0);
              INSERT INTO bot_yama (appid, ad) SELECT 730, 'Counter-Strike 2'
                WHERE NOT EXISTS (SELECT 1 FROM bot_gorulen WHERE anahtar = 'yama-tohum');
              INSERT OR IGNORE INTO bot_gorulen (anahtar, zaman) VALUES ('yama-tohum', 0);",

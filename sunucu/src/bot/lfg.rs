@@ -109,7 +109,7 @@ pub fn kart(id: &str, i: &Ilan) -> Value {
 }
 
 /// Yalnız basan kişinin göreceği kısa yanıt.
-fn gizli(metin: &str) -> Value {
+pub(super) fn gizli(metin: &str) -> Value {
     json!({ "type": 4, "data": { "content": metin, "flags": 64, "allowed_mentions": { "parse": [] } } })
 }
 
