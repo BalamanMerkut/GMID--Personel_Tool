@@ -38,7 +38,7 @@
 {/key}
 
 <style>
-  .secici { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+  .secici { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
   .oyun {
     position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; cursor: pointer; text-align: left;
     border: 1px solid var(--line); color: var(--text); overflow: hidden; transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
@@ -56,5 +56,5 @@
   }
   .tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .tx b { font-family: var(--f-display); font-size: 15px; }
-  .tx small { color: var(--muted); font-size: 12px; }
+  .tx small { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>

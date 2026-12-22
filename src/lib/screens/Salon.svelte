@@ -8,6 +8,7 @@
   import Icon from "../Icon.svelte";
   import Avatar from "../components/social/Avatar.svelte";
   import Masalar from "../components/salon/Masalar.svelte";
+  import Malikanem from "../components/salon/Malikanem.svelte";
   import SalonYonetim from "../components/salon/SalonYonetim.svelte";
   import { getJson, setJson } from "../settings.svelte";
   import { istek, sosyal, type Kisi } from "../social.svelte";
@@ -61,7 +62,7 @@
   let duran = $state<boolean[]>([true, true, true]);
   let slotSonuc = $state<{ odeme: number; net: number } | null>(null);
   const bekle = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  let sekme = $state<"altin" | "masalar" | "yonetim">(((s: string) => (s === "poker" ? "masalar" : s))(getJson("salon.sekme", "altin")) as "altin" | "masalar" | "yonetim");
+  let sekme = $state<"altin" | "masalar" | "malikane" | "yonetim">(((s: string) => (s === "poker" ? "masalar" : s))(getJson("salon.sekme", "altin")) as "altin" | "masalar" | "malikane" | "yonetim");
   function sekmeSec(s: typeof sekme) {
     sekme = s;
     void setJson("salon.sekme", s);
@@ -220,6 +221,7 @@
         sekmeler={[
           { id: "altin" as const, ad: "Şans Oyunları", simge: "coin" as const },
           { id: "masalar" as const, ad: "Oyun Masaları", simge: "grid" as const },
+          { id: "malikane" as const, ad: "Malikânem", simge: "castle" as const },
           ...(sosyal.yonetici ? [{ id: "yonetim" as const, ad: "Yönetim", simge: "shield" as const }] : []),
         ]}
         secili={sekme}
@@ -230,6 +232,8 @@
 
     {#if sekme === "masalar" && o}
       <Masalar bind:altin={o.altin} />
+    {:else if sekme === "malikane" && o}
+      <Malikanem bind:altin={o.altin} />
     {:else if sekme === "yonetim" && sosyal.yonetici}
       <SalonYonetim />
     {:else}

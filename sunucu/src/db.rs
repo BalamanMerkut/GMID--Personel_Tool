@@ -69,6 +69,7 @@ impl Db {
         crate::turnuva::kur(&c)?;
         crate::salon::kur(&c)?;
         crate::salon_oda::kur(&c)?;
+        crate::malikane::kur(&c)?;
         Ok(Db(c))
     }
 

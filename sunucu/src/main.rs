@@ -16,6 +16,7 @@ mod gece;
 mod guncelle;
 mod hafta;
 mod klip;
+mod malikane;
 mod oda;
 mod okey;
 mod oyna;
@@ -168,6 +169,10 @@ pub fn uygulama(s: Arc<Sunucu>) -> Router {
         .route("/api/salon/odul", post(salon::odul))
         .route("/api/salon/yazitura", post(salon::yazitura))
         .route("/api/salon/slot", post(salon::slot))
+        .route(
+            "/api/salon/malikane",
+            get(malikane::durum).post(malikane::eylem),
+        )
         .route("/api/salon/blackjack", post(salon::blackjack))
         .route("/api/salon/ozur", get(salon::ozur_durum).post(salon::ozur))
         .route(

@@ -358,3 +358,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## Plak ve saha (v0.256-0.257)
 - [ ] Medya → Müzikler: kapağın arkasında plak görünüyor mu? Şarkı çalarken dönüyor mu?
 - [ ] Futbol: üstteki başlık paneli yeşil saha gibi (orta çizgi, santra yuvarlağı) görünüyor mu?
+
+## Malikânem (v0.258; sunucu 0.46.0)
+- [ ] Oyun Masası → Malikânem: gece manzarasında kalen ve mutfak bacasından duman görünüyor mu?
+- [ ] Depo çubuğu saniye saniye doluyor mu? "Topla"ya basınca altın paralar uçup cüzdan artıyor mu?
+- [ ] Bir oda kur (ör. Şarap Mahzeni): çizimde yan kapı ve fener beliriyor, "Saatte" artıyor mu?
+- [ ] Gözcü Kulesi'ni geliştir: kule uzuyor, depo süresi artıyor mu?

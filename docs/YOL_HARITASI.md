@@ -45,7 +45,8 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [x] **Okey:** 4 kişilik, arkadaşlarla birlikte; boş yere isteğe bağlı bilgisayar oyuncusu; altınla masa. (v0.246: otomatik seri/çift diz, bitiş denetimi, gösterge)
 - [x] **Rulet:** aynı masada birden çok kişi bahis koyar, çark herkes için birlikte döner. (v0.245)
 - [x] **Emlak oyunu (Monopoly tarzı, kendi kurallarımız ve kendi tahtamız):** 2-6 kişi, kısa süren (30-40 dk) bir tur; özgün mülk adları ve kartlar. (v0.247: Malikâne Emlak — 28 kare, Kâhya kartları, Şömine kumbarası, tur sınırı)
-- [ ] Sonra: küçük bir idle MMO; en son, yalnızca ücretsiz kotayla çalışan yapay zekâ uşak.
+- [x] Küçük bir idle oyun: **Malikânem** (v0.258; Oyun Masası → Malikânem: odalar sen yokken altın üretir, geliştir, görkem sıralaması).
+- [ ] En son: yalnızca ücretsiz kotayla çalışan yapay zekâ uşak.
 
 ## Faz 13 — Ses değiştirici (sunucu gerekmez; plan, onay bekliyor)
 - [ ] **Kablo:** VB-CABLE tek tıkla kurulsun (YAPILACAKLAR 1.1). Ses Paneli ile aynı yol: mikrofon → ses değiştirici → panel sesleri → "CABLE Input"; Discord'da bir kez "CABLE Output" seçilir. (Kendi sanal mikrofon sürücümüz imzalı çekirdek sürücüsü ister; yapılmaz.)
