@@ -364,3 +364,6 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Depo çubuğu saniye saniye doluyor mu? "Topla"ya basınca altın paralar uçup cüzdan artıyor mu?
 - [ ] Bir oda kur (ör. Şarap Mahzeni): çizimde yan kapı ve fener beliriyor, "Saatte" artıyor mu?
 - [ ] Gözcü Kulesi'ni geliştir: kule uzuyor, depo süresi artıyor mu?
+
+## Kronometre kadranı (v0.259)
+- [ ] Ajanda → Sayaç: kronometre kadranında altın yay saniyelerle doluyor, ibre dönüyor mu? Tur alınca kadranda nokta çıkıyor mu?

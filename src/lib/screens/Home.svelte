@@ -19,7 +19,7 @@
 
   // Malikânenin odaları: uygulamanın keyif bölümlerine büyük kapılar (her biri bir oda gibi).
   const ODALAR: { id: string; ad: string; alt: string; simge: IconName; renk: string }[] = [
-    { id: "salon", ad: "Oyun Masaları", alt: "Poker, okey, rulet, emlak", simge: "dice", renk: "#1f6b46" },
+    { id: "salon", ad: "Oyun Masaları", alt: "Poker, okey, emlak, Malikânem", simge: "dice", renk: "#1f6b46" },
     { id: "films", ad: "Sinema Odası", alt: "Film & dizi arşivi, puanlar", simge: "film", renk: "#7a2433" },
     { id: "media", ad: "Müzik Odası", alt: "Şarkıların ve listelerin", simge: "headphones", renk: "#4b3a8c" },
     { id: "feed", ad: "Şömine Başı", alt: "Arkadaşlar ne oynuyor, ne izliyor", simge: "sparkle", renk: "#9a5a1c" },

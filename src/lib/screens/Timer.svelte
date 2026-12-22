@@ -73,7 +73,23 @@
 <div class="timers">
   <section class="panel sw">
     <h3 class="h2"><Icon name="lap" />Kronometre</h3>
-    <div class="digits tnum" class:running={snap?.stopwatch.running}><RollingClock text={clock(elapsed, true)} fast={2} /></div>
+    <div class="kadran" class:running={snap?.stopwatch.running}>
+      <svg viewBox="0 0 300 300" aria-hidden="true">
+        <circle cx="150" cy="150" r="138" class="cerceve" />
+        {#each Array(60) as _, i (i)}
+          <line x1="150" y1={i % 5 ? 20 : 16} x2="150" y2={i % 5 ? 26 : 30} transform={`rotate(${i * 6} 150 150)`} class:uzun={i % 5 === 0} />
+        {/each}
+        <circle cx="150" cy="150" r="116" class="iz" />
+        <circle cx="150" cy="150" r="116" class="yay" pathLength="60" style:stroke-dasharray={`${(elapsed % 60000) / 1000} 60`} transform="rotate(-90 150 150)" />
+        {#each snap?.stopwatch.laps ?? [] as lap, i (i)}
+          <circle cx="150" cy="34" r="3.5" class="tur" transform={`rotate(${((lap % 60000) / 60000) * 360} 150 150)`} />
+        {/each}
+        <line x1="150" y1="150" x2="150" y2="40" class="ibre" transform={`rotate(${((elapsed % 60000) / 60000) * 360} 150 150)`} />
+        <circle cx="150" cy="150" r="5" class="gobek" />
+      </svg>
+      <div class="digits tnum" class:running={snap?.stopwatch.running}><RollingClock text={clock(elapsed, true)} fast={2} /></div>
+      {#if elapsed >= 60000}<span class="dk tnum">{Math.floor(elapsed / 60000)} dakika geçti</span>{/if}
+    </div>
     <div class="row center">
       <button class="btn" onclick={async () => apply(await api.timers.stopwatchToggle())}>
         <Icon name={snap?.stopwatch.running ? "pause" : "play"} />{snap?.stopwatch.running ? "Duraklat" : elapsed > 0 ? "Devam" : "Başlat"}
@@ -133,6 +149,19 @@
 <style>
   .timers { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(0, 1.3fr); gap: 16px; max-width: 1400px; margin: 0 auto; align-items: start; }
   .panel { display: flex; flex-direction: column; gap: 14px; }
+  /* Cep saati kadranı: 60 çentik, dakika içinde dolan altın yay, ince ibre, turlar kadranda nokta. */
+  .kadran { position: relative; width: min(300px, 100%); aspect-ratio: 1; margin: 4px auto; display: grid; place-items: center; }
+  .kadran svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .kadran .cerceve { fill: #181b21; stroke: rgba(227, 194, 112, 0.35); stroke-width: 2; }
+  .kadran line { stroke: rgba(255, 255, 255, 0.18); stroke-width: 1.5; stroke-linecap: round; }
+  .kadran line.uzun { stroke: rgba(227, 194, 112, 0.6); stroke-width: 2.5; }
+  .kadran .iz { fill: none; stroke: rgba(255, 255, 255, 0.05); stroke-width: 6; }
+  .kadran .yay { fill: none; stroke: var(--gold); stroke-width: 6; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(227, 194, 112, 0.5)); }
+  .kadran .tur { fill: var(--teal); }
+  .kadran line.ibre { stroke: rgba(227, 194, 112, 0.45); stroke-width: 2; }
+  .kadran .gobek { fill: var(--gold); }
+  .kadran .digits { position: relative; font-size: clamp(30px, 3.4vw, 42px); padding: 6px 12px; border-radius: 12px; background: rgba(21, 23, 28, 0.82); }
+  .kadran .dk { position: absolute; bottom: 24%; font-size: 11.5px; color: var(--dim); letter-spacing: 0.08em; text-transform: uppercase; }
   .digits { font-family: var(--f-display); font-weight: 800; font-size: clamp(40px, 6vw, 64px); text-align: center; letter-spacing: 0.02em; color: var(--muted); padding: 10px 0; }
   .digits.running { color: var(--text); text-shadow: 0 0 24px rgba(96, 216, 216, 0.18); }
   .center { justify-content: center; }
