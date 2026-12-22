@@ -8,6 +8,7 @@
 
 use crate::api::{hata, Sonuc};
 use crate::db::{simdi, Db, Kullanici};
+use crate::istatistik::Bitis;
 use crate::salon::{hata_cevir, oyuncu, Hata, R};
 use crate::{emlak, okey, rulet, Sunucu};
 use axum::extract::{Path, Query, State};
@@ -88,6 +89,8 @@ pub struct Odeme {
     pub kullanici: String,
     pub miktar: i64,
     pub neden: &'static str,
+    /// Biten oyunun deftere yazılacak sonucu: (oyun, altın farkı, bitiş).
+    pub sonuc: Option<(&'static str, i64, Bitis)>,
 }
 
 impl Odeme {
@@ -96,6 +99,15 @@ impl Odeme {
             kullanici: kullanici.to_string(),
             miktar,
             neden,
+            sonuc: None,
+        }
+    }
+
+    /// Altın taşımayan, yalnız istatistiğe yazılan oyun sonucu.
+    pub fn sonuc(kullanici: &str, oyun: &'static str, net: i64, b: Bitis) -> Odeme {
+        Odeme {
+            sonuc: Some((oyun, net, b)),
+            ..Odeme::yeni(kullanici, 0, "")
         }
     }
 }
@@ -212,6 +224,9 @@ impl Db {
             } else if x.miktar > 0 {
                 // Kazanç hiçbir koşulda kaybolmasın.
                 let _ = self.ekle(&x.kullanici, x.miktar, x.neden);
+            }
+            if let Some((oyun, net, b)) = x.sonuc {
+                self.oyun_sonucu(&x.kullanici, oyun, net, b);
             }
         }
         Ok(())

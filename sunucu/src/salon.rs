@@ -13,6 +13,7 @@
 
 use crate::api::{hata, kim, Sonuc};
 use crate::db::{simdi, Db, Kullanici};
+use crate::istatistik::Bitis;
 use crate::poker::{Masa, Rng};
 use crate::Sunucu;
 use axum::extract::{Path, Query, State};
@@ -401,6 +402,8 @@ impl Db {
         } else {
             self.ekle(k, -bahis, "Yazı tura kaybettin")?
         };
+        let net = if kazandi { bahis } else { -bahis };
+        self.oyun_sonucu(k, "yazitura", net, Bitis::netten(net));
         Ok((sonuc.into(), kazandi, altin))
     }
 
@@ -419,18 +422,27 @@ impl Db {
         if odeme >= bahis * 10 {
             self.say_arti(k, "ikramiye", 1)?;
         }
-        Ok((odeme, self.ekle(k, net, neden)?))
+        let altin = self.ekle(k, net, neden)?;
+        self.oyun_sonucu(k, "slot", net, Bitis::netten(net));
+        Ok((odeme, altin))
     }
 
     /// Discord düellosu: `bahis` kaybedenden kazanana geçer (ikisi birden ya da hiçbiri).
-    /// Kazananın ve kaybedenin yeni bakiyesi.
-    pub fn duello(&self, kazanan: &str, kaybeden: &str, bahis: i64) -> R<(i64, i64)> {
+    /// `zar`: kazananın ve kaybedenin zarları (deftere yazılır). Kazananın ve kaybedenin yeni bakiyesi.
+    pub fn duello(
+        &self,
+        kazanan: &str,
+        kaybeden: &str,
+        bahis: i64,
+        zar: [[u32; 2]; 2],
+    ) -> R<(i64, i64)> {
         if !(EN_AZ_BAHIS..=EN_COK_BAHIS).contains(&bahis) || kazanan == kaybeden {
             return Err(Hata::Gecersiz("Bahis 10 ile 100.000 altın arasında olmalı"));
         }
         let tx = self.0.unchecked_transaction()?;
         let az = self.ekle(kaybeden, -bahis, "Düello kaybı")?;
         let cok = self.ekle(kazanan, bahis, "Düello kazancı")?;
+        self.duello_yaz(kazanan, kaybeden, bahis, zar)?;
         tx.commit()?;
         Ok((cok, az))
     }
@@ -460,6 +472,8 @@ impl Db {
             if el.odeme > 0 {
                 self.ekle(k, el.odeme, neden)?;
             }
+            let net = el.odeme - el.bahis;
+            self.oyun_sonucu(k, "blackjack", net, Bitis::netten(net));
         } else {
             self.0.execute(
                 "INSERT OR REPLACE INTO salon_el (kullanici, durum) VALUES (?1, ?2)",
@@ -896,6 +910,7 @@ impl Db {
         if geri > 0 {
             self.ekle(k, geri, "Poker masasından kalktın")?;
         }
+        self.poker_kalkti(k, geri);
         Ok(geri)
     }
 
@@ -924,6 +939,7 @@ impl Db {
             params![ben.id, id],
         )?;
         self.ekle(&ben.id, -alis, "Poker masasına oturdun")?;
+        self.poker_oturdu(&ben.id, alis);
         Ok(id)
     }
 
@@ -979,6 +995,7 @@ impl Db {
                     params![ben.id, id],
                 )?;
                 self.ekle(&ben.id, -miktar, "Poker masasına oturdun")?;
+                self.poker_oturdu(&ben.id, miktar);
             }
             "kalk" => {
                 self.masadan_kaldir(&mut m, id, &ben.id, t, &mut rng)?;
@@ -1563,16 +1580,25 @@ mod tests {
         )
         .unwrap();
         let (u, v) = (d.altin("u").unwrap(), d.altin("v").unwrap());
-        assert_eq!(d.duello("u", "v", 100).unwrap(), (u + 100, v - 100));
+        assert_eq!(
+            d.duello("u", "v", 100, [[6, 5], [1, 2]]).unwrap(),
+            (u + 100, v - 100)
+        );
         // Kaybedenin altını yetmezse kimsenin kasası değişmez.
         d.altin_duzelt("v", 50).unwrap();
-        assert_eq!(d.duello("u", "v", 100), Err(Hata::Yetersiz));
+        assert_eq!(
+            d.duello("u", "v", 100, [[6, 5], [1, 2]]),
+            Err(Hata::Yetersiz)
+        );
         assert_eq!(d.altin("u").unwrap(), u + 100);
         assert_eq!(d.altin("v").unwrap(), 50);
         // Kasası olmayan (uygulamaya hiç girmemiş) kişi: kazanan taraf yazılamazsa kayıp da geri alınır.
-        assert!(matches!(d.duello("yok", "u", 100), Err(Hata::Db(_))));
+        assert!(matches!(
+            d.duello("yok", "u", 100, [[6, 5], [1, 2]]),
+            Err(Hata::Db(_))
+        ));
         assert_eq!(d.altin("u").unwrap(), u + 100);
-        assert!(d.duello("u", "u", 100).is_err());
+        assert!(d.duello("u", "u", 100, [[6, 5], [1, 2]]).is_err());
     }
 
     #[test]

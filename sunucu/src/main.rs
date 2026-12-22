@@ -16,6 +16,7 @@ mod emlak;
 mod gece;
 mod guncelle;
 mod hafta;
+mod istatistik;
 mod klip;
 mod malikane;
 mod oda;
@@ -178,6 +179,7 @@ pub fn uygulama(s: Arc<Sunucu>) -> Router {
             "/api/salon/basarimlar",
             get(basarim::liste).post(basarim::al),
         )
+        .route("/api/salon/istatistik/{id}", get(istatistik::oku))
         .route("/api/salon/blackjack", post(salon::blackjack))
         .route("/api/salon/ozur", get(salon::ozur_durum).post(salon::ozur))
         .route(

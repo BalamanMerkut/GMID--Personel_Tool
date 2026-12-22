@@ -483,6 +483,48 @@ impl Bot {
         }
     }
 
+    /// Yalnız `kisiler`, `roller` ve botun gördüğü yazı kanalı açar; kanalın kimliği.
+    pub(super) fn ozel_kanal_ac(
+        &self,
+        sunucu: &str,
+        ad: &str,
+        konu: &str,
+        ust: Option<&str>,
+        kisiler: &[&str],
+        roller: &[String],
+    ) -> Result<String, String> {
+        let kendi = self.durum().kendi_id.clone();
+        let izinler = |kisi: u64, bot: u64| {
+            let izin = |id: &str, tur: u8, a: u64| json!({ "id": id, "type": tur, "allow": a.to_string() });
+            let mut v = vec![json!({ "id": sunucu, "type": 0, "deny": GOR.to_string() })];
+            v.extend(kisiler.iter().map(|k| izin(k, 1, kisi)));
+            if !kendi.is_empty() {
+                v.push(izin(&kendi, 1, bot));
+            }
+            v.extend(roller.iter().map(|r| izin(r, 0, kisi)));
+            v
+        };
+        let mut govde = json!({
+            "name": ad,
+            "type": 0,
+            "topic": konu,
+            "permission_overwrites": izinler(TAM, TAM),
+        });
+        if let Some(u) = ust {
+            govde["parent_id"] = json!(u);
+        }
+        let yol = format!("/guilds/{sunucu}/channels");
+        // Bot Dosya Ekle / Geçmişi Oku iznini veremiyorsa (eski davet) yalnız görme izniyle dene.
+        let v = self.rest.iste("POST", &yol, Some(&govde)).or_else(|_| {
+            govde["permission_overwrites"] = json!(izinler(GOR, GOR | YAZ | BAGLANTI));
+            self.rest.iste("POST", &yol, Some(&govde))
+        })?;
+        v["id"]
+            .as_str()
+            .map(String::from)
+            .ok_or_else(|| "kanal kimliği gelmedi".into())
+    }
+
     fn talep_ac(
         &self,
         sunucu: &str,
@@ -492,12 +534,12 @@ impl Bot {
         ayrinti: &str,
         panel: &str,
     ) -> String {
-        let (ust, kendi, gorecek, etiket, acik) = {
+        let (ust, gorecek, etiket, acik) = {
             let d = self.durum();
             let (gorecek, etiket) = d.yetkili_rolleri(sunucu);
             let ust = d.kanallar.get(panel).and_then(|k| k.ust.clone());
             let acik: Vec<String> = d.kanallar.keys().cloned().collect();
-            (ust, d.kendi_id.clone(), gorecek, etiket, acik)
+            (ust, gorecek, etiket, acik)
         };
         let db = self.s.db();
         let eski: Option<String> =
@@ -530,41 +572,15 @@ impl Bot {
             .unwrap_or(1);
         drop(db);
         let konu = if konu.is_empty() { "Destek" } else { konu };
-        let izinler = |kisi: u64, bot: u64| {
-            let mut v = vec![
-                json!({ "id": sunucu, "type": 0, "deny": GOR.to_string() }),
-                json!({ "id": kullanici, "type": 1, "allow": kisi.to_string() }),
-            ];
-            if !kendi.is_empty() {
-                v.push(json!({ "id": kendi, "type": 1, "allow": bot.to_string() }));
-            }
-            v.extend(
-                gorecek
-                    .iter()
-                    .map(|r| json!({ "id": r, "type": 0, "allow": kisi.to_string() })),
-            );
-            v
-        };
-        let mut govde = json!({
-            "name": format!("🎫talep-{no:04}"),
-            "type": 0,
-            "topic": format!("Talep #{no:04} · {ad} · {konu}"),
-            "permission_overwrites": izinler(TAM, TAM),
-        });
-        if let Some(u) = &ust {
-            govde["parent_id"] = json!(u);
-        }
-        let yol = format!("/guilds/{sunucu}/channels");
-        // Bot Dosya Ekle / Geçmişi Oku iznini veremiyorsa (eski davet) yalnız görme izniyle dene.
-        let sonuc = self.rest.iste("POST", &yol, Some(&govde)).or_else(|_| {
-            govde["permission_overwrites"] = json!(izinler(GOR, GOR | YAZ | BAGLANTI));
-            self.rest.iste("POST", &yol, Some(&govde))
-        });
-        let kanal = match sonuc {
-            Ok(v) => match v["id"].as_str() {
-                Some(k) => k.to_string(),
-                None => return "Kanal açılamadı.".into(),
-            },
+        let kanal = match self.ozel_kanal_ac(
+            sunucu,
+            &format!("🎫talep-{no:04}"),
+            &format!("Talep #{no:04} · {ad} · {konu}"),
+            ust.as_deref(),
+            &[kullanici],
+            &gorecek,
+        ) {
+            Ok(k) => k,
             Err(e) => {
                 eprintln!("[bot] Talep kanalı açılamadı: {e}");
                 return "Talep kanalı açılamadı. Botun Kanalları Yönet ve Rolleri Yönet izni olmalı.".into();

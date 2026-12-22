@@ -9,6 +9,7 @@
   import Avatar from "../components/social/Avatar.svelte";
   import Masalar from "../components/salon/Masalar.svelte";
   import Malikanem from "../components/salon/Malikanem.svelte";
+  import Istatistik from "../components/salon/Istatistik.svelte";
   import Kupalar from "../components/salon/Kupalar.svelte";
   import SalonYonetim from "../components/salon/SalonYonetim.svelte";
   import { getJson, setJson } from "../settings.svelte";
@@ -64,7 +65,7 @@
   let duran = $state<boolean[]>([true, true, true]);
   let slotSonuc = $state<{ odeme: number; net: number } | null>(null);
   const bekle = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  let sekme = $state<"altin" | "masalar" | "malikane" | "kupalar" | "yonetim">(((s: string) => (s === "poker" ? "masalar" : s))(getJson("salon.sekme", "altin")) as "altin" | "masalar" | "malikane" | "kupalar" | "yonetim");
+  let sekme = $state<"altin" | "masalar" | "malikane" | "istatistik" | "kupalar" | "yonetim">(((s: string) => (s === "poker" ? "masalar" : s))(getJson("salon.sekme", "altin")) as "altin" | "masalar" | "malikane" | "kupalar" | "yonetim");
   function sekmeSec(s: typeof sekme) {
     sekme = s;
     void setJson("salon.sekme", s);
@@ -227,6 +228,7 @@
           { id: "altin" as const, ad: "Şans Oyunları", simge: "coin" as const },
           { id: "masalar" as const, ad: "Oyun Masaları", simge: "grid" as const },
           { id: "malikane" as const, ad: "Malikânem", simge: "castle" as const },
+          { id: "istatistik" as const, ad: "İstatistik", simge: "chart" as const },
           { id: "kupalar" as const, ad: "Kupalar", simge: "trophy" as const, sayi: hazirKupa || undefined },
           ...(sosyal.yonetici ? [{ id: "yonetim" as const, ad: "Yönetim", simge: "shield" as const }] : []),
         ]}
@@ -240,6 +242,8 @@
       <Masalar bind:altin={o.altin} />
     {:else if sekme === "malikane" && o}
       <Malikanem bind:altin={o.altin} />
+    {:else if sekme === "istatistik" && o}
+      <Istatistik />
     {:else if sekme === "kupalar" && o}
       <Kupalar bind:altin={o.altin} bind:hazir={hazirKupa} />
     {:else if sekme === "yonetim" && sosyal.yonetici}

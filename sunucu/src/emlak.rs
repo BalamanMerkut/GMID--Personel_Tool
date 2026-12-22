@@ -11,6 +11,7 @@
 //!   el başında alınır, kazanan hepsini alır.
 
 use crate::db::Kullanici;
+use crate::istatistik::Bitis;
 use crate::salon::zar;
 use crate::salon_oda::{koltugu, koltuk_json, Koltuk, Odeme, Oyun, Sonucu};
 use serde::{Deserialize, Serialize};
@@ -723,12 +724,23 @@ impl Masa {
             return vec![];
         };
         let kisi = self.oyuncular.iter().filter(|o| o.oyunda).count() as i64;
-        match self.koltuklar[i].as_ref().and_then(|k| k.kullanici.clone()) {
-            Some(k) if self.giris > 0 => {
-                vec![Odeme::yeni(&k, self.giris * kisi, "Emlak oyunu kazancı")]
+        let mut l = Vec::new();
+        for (j, k) in self.koltuklar.iter().enumerate() {
+            let k = k.as_ref().and_then(|k| k.kullanici.as_ref());
+            let (Some(k), true) = (k, self.oyuncular[j].oyunda) else {
+                continue;
+            };
+            if j != i {
+                l.push(Odeme::sonuc(k, "emlak", -self.giris, Bitis::Kaybetti));
+                continue;
             }
-            _ => vec![],
+            if self.giris > 0 {
+                l.push(Odeme::yeni(k, self.giris * kisi, "Emlak oyunu kazancı"));
+            }
+            let net = self.giris * (kisi - 1);
+            l.push(Odeme::sonuc(k, "emlak", net, Bitis::Kazandi));
         }
+        l
     }
 
     fn baslat(&mut self, x: i64, bakiye: &dyn Fn(&str) -> i64) -> Result<Vec<Odeme>, &'static str> {
@@ -883,6 +895,11 @@ impl Oyun for Masa {
             return vec![];
         };
         let ad = self.ad(i);
+        let mut odeme = Vec::new();
+        // Süren oyunu bırakan (ya da iflas edip kalkan) kaybetmiş sayılır.
+        if self.asama == Asama::Oyun && self.oyuncular[i].oyunda {
+            odeme.push(Odeme::sonuc(kim, "emlak", -self.giris, Bitis::Kaybetti));
+        }
         if self.asama == Asama::Oyun && self.aktif(i) {
             self.koltuklar[i] = Some(Koltuk::bot(&format!("{ad} (bilgisayar)")));
             self.olay(format!("{ad} kalktı; yerine bilgisayar oynuyor"));
@@ -900,7 +917,7 @@ impl Oyun for Masa {
                 self.sahip = k;
             }
         }
-        vec![]
+        odeme
     }
 
     fn zaman(&mut self, t: i64, bakiye: &dyn Fn(&str) -> i64) -> Vec<Odeme> {
@@ -1222,9 +1239,11 @@ mod testler {
         assert_eq!(m.asama, Asama::Bitti);
         let k = m.kazanan.unwrap();
         if k == 0 {
-            assert_eq!(odul, vec![Odeme::yeni("a", 300, "Emlak oyunu kazancı")]);
+            let s = Odeme::sonuc("a", "emlak", 200, Bitis::Kazandi);
+            assert_eq!(odul, vec![Odeme::yeni("a", 300, "Emlak oyunu kazancı"), s]);
         } else {
-            assert!(odul.is_empty());
+            let s = Odeme::sonuc("a", "emlak", -100, Bitis::Kaybetti);
+            assert_eq!(odul, vec![s]);
         }
         // Para yaratılmadı / kaybolmadı denetimi yerine: kimse eksiye düşmedi.
         assert!(m.oyuncular.iter().all(|o| o.para >= 0));

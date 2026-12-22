@@ -2,9 +2,12 @@
 //! `/düello @kişi <bahis>`: iki üye ortaya aynı miktarda altın koyar, ikişer zar atar; büyük atan alır (eşitlikte
 //! yeniden atılır). Meydan okunan "Kabul" demeden altın yer değiştirmez; davet 10 dakika geçerli. Kart yeşil
 //! çuhalı masa olarak çizilir. Durum düğmenin kimliğinde taşınır; aynı mesaj ikinci kez oynanamaz.
+//! Oyun, yalnız iki oyuncunun gördüğü geçici kanalda geçer (`duello_oda.rs`); kanal açılamazsa komutun yazıldığı
+//! yerde oynanır.
 
 use super::bakiye::binlik;
 use super::cizim::{self, Yazi, ALTIN, BEYAZ, SOLUK};
+use super::duello_oda::{Bitti, Oda};
 use super::slot::{daire, renk, sekil, sembol, yuvarlak};
 use super::{kayit, lfg, Bot};
 use crate::salon::{self, Hata, EN_AZ_BAHIS, EN_COK_BAHIS};
@@ -38,6 +41,8 @@ pub enum Eylem {
     Kabul,
     Vazgec,
     Rovans,
+    /// Düello odasını hemen kapat.
+    Kapat,
 }
 
 /// Düğmenin kimliği: `duello:<eylem>:<isteyen>:<rakip>:<bahis>:<saniye>`.
@@ -60,6 +65,7 @@ impl<'a> Dugme<'a> {
             "k" => Eylem::Kabul,
             "v" => Eylem::Vazgec,
             "r" => Eylem::Rovans,
+            "o" => Eylem::Kapat,
             _ => return None,
         };
         Some(Dugme {
@@ -72,10 +78,17 @@ impl<'a> Dugme<'a> {
     }
 }
 
-fn dugmeler(isteyen: &str, rakip: &str, bahis: i64, sn: i64, bitti: bool) -> Value {
+/// `bitti` yoksa davet düğmeleri; varsa Rövanş (odadaysa yanında "Odayı kapat").
+fn dugmeler(isteyen: &str, rakip: &str, bahis: i64, sn: i64, bitti: bool, odada: bool) -> Value {
     let k = |e: &str| format!("duello:{e}:{isteyen}:{rakip}:{bahis}:{sn}");
     let b = if bitti {
-        json!([{ "type": 2, "style": 1, "label": "Rövanş", "emoji": { "name": "🎲" }, "custom_id": k("r") }])
+        let mut l = vec![
+            json!({ "type": 2, "style": 1, "label": "Rövanş", "emoji": { "name": "🎲" }, "custom_id": k("r") }),
+        ];
+        if odada {
+            l.push(json!({ "type": 2, "style": 2, "label": "Odayı kapat", "custom_id": k("o") }));
+        }
+        json!(l)
     } else {
         json!([
             { "type": 2, "style": 3, "label": format!("Kabul ({})", binlik(bahis)), "emoji": { "name": "⚔️" }, "custom_id": k("k") },
@@ -241,6 +254,17 @@ pub fn ciz(o: [&Oyuncu; 2], bahis: i64, zarlar: Option<Zarlar>) -> Vec<u8> {
     cizim::png(t)
 }
 
+/// Davetin yazısı ve düğmeleri.
+fn davet(a: &str, b: &str, bahis: i64) -> (String, Value) {
+    let sn = crate::db::simdi() / 1000;
+    let yazi = format!(
+        "⚔️ <@{a}> meydan okuyor: **{}** altınlık zar düellosu.\nDavet <t:{}:R> düşer.",
+        binlik(bahis),
+        sn + GECERLI_SN
+    );
+    (yazi, dugmeler(a, b, bahis, sn, false, false))
+}
+
 /// Mesaj gövdesi; `resimli` ise kart ayrıca eklenir.
 fn govde(yazi: &str, etiket: Option<&str>, dugme: Value, resimli: bool) -> Value {
     let mut e = json!({
@@ -298,20 +322,30 @@ impl Bot {
                 let bahis = bul("bahis").and_then(Value::as_i64).unwrap_or(0);
                 let rakip = bul("kişi").and_then(Value::as_str).unwrap_or("");
                 let r = &d["data"]["resolved"]["users"][rakip];
-                self.duello_davet(&yol, &asil, basan, r, bahis)
+                self.duello_baslat(d, &yol, &asil, basan, r, bahis)
             }
             Some(b) => {
                 let mesaj = d["message"]["id"].as_str().unwrap_or("");
+                let oda = d["channel_id"].as_str().and_then(|k| self.duello_odasi(k));
                 match b.eylem {
-                    Eylem::Kabul => self.duello_kabul(&yol, &asil, mesaj, kim, b),
-                    Eylem::Vazgec => self.duello_vazgec(&yol, mesaj, kim, b),
+                    Eylem::Kabul => self.duello_kabul(&yol, &asil, mesaj, kim, b, oda),
+                    Eylem::Vazgec => self.duello_vazgec(&yol, mesaj, kim, b, oda),
+                    Eylem::Kapat => match oda {
+                        Some(o) if kim == o.a || kim == o.b => {
+                            let v = lfg::gizli("Oda kapanıyor, efendim.");
+                            let _ = self.rest.iste("POST", &yol, Some(&v));
+                            self.duello_oda_sil(&o);
+                            Ok(())
+                        }
+                        _ => Err("Bu odayı yalnız düello edenler kapatabilir, efendim.".into()),
+                    },
                     Eylem::Rovans if kim != b.isteyen && kim != b.rakip => {
                         Err("Rövanşı yalnız düello edenler isteyebilir, efendim.".into())
                     }
                     Eylem::Rovans => {
                         let r = if kim == b.isteyen { b.rakip } else { b.isteyen };
                         match self.rest.iste("GET", &format!("/users/{r}"), None) {
-                            Ok(r) => self.duello_davet(&yol, &asil, basan, &r, b.bahis),
+                            Ok(r) => self.duello_rovans(d, &yol, &asil, mesaj, &r, b.bahis, oda),
                             Err(_) => Err("Rakip bulunamadı, efendim.".into()),
                         }
                     }
@@ -357,33 +391,171 @@ impl Bot {
         None
     }
 
-    fn duello_davet(
+    /// Davet edilemiyorsa nedeni.
+    fn duello_davet_engeli(&self, a: &str, rakip: &Value, bahis: i64) -> Option<String> {
+        let Some(b) = rakip["id"].as_str() else {
+            return Some("Rakip bulunamadı, efendim.".into());
+        };
+        if a == b {
+            return Some("Kendinizle düello edemezsiniz, efendim. Bir rakip seçin.".into());
+        }
+        if rakip["bot"] == true {
+            return Some("Botların kasası yok, efendim. Bir üye seçin.".into());
+        }
+        self.duello_engeli([a, b], a, bahis)
+    }
+
+    /// `/düello`: iki kişilik oda açılır, davet oraya düşer; komutun yazıldığı yerde tek satır kalır.
+    fn duello_baslat(
         &self,
+        d: &Value,
         yol: &str,
         asil: &str,
         ben: &Value,
         rakip: &Value,
         bahis: i64,
     ) -> Result<(), String> {
-        let (Some(a), Some(b)) = (ben["id"].as_str(), rakip["id"].as_str()) else {
-            return Err("Rakip bulunamadı, efendim.".into());
-        };
-        if a == b {
-            return Err("Kendinizle düello edemezsiniz, efendim. Bir rakip seçin.".into());
-        }
-        if rakip["bot"] == true {
-            return Err("Botların kasası yok, efendim. Bir üye seçin.".into());
-        }
-        if let Some(n) = self.duello_engeli([a, b], a, bahis) {
+        let a = ben["id"].as_str().unwrap_or("");
+        if let Some(n) = self.duello_davet_engeli(a, rakip, bahis) {
             return Err(n);
         }
-        let sn = crate::db::simdi() / 1000;
-        let yazi = format!(
-            "⚔️ <@{a}> meydan okuyor: **{}** altınlık zar düellosu.\nDavet <t:{}:R> düşer.",
-            binlik(bahis),
-            sn + GECERLI_SN
+        let b = rakip["id"].as_str().unwrap_or("");
+        let sunucu = d["guild_id"].as_str().unwrap_or("");
+        // Aynı ikilinin açık odası varsa davet oraya gider; başka rakiple açık oda önce bitmeli.
+        if let Some(o) = self.duello_acik_oda(sunucu, a, b) {
+            let ayni = [&o.a, &o.b].iter().all(|k| *k == a || *k == b);
+            if !ayni {
+                return Err(format!(
+                    "Açık bir düellonuz var, efendim: <#{}>. Önce onu bitirin ya da \"Odayı kapat\" deyin.",
+                    o.kanal
+                ));
+            }
+            match self.duello_karti_gonder(&o.kanal, ben, rakip, bahis) {
+                Ok(()) => {
+                    self.duello_oda_uzat(&o.kanal, GECERLI_SN + 30);
+                    let v = lfg::gizli(&format!("Davet düello odanızda, efendim: <#{}>", o.kanal));
+                    let _ = self.rest.iste("POST", yol, Some(&v));
+                    return Ok(());
+                }
+                // Oda elle silinmiş: kaydı da gitsin, yenisi açılsın.
+                Err(_) => self.duello_oda_unut(&o.kanal),
+            }
+        }
+        if let Err(e) = self.rest.iste("POST", yol, Some(&json!({ "type": 5 }))) {
+            eprintln!("[bot] Düello yanıtı gönderilemedi: {e}");
+            return Ok(());
+        }
+        // Konu dizisinde (thread) üst kanal kategori değildir.
+        let ust = (d["channel"]["type"] == 0)
+            .then(|| d["channel"]["parent_id"].as_str())
+            .flatten();
+        let ad_kisa = |u: &Value| -> String { ad(u).replace(' ', "-").chars().take(24).collect() };
+        let oda = self
+            .ozel_kanal_ac(
+                sunucu,
+                &format!("⚔️{}-{}", ad_kisa(ben), ad_kisa(rakip)),
+                "Zar düellosu odası: yalnız iki oyuncu görür, düello bitince kendiliğinden silinir.",
+                ust,
+                &[a, b],
+                &[],
+            )
+            .and_then(|k| {
+                self.duello_karti_gonder(&k, ben, rakip, bahis).inspect_err(|_| {
+                    let _ = self.rest.iste("DELETE", &format!("/channels/{k}"), None);
+                })?;
+                Ok(k)
+            });
+        let satir = |m: &str| json!({ "content": m, "allowed_mentions": { "parse": [] } });
+        match oda {
+            Ok(kanal) => {
+                let m = format!(
+                    "⚔️ <@{a}> → <@{b}> · **{}** altınlık zar düellosu <#{kanal}> odasında.",
+                    binlik(bahis)
+                );
+                let ana = self
+                    .rest
+                    .iste("PATCH", asil, Some(&satir(&m)))
+                    .ok()
+                    .and_then(|v| v["id"].as_str().map(String::from));
+                self.duello_oda_yaz(&Oda {
+                    kanal,
+                    sunucu: sunucu.into(),
+                    a: a.into(),
+                    b: b.into(),
+                    ana_kanal: d["channel_id"].as_str().unwrap_or("").into(),
+                    ana_mesaj: ana.unwrap_or_default(),
+                    ga: 0,
+                    gb: 0,
+                    net_a: 0,
+                });
+            }
+            Err(e) => {
+                eprintln!("[bot] Düello odası açılamadı: {e}");
+                let m = "Düello odası açamadım (botun Kanalları Yönet ve Rolleri Yönet izni olmalı); düelloyu buradan yapalım.";
+                let _ = self.rest.iste("PATCH", asil, Some(&satir(m)));
+                let yeni = asil.trim_end_matches("/messages/@original");
+                if let Err(e) = self.duello_karti_yolla(yeni, ben, rakip, bahis) {
+                    eprintln!("[bot] Düello daveti gönderilemedi: {e}");
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn duello_karti_gonder(
+        &self,
+        kanal: &str,
+        ben: &Value,
+        rakip: &Value,
+        bahis: i64,
+    ) -> Result<(), String> {
+        self.duello_karti_yolla(&format!("/channels/{kanal}/messages"), ben, rakip, bahis)
+    }
+
+    /// Davet kartını yeni mesaj olarak gönderir.
+    fn duello_karti_yolla(
+        &self,
+        yol: &str,
+        ben: &Value,
+        rakip: &Value,
+        bahis: i64,
+    ) -> Result<(), String> {
+        let (a, b) = (
+            ben["id"].as_str().unwrap_or(""),
+            rakip["id"].as_str().unwrap_or(""),
         );
-        let dugme = dugmeler(a, b, bahis, sn, false);
+        let (yazi, dugme) = davet(a, b, bahis);
+        let png = ciz([&Oyuncu::yeni(ben), &Oyuncu::yeni(rakip)], bahis, None);
+        let g = govde(&yazi, Some(b), dugme, true);
+        self.rest.iste_dosya("POST", yol, &g, DOSYA, &png)?;
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn duello_rovans(
+        &self,
+        d: &Value,
+        yol: &str,
+        asil: &str,
+        mesaj: &str,
+        rakip: &Value,
+        bahis: i64,
+        oda: Option<Oda>,
+    ) -> Result<(), String> {
+        let ben = &d["member"]["user"];
+        let a = ben["id"].as_str().unwrap_or("");
+        if let Some(n) = self.duello_davet_engeli(a, rakip, bahis) {
+            return Err(n);
+        }
+        if !ilk_kez(&format!("{mesaj}:rovans")) {
+            return Err("Rövanş zaten istendi, efendim; aşağıdaki karta bakın.".into());
+        }
+        let Some(o) = oda else {
+            return self.duello_baslat(d, yol, asil, ben, rakip, bahis);
+        };
+        self.duello_oda_uzat(&o.kanal, GECERLI_SN + 30);
+        let b = rakip["id"].as_str().unwrap_or("");
+        let (yazi, dugme) = davet(a, b, bahis);
         // Önce yazı (etiket haber versin, yanıt gecikmesin), sonra resimli kart.
         let ilk = json!({ "type": 4, "data": govde(&yazi, Some(b), dugme.clone(), false) });
         if let Err(e) = self.rest.iste("POST", yol, Some(&ilk)) {
@@ -405,6 +577,7 @@ impl Bot {
         mesaj: &str,
         kim: &str,
         b: Dugme,
+        oda: Option<Oda>,
     ) -> Result<(), String> {
         if kim != b.rakip {
             return Err(
@@ -431,12 +604,12 @@ impl Bot {
         }
         let (zarlar, esit) = at();
         let s = zarlar.map(|z| z.iter().sum::<u32>());
-        let (kazanan, kaybeden) = if s[0] > s[1] {
-            (b.isteyen, b.rakip)
+        let (kazanan, kaybeden, z) = if s[0] > s[1] {
+            (b.isteyen, b.rakip, zarlar)
         } else {
-            (b.rakip, b.isteyen)
+            (b.rakip, b.isteyen, [zarlar[1], zarlar[0]])
         };
-        let (cok, az) = match self.s.db().duello(kazanan, kaybeden, b.bahis) {
+        let (cok, az) = match self.s.db().duello(kazanan, kaybeden, b.bahis, z) {
             Ok(v) => v,
             Err(Hata::Yetersiz) => {
                 return Err("Kasalardan birinde yeterli altın kalmamış, efendim.".into())
@@ -452,11 +625,29 @@ impl Bot {
         if esit > 0 {
             yazi += &format!("\n🎲 {esit} kez berabere kaldınız, zarlar yeniden atıldı.");
         }
-        let dugme = dugmeler(b.isteyen, b.rakip, b.bahis, b.zaman, true);
+        if let Ok((g, m)) = self.s.db().duello_skoru(b.isteyen, b.rakip) {
+            if g + m > 1 {
+                yazi += &format!(
+                    "\n📊 Aranızdaki skor: <@{}> **{g} – {m}** <@{}>",
+                    b.isteyen, b.rakip
+                );
+            }
+        }
+        let bitti = Bitti::Sonuc {
+            kazanan,
+            bahis: b.bahis,
+        };
+        let bitis = oda.as_ref().map(|o| self.duello_oda_bitti(o, bitti));
+        if let Some((silinme, _)) = &bitis {
+            yazi += &format!("\n⏳ Oda <t:{silinme}:R> silinir; rövanş isterseniz açık kalır.");
+        }
+        let dugme = dugmeler(b.isteyen, b.rakip, b.bahis, b.zaman, true, oda.is_some());
         let ilk = json!({ "type": 7, "data": govde(&yazi, None, dugme.clone(), false) });
         if let Err(e) = self.rest.iste("POST", yol, Some(&ilk)) {
             eprintln!("[bot] Düello sonucu gönderilemedi: {e}");
-            return Ok(());
+        }
+        if let Some((_, satir)) = bitis {
+            self.duello_satiri(satir);
         }
         let kisi = |k: &str| {
             self.rest
@@ -472,21 +663,37 @@ impl Bot {
         Ok(())
     }
 
-    fn duello_vazgec(&self, yol: &str, mesaj: &str, kim: &str, b: Dugme) -> Result<(), String> {
+    fn duello_vazgec(
+        &self,
+        yol: &str,
+        mesaj: &str,
+        kim: &str,
+        b: Dugme,
+        oda: Option<Oda>,
+    ) -> Result<(), String> {
         if kim != b.rakip && kim != b.isteyen {
             return Err("Bu düello size değil, efendim.".into());
         }
         if !ilk_kez(mesaj) {
             return Err("Bu düello çoktan bitti, efendim.".into());
         }
-        let yazi = if kim == b.isteyen {
+        let mut yazi = if kim == b.isteyen {
             format!("<@{kim}> meydan okumasını geri çekti.")
         } else {
             format!("🛡️ <@{kim}> düelloyu geri çevirdi. Kimse altın kaybetmedi.")
         };
+        let bitis = oda
+            .as_ref()
+            .map(|o| self.duello_oda_bitti(o, Bitti::Vazgecti { kim }));
+        if let Some((silinme, _)) = &bitis {
+            yazi += &format!("\n⏳ Oda <t:{silinme}:R> silinir.");
+        }
         let v = json!({ "type": 7, "data": govde(&yazi, None, json!([]), false) });
         if let Err(e) = self.rest.iste("POST", yol, Some(&v)) {
             eprintln!("[bot] Düello yanıtı gönderilemedi: {e}");
+        }
+        if let Some((_, satir)) = bitis {
+            self.duello_satiri(satir);
         }
         Ok(())
     }
@@ -503,6 +710,7 @@ mod testler {
             "222222222222222222",
             100_000,
             1_797_000_000,
+            false,
             false,
         );
         let k = v[0]["components"][0]["custom_id"].as_str().unwrap();

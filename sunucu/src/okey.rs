@@ -13,6 +13,7 @@
 //! - Bitiş denetimi ve bilgisayarın kararları en çok taşı pere yerleştiren arama (`en_cok`) ile yapılır.
 
 use crate::db::Kullanici;
+use crate::istatistik::Bitis;
 use crate::salon::zar;
 use crate::salon_oda::{koltugu, koltuk_json, Koltuk, Odeme, Oyun, Sonucu};
 use serde::{Deserialize, Serialize};
@@ -464,8 +465,27 @@ impl Masa {
         }
     }
 
+    /// Biten eli oynayan insanların istatistiği (`kazanan` yoksa el berabere).
+    fn el_sonuclari(&self, kazanan: Option<usize>, kazanc: i64) -> Vec<Odeme> {
+        let mut l = Vec::new();
+        for i in 0..KOLTUK {
+            let k = self.koltuklar[i]
+                .as_ref()
+                .and_then(|k| k.kullanici.as_ref());
+            if let (Some(k), true) = (k, self.odedi[i]) {
+                let (net, b) = match kazanan {
+                    None => (0, Bitis::Berabere),
+                    Some(x) if x == i => (kazanc - self.giris, Bitis::Kazandi),
+                    Some(_) => (-self.giris, Bitis::Kaybetti),
+                };
+                l.push(Odeme::sonuc(k, "okey", net, b));
+            }
+        }
+        l
+    }
+
     fn deste_bitti(&mut self, x: i64) -> Vec<Odeme> {
-        let mut odeme = Vec::new();
+        let mut odeme = self.el_sonuclari(None, 0);
         for i in 0..KOLTUK {
             if let Some(k) = self.koltuklar[i].as_ref().and_then(|k| k.kullanici.clone()) {
                 if self.odedi[i] && self.giris > 0 {
@@ -509,7 +529,7 @@ impl Masa {
         self.yerler[i].push(t);
         let kat = if bicim == "cift" || okeyle { 2 } else { 1 };
         let kazanc = self.giris * KOLTUK as i64 * kat;
-        let mut odeme = Vec::new();
+        let mut odeme = self.el_sonuclari(Some(i), kazanc);
         if let Some(k) = self.koltuklar[i].as_ref().and_then(|k| k.kullanici.clone()) {
             if kazanc > 0 {
                 odeme.push(Odeme::yeni(&k, kazanc, "Okey eli kazancı"));
@@ -651,8 +671,12 @@ impl Oyun for Masa {
             return vec![];
         };
         let ad = self.ad(i);
+        let mut odeme = Vec::new();
         if self.asama == Asama::Oyun {
-            // El sürerken yerine bilgisayar oynar.
+            // El sürerken yerine bilgisayar oynar; bırakılan el kayıp sayılır.
+            if self.odedi[i] {
+                odeme.push(Odeme::sonuc(kim, "okey", -self.giris, Bitis::Kaybetti));
+            }
             self.koltuklar[i] = Some(Koltuk::bot(&format!("{ad} (bilgisayar)")));
             self.olay(format!("{ad} kalktı; eli bilgisayar sürdürüyor"));
         } else {
@@ -669,7 +693,7 @@ impl Oyun for Masa {
                 self.sahip = k;
             }
         }
-        vec![]
+        odeme
     }
 
     fn zaman(&mut self, t: i64, bakiye: &dyn Fn(&str) -> i64) -> Vec<Odeme> {

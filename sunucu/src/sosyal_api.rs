@@ -485,6 +485,23 @@ pub fn resim_turu(b: &[u8]) -> Option<&'static str> {
     }
 }
 
+/// Yüklenmiş resmin adı mı (64 haneli özet + uzantı)? Klasör dışına çıkan adları da eler.
+fn resim_adi_mi(ad: &str) -> bool {
+    let (ozet, uzanti) = ad.split_once('.').unwrap_or(("", ""));
+    matches!(uzanti, "jpg" | "png" | "webp" | "gif")
+        && ozet.len() == 64
+        && ozet
+            .bytes()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+}
+
+/// "/resim/" altındaki dosya (bot kartları için).
+pub fn resim_oku(s: &Sunucu, ad: &str) -> Option<Vec<u8>> {
+    resim_adi_mi(ad)
+        .then(|| std::fs::read(s.resim_klasoru().join(ad)).ok())
+        .flatten()
+}
+
 pub async fn resim(State(s): State<Arc<Sunucu>>, Path(ad): Path<String>) -> Response {
     let (ozet, uzanti) = ad.split_once('.').unwrap_or(("", ""));
     let tur = match uzanti {

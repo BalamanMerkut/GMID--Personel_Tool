@@ -22,9 +22,11 @@ mod calar;
 mod cizim;
 mod destek;
 mod duello;
+mod duello_oda;
 mod duyuru;
 mod duzen;
 mod futbol;
+mod istatistik;
 mod karsilama;
 mod kayit;
 mod lfg;
@@ -32,6 +34,7 @@ mod lobi;
 mod malikane;
 mod muzik;
 mod oda;
+mod profil;
 mod puan;
 mod slot;
 mod temizlik;
@@ -182,6 +185,10 @@ enum Is {
     Duello(Value),
     /// `/slot` ya da kartındaki "Yine çevir" (etkileşimin tamamı).
     Slot(Value),
+    /// `/profil [kişi]` (etkileşimin tamamı).
+    Profil(Value),
+    /// `/istatistik [kişi]` (etkileşimin tamamı).
+    Istatistik(Value),
     /// `/malikane` ya da kartındaki "Topla" (etkileşimin tamamı).
     Malikane(Value),
     /// Karşılama rol düğmesi (etkileşimin tamamı).
@@ -460,6 +467,12 @@ impl Durum {
                     || (d["type"] == 3 && slot::yine(d).is_some()) =>
             {
                 isler.push(Is::Slot(d.clone()));
+            }
+            "INTERACTION_CREATE" if d["type"] == 2 && d["data"]["name"] == "istatistik" => {
+                isler.push(Is::Istatistik(d.clone()));
+            }
+            "INTERACTION_CREATE" if d["type"] == 2 && d["data"]["name"] == "profil" => {
+                isler.push(Is::Profil(d.clone()));
             }
             "INTERACTION_CREATE" if d["type"] == 3 && karsilama::rol_secimi(d).is_some() => {
                 isler.push(Is::KarsilamaRol(d.clone()));
@@ -1132,6 +1145,8 @@ impl Bot {
             } => self.karsilama(&kanal, &uye, &ad, resim, sira),
             Is::Malikane(d) => self.malikane(&d),
             Is::Slot(d) => self.slot(&d),
+            Is::Profil(d) => self.profil(&d),
+            Is::Istatistik(d) => self.istatistik(&d),
             Is::Duello(d) => self.duello(&d),
             Is::KarsilamaRol(d) => self.karsilama_rol(&d),
             Is::Cevap { id, token, govde } => {
@@ -1148,6 +1163,8 @@ impl Bot {
                     a.push(bakiye::komut());
                     a.push(malikane::komut());
                     a.push(slot::komut());
+                    a.push(profil::komut());
+                    a.push(istatistik::komut());
                     a.push(duello::komut());
                     a.push(anket::komut());
                     a.push(futbol::komut());
@@ -1584,7 +1601,7 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
     {
         let db = s.db();
         let _ = db.0.execute_batch(
-            &(oda::TABLO.to_string() + anket::TABLO + futbol::TAKIM_TABLOSU + "CREATE TABLE IF NOT EXISTS bot_odalar (
+            &(oda::TABLO.to_string() + duello_oda::TABLO + anket::TABLO + futbol::TAKIM_TABLOSU + "CREATE TABLE IF NOT EXISTS bot_odalar (
                kanal TEXT PRIMARY KEY, sunucu TEXT NOT NULL, sahip TEXT NOT NULL, acilis INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS bot_ilanlar (
                id TEXT PRIMARY KEY, kanal TEXT NOT NULL, mesaj TEXT NOT NULL);
@@ -1656,6 +1673,7 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
         }
     });
     temizlik::zamanla(bot.clone());
+    duello_oda::zamanla(bot.clone());
     // Yayıncılar: açılıştan 1 dk sonra, sonra 3 dakikada bir (YouTube 9 dakikada bir).
     let (b5, k5) = (bot.clone(), kuyruk.clone());
     tokio::spawn(async move {

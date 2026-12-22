@@ -6,6 +6,7 @@
 //! hemen düşer; kazanç bahis dahil geri ödenir (sayı 36 kat, düzine/sütun 3 kat, renk/tek-çift/yarı 2 kat).
 
 use crate::db::Kullanici;
+use crate::istatistik::Bitis;
 use crate::salon::zar;
 use crate::salon_oda::{koltugu, koltuk_json, Koltuk, Odeme, Oyun, Sonucu};
 use serde::{Deserialize, Serialize};
@@ -177,6 +178,10 @@ impl Masa {
                             .or_default()
                             .push((b.alan.clone(), b.miktar));
                     }
+                    odeme.extend(
+                        net.iter()
+                            .map(|(k, n)| Odeme::sonuc(k, "rulet", *n, Bitis::netten(*n))),
+                    );
                     self.kazananlar = net.into_iter().map(|(k, v)| (self.ad(&k), v)).collect();
                     self.kazananlar.sort_by_key(|x| std::cmp::Reverse(x.1));
                     self.onceki = onceki;
@@ -442,7 +447,14 @@ mod testler {
             .hamle("a", &json!({"eylem":"geri_al"}), 1000, 1_000 + BAHIS_MS)
             .is_err());
         let o = m.ilerle(1_000 + BAHIS_MS + DONUS_MS, &mut || 0);
-        assert_eq!(o, vec![Odeme::yeni("a", 3600, "Rulet kazancı")]);
+        assert_eq!(
+            o,
+            vec![
+                Odeme::yeni("a", 3600, "Rulet kazancı"),
+                Odeme::sonuc("a", "rulet", 3500, Bitis::Kazandi),
+                Odeme::sonuc("b", "rulet", -50, Bitis::Kaybetti),
+            ]
+        );
         assert_eq!(m.kazananlar, vec![("A".into(), 3500), ("B".into(), -50)]);
         m.ilerle(1_000 + BAHIS_MS + DONUS_MS + SONUC_MS, &mut || 0);
         assert_eq!(

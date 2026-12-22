@@ -71,6 +71,7 @@ impl Db {
         crate::salon_oda::kur(&c)?;
         crate::malikane::kur(&c)?;
         crate::basarim::kur(&c)?;
+        crate::istatistik::kur(&c)?;
         Ok(Db(c))
     }
 

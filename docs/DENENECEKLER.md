@@ -397,3 +397,11 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Altın Salonu → Kupalar: ahşap dolapta madalyalar, ilerleme çubukları görünüyor mu?
 - [ ] Yazı turada bir kez bilince "Parayı Gözünden Tanı" ilerliyor mu?
 - [ ] Tamamlanan kupada altın düğmesine basınca altın kasaya geçiyor, "Rozet" yazanlar profilinde çıkıyor mu?
+
+## Düello odası, istatistik, profil kartı (v0.267; sunucu 0.51.0)
+- [ ] `/düello @kişi 100`: yalnız ikinizin gördüğü ⚔️ kanalı açılıyor, kart orada mı? Başka bir üye kanalı görmüyor mu?
+- [ ] Komutun yazıldığı kanalda tek satır kalıyor ve sonuçtan sonra skora dönüyor mu?
+- [ ] Sonuçtan 3 dakika sonra kanal siliniyor mu? Rövanş istenince açık kalıyor mu? "Odayı kapat" hemen siliyor mu?
+- [ ] `/istatistik` ve `/istatistik @kişi`: karne kartı ve aranızdaki skor geliyor mu?
+- [ ] Altın Salonu → İstatistik: bir el oynayınca sayılar değişiyor, rakibe tıklayınca karnesi açılıyor mu?
+- [ ] `/profil`: seviye, rozetler, saatler ve kapaklar doğru mu?

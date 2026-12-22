@@ -313,6 +313,15 @@ impl Db {
             .collect()
     }
 
+    /// Kişinin aldığı kupa sayısı (Discord profil kartı).
+    pub fn basarim_sayisi(&self, k: &str) -> R<usize> {
+        let mut n = 0;
+        for b in &LISTE {
+            n += usize::from(self.basarim_alindi(k, b.id)?.is_some());
+        }
+        Ok(n)
+    }
+
     /// Ödülü bekleyen başarım sayısı (sekmedeki rozet).
     pub fn basarim_hazir(&self, k: &str) -> R<usize> {
         let mut n = 0;
