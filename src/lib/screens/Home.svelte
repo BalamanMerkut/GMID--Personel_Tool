@@ -5,7 +5,7 @@
   import { on } from "../bus";
   import Icon from "../Icon.svelte";
   import { community, joinDiscord } from "../community.svelte";
-  import { findScreen, SCREENS } from "../nav";
+  import type { IconName } from "../icons";
   import { ago, relative, when } from "../time";
   import type { NoteSummary, Reminder, Server, ServerStatus } from "../types";
   import { downloads, isActive } from "../downloads.svelte";
@@ -17,19 +17,15 @@
   const greeting = hour < 6 ? "İyi geceler" : hour < 12 ? "Günaydın" : hour < 18 ? "İyi günler" : "İyi akşamlar";
   const today = now.toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" });
 
-  const CURRENT_PHASE = 5;
-  /** Sırası atlanan fazlar (sonra yapılacak). */
-  const LATER = new Set([3, 4]);
-  const PHASES: { n: number; title: string; note?: string; ids?: string[] }[] = [
-    { n: 1, title: "İskelet", note: "Tema, açılış, menü, Kontrol Odası, tepsi, yedekler" },
-    { n: 2, title: "Günlük araçlar", ids: ["audio", "notes", "reminders", "timer"] },
-    { n: 3, title: "Oyun", ids: ["servers", "library", "sessions", "clips", "archive"] },
-    { n: 4, title: "Oyun içi deneyim" },
-    { n: 5, title: "Video İndirici", ids: ["videos"] },
-    { n: 6, title: "Film & Dizi, Kurulum" },
+  // Malikânenin odaları: uygulamanın keyif bölümlerine büyük kapılar (her biri bir oda gibi).
+  const ODALAR: { id: string; ad: string; alt: string; simge: IconName; renk: string }[] = [
+    { id: "salon", ad: "Oyun Masaları", alt: "Poker, okey, rulet, emlak", simge: "dice", renk: "#1f6b46" },
+    { id: "films", ad: "Sinema Odası", alt: "Film & dizi arşivi, puanlar", simge: "film", renk: "#7a2433" },
+    { id: "media", ad: "Müzik Odası", alt: "Şarkıların ve listelerin", simge: "headphones", renk: "#4b3a8c" },
+    { id: "feed", ad: "Şömine Başı", alt: "Arkadaşlar ne oynuyor, ne izliyor", simge: "sparkle", renk: "#9a5a1c" },
+    { id: "library", ad: "Kütüphane", alt: "Oyunların, oturumların", simge: "library", renk: "#2b4f86" },
+    { id: "football", ad: "Futbol Kulübü", alt: "Maçlar, canlı skor", simge: "trophy", renk: "#1d7a72" },
   ];
-  const screensOf = (p: (typeof PHASES)[number]) =>
-    p.ids ? p.ids.map((id) => findScreen(id)!).filter(Boolean) : SCREENS.filter((s) => s.phase === p.n);
   const lastBackup = $derived(info?.backups[0]);
 
   let reminders: Reminder[] = $state([]);
@@ -45,6 +41,11 @@
       .sort((a, b) => (statuses[b.id]?.info?.players ?? -1) - (statuses[a.id]?.info?.players ?? -1))
       .slice(0, 4),
   );
+
+  const oyunda = $derived(Object.values(statuses).reduce((a, x) => a + (x.state === "online" ? (x.info?.players ?? 0) : 0), 0));
+  const oda_bilgi = $derived<Record<string, string>>({
+    library: oyunda ? `${oyunda} kişi sunucularda oyunda` : "",
+  });
 
   async function load() {
     const [r, n] = await Promise.all([api.reminders.list(), api.notes.list(false)]);
@@ -72,9 +73,11 @@
 
 <div class="home">
   <div class="hello">
-    <div>
+    <svg class="kale" viewBox="0 0 240 120" aria-hidden="true"><path d="M10 118V62h14V50h10v12h12V34h10V22h10v12h10v28h12V50h10v12h12V26l14-16 14 16v36h12V50h10v12h12V34h10V22h10v12h10v28h12V50h10v12h14v56Z" /><path class="kapi" d="M108 118V92a12 12 0 0 1 24 0v26Z" /></svg>
+    <div class="selam">
       <p class="sub date">{today}</p>
       <h2>{greeting}, <em>malikâne sakini</em>.</h2>
+      <p class="sub small">Kapılar açık, şömine yanıyor. Bugün ne yapalım?</p>
     </div>
     <div class="row">
       {#if community.discord}<button class="btn ghost" onclick={joinDiscord}><Icon name="discord" />GMID Discord</button>{/if}
@@ -82,6 +85,16 @@
       <button class="btn" onclick={() => onnavigate("reminders")}><Icon name="bell" />Hatırlatıcı kur</button>
     </div>
   </div>
+
+  <nav class="odalar" aria-label="Malikânenin odaları">
+    {#each ODALAR as o (o.id)}
+      <button class="oda" style:--renk={o.renk} onclick={() => onnavigate(o.id)}>
+        <span class="simge"><Icon name={o.simge} size={26} /></span>
+        <span class="tx"><b>{o.ad}</b><span>{oda_bilgi[o.id] || o.alt}</span></span>
+        <span class="ok"><Icon name="chevr" size={16} /></span>
+      </button>
+    {/each}
+  </nav>
 
   <div class="grid">
     <div class="col">
@@ -113,29 +126,6 @@
         {:else}
           <p class="sub small">Henüz not yok. <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>N</kbd> ile her yerden yazabilirsin.</p>
         {/each}
-      </section>
-
-      <section class="panel roadmap">
-        <h3 class="h2"><Icon name="castle" />Malikânenin odaları</h3>
-        <ol>
-          {#each PHASES as p (p.n)}
-            <li class:done={p.n < CURRENT_PHASE && !LATER.has(p.n)} class:now={p.n === CURRENT_PHASE}>
-              <span class="num tnum">{#if p.n < CURRENT_PHASE && !LATER.has(p.n)}<Icon name="check" size={15} />{:else}{p.n}{/if}</span>
-              <div class="body">
-                <b>{p.title}{#if p.n === CURRENT_PHASE}<span class="chip here">Yeni açıldı</span>{/if}{#if p.n === 3}<span class="chip">Sunucular açık · gerisi sırada</span>{/if}</b>
-                {#if p.note}
-                  <span class="sub small">{p.note}</span>
-                {:else}
-                  <div class="links">
-                    {#each screensOf(p) as s (s.id)}
-                      <button onclick={() => onnavigate(s.id)}><Icon name={s.icon} size={15} />{s.label}</button>
-                    {/each}
-                  </div>
-                {/if}
-              </div>
-            </li>
-          {/each}
-        </ol>
       </section>
     </div>
 
@@ -213,7 +203,32 @@
 
 <style>
   .home { display: flex; flex-direction: column; gap: 20px; max-width: 1400px; margin: 0 auto; }
-  .hello { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+  .hello {
+    position: relative; overflow: hidden; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap;
+    padding: 26px 28px; border-radius: 20px; border: 1px solid rgba(227, 194, 112, 0.28);
+    background: radial-gradient(ellipse at 12% 120%, rgba(227, 150, 60, 0.22), transparent 55%), linear-gradient(120deg, #1a2742, #15181e 60%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 14px 34px rgba(0, 0, 0, 0.35);
+  }
+  .hello .kale { position: absolute; right: 30%; bottom: -6px; width: min(300px, 32%); fill: rgba(227, 194, 112, 0.05); pointer-events: none; }
+  .hello .kale .kapi { fill: rgba(240, 180, 90, 0.09); }
+  .selam, .hello .row { position: relative; }
+  .selam { display: flex; flex-direction: column; gap: 4px; }
+  .odalar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 1000px) { .odalar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .oda {
+    position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 16px; text-align: left; cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.07); color: var(--text);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--renk) 55%, #14161a), #16181d 75%);
+    transition: transform 0.16s, border-color 0.16s, box-shadow 0.16s;
+  }
+  .oda::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 0% 0%, rgba(255, 255, 255, 0.09), transparent 55%); pointer-events: none; }
+  .oda:hover { transform: translateY(-2px); border-color: rgba(227, 194, 112, 0.55); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(227, 194, 112, 0.2); }
+  .oda .simge { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 14px; color: var(--gold-glow); background: rgba(0, 0, 0, 0.28); box-shadow: inset 0 0 0 1px rgba(227, 194, 112, 0.25); }
+  .oda .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .oda b { font-family: var(--f-display); font-size: 15.5px; }
+  .oda .tx span { font-size: 12.5px; color: rgba(233, 236, 241, 0.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .oda .ok { color: var(--muted); opacity: 0; transform: translateX(-4px); transition: opacity 0.16s, transform 0.16s; }
+  .oda:hover .ok { opacity: 1; transform: none; color: var(--gold); }
   .date { text-transform: capitalize; }
   h2 { font-family: var(--f-display); font-weight: 800; font-size: clamp(22px, 2.6vw, 30px); margin: 0; text-wrap: balance; }
   h2 em { font-style: normal; color: var(--gold); }
@@ -228,19 +243,6 @@
   .dot.online { background: var(--good); box-shadow: 0 0 8px rgba(92, 192, 138, 0.6); }
   .dot.offline { background: var(--bad); }
   .li .m { color: var(--muted); font-size: 12px; white-space: nowrap; }
-  ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-  ol > li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 14px; padding: 11px 0; border-top: 1px solid var(--line); }
-  ol > li:first-child { border-top: 0; }
-  .num { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-family: var(--f-display); font-weight: 800; font-size: 14px; border: 1px solid var(--line-2); color: var(--muted); }
-  li.done .num { border-color: var(--gold-dim); color: var(--gold); }
-  li.now .num { border-color: var(--gold); color: #1b1608; background: var(--gold); box-shadow: 0 0 16px rgba(227, 194, 112, 0.35); }
-  .body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .body b { font-family: var(--f-display); font-size: 15px; display: flex; align-items: center; gap: 8px; }
-  .here { color: var(--gold); border-color: rgba(227, 194, 112, 0.4); font-family: var(--f-body); }
-  .links { display: flex; flex-wrap: wrap; gap: 6px; }
-  .links button { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); color: var(--muted); border-radius: 999px; padding: 4px 10px; }
-  .links button:hover { color: var(--text); border-color: var(--gold-dim); }
-  li.now .links button { color: var(--text); border-color: var(--gold-dim); }
   .keys { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   .keys li { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--muted); }
   .keys li span:last-child { display: flex; gap: 3px; }

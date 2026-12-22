@@ -340,3 +340,6 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Discord'da `/kur yap`: 🏰 GİRİŞ altında #hoş-geldin açılıp içine "Malikâneye hoş geldin" paneli geliyor mu?
 - [ ] Bir arkadaş (ya da yan hesap) sunucuya katılınca #hoş-geldin'e profil resimli, altın çerçeveli kart geliyor mu? "N. sakini" doğru mu?
 - [ ] Rol düğmesine bas: rol ekleniyor, yeniden basınca kalkıyor mu? Yanıtı yalnız sen görüyor musun?
+
+## Giriş Salonu yenilendi (v0.252)
+- [ ] Açılışta üstte şömine ışıklı karşılama bandı ve altında 6 oda kartı (Oyun Masaları, Sinema Odası, Müzik Odası, Şömine Başı, Kütüphane, Futbol Kulübü) görünüyor mu? Tıklayınca doğru ekrana gidiyor mu?
