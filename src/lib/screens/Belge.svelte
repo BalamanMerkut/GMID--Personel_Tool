@@ -7,6 +7,7 @@
   import { flip } from "svelte/animate";
   import { api, inTauri } from "../api";
   import { on } from "../bus";
+  import Neler from "../components/Neler.svelte";
   import Icon from "../Icon.svelte";
   import { notify } from "../toast.svelte";
   import type { IconName } from "../icons";
@@ -311,6 +312,19 @@
         <span class="sub small">Word/Excel/PowerPoint → PDF için Office ya da ücretsiz <b>LibreOffice</b> (libreoffice.org) kurulu olmalı.</span>
       {/if}
     </div>
+  {/if}
+
+  {#if !rows.length}
+    <Neler
+      liste={[
+        { ikon: "note", renk: "#5cc08a", ad: "PDF → Excel", yazi: "Tablolar sütunlarına ayrılır, tutarlar Excel'de sayı olur." },
+        { ikon: "edit", renk: "#6f9fe8", ad: "PDF → Word", yazi: "Yazıyı düzenlenebilir belgeye çevirir; taranmış sayfayı da okur." },
+        { ikon: "convert", renk: "#e3c270", ad: "Office ve resim → PDF", yazi: "Word, Excel, PowerPoint ya da fotoğraflardan tek PDF." },
+        { ikon: "copy", renk: "#a889e8", ad: "PDF birleştir", yazi: "Birkaç PDF'i istediğin sırayla tek dosyada topla." },
+        { ikon: "cut", renk: "#ff9a4a", ad: "PDF böl", yazi: "Yalnız istediğin sayfaları ayrı dosyaya al." },
+        { ikon: "grid", renk: "#4fb6b0", ad: "Excel ↔ CSV", yazi: "Tabloyu iki biçim arasında çevir." },
+      ]}
+    />
   {/if}
 
   {#if rows.length}

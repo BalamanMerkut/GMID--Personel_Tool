@@ -374,3 +374,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 ## Çark çerçevesi (v0.261)
 - [ ] Çark & Çekiliş: ahşap çerçevede ampuller var mı, çark dönerken ışıklar koşuyor mu?
+
+## Şömine başı ve boş ekran kartları (v0.262)
+- [ ] Sosyal → sağ sütun: şömine yanıyor mu, çevrim içi arkadaşların önünde oturuyor mu? Birine tıklayınca profili açılıyor mu?
+- [ ] Araçlar → Fotoğraf, Dönüştürücü, Belge: dosya açmadan önce kartlar görünüyor, dosya ekleyince kayboluyor mu?

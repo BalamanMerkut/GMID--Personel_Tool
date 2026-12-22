@@ -6,6 +6,7 @@
   import { takeHandoff } from "../handoff";
   import { api, inTauri } from "../api";
   import { on } from "../bus";
+  import Neler from "../components/Neler.svelte";
   import Icon from "../Icon.svelte";
   import { notify } from "../toast.svelte";
   import type { ConvJob, ConvProbe } from "../types";
@@ -148,6 +149,16 @@
     </div>
     <button class="btn" onclick={pick} disabled={reading}><Icon name="folder" size={15} />Dosya seç</button>
   </section>
+
+  {#if !rows.length && !jobs.length}
+    <Neler
+      liste={[
+        { ikon: "film", renk: "#a889e8", ad: "Video", yazi: "MP4, MKV, WEBM, MOV, AVI; kısa klibi GIF yap ya da yalnız sesini al." },
+        { ikon: "headphones", renk: "#4fb6b0", ad: "Ses", yazi: "MP3, M4A, WAV, FLAC, OGG, OPUS arasında çevir." },
+        { ikon: "image", renk: "#e3c270", ad: "Görsel", yazi: "PNG, JPG, WEBP, BMP, TIFF; resimden ICO simge çıkar." },
+      ]}
+    />
+  {/if}
 
   {#if rows.length}
     <section class="panel">

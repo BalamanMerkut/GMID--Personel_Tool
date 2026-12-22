@@ -3,6 +3,7 @@
   // Fotoğraf düzenleyici: kırp/döndür, ışık-renk ayarları, hazır filtreler, yazı/emoji, çizim,
   // bulanık/mozaik ile gizleme, çerçeve ve hazır boyutlarla kaydetme. Önizleme ekran boyutunda,
   // kayıt tam çözünürlükte çizilir.
+  import Neler from "../Neler.svelte";
   import Icon from "../../Icon.svelte";
   import type { IconName } from "../../icons";
   import { notify } from "../../toast.svelte";
@@ -641,6 +642,18 @@
     <span class="sub">Sürükleyip bırak, <b>Ctrl+V</b> ile yapıştır ya da seç. JPG, PNG, WEBP, HEIC, TIFF…</span>
     <button class="btn" onclick={pick} disabled={busy}><Icon name="folder" size={15} />Fotoğraf seç</button>
   </div>
+  <div class="neler-yer">
+    <Neler
+      liste={[
+        { ikon: "cut", renk: "#e3c270", ad: "Kırp", yazi: "Profil resmi, sunucu afişi, YouTube kapağı, hikâye: hazır ölçüler." },
+        { ikon: "palette", renk: "#a889e8", ad: "Ayar ve filtre", yazi: "Işık ve renk ayarı; tek tıkla hazır filtreler." },
+        { ikon: "heading", renk: "#6f9fe8", ad: "Yazı ve emoji", yazi: "Fotoğrafın üstüne yazı ve emoji koy, sürükleyip yerleştir." },
+        { ikon: "edit", renk: "#5cc08a", ad: "Çizim", yazi: "Üstüne serbestçe çiz, bir yeri göster." },
+        { ikon: "grid", renk: "#ff9a4a", ad: "Gizle", yazi: "Yüz, isim ya da adres gibi yerleri okunmaz yap." },
+        { ikon: "sparkle", renk: "#4fb6b0", ad: "Kolaj ve sticker", yazi: "Yukarıdaki sekmelerde: birkaç fotoğrafı birleştir, arka planı sil." },
+      ]}
+    />
+  </div>
 {:else}
   <div class="ed">
     <div class="top">
@@ -845,6 +858,7 @@
 {/if}
 
 <style>
+  .neler-yer { margin-top: 16px; }
   .empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 60px 24px; text-align: center; border: 1.5px dashed rgba(227, 194, 112, 0.35); }
   .mark { width: 60px; height: 60px; border-radius: 18px; display: grid; place-items: center; color: var(--gold); background: rgba(227, 194, 112, 0.12); }
   .title { font-family: var(--f-display); font-size: 20px; }

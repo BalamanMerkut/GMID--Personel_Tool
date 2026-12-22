@@ -42,11 +42,6 @@
       .slice(0, 4),
   );
 
-  const oyunda = $derived(Object.values(statuses).reduce((a, x) => a + (x.state === "online" ? (x.info?.players ?? 0) : 0), 0));
-  const oda_bilgi = $derived<Record<string, string>>({
-    library: oyunda ? `${oyunda} kişi sunucularda oyunda` : "",
-  });
-
   async function load() {
     const [r, n] = await Promise.all([api.reminders.list(), api.notes.list(false)]);
     reminders = r.filter((x) => !x.done).slice(0, 3);
@@ -90,7 +85,7 @@
     {#each ODALAR as o (o.id)}
       <button class="oda" style:--renk={o.renk} onclick={() => onnavigate(o.id)}>
         <span class="simge"><Icon name={o.simge} size={26} /></span>
-        <span class="tx"><b>{o.ad}</b><span>{oda_bilgi[o.id] || o.alt}</span></span>
+        <span class="tx"><b>{o.ad}</b><span>{o.alt}</span></span>
         <span class="ok"><Icon name="chevr" size={16} /></span>
       </button>
     {/each}

@@ -7,6 +7,7 @@
   import { onMount } from "svelte";
   import Icon from "../Icon.svelte";
   import logo from "../../assets/gmid-logo.webp";
+  import Somine from "../components/social/Somine.svelte";
   import Avatar from "../components/social/Avatar.svelte";
   import FeedCard from "../components/social/FeedCard.svelte";
   import GeceKart from "../components/social/GeceKart.svelte";
@@ -206,6 +207,12 @@
   }
 
   // Sağ sütun
+  /** Şömine başındakiler: çevrim içi olan herkes; oyunda olmayanlar (sohbete hazır) önde. */
+  const ocakBasi = $derived(
+    Object.entries(sosyal.cevrimici)
+      .map(([id, k]) => ({ ...k, id, cevrimici: true }))
+      .sort((a, b) => Number(!!a.oyun) - Number(!!b.oyun)),
+  );
   const oyunda = $derived(
     Object.entries(sosyal.cevrimici)
       .filter(([, k]) => k.oyun)
@@ -408,6 +415,7 @@
     </main>
 
     <aside class="yan">
+      <Somine kisiler={ocakBasi} />
       <section class="kutu">
         <h3>Şu an oyunda</h3>
         {#each oyunda as k (k.id)}

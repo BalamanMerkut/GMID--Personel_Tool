@@ -3,6 +3,7 @@
   // Topluluk: GMID'in tanıtımı, Discord sunucusuna katılma, Discord ile giriş, üyeler (arkadaş ekle, profil).
   import { onMount } from "svelte";
   import logo from "../../assets/gmid-logo.webp";
+  import Neler, { type Nel } from "../components/Neler.svelte";
   import Icon from "../Icon.svelte";
   import Avatar from "../components/social/Avatar.svelte";
   import { once } from "../components/social/metin";
@@ -51,6 +52,15 @@
   const oyunda = $derived(Object.values(sosyal.cevrimici).filter((k) => k.oyun).length);
 
   onMount(() => void yukle());
+
+  const NELER: Nel[] = [
+    { ikon: "users", renk: "#5cc08a", ad: "Arkadaşlar ve sohbet", yazi: "Her ekranda sağ altta: kim çevrim içi, kim ne oynuyor; özel mesaj." },
+    { ikon: "sparkle", renk: "#ff9a4a", ad: "Şömine başı", yazi: "Akışta kim neyi kaç puanladı, kim hangi oyuna girdi; beğen, yorum yap." },
+    { ikon: "coin", renk: "#e3c270", ad: "Altın Salonu", yazi: "Okey, rulet, emlak masaları ve kendi Malikânen. Gerçek para yok." },
+    { ikon: "headphones", renk: "#4fb6b0", ad: "Dinleme odaları", yazi: "Aynı şarkıyı ya da videoyu arkadaşlarınla aynı anda dinle." },
+    { ikon: "trophy", renk: "#6f9fe8", ad: "Turnuva ve oyun gecesi", yazi: "Turnuva aç, oyuncu ara, bu akşamın planını kur." },
+    { ikon: "user", renk: "#a889e8", ad: "Profil", yazi: "Favori oyunların, en çok oynadıkların, film ve dizi vitrinlerin." },
+  ];
 </script>
 
 <div class="topluluk">
@@ -91,12 +101,8 @@
   {#if !sosyal.anahtar}
     <section class="panel bilgi">
       <h3 class="h2"><Icon name="sparkle" />Giriş yapınca neler var?</h3>
-      <ul>
-        <li><Icon name="users" size={16} /><span><b>Arkadaşlar ve sohbet:</b> her ekranda sağ altta arkadaş listesi; kim çevrim içi, kim ne oynuyor; özel mesaj.</span></li>
-        <li><Icon name="sparkle" size={16} /><span><b>Sosyal akış:</b> kim neyi kaç puanladı, kim hangi oyuna girdi; beğen, yorum yap.</span></li>
-        <li><Icon name="user" size={16} /><span><b>Profil:</b> favori oyunların, en çok oynadıkların, film ve dizi vitrinlerin.</span></li>
-        <li><Icon name="shield" size={16} /><span>Discord hesabınla girersin, şifre yok. Neyin paylaşılacağını Kontrol Odası → Topluluk'tan sen seçersin; notların ve dosyaların hiç paylaşılmaz.</span></li>
-      </ul>
+      <div class="neler-yer"><Neler liste={NELER} /></div>
+      <p class="gizli-not"><Icon name="shield" size={16} /><span>Discord hesabınla girersin, şifre yok. Neyin paylaşılacağını Kontrol Odası → Topluluk'tan sen seçersin; notların ve dosyaların hiç paylaşılmaz.</span></p>
     </section>
   {:else}
     <section class="panel">
@@ -137,9 +143,12 @@
 
 <style>
   .topluluk { display: flex; flex-direction: column; gap: 16px; max-width: 1000px; margin: 0 auto; }
+  .neler-yer { margin-top: 14px; }
+  .gizli-not span { max-width: none; }
+  .gizli-not { max-width: none; display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 0; color: var(--ink-2, inherit); font-size: 13.5px; opacity: 0.85; }
   .hero { position: relative; overflow: hidden; display: flex; align-items: center; gap: 26px; padding: 30px 32px; border-radius: 22px; border: 1px solid rgba(227, 194, 112, 0.25); background: linear-gradient(135deg, rgba(42, 36, 22, 0.9), rgba(24, 26, 31, 0.92) 55%, rgba(30, 28, 52, 0.9)); }
   .parilti { position: absolute; inset: -40% auto auto -10%; width: 420px; height: 420px; border-radius: 50%; background: radial-gradient(circle, rgba(227, 194, 112, 0.22), transparent 65%); pointer-events: none; }
-  .logo { position: relative; width: 132px; height: 132px; flex: none; filter: drop-shadow(0 10px 28px rgba(0, 0, 0, 0.5)); }
+  .logo { position: relative; width: 132px; height: 132px; flex: none; border-radius: 50%; filter: drop-shadow(0 10px 28px rgba(0, 0, 0, 0.5)); }
   .hero-yazi { position: relative; display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
   .ust-baslik { font-size: 11px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); }
   h2 { margin: 0; font-family: var(--f-display); font-size: 28px; }
@@ -154,10 +163,6 @@
   .sayilar span { color: var(--muted); font-size: 13px; }
   .yesil { color: var(--good); }
   .mor { color: #a99cff; }
-  .bilgi ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-  .bilgi li { display: flex; gap: 10px; align-items: flex-start; color: var(--muted); line-height: 1.45; }
-  .bilgi li :global(svg) { color: var(--gold); flex: none; margin-top: 2px; }
-  .bilgi b { color: var(--text); }
   .panel { display: flex; flex-direction: column; gap: 12px; }
   .ara { background: var(--coal-2); border: 1px solid var(--line-2); border-radius: 999px; padding: 7px 14px; color: var(--text); font: inherit; font-size: 13px; width: 220px; outline: none; }
   .uyeler { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
