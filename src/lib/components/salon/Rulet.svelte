@@ -9,6 +9,7 @@
   import MasaLobisi, { type LobiOda, type LobiKoltuk } from "./MasaLobisi.svelte";
   import { odaListe, odaAc, odaGetir, odaHamle, kisa, type OdaCevap } from "../../salon-oda";
   import { notify } from "../../toast.svelte";
+  import { ses, tikirti } from "../../oyunSes";
 
   let { altin = $bindable(0) }: { altin: number } = $props();
 
@@ -78,6 +79,14 @@
     }
     const onceki = oda;
     oda = v.oda;
+    if (onceki) {
+      if (v.oda.benim_toplam > onceki.benim_toplam) ses("fis");
+      if (v.oda.asama === "sonuc" && onceki.asama !== "sonuc" && onceki.benim_toplam > 0) {
+        const ben = v.oda.koltuklar.find((k) => k?.ben)?.ad;
+        const net = v.oda.kazananlar.find((k) => k.ad === ben)?.net ?? 0;
+        if (net) ses(net > 0 ? "kazan" : "kaybet");
+      }
+    }
     alindi = Date.now();
     carkAyarla(v.oda, onceki === null);
   }
@@ -91,6 +100,7 @@
       donenTur = o.tur;
       const sure = Math.max(1500, o.kalan - 400);
       gecis = sure;
+      tikirti(sure, 45, 420);
       cark = cark + 360 * 4 + ((((hedef - cark) % 360) + 360) % 360);
       top = top - 360 * 7 - (((top % 360) + 360) % 360);
     } else if (ilk || donenTur !== o.tur) {

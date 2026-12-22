@@ -291,7 +291,7 @@
         {#if !trash}<h4 class="sec">{sec.label}</h4>{/if}
         {#each sec.notes as n (n.id)}
           {#if trash}
-            <div class="item trashed">
+            <div class="item trashed tembel" style="--boy: 96px">
               <b>{n.title || "Başlıksız not"}</b>
               <span class="pv">{n.preview || "Boş not"}</span>
               <div class="row">
@@ -300,7 +300,7 @@
               </div>
             </div>
           {:else}
-            <button class="item" aria-pressed={current?.id === n.id} onclick={() => open(n.id)} style:--c={colorOf(n.color).swatch}>
+            <button class="item tembel" aria-pressed={current?.id === n.id} onclick={() => open(n.id)} style:--c={colorOf(n.color).swatch} style:--boy="96px">
               <span class="txt">
                 <b>
                   {#if n.kind === "lecture"}<Icon name="mic" size={13} />{:else if n.pinned}<Icon name="pin" size={13} />{/if}

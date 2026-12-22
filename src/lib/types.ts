@@ -424,6 +424,8 @@ export interface DictationEntry {
   tidied: boolean;
   /** Hangi model, hangi kart. */
   engine?: string;
+  /** Mikrofonda belirgin bir dert varsa kısa açıklaması. */
+  hint?: string | null;
 }
 
 export interface DictationStatus {

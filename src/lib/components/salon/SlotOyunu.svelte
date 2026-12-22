@@ -5,6 +5,7 @@
   import { tick } from "svelte";
   import { istek } from "../../social.svelte";
   import { notify } from "../../toast.svelte";
+  import { ses, tikirti } from "../../oyunSes";
   import BahisCubugu from "./BahisCubugu.svelte";
 
   let { altin = $bindable(0), bahis = $bindable(100) }: { altin: number; bahis: number } = $props();
@@ -57,9 +58,12 @@
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       sure = [1000, 1450, 1900];
       kay = [0, 0, 0];
+      tikirti(1700);
+      for (const t of sure) ses("dur", t - 60);
       await bekle(2000);
       serit = v.makara.map(pencere);
       sonuc = { ...v, net: v.odeme - b, bahis: b };
+      ses(v.odeme >= b * 10 ? "buyuk" : v.odeme ? "kazan" : "kaybet");
       gecmis = [{ makara: v.makara, net: v.odeme - b }, ...gecmis].slice(0, 7);
       enBuyuk = Math.max(enBuyuk, v.odeme);
       altin = v.altin;

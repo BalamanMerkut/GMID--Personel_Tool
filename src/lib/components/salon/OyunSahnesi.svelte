@@ -50,8 +50,8 @@
   .ic :global(.masa-kart) { background: rgba(12, 13, 16, 0.72); }
   .ic :global(.panel) { background: rgba(14, 15, 18, 0.78); }
   /* Masadayken bilgi satırı geri düğmesiyle aynı hizada: masaya daha çok yer kalır. */
-  .t-okey .ic:has(> :global(.ust)), .t-emlak .ic:has(> :global(.ust)) { justify-content: flex-start; padding-top: 16px; padding-bottom: 16px; gap: 12px; }
-  .t-okey .ic > :global(.ust), .t-emlak .ic > :global(.ust) { padding-left: 122px; min-height: 42px; }
+  .t-okey .ic:has(> :global(.ust)), .t-poker .ic:has(> :global(.ust)), .t-emlak .ic:has(> :global(.ust)) { justify-content: flex-start; padding-top: 16px; padding-bottom: 16px; gap: 12px; }
+  .t-okey .ic > :global(.ust), .t-poker .ic > :global(.ust), .t-emlak .ic > :global(.ust) { padding-left: 122px; min-height: 42px; }
   .geri { position: fixed; left: 18px; top: 16px; z-index: 5; display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px 9px 11px; border-radius: 999px; font-weight: 700; color: #f6efd9; border: 1px solid rgba(227, 194, 112, 0.45); background: rgba(10, 11, 13, 0.72); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); transition: background 0.15s, transform 0.15s; }
   .geri:hover { background: var(--gold); color: #1b1608; transform: translateX(-2px); }
 

@@ -467,6 +467,7 @@
             <span class="sub small tnum">
               {ago(h.at)} · {(h.ms / 1000).toFixed(1)} sn{#if h.engine} · {h.engine}{/if}{#if h.tidied}{" · toparlandı · "}<button class="link" onclick={() => (showRaw = showRaw === i ? null : i)}>{showRaw === i ? "toparlanmışı göster" : "hamını göster"}</button>{/if}
             </span>
+            {#if h.hint}<span class="err small">{h.hint}</span>{/if}
           </div>
           <button class="mini" title="Düzelt (sözlük öğrenir)" onclick={() => startEdit(h)}><Icon name="edit" size={16} /></button>
           <button class="mini" title="Kopyala" onclick={() => copy(showRaw === i ? h.raw : h.text)}><Icon name="copy" size={16} /></button>

@@ -12,6 +12,7 @@
   import { odaListe, odaAc, odaGetir, odaHamle, type OdaCevap } from "../../salon-oda";
   import { seriDiz, ciftDiz, istakayaYerlestir, yerlesen, bitisAtisi, tur, sayi as tasSayi, renk, RENK_ADI } from "../../okey";
   import { notify } from "../../toast.svelte";
+  import { ses } from "../../oyunSes";
 
   let { altin = $bindable(0) }: { altin: number } = $props();
 
@@ -94,6 +95,12 @@
       yuvaEl = -1;
       void listeYukle();
       return;
+    }
+    if (oda) {
+      const [o, y] = [oda, v.oda];
+      if (y.asama === "oyun" && (y.deste !== o.deste || y.sira !== o.sira)) ses("tas");
+      if (y.asama === "oyun" && y.ben !== null && y.sira === y.ben && (o.sira !== o.ben || o.asama !== "oyun")) ses("sira", 200);
+      if (y.asama === "bitti" && o.asama === "oyun" && y.ben !== null) ses(y.sonuc?.kazanan === y.ben ? "buyuk" : "kaybet", 200);
     }
     oda = v.oda;
     sahip = !!v.sahip;

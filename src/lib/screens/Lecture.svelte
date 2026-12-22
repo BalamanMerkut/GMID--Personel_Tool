@@ -209,7 +209,7 @@
       </div>
       <div class="segs" bind:this={list} onscroll={onScroll}>
         {#each st.segments as s, i (i)}
-          <p><b class="tnum">{clock(s.at)}</b>{s.text}</p>
+          <p class="tembel" style="--boy: 44px"><b class="tnum">{clock(s.at)}</b>{s.text}</p>
         {:else}
           {#if !st.draft}
             <p class="sub empty">{st.recording ? "Konuşma bekleniyor… İlk sözcükler birkaç saniye içinde gelir." : "Yazıya dökülecek konuşma duyulmadı."}</p>

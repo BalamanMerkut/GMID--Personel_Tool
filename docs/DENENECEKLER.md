@@ -415,3 +415,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Kontrol Odası → Sesle yazma: "Hazırla"ya basınca "Şu an ekran kartında: (kartının adı) · (model)" yazıyor mu? İşlemci yazıyorsa altındaki sebep ne?
 - [ ] "Güncelle" ile NVIDIA parçasını yenile; dikteler hızlandı mı (her diktenin altında saniye yazar)?
 - [ ] Sunucu penceresi açılıştan birkaç saniye sonra "[güncelleme] Sürüm güncel (0.52.0)" yazıyor mu?
+
+## Poker masası, oyun sesleri, dikte sesi (v0.269)
+- [ ] Oyunlar → Poker → Pratik masası: oval masada altta sen, çevrede bilgisayarlar var mı; fişler önlerinde mi?
+- [ ] Slot, yazı tura, blackjack, poker, rulet, okey ve emlakta sesler geliyor mu; menüdeki "Oyun sesleri" kapatınca susuyor mu?
+- [ ] Sesle yazma: cümle ortasında 3-4 saniye düşünüp sürdürünce devamı da yazılıyor mu?
+- [ ] Mikrofonu bilerek kısınca "Mikrofon çok kısık" uyarısı çıkıyor mu?

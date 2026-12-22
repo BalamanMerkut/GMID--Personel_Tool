@@ -245,7 +245,7 @@
         <div class="day">
           <span class="sub small up">{fullDate(day)} · {playtime(list.reduce((t, s) => t + s.seconds, 0))}</span>
           {#each list as s (s.id)}
-            <div class="srow">
+            <div class="srow tembel" style="--boy: 54px">
               <span class="sw" style:background={colorOf(s.gameId)}></span>
               {#if coverOf(s.gameId)}<img src={coverOf(s.gameId)} alt="" />{:else}<span class="noimg"></span>{/if}
               <b>{nameOf(s.gameId)}</b>

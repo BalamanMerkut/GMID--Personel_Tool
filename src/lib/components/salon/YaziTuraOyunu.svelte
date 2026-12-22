@@ -3,6 +3,7 @@
   // Yazı Tura (tam ekran): şöminenin aydınlattığı ahşap masada iki yüzlü altın para. Solda "Yazı", sağda "Tura".
   import { istek } from "../../social.svelte";
   import { notify } from "../../toast.svelte";
+  import { ses } from "../../oyunSes";
   import BahisCubugu from "./BahisCubugu.svelte";
 
   let { altin = $bindable(0), bahis = $bindable(100) }: { altin: number; bahis: number } = $props();
@@ -23,12 +24,15 @@
     secilen = secim;
     sonuc = null;
     const b = bahis;
+    ses("para");
     try {
       const [v] = await Promise.all([
         istek<Atis & { altin: number }>("POST", "/api/salon/yazitura", { bahis: b, secim }),
         new Promise((r) => setTimeout(r, 1000)),
       ]);
       sonuc = { ...v, bahis: b };
+      ses("para", 80);
+      ses(v.kazandi ? "kazan" : "kaybet", 450);
       gecmis = [v, ...gecmis].slice(0, 14);
       altin = v.altin;
     } catch (e) {

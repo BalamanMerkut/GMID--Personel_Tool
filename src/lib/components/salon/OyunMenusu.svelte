@@ -15,8 +15,17 @@
 <script lang="ts">
   // Oyunların ana menüsü: her oyun kendi mekânının resmiyle bir kart. Karta basınca oyun tam ekran açılır.
   import OyunSimge from "./OyunSimge.svelte";
+  import Switch from "../Switch.svelte";
+  import { ses, SES_AYARI, sesAcik } from "../../oyunSes";
+  import { setJson } from "../../settings.svelte";
 
   let { sec }: { sec: (o: OyunId) => void } = $props();
+  let sesli = $state(sesAcik());
+  async function sesDegis(v: boolean) {
+    sesli = v;
+    await setJson(SES_AYARI, v);
+    ses("fis");
+  }
 
   const TEK: [OyunId, string][] = [
     ["slot", "Üç aynı sembole 50 kata kadar"],
@@ -57,7 +66,7 @@
 {/snippet}
 
 <section>
-  <h3 class="baslik">Tek başına</h3>
+  <div class="ust-satir"><h3 class="baslik">Tek başına</h3><span class="ses-ayar">Oyun sesleri <Switch checked={sesli} label="Oyun sesleri" onchange={sesDegis} /></span></div>
   <div class="kartlar uc">{#each TEK as t (t[0])}{@render kart(t)}{/each}</div>
 </section>
 <section>
@@ -67,6 +76,8 @@
 
 <style>
   section + section { margin-top: 4px; }
+  .ust-satir { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .ses-ayar { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
   .baslik { margin: 4px 2px 10px; font-family: var(--f-display); font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: var(--muted); }
   .kartlar { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
   .kartlar.uc { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }

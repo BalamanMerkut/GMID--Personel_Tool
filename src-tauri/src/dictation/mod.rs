@@ -15,6 +15,7 @@
 
 pub(crate) mod calc;
 pub mod engine;
+mod sound;
 pub mod vocab;
 #[cfg(windows)]
 mod win;
@@ -50,6 +51,8 @@ pub struct Entry {
     pub tidied: bool,
     /// Hangi model, hangi kartta: "En doğru · NVIDIA GeForce RTX 3060".
     pub engine: String,
+    /// Mikrofonda belirgin bir dert varsa kısa açıklaması.
+    pub hint: Option<&'static str>,
 }
 
 /// Sağ alttaki sözlük kartı: `added` ise kural kendiliğinden eklendi ("Geri al" birkaç saniye görünür),
@@ -649,9 +652,6 @@ fn controller(app: AppHandle, rx: std::sync::mpsc::Receiver<win::KeyEvent>) {
                     crate::overlay::dictation_view(&app, "hidden", 0);
                     Mode::Blocked
                 } else if !combo {
-                    if sounds_on(&app) {
-                        win::play_stop();
-                    }
                     crate::overlay::dictation_view(&app, "processing", 0);
                     let app2 = app.clone();
                     std::thread::spawn(move || process(&app2, rec, target));
@@ -735,7 +735,12 @@ fn process(app: &AppHandle, rec: win::Recorder, target: Option<String>) {
     let released = std::time::Instant::now();
     // Son hece kesilmesin.
     std::thread::sleep(std::time::Duration::from_millis(200));
-    let result = rec.finish().and_then(|samples| {
+    let recorded = rec.finish();
+    // Bitiş sesi kayıt kapandıktan sonra: hoparlörden mikrofona girip son sözcüğe karışmasın.
+    if sounds_on(app) {
+        win::play_stop();
+    }
+    let result = recorded.and_then(|samples| {
         crate::log!(
             "Sesle yazma: kayıt bitti ({:.1} sn ses, {} ms)",
             samples.len() as f64 / 16_000.0,
@@ -788,17 +793,28 @@ fn run(
     if samples.len() < 16_000 * 2 / 5 {
         return Ok(None);
     }
-    if rms(samples) < 60.0 {
+    if sound::rms(samples) < 60.0 {
         return Err("Ses duyulmadı; mikrofon kapalı ya da sessiz olabilir.".into());
     }
     // Konuşma yoksa (tuşa basıp bir şey demeden bırakmak) Whisper'a hiç gönderilmez: sessizliği
     // "Thank you", "Altyazı M.K." gibi uydurmalarla dolduruyor. Varsa baştaki/sondaki sessizlik kesilir;
     // sondaki sessizlik de "…, evet." gibi eklemelere yol açıyordu.
-    let Some((from, to)) = speech_span(samples) else {
+    let Some((from, to)) = sound::speech_span(samples) else {
         crate::log!("Sesle yazma: konuşma duyulmadı, yazılmadı");
         return Ok(None);
     };
-    let samples = &samples[from..to];
+    let hint = sound::mic_hint(samples);
+    if let Some(h) = hint {
+        crate::log!("Sesle yazma: {h}");
+        // Aynı uyarı uygulama açıkken bir kez gösterilir; hepsi son diktelerin altında yazar.
+        static SHOWN: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
+        let mut shown = SHOWN.lock().unwrap_or_else(|e| e.into_inner());
+        if !shown.contains(&h) {
+            shown.push(h);
+            crate::overlay::show_osd(app, "mic", h);
+        }
+    }
+    let samples = sound::prepare(&samples[from..to]);
     let s = settings(&db);
     d.set_phase(app, "transcribing", None);
     // Model henüz yükleniyorsa gösterge bunu söylesin (ilk dikte birkaç saniye sürebilir).
@@ -811,7 +827,7 @@ fn run(
         .transcribe(
             dir.root(),
             &for_dictation(dir.root(), &s.whisper),
-            &to_wav(samples),
+            &to_wav(&samples),
             &whisper_prompt(&s),
         )
         .map_err(|e| {
@@ -913,6 +929,7 @@ fn run(
             ms: released.elapsed().as_millis() as u64,
             tidied,
             engine,
+            hint,
         }));
     }
     let gen = d.generation.load(Ordering::SeqCst);
@@ -934,6 +951,7 @@ fn run(
         ms: released.elapsed().as_millis() as u64,
         tidied,
         engine,
+        hint,
     }))
 }
 
@@ -958,7 +976,7 @@ pub fn hear_timed(
 }
 
 pub fn hear_short(app: &AppHandle, samples: &[i16], prompt: &str) -> Result<String, String> {
-    let (from, to) = speech_span(samples).ok_or("konuşma duyulmadı")?;
+    let (from, to) = sound::speech_span(samples).ok_or("konuşma duyulmadı")?;
     let (db, dir) = (app.state::<Db>(), app.state::<DataDir>());
     let s = settings(&db);
     let heard = app.state::<Dictation>().engine.transcribe(
@@ -968,33 +986,6 @@ pub fn hear_short(app: &AppHandle, samples: &[i16], prompt: &str) -> Result<Stri
         prompt,
     )?;
     Ok(crate::transcript::parse::clean_dictation(&heard.text))
-}
-
-fn rms(samples: &[i16]) -> f64 {
-    let sum: f64 = samples.iter().map(|s| (*s as f64).powi(2)).sum();
-    (sum / samples.len().max(1) as f64).sqrt()
-}
-
-/// Kaydın konuşma içeren bölümü (örnek aralığı), 30 ms'lik pencerelerle. Pencere, ortam gürültüsünün
-/// belirgin üstündeyse "ses" sayılır; toplam ~0,2 sn'den azsa (tık, nefes, sessizlik) konuşma yok.
-/// Bulunan aralığın iki yanına 0,3 sn pay bırakılır (sözcüğün başı/sonu kesilmesin).
-fn speech_span(samples: &[i16]) -> Option<(usize, usize)> {
-    const FRAME: usize = 480;
-    const PAD: usize = 10;
-    let frames: Vec<f64> = samples.chunks(FRAME).map(rms).collect();
-    let mut sorted = frames.clone();
-    sorted.sort_by(|a, b| a.total_cmp(b));
-    let (floor, peak) = (*sorted.get(sorted.len() / 5)?, *sorted.last()?);
-    // Gürültü tabanının 3 katı (sürekli konuşmada taban da yüksek olur: o zaman tepenin dörtte biri),
-    // ama en az 80 (sessiz odada mikrofon cızırtısı ses sayılmasın; kısık mikrofonda konuşma kaçmasın).
-    let thr = (floor * 3.0).min(peak * 0.25).max(80.0);
-    let loud: Vec<usize> = (0..frames.len()).filter(|&i| frames[i] > thr).collect();
-    if loud.len() < 7 {
-        return None;
-    }
-    let a = loud[0].saturating_sub(PAD) * FRAME;
-    let b = ((loud[loud.len() - 1] + 1 + PAD) * FRAME).min(samples.len());
-    Some((a, b))
 }
 
 /// Whisper'ın sessizliğe uydurduğu kalıplar: tek başına İngilizce "Thank you." (Türkçe dikte ederken)
@@ -1076,6 +1067,7 @@ pub fn to_wav(samples: &[i16]) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sound::{rms, speech_span};
 
     fn tone(n: usize, amp: f64) -> Vec<i16> {
         (0..n)

@@ -16,6 +16,7 @@
   // Blackjack (tam ekran): yarım ay çuha masa; üstte krupiye, altta sen. Kısayollar: K kart, D dur, İ ikiye katla.
   import { istek } from "../../social.svelte";
   import { notify } from "../../toast.svelte";
+  import { ses } from "../../oyunSes";
   import BahisCubugu from "./BahisCubugu.svelte";
 
   let { altin = $bindable(0), bahis = $bindable(100), el = $bindable(null) }: { altin: number; bahis: number; el: El | null } = $props();
@@ -41,6 +42,12 @@
     mesgul = true;
     try {
       const v = await istek<{ el: El; altin: number }>("POST", "/api/salon/blackjack", { eylem, bahis });
+      const acik = (e: El | null) => (e ? e.oyuncu.length + e.kurpiyer.filter((k) => k !== null).length : 0);
+      const yeni = eylem === "basla" ? 4 : Math.max(1, acik(v.el) - acik(el));
+      for (let i = 0; i < yeni; i++) ses("kart", i * 110);
+      if (eylem !== "kart") ses("fis");
+      const tur = v.el.sonuc && SONUC[v.el.sonuc]?.[1];
+      if (tur && tur !== "esit") ses(tur === "iyi" ? (v.el.sonuc === "blackjack" ? "buyuk" : "kazan") : "kaybet", yeni * 110 + 250);
       el = v.el;
       altin = v.altin;
     } catch (e) {

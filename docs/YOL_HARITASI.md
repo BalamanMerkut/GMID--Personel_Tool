@@ -119,6 +119,6 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [x] Tüm uygulamada yazım hataları, taşan ya da kırılan yazılar, oran ve hizalama hataları (ör. tarayıcı eklentisi kartındaki `chrome://extensions` satırı) taranıp düzeltilsin. (v0.216: 49 ekran 1366 ve 1024'te otomatik tarandı, ~5200 sözcük Türkçe sözlükle denetlendi)
 
 ## Eskiden kalan
-- [ ] Dikte iyileştirmesi: Silero VAD, sessizken işlem yapmama, uzun duraklamaları koruma.
+- [x] Dikte iyileştirmesi: sessizken işlem yapmama, uzun duraklamaları koruma. (v0.269; ayrı bir VAD modeli yerine ses seviyesinden bulunuyor)
 - [ ] İsteğe bağlı oyun içi (hook) yakalama modu.
 - [ ] Sesli klip ve tuşsuz hesap komutlarının gerçek kullanımda denenip hassasiyetinin ayarlanması.

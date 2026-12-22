@@ -27,6 +27,7 @@
       notify(String(e), "info");
     }
   }
+  const ekli = $derived(new Set((cfg?.pads ?? []).map((p) => p.path)));
   onMount(() => {
     void refresh();
     const stop = on("soundpad-changed", debounce(refresh, 80));
@@ -243,8 +244,8 @@
       {#if mediaOpen}
         <div class="media">
           {#each media as d (d.id)}
-            {@const added = cfg.pads.some((p) => p.path === d.filePath)}
-            <button class="mrow" disabled={added} onclick={() => d.filePath && add([d.filePath])}>
+            {@const added = !!d.filePath && ekli.has(d.filePath)}
+            <button class="mrow tembel" style="--boy: 36px" disabled={added} onclick={() => d.filePath && add([d.filePath])}>
               <Icon name={d.audioOnly ? "headphones" : "film"} size={15} />
               <span class="mt">{d.title}</span>
               <span class="sub small">{added ? "Eklendi" : d.audioOnly ? "Müzik" : "Video (sesi)"}</span>

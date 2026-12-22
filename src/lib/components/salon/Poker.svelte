@@ -11,6 +11,7 @@
   import { istek, sosyal } from "../../social.svelte";
   import { getJson, setJson } from "../../settings.svelte";
   import { notify } from "../../toast.svelte";
+  import { ses } from "../../oyunSes";
 
   let { altin = $bindable(0) }: { altin: number } = $props();
 
@@ -57,6 +58,14 @@
   const kalan = $derived(masa ? Math.max(0, masa.kalan_sure - (zaman - alindi)) : 0);
   const sonrakiEl = $derived(masa && masa.sonraki_el >= 0 ? Math.max(0, masa.sonraki_el - (zaman - alindi)) : -1);
 
+  /** Koltuğun oval masadaki yeri (yüzde): ben hep altta ortada, ötekiler sıra yönünde; `f`: önündeki fişler. */
+  function yer(i: number, hepsi: Oyuncu[]) {
+    const n = hepsi.length;
+    const a = Math.PI / 2 + ((i - Math.max(0, hepsi.findIndex((o) => o.ben)) + n) % n) * ((2 * Math.PI) / n);
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    return { x: 50 + 39 * c, y: 47 + (s > 0 ? 39 : 36) * s, fx: 50 + 24 * c + (Math.abs(c) < 0.2 ? 11 : 0), fy: 46 + 20 * s };
+  }
+
   function hataGoster(e: unknown) {
     notify(String((e as Error).message ?? e), "coin");
   }
@@ -82,6 +91,13 @@
       return;
     }
     const yeniSira = v.masa.siram && !masa?.siram;
+    if (masa) {
+      const [o, y] = [masa, v.masa];
+      if (y.ortak.length > o.ortak.length || (y.el_no !== o.el_no && y.asama === 0)) [0, 110, 220].forEach((t) => ses("kart", t));
+      else if (y.pot > o.pot) ses("fis");
+      if (y.asama === 4 && o.asama !== 4 && y.sonuc.some((s) => s.ad === y.oyuncular.find((k) => k.ben)?.ad)) ses("kazan", 300);
+      else if (yeniSira) ses("sira", 250);
+    }
     masa = v.masa;
     sahip = !!v.sahip;
     alindi = Date.now();
@@ -221,47 +237,47 @@
     <div class="acts">
       <label class="ipucu-anahtar"><input type="checkbox" bind:checked={ipuclari} onchange={() => void setJson("poker.ipucu", ipuclari)} />İpuçları</label>
       <button class="btn ghost sm" onclick={() => (ogretici = true)}><Icon name="book" size={14} />Kurallar</button>
-      <button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Kalk</button>
+      <button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>
     </div>
   </div>
 
-  <section class="cuha">
-    <div class="koltuklar">
-      {#each m.oyuncular as o, i (i)}
-        <div class="koltuk" class:sira={o.sira} class:cekildi={o.cekildi} class:ben={o.ben}>
-          <div class="kim">
-            {#if o.bot}<span class="bot-yuz">🤖</span>{:else}<Avatar kisi={{ id: o.kullanici ?? String(i), ad: o.ad, avatar: o.avatar }} boy={30} nokta={false} />{/if}
-            <div class="kim-tx"><b>{o.ad}{#if o.dagitici}<span class="d" title="Dağıtıcı">D</span>{/if}</b><span>{sayi(o.yigin)} fiş{o.hepsi ? " · hepsi ortada" : ""}</span></div>
-          </div>
-          <div class="kk">
-            {#each o.kartlar as k, j (j)}<Kart kart={k} boy={o.ben ? 44 : 30} soluk={o.cekildi} />{/each}
-          </div>
-          {#if o.son}<span class="balon">{o.son}</span>{/if}
-          {#if o.bu_tur > 0}<span class="fis">{sayi(o.bu_tur)}</span>{/if}
-          {#if o.sira && kalan > 0}<span class="sure" style:width="{(kalan / 30000) * 100}%"></span>{/if}
+  <section class="salon-masa">
+    <div class="cuha"></div>
+    {#each m.oyuncular as o, i (i)}
+      {@const y = yer(i, m.oyuncular)}
+      {#if o.bu_tur > 0}<span class="fis" style:left="{y.fx}%" style:top="{y.fy}%"><i></i>{sayi(o.bu_tur)}</span>{/if}
+      <div class="koltuk" class:sira={o.sira} class:cekildi={o.cekildi} class:ben={o.ben} class:kazandi={m.asama === 4 && m.sonuc.some((x) => x.ad === o.ad)} style:left="{y.x}%" style:top="{y.y}%">
+        <div class="kk">{#each o.kartlar as k, j (j)}<Kart kart={k} boy={o.ben ? 54 : 36} soluk={o.cekildi} />{/each}</div>
+        <div class="kim">
+          <span class="yuz" style:--p="{o.sira ? Math.min(100, (kalan / 30000) * 100) : 0}%">
+            {#if o.bot}<span class="bot-yuz">🤖</span>{:else}<Avatar kisi={{ id: o.kullanici ?? String(i), ad: o.ad, avatar: o.avatar }} boy={38} nokta={false} />{/if}
+            {#if o.dagitici}<span class="d" title="Dağıtıcı">D</span>{/if}
+          </span>
+          <div class="kim-tx"><b>{o.ad}</b><span class="tnum">{o.hepsi ? "Hepsi ortada" : `${sayi(o.yigin)} fiş`}</span></div>
         </div>
-      {/each}
-    </div>
+        {#if o.son}<span class="balon">{o.son}</span>{/if}
+      </div>
+    {/each}
     <div class="orta">
+      <b class="pot tnum"><Icon name="coin" size={16} />Pot {sayi(m.pot)}</b>
       <div class="kartlar">
         {#each [0, 1, 2, 3, 4] as i (i)}
-          {#if m.ortak[i] !== undefined}<Kart kart={m.ortak[i]} boy={50} />{:else}<span class="bos-kart"></span>{/if}
+          {#if m.ortak[i] !== undefined}<Kart kart={m.ortak[i]} boy={58} />{:else}<span class="bos-kart"></span>{/if}
         {/each}
       </div>
-      <b class="pot"><Icon name="coin" size={16} />Pot {sayi(m.pot)}</b>
       {#if m.asama === 4 && m.sonuc.length}
         <div class="sonuc">{#each m.sonuc as s (s.ad)}<span><b>{s.ad}</b> +{sayi(s.miktar)}{s.el ? ` · ${s.el}` : ""}</span>{/each}</div>
       {/if}
     </div>
+    <div class="olaylar">{#each m.olaylar.slice(-5) as o, i (i)}<span>{o}</span>{/each}</div>
+    {#if ipuclari && m.ipucu}
+      <div class="ipucu {m.ipucu.ton}">
+        <span class="sub small">{m.ipucu.el}</span>
+        <b class="yuzde">%{m.ipucu.sans}</b>
+        <p>{m.ipucu.oneri}</p>
+      </div>
+    {/if}
   </section>
-
-  {#if ipuclari && m.ipucu}
-    <section class="panel ipucu {m.ipucu.ton}">
-      <div><span class="sub small">Elin</span><b>{m.ipucu.el}</b></div>
-      <div><span class="sub small">Kazanma şansın</span><b class="yuzde">%{m.ipucu.sans}</b></div>
-      <p>{m.ipucu.oneri}</p>
-    </section>
-  {/if}
 
   {#if m.siram && ben}
     <section class="panel kontroller">
@@ -307,10 +323,6 @@
   {:else}
     <section class="panel kontroller"><span class="sub">{ben?.cekildi ? "Bu eli izliyorsun." : "Sıra başkasında…"}</span></section>
   {/if}
-
-  <section class="panel olaylar">
-    {#each m.olaylar.slice(-8) as o, i (i)}<span>{o}</span>{/each}
-  </section>
 {/if}
 
 <style>
@@ -327,35 +339,44 @@
   .ust { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .ipucu-anahtar { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; cursor: pointer; }
   .ipucu-anahtar input { accent-color: var(--gold); }
-  .cuha { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 24px; background: radial-gradient(ellipse at center, #1f6b45, #123a28 75%); border: 6px solid #3b2a17; box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.45); }
-  .koltuklar { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
-  .koltuk { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 14px; background: rgba(0, 0, 0, 0.28); border: 2px solid transparent; overflow: hidden; }
-  .koltuk.sira { border-color: var(--gold); box-shadow: 0 0 12px rgba(227, 194, 112, 0.4); }
-  .koltuk.ben { background: rgba(0, 0, 0, 0.4); }
-  .koltuk.cekildi { opacity: 0.55; }
-  .kim { display: flex; align-items: center; gap: 8px; }
-  .bot-yuz { font-size: 22px; width: 30px; text-align: center; }
-  .kim-tx { display: flex; flex-direction: column; min-width: 0; }
-  .kim-tx b { display: flex; align-items: center; gap: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f2efe6; }
-  .kim-tx span { font-size: 12px; color: #c9d6cc; }
-  .d { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: #f6f3ea; color: #1d1f22; font-size: 10px; font-weight: 800; }
-  .kk { display: flex; gap: 4px; }
-  .balon { align-self: flex-start; font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); color: #f2efe6; }
-  .fis { position: absolute; top: 8px; right: 8px; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--gold); color: #1d1f22; }
-  .sure { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold); transition: width 0.25s linear; }
-  .orta { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-  .kartlar { display: flex; gap: 6px; }
-  .bos-kart { width: 50px; height: 71px; border-radius: 8px; border: 2px dashed rgba(255, 255, 255, 0.18); }
-  .pot { display: flex; align-items: center; gap: 6px; color: var(--gold-glow); font-size: 17px; }
-  .sonuc { display: flex; flex-direction: column; align-items: center; gap: 2px; color: #f2efe6; }
-  .ipucu { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; border-left: 4px solid var(--gold); }
-  .ipucu.iyi { border-left-color: var(--good); }
-  .ipucu.kotu { border-left-color: var(--bad); }
-  .ipucu > div { display: flex; flex-direction: column; }
-  .ipucu p { margin: 0; flex: 1 1 260px; }
-  .yuzde { font-size: 22px; font-family: var(--f-display); }
-  .kontroller { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .salon-masa { position: relative; width: 100%; height: clamp(430px, calc(100vh - 220px), 880px); container-type: size; }
+  .cuha { position: absolute; inset: 11% 13% 15%; border-radius: 50% / 50%; border: 16px solid transparent; display: grid; place-items: center;
+    background: radial-gradient(ellipse at 50% 38%, #2f8a5d, #1b5a3b 55%, #0f3626) padding-box, linear-gradient(180deg, #7d5026, #4b2c12 55%, #2d1908) border-box;
+    box-shadow: 0 0 0 2px rgba(227, 194, 112, 0.45), 0 34px 60px rgba(0, 0, 0, 0.6), inset 0 0 80px rgba(0, 0, 0, 0.45); }
+  .koltuk { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; transition: opacity 0.2s; }
+  .koltuk.cekildi { opacity: 0.5; }
+  .kk { display: flex; min-height: 34px; margin-bottom: -10px; }
+  .kk > :global(* + *) { margin-left: -10px; transform: rotate(5deg); }
+  .kim { position: relative; display: flex; align-items: center; gap: 9px; padding: 5px 16px 5px 5px; border-radius: 999px; background: rgba(12, 13, 16, 0.9); border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45); }
+  .sira .kim { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 24px rgba(227, 194, 112, 0.45); }
+  .kazandi .kim { border-color: var(--good); box-shadow: 0 0 0 1px var(--good), 0 0 26px rgba(92, 192, 138, 0.5); }
+  /* Sıradakinin süresi resmin çevresindeki halkada azalır. */
+  .yuz { position: relative; width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 50%; background: conic-gradient(var(--gold) var(--p), rgba(255, 255, 255, 0.1) 0); }
+  .yuz > :global(*) { background-color: #22252a; border-radius: 50%; }
+  .bot-yuz { width: 38px; height: 38px; display: grid; place-items: center; font-size: 21px; }
+  .kim-tx { display: flex; flex-direction: column; line-height: 1.25; }
+  .kim-tx b { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f6f1e4; font-size: 14px; }
+  .kim-tx span { font-size: 12px; color: var(--gold-glow); }
+  .d { position: absolute; right: -4px; bottom: -2px; display: grid; place-items: center; width: 19px; height: 19px; background: #f6f3ea !important; color: #1d1f22; font-size: 10px; font-weight: 800; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5); }
+  .balon { position: absolute; top: calc(100% + 5px); white-space: nowrap; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: #f6efdc; color: #2a2114; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4); }
+  .ben .balon { top: auto; bottom: 8px; left: calc(100% + 8px); }
+  .fis { position: absolute; z-index: 1; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 6px; padding: 2px 10px 2px 2px; border-radius: 999px; font-size: 13px; font-weight: 800; color: #fff; background: rgba(0, 0, 0, 0.45); animation: kay 0.3s ease-out; }
+  .fis i { width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle, #b8322f 0 50%, transparent 52%), repeating-conic-gradient(#fff 0 14deg, #b8322f 14deg 45deg); box-shadow: 0 2px 0 #6d1a18, 0 4px 0 #ddd6c6, 0 6px 8px rgba(0, 0, 0, 0.5); }
+  @keyframes kay { from { opacity: 0; scale: 0.6; } }
+  .orta { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .kartlar { display: flex; gap: 8px; }
+  .bos-kart { width: 58px; height: 82px; border-radius: 8px; border: 2px dashed rgba(255, 255, 255, 0.16); }
+  .pot { display: flex; align-items: center; gap: 7px; padding: 4px 16px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); color: var(--gold-glow); font-size: 18px; font-family: var(--f-display); }
+  .sonuc { position: absolute; top: calc(100% + 10px); white-space: nowrap; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 18px; border-radius: 14px; color: #b6f3cd; background: rgba(0, 0, 0, 0.6); z-index: 2; }
+  .olaylar { position: absolute; left: 0; bottom: 0; width: 200px; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; color: rgba(255, 255, 255, 0.55); }
+  .olaylar span:last-child { color: rgba(255, 255, 255, 0.9); }
+  .ipucu { position: absolute; right: 0; bottom: 0; width: 210px; display: flex; flex-direction: column; padding: 12px 14px; border-radius: 16px; background: rgba(12, 13, 16, 0.78); border: 1px solid var(--line-2); border-top: 3px solid var(--gold); }
+  .ipucu.iyi { border-top-color: var(--good); }
+  .ipucu.kotu { border-top-color: var(--bad); }
+  .ipucu p { margin: 2px 0 0; font-size: 13px; line-height: 1.4; }
+  .yuzde { font-size: 26px; font-family: var(--f-display); line-height: 1.2; }
+  @media (max-width: 1050px) { .cuha { inset: 11% 3% 15%; } .olaylar { display: none; } .ipucu { width: 170px; } .ipucu p { display: none; } }
+  .kontroller { display: flex; align-self: center; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
   .artir { display: flex; align-items: center; gap: 8px; flex: 1 1 320px; }
   .artir input { flex: 1; min-width: 100px; }
-  .olaylar { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); }
 </style>
