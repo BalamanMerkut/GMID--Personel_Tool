@@ -1,26 +1,28 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // Rulet (Avrupa, tek sıfır): lobi (yuvarlak masalar) → oda: ahşap çerçeveli çark, yeşil keçe bahis tablosu,
-  // fişler. Herkes aynı çarkı görür; sonuç sunucuda belirlenir, çark o sayıya döner. Oda açıkken saniyede bir yenilenir.
+  // Rulet: solda dönen ahşap çark ve son sayılar, sağda keçe bahis tablosu, altta fişler. Fiş sürüklenip bırakılır ya
+  // da seçilip tıklanır; sayıların arasına konan fiş ikisine (köşede dördüne) birden oynar. Masadaki fiş de
+  // sürüklenir, tablonun dışına bırakılınca geri alınır. Sonucu sunucu belirler; çark o sayıya döndürülür.
   import { onMount } from "svelte";
   import Icon from "../../Icon.svelte";
   import Avatar from "../social/Avatar.svelte";
+  import MasaKapisi from "./MasaKapisi.svelte";
+  import MasaLobisi, { type LobiKoltuk } from "./MasaLobisi.svelte";
   import OyunSimge from "./OyunSimge.svelte";
-  import MasaLobisi, { type LobiOda, type LobiKoltuk } from "./MasaLobisi.svelte";
-  import { odaListe, odaAc, odaGetir, odaHamle, kisa, type OdaCevap, type OdaOyunu } from "../../salon-oda";
+  import { kisa, type OdaOyunu } from "../../salon-oda";
+  import { OdaMasasi } from "../../salon-masa.svelte";
   import { notify } from "../../toast.svelte";
   import { ses, tikirti } from "../../oyunSes";
 
   let { altin = $bindable(0), git }: { altin: number; git: (oyun: OdaOyunu) => void } = $props();
-  /** Başka oyunun masasında oturuyorsa o masa (burada oturmadan önce kalkması gerekir). */
-  let baska = $state<{ id: number; oyun: OdaOyunu } | null>(null);
 
   type Alan = { alan: string; toplam: number; benim: number; kisiler: string[] };
+  type Kol = (NonNullable<LobiKoltuk> & { ben?: boolean }) | null;
   type Oda = {
     asama: "bahis" | "donuyor" | "sonuc"; kalan: number; sonuc: number | null; gecmis: number[];
     istatistik: { kirmizi: number; siyah: number; sifir: number; toplam: number };
     bahisler: Alan[]; benim_toplam: number; onceki_var: boolean; kazananlar: { ad: string; net: number }[];
-    koltuklar: (LobiKoltuk & { ben?: boolean })[]; oturdum: boolean; tur: number;
+    koltuklar: Kol[]; oturdum: boolean; tur: number;
   };
 
   const SIRA = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
@@ -28,15 +30,14 @@
   const FISLER = [10, 50, 100, 500, 1000, 5000];
   const ACI = 360 / 37;
   const renk = (n: number) => (n === 0 ? "yesil" : KIRMIZI.has(n) ? "kirmizi" : "siyah");
+  /** Yığının rengi: içindeki en büyük fişinki. */
+  const fisRengi = (n: number) => `f${[...FISLER].reverse().find((f) => f <= n) ?? 10}`;
   const sayi = (n: number) => n.toLocaleString("tr-TR");
 
-  let odalar = $state<LobiOda[]>([]);
-  let odaId = $state<number | null>(null);
-  let oda = $state<Oda | null>(null);
-  let mesgul = $state(false);
+  const m = new OdaMasasi<Oda>("rulet", { altin: (n) => (altin = n), geldi });
+  const oda = $derived(m.oda);
+  const mesgul = $derived(m.mesgul);
   let fis = $state(100);
-  let zaman = $state(Date.now());
-  let alindi = $state(Date.now());
 
   // Çark ve top açıları (derece); geçiş süresi ms (0 = anında).
   let cark = $state(0);
@@ -44,15 +45,13 @@
   let gecis = $state(0);
   let donenTur = -1;
 
-  const kalan = $derived(oda && oda.kalan >= 0 ? Math.max(0, oda.kalan - (zaman - alindi)) : -1);
+  const kalan = $derived(oda && oda.kalan >= 0 ? Math.max(0, oda.kalan - (m.zaman - m.alindi)) : -1);
   const alanlar = $derived(Object.fromEntries((oda?.bahisler ?? []).map((a) => [a.alan, a])) as Record<string, Alan>);
+  const araFisler = $derived((oda?.bahisler ?? []).filter((a) => a.alan.startsWith("n:")));
 
-  function hataGoster(e: unknown) {
-    notify(String((e as Error).message ?? e), "coin");
-  }
-
+  const sayilari = (alan: string) => alan.slice(2).split("-").map(Number);
   function kazanir(alan: string, n: number): boolean {
-    if (alan.startsWith("s:")) return Number(alan.slice(2)) === n;
+    if (alan[1] === ":") return sayilari(alan).includes(n);
     if (n === 0) return false;
     switch (alan) {
       case "kirmizi": return KIRMIZI.has(n);
@@ -71,111 +70,168 @@
     return false;
   }
 
-  function cevir(v: OdaCevap<Oda>) {
-    altin = v.altin;
-    if (!v.oda) {
-      oda = null;
-      odaId = null;
-      void listeYukle();
-      return;
-    }
-    const onceki = oda;
-    oda = v.oda;
+  function geldi(yeni: Oda, onceki: Oda | null) {
     if (onceki) {
-      if (v.oda.benim_toplam > onceki.benim_toplam) ses("fis");
-      if (v.oda.asama === "sonuc" && onceki.asama !== "sonuc" && onceki.benim_toplam > 0) {
-        const ben = v.oda.koltuklar.find((k) => k?.ben)?.ad;
-        const net = v.oda.kazananlar.find((k) => k.ad === ben)?.net ?? 0;
+      if (yeni.benim_toplam > onceki.benim_toplam) ses("fis");
+      if (yeni.asama === "sonuc" && onceki.asama !== "sonuc" && onceki.benim_toplam > 0) {
+        const ben = yeni.koltuklar.find((k) => k?.ben)?.ad;
+        const net = yeni.kazananlar.find((k) => k.ad === ben)?.net ?? 0;
         if (net) ses(net > 0 ? "kazan" : "kaybet");
       }
     }
-    alindi = Date.now();
-    carkAyarla(v.oda, onceki === null);
+    carkAyarla(yeni, onceki === null);
   }
 
   // Çark dönüşü: sonuç belli olunca (dönüş aşaması) çarkı o cebe, topu tepeye getirir.
   function carkAyarla(o: Oda, ilk: boolean) {
     if (o.sonuc === null) return;
     const i = SIRA.indexOf(o.sonuc);
-    const hedef = -i * ACI;
+    const hedefAci = -i * ACI;
     if (o.asama === "donuyor" && donenTur !== o.tur && !ilk) {
       donenTur = o.tur;
       const sure = Math.max(1500, o.kalan - 400);
       gecis = sure;
       tikirti(sure, 45, 420);
-      cark = cark + 360 * 4 + ((((hedef - cark) % 360) + 360) % 360);
+      cark = cark + 360 * 4 + ((((hedefAci - cark) % 360) + 360) % 360);
       top = top - 360 * 7 - (((top % 360) + 360) % 360);
     } else if (ilk || donenTur !== o.tur) {
       donenTur = o.tur;
       gecis = 0;
-      cark = hedef;
+      cark = hedefAci;
       top = 0;
     }
   }
 
-  async function listeYukle() {
-    try {
-      const v = await odaListe("rulet");
-      odalar = v.odalar;
-      altin = v.altin;
-      if (v.benim && v.benim_oyun === "rulet" && odaId === null) odaId = v.benim;
-      baska = v.benim && v.benim_oyun && v.benim_oyun !== "rulet" ? { id: v.benim, oyun: v.benim_oyun } : null;
-    } catch (e) {
-      hataGoster(e);
+  onMount(() => m.baslat(200));
+
+  // ---- Bahis koyma: tıkla ya da fişi sürükle bırak
+  let tablo = $state<HTMLDivElement>();
+  /** Farenin (ya da sürüklenen fişin) altındaki bahis alanı. */
+  let hedef = $state<string | null>(null);
+  /** Elde tutulan fiş; `alan` doluysa masadan alınmış. */
+  let elde = $state<{ miktar: number; alan: string | null; x: number; y: number; bx: number; by: number; tasindi: boolean } | null>(null);
+  let tikYut = false;
+
+  const sayiAlani = (n: number[]) => (n.length === 1 ? `s:${n[0]}` : `n:${n.join("-")}`);
+
+  /** Ekrandaki noktanın bahis alanı: hücrenin ortası tek sayı, kenarı iki sayının arası, köşesi dört sayı. */
+  function alanBul(x: number, y: number): string | null {
+    for (const el of tablo?.querySelectorAll<HTMLElement>("[data-alan]") ?? []) {
+      const r = el.getBoundingClientRect();
+      if (x < r.left - 2 || x > r.right + 2 || y < r.top - 2 || y > r.bottom + 2) continue;
+      const alan = el.dataset.alan!;
+      let [fx, fy] = [(x - r.left) / r.width, (y - r.top) / r.height];
+      let n: number;
+      if (alan === "s:0") {
+        // Sıfırın sağ kenarı 1-2-3'ün sol kenarıdır.
+        if (fx < 0.78) return alan;
+        const satir = Math.max(0, Math.min(2, Math.floor(fy * 3)));
+        [n, fx, fy] = [3 - satir, 0, fy * 3 - satir];
+      } else if (/^d[123]$/.test(alan)) {
+        // Düzinelerin üst kenarı alt sıradaki sayıların alt kenarıdır (üçlü, altılı).
+        if (fy > 0.24) return alan;
+        const k = Math.max(0, Math.min(3, Math.floor(fx * 4)));
+        [n, fx, fy] = [(Number(alan[1]) - 1) * 12 + k * 3 + 1, fx * 4 - k, 1];
+      } else if (alan.startsWith("s:")) n = Number(alan.slice(2));
+      else return alan;
+
+      const [sol, sag, ust, alt] = [fx < 0.25, fx > 0.75, fy < 0.25, fy > 0.75];
+      // Üst üste iki sayının alttaki (tabloda 1 altta, 3 üstte).
+      const cift = ust && n % 3 !== 0 ? n : alt && n % 3 !== 1 ? n - 1 : null;
+      const sira = alt && n % 3 === 1;
+      if (sol && n <= 3) return sayiAlani(cift !== null ? [0, cift, cift + 1] : sira ? [0, 1, 2, 3] : [0, n]);
+      const h = sol ? n - 3 : sag && n <= 33 ? n : null;
+      if (h !== null && cift !== null) {
+        const k = h + cift - n;
+        return sayiAlani([k, k + 1, k + 3, k + 4]);
+      }
+      if (h !== null) return sayiAlani(sira ? [h, h + 1, h + 2, h + 3, h + 4, h + 5] : [h, h + 3]);
+      if (cift !== null) return sayiAlani([cift, cift + 1]);
+      return sayiAlani(sira ? [n, n + 1, n + 2] : [n]);
     }
+    return null;
   }
 
-  async function odaYukle() {
-    if (odaId === null) return;
-    try {
-      cevir(await odaGetir<Oda>(odaId));
-    } catch (e) {
-      odaId = null;
-      oda = null;
-      hataGoster(e);
-    }
+  const sutunu = (n: number) => Math.ceil(n / 3) + 1;
+  const satiri = (n: number) => 3 - ((n - 1) % 3);
+  /** Araya konan fişin tablodaki yeri. */
+  function araYeri(alan: string): string {
+    const n = sayilari(alan).filter((x) => x > 0);
+    const sifirli = alan.startsWith("n:0-");
+    const [a, z] = [n[0], n[n.length - 1]];
+    const altta = n.length === 3 || n.length === 6;
+    const satir = altta ? "3" : `${Math.min(...n.map(satiri))} / ${Math.max(...n.map(satiri)) + 1}`;
+    const kay = `translate(${sifirli ? "-50%" : "0"}, ${altta ? "50%" : "0"})`;
+    return `grid-row:${satir};grid-column:${sutunu(a)} / ${sutunu(z) + 1};justify-self:${sifirli ? "start" : "center"};align-self:${altta ? "end" : "center"};translate:${kay.slice(10, -1).replace(",", "")}`;
   }
 
-  async function yap(f: () => Promise<OdaCevap<Oda>>) {
-    if (mesgul) return;
-    mesgul = true;
-    try {
-      const v = await f();
-      odaId = v.oda ? v.id : null;
-      cevir(v);
-    } catch (e) {
-      hataGoster(e);
-    } finally {
-      mesgul = false;
-    }
-  }
-
-  const yeni = () => yap(() => odaAc<Oda>("rulet"));
-  const katil = (id: number, yer: number | null) => yap(() => odaHamle<Oda>(id, "otur", yer === null ? {} : { yer }));
-  const hamle = (eylem: string, ek: Record<string, unknown> = {}) => odaId !== null && yap(() => odaHamle<Oda>(odaId!, eylem, ek));
-  const bahis = (alan: string) => {
-    if (oda?.asama !== "bahis") return;
-    if (fis > altin) return notify("Altının bu fişe yetmiyor", "coin");
-    void hamle("bahis", { alan, miktar: fis });
+  const ARA_ADI: Record<number, string> = { 2: "İkili", 3: "Üçlü", 4: "Dörtlü", 6: "Altılı" };
+  const AD: Record<string, string> = {
+    kirmizi: "Kırmızı", siyah: "Siyah", tek: "Tek sayılar", cift: "Çift sayılar", dusuk: "1–18", yuksek: "19–36",
+    d1: "1. düzine", d2: "2. düzine", d3: "3. düzine", k1: "Alt sütun", k2: "Orta sütun", k3: "Üst sütun",
   };
+  function alanAdi(alan: string): string {
+    if (alan[1] !== ":") return `${AD[alan]} · ${/^[dk]\d$/.test(alan) ? 3 : 2} kat öder`;
+    const n = sayilari(alan);
+    return `${n.length === 1 ? "Tek sayı" : ARA_ADI[n.length]}: ${n.join(", ")} · ${36 / n.length} kat öder`;
+  }
 
-  onMount(() => {
-    void listeYukle();
-    const t = setInterval(() => (zaman = Date.now()), 200);
-    const y = setInterval(() => {
-      if (mesgul) return;
-      if (odaId !== null) void odaYukle();
-      else void listeYukle();
-    }, 1000);
-    return () => {
-      clearInterval(t);
-      clearInterval(y);
-    };
-  });
+  // Hızlı art arda konan fişler sıraya girer; hiçbiri kaybolmaz.
+  let sirada: [string, number][] = [];
+  let isleniyor = false;
+  async function koy(alan: string, miktar: number) {
+    if (oda?.asama !== "bahis") return notify("Bahisler kapandı, çark dönüyor", "coin");
+    if (miktar > altin) return notify("Altının bu fişe yetmiyor", "coin");
+    sirada.push([alan, miktar]);
+    if (isleniyor) return;
+    isleniyor = true;
+    try {
+      // Oturmadan fiş koyan masaya oturmuş olur.
+      if (!m.oturuyor && !(await m.otur())) return;
+      while (sirada.length) {
+        const [a, n] = sirada.shift()!;
+        if (!(await m.hamle("bahis", { alan: a, miktar: n }))) return;
+      }
+    } finally {
+      sirada = [];
+      isleniyor = false;
+    }
+  }
 
-  $effect(() => {
-    if (odaId !== null && !oda) void odaYukle();
-  });
+  function tikla(e: MouseEvent) {
+    if (tikYut) return;
+    const alan = e.detail === 0 ? (e.target as HTMLElement).closest<HTMLElement>("[data-alan]")?.dataset.alan : alanBul(e.clientX, e.clientY);
+    if (alan) void koy(alan, fis);
+  }
+  function tut(e: PointerEvent, miktar: number, alan: string | null = null) {
+    if (e.button !== 0) return;
+    // Dokunmatikte işaretçi basılan düğmeye kilitlenmesin.
+    (e.target as HTMLElement).releasePointerCapture?.(e.pointerId);
+    elde = { miktar, alan, x: e.clientX, y: e.clientY, bx: e.clientX, by: e.clientY, tasindi: false };
+  }
+  function masadanTut(e: PointerEvent) {
+    const alan = alanBul(e.clientX, e.clientY);
+    const benim = alan && oda?.asama === "bahis" ? alanlar[alan]?.benim : 0;
+    if (alan && benim) tut(e, benim, alan);
+  }
+  function kaydir(e: PointerEvent) {
+    if (!elde) return;
+    if (!elde.tasindi && Math.hypot(e.clientX - elde.bx, e.clientY - elde.by) < 7) return;
+    elde = { ...elde, x: e.clientX, y: e.clientY, tasindi: true };
+    hedef = alanBul(e.clientX, e.clientY);
+  }
+  function birak(e: PointerEvent) {
+    const f = elde;
+    elde = null;
+    if (!f?.tasindi) return;
+    tikYut = true;
+    setTimeout(() => (tikYut = false));
+    const alan = alanBul(e.clientX, e.clientY);
+    hedef = null;
+    if (f.alan === null) {
+      if (alan) void koy(alan, f.miktar);
+    } else if (alan !== f.alan) void m.hamle("tasi", { alan: f.alan, yeni: alan });
+  }
 
   // Çark dilimi (SVG yolu).
   function dilim(i: number, r0: number, r1: number) {
@@ -190,21 +246,25 @@
   ];
 </script>
 
-{#snippet fisler(a: Alan | undefined)}
+{#snippet fisler(a: Alan | undefined, tutulan: string | null = null)}
   {#if a}
-    {#if a.benim > 0}<span class="fis-ust benim" title="Senin bahsin">{kisa(a.benim)}</span>{/if}
+    {#if a.benim > 0}<span class="fis-ust benim {fisRengi(a.benim)}" class:kalkti={tutulan === a.alan} title="Senin bahsin">{kisa(a.benim)}</span>{/if}
     {#if a.toplam - a.benim > 0}<span class="fis-ust baskasi" title={a.kisiler.join(", ")}>{a.kisiler.length > 1 ? `${a.kisiler.length} kişi` : (a.kisiler[0] ?? "").split(" ")[0]}</span>{/if}
   {/if}
 {/snippet}
 
-{#if !oda}
+<svelte:window onpointermove={kaydir} onpointerup={birak} onpointercancel={() => (elde = hedef = null)} />
+
+{#if !m.yuklendi && !oda}
+  <p class="sub yukleniyor">Masa hazırlanıyor…</p>
+{:else if m.lobide || !oda}
   <section class="panel giris">
     <div class="tx">
       <h3 class="h2"><OyunSimge ad="rulet" boy={20} />Rulet</h3>
       <span class="sub">Avrupa ruleti (tek sıfır). Aynı masadakiler birlikte bahis koyar, çark herkes için aynı anda döner. Sayı 36 kat, düzine ve sütun 3 kat, renk / tek-çift / yarı 2 kat öder.</span>
     </div>
   </section>
-  <MasaLobisi {odalar} {baska} {git} kalkti={listeYukle} kece="bordo" simge="rulet" {mesgul} yeniAlt="8 kişilik çark masası" {yeni} {katil} />
+  <MasaLobisi odalar={m.odalar} baska={m.baska} {git} kalkti={() => m.liste()} kece="bordo" simge="rulet" {mesgul} yeniAlt="8 kişilik çark masası" yeni={m.yeni} katil={m.katil} izle={(id) => m.git(id)} geri={oda ? () => (m.lobide = false) : undefined} />
 {:else}
   {@const o = oda}
   {@const son = o.sonuc}
@@ -212,13 +272,17 @@
     <div class="oyuncular">
       {#each o.koltuklar as k, i (i)}
         {#if k}<span class="oyuncu" class:ben={k.ben} title={k.ad}><Avatar kisi={{ id: k.kullanici ?? `k${i}`, ad: k.ad, avatar: k.avatar }} boy={30} nokta={false} /></span>
-        {:else}<button class="oyuncu bos" disabled title="Boş koltuk: arkadaşın lobiden + ile oturur" aria-label="Boş koltuk"><Icon name="plus" size={12} /></button>{/if}
+        {:else}<button class="oyuncu bos" disabled={mesgul || o.oturdum} onclick={() => m.otur(i)} title={o.oturdum ? "Boş koltuk: arkadaşın masayı açıp oturabilir" : "Bu koltuğa otur"} aria-label="Boş koltuk"><Icon name="plus" size={12} /></button>{/if}
       {/each}
     </div>
-    <div class="acts">
-      <span class="sub small">Tur {o.tur} · masadaki bahsin <b class="altin-yazi">{sayi(o.benim_toplam)}</b></span>
-      <button class="btn ghost sm" disabled={mesgul} onclick={() => hamle("kalk")}>Masadan kalk</button>
-    </div>
+    {#if m.oturuyor}
+      <div class="acts">
+        <span class="sub small">Tur {o.tur} · masadaki bahsin <b class="altin-yazi">{sayi(o.benim_toplam)}</b></span>
+        <button class="btn ghost sm" disabled={mesgul} onclick={() => m.hamle("kalk")}>Masadan kalk</button>
+      </div>
+    {:else}
+      <MasaKapisi {m} {git} aciklama="Fişini tabloya bırakman da yeter, masaya oturmuş olursun" />
+    {/if}
   </div>
 
   <div class="duzen">
@@ -286,39 +350,66 @@
     </section>
 
     <section class="kece-alan">
-      <div class="tablo" class:kapali={o.asama !== "bahis"}>
-        <button class="hucre sifir yesil" class:isik={o.asama === "sonuc" && son === 0} style:grid-row="1 / 4" style:grid-column="1" onclick={() => bahis("s:0")}>0{@render fisler(alanlar["s:0"])}</button>
-        {#each izgara as h (h.n)}
-          <button class="hucre {renk(h.n)}" class:isik={o.asama === "sonuc" && son === h.n} style:grid-row={h.satir} style:grid-column={h.sutun} onclick={() => bahis(`s:${h.n}`)}><span class="no-yazi">{h.n}</span>{@render fisler(alanlar[`s:${h.n}`])}</button>
-        {/each}
-        {#each [["k3", 1], ["k2", 2], ["k1", 3]] as [k, satir] (k)}
-          <button class="hucre dis" class:isik={o.asama === "sonuc" && son !== null && kazanir(String(k), son)} style:grid-row={satir} style:grid-column="14" onclick={() => bahis(String(k))}>2:1{@render fisler(alanlar[String(k)])}</button>
-        {/each}
-        {#each [["d1", "1. düzine", 2], ["d2", "2. düzine", 6], ["d3", "3. düzine", 10]] as [d, yazi, bas] (d)}
-          <button class="hucre dis" class:isik={o.asama === "sonuc" && son !== null && kazanir(String(d), son)} style:grid-row="4" style:grid-column="{bas} / {Number(bas) + 4}" onclick={() => bahis(String(d))}>{yazi}{@render fisler(alanlar[String(d)])}</button>
-        {/each}
-        {#each DIS as [a, yazi, b, s] (a)}
-          <button class="hucre dis" class:isik={o.asama === "sonuc" && son !== null && kazanir(a, son)} style:grid-row="5" style:grid-column="{b} / {s}" onclick={() => bahis(a)}>
-            {#if a === "kirmizi"}<i class="elmas kirmizi"></i>{:else if a === "siyah"}<i class="elmas siyah"></i>{:else}{yazi}{/if}{@render fisler(alanlar[a])}
+      <!-- Fare olayları hücre düğmelerinden gelir; tablo yalnız araları (iki sayının ortası, köşe) hesaplar. -->
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+      <div
+        class="tablo"
+        class:kapali={o.asama !== "bahis"}
+        class:tasiniyor={elde?.tasindi}
+        bind:this={tablo}
+        onclick={tikla}
+        onpointerdown={masadanTut}
+        onpointermove={(e) => !elde && e.pointerType === "mouse" && (hedef = o.asama === "bahis" ? alanBul(e.clientX, e.clientY) : null)}
+        onpointerleave={() => !elde && (hedef = null)}
+      >
+        {#snippet hucre(alan: string, sinif: string, satir: string, sutun: string, yazi: string, elmas = "")}
+          {@const n = alan.startsWith("s:") ? Number(alan.slice(2)) : null}
+          <button
+            class="hucre {sinif}"
+            class:isik={o.asama === "sonuc" && son !== null && kazanir(alan, son)}
+            class:vurgu={hedef !== null && (hedef === alan || (n !== null && kazanir(hedef, n)))}
+            style:grid-row={satir}
+            style:grid-column={sutun}
+            data-alan={alan}
+            aria-label={alanAdi(alan)}
+          >
+            {#if elmas}<i class="elmas {elmas}"></i>{:else}<span class="no-yazi">{yazi}</span>{/if}
+            {@render fisler(alanlar[alan], elde?.tasindi ? elde.alan : null)}
           </button>
-        {/each}
+        {/snippet}
+        {@render hucre("s:0", "sifir yesil", "1 / 4", "1", "0")}
+        {#each izgara as h (h.n)}{@render hucre(`s:${h.n}`, renk(h.n), String(h.satir), String(h.sutun), String(h.n))}{/each}
+        {#each ["k3", "k2", "k1"] as k, i (k)}{@render hucre(k, "dis", String(i + 1), "14", "2:1")}{/each}
+        {#each ["d1", "d2", "d3"] as d, i (d)}{@render hucre(d, "dis", "4", `${2 + i * 4} / ${6 + i * 4}`, `${i + 1}. düzine`)}{/each}
+        {#each DIS as [a, yazi, b, z] (a)}{@render hucre(a, "dis", "5", `${b} / ${z}`, yazi, a === "kirmizi" || a === "siyah" ? a : "")}{/each}
+
+        {#each araFisler as a (a.alan)}<span class="ara" style={araYeri(a.alan)}>{@render fisler(a, elde?.tasindi ? elde.alan : null)}</span>{/each}
+        {#if hedef?.startsWith("n:") && !alanlar[hedef]}<span class="ara golge" style={araYeri(hedef)}><span class="fis-ust benim {fisRengi(elde?.miktar ?? fis)}">{kisa(elde?.miktar ?? fis)}</span></span>{/if}
       </div>
 
       <div class="fis-satir">
         <div class="fis-sec" role="radiogroup" aria-label="Fiş değeri">
           {#each FISLER as f (f)}
-            <button class="fis f{f}" class:secili={fis === f} disabled={f > altin} role="radio" aria-checked={fis === f} onclick={() => (fis = f)}>{kisa(f)}</button>
+            <button class="fis f{f}" class:secili={fis === f} disabled={f > altin} role="radio" aria-checked={fis === f} onpointerdown={(e) => tut(e, f)} onclick={() => (fis = f)} title="{sayi(f)} altınlık fiş: tabloya sürükle">{kisa(f)}</button>
           {/each}
         </div>
         <div class="acts">
-          <button class="btn ghost sm" disabled={mesgul || o.asama !== "bahis" || !o.onceki_var} onclick={() => hamle("tekrarla")} title="Önceki turdaki bahislerini yeniden koy"><Icon name="replay" size={14} />Tekrarla</button>
-          <button class="btn ghost sm" disabled={mesgul || o.asama !== "bahis" || o.benim_toplam === 0 || o.benim_toplam > altin} onclick={() => hamle("ikiye")} title="Masadaki bütün fişlerini ikiye katla">×2</button>
-          <button class="btn ghost sm" disabled={mesgul || o.asama !== "bahis" || o.benim_toplam === 0} onclick={() => hamle("geri_al")}><Icon name="undo" size={14} />Geri al</button>
+          <button class="btn ghost sm" disabled={mesgul || o.asama !== "bahis" || !o.onceki_var} onclick={() => m.hamle("tekrarla")} title="Önceki turdaki bahislerini yeniden koy"><Icon name="replay" size={14} />Tekrarla</button>
+          <button class="btn ghost sm" disabled={mesgul || o.asama !== "bahis" || o.benim_toplam === 0 || o.benim_toplam > altin} onclick={() => m.hamle("ikiye")} title="Masadaki bütün fişlerini ikiye katla">×2</button>
+          <button class="btn ghost sm" disabled={mesgul || o.asama !== "bahis" || o.benim_toplam === 0} onclick={() => m.hamle("geri_al")}><Icon name="undo" size={14} />Geri al</button>
         </div>
       </div>
-      <p class="sub small ipucu">Fiş seç, tablodaki bir alana tıkla. Aynı alana tekrar tıklamak fişi büyütür. Çark dönmeden "Geri al" ile altının geri gelir.</p>
+<p class="ipucu" class:var={hedef}>
+        {#if hedef}{elde?.alan ? "Buraya taşı · " : ""}{alanAdi(hedef)}
+        {:else if elde?.tasindi && elde.alan}Tablonun dışına bırakırsan fişin geri gelir
+        {:else}Fişi sürükleyip bırak ya da seçip tıkla. İki sayının ortasına koyarsan ikisine birden oynar.{/if}
+      </p>
     </section>
   </div>
+{/if}
+
+{#if elde?.tasindi}
+  <span class="fis eldeki {fisRengi(elde.miktar)}" style:left="{elde.x}px" style:top="{elde.y}px" aria-hidden="true">{kisa(elde.miktar)}</span>
 {/if}
 
 <style>
@@ -375,16 +466,21 @@
     background: radial-gradient(ellipse at 50% 35%, #23794d, #0f3d27 80%); border: 8px solid #4a2f17;
     box-shadow: inset 0 0 0 2px rgba(227, 194, 112, 0.3), inset 0 0 50px rgba(0, 0, 0, 0.45), 0 10px 26px rgba(0, 0, 0, 0.4);
   }
-  .tablo { display: grid; grid-template-columns: 1.1fr repeat(12, 1fr) 1.15fr; grid-template-rows: repeat(3, minmax(44px, 1fr)) 40px 40px; gap: 3px; }
+  .tablo { display: grid; grid-template-columns: 1.1fr repeat(12, 1fr) 1.15fr; grid-template-rows: repeat(3, clamp(54px, 10.5vh, 100px)) 46px 46px; gap: 3px; }
   .tablo.kapali .hucre { cursor: not-allowed; filter: saturate(0.7) brightness(0.8); }
   .tablo.kapali .hucre.isik { filter: none; }
   .hucre {
     position: relative; display: grid; place-items: center; border: 1.5px solid rgba(255, 255, 255, 0.55); border-radius: 6px; padding: 0;
-    color: #fff; font: 800 14px var(--f-display); cursor: pointer; transition: transform 0.12s, box-shadow 0.12s, filter 0.2s;
+    color: #fff; font: 800 17px var(--f-display); cursor: pointer; transition: transform 0.12s, box-shadow 0.12s, filter 0.2s;
   }
-  .hucre:hover { box-shadow: 0 0 0 2px var(--gold-glow), 0 0 14px rgba(240, 216, 120, 0.5); z-index: 2; }
-  .hucre:active { transform: scale(0.96); }
-  .hucre.dis { background: rgba(255, 255, 255, 0.04); font-size: 12px; letter-spacing: 0.03em; }
+  .hucre.vurgu, .hucre:focus-visible { box-shadow: 0 0 0 2px var(--gold-glow), 0 0 16px rgba(240, 216, 120, 0.55); filter: brightness(1.25); z-index: 2; }
+  .tablo { touch-action: manipulation; user-select: none; }
+  .tablo.tasiniyor .hucre { cursor: grabbing; }
+  /* Sayıların arasına konan fiş: hücrelerin üstünde, araya ortalanmış. */
+  .ara { position: relative; z-index: 4; width: 36px; height: 36px; pointer-events: none; }
+  .golge { opacity: 0.6; }
+  .kalkti { opacity: 0.25; }
+  .hucre.dis { background: rgba(255, 255, 255, 0.04); font-size: 13.5px; letter-spacing: 0.03em; }
   .hucre.sifir { font-size: 18px; border-radius: 22px 6px 6px 22px; }
   .hucre.isik { animation: isik 0.9s ease-in-out infinite alternate; z-index: 3; }
   .no-yazi { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
@@ -392,17 +488,17 @@
   .elmas.kirmizi { background: #d1323d; }
   .elmas.siyah { background: #0c0c0e; outline: 1px solid #fff; }
   .fis-ust {
-    position: absolute; z-index: 1; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 4px; border-radius: 999px;
-    font-size: 10px; font-weight: 800; pointer-events: none;
+    position: absolute; z-index: 1; display: grid; place-items: center; --r: #e9e4d8; --y: #2a2a2a; min-width: 36px; height: 36px; padding: 0 4px; border-radius: 999px;
+    font-size: 12px; font-weight: 800; pointer-events: none;
   }
-  .fis-ust.benim { top: 50%; left: 50%; transform: translate(-50%, -50%); background: repeating-conic-gradient(#e3c270 0 15deg, #f6efd9 15deg 30deg); color: #1b1608; box-shadow: 0 0 0 2px #1b1608 inset, 0 0 0 3px #e3c270 inset, 0 3px 6px rgba(0, 0, 0, 0.6); animation: dus 0.25s ease-out; }
+  .fis-ust.benim { top: 50%; left: 50%; transform: translate(-50%, -50%); color: var(--y); background: radial-gradient(circle, var(--r) 0 54%, transparent 55%), repeating-conic-gradient(var(--r) 0 20deg, #fff 20deg 40deg); box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.45), 0 2px 0 1px color-mix(in srgb, var(--r) 60%, #000), 0 6px 9px rgba(0, 0, 0, 0.6); animation: dus 0.25s ease-out; }
   .fis-ust.baskasi { right: -4px; top: -6px; min-width: 0; height: 17px; padding: 0 6px; font-size: 9.5px; background: #e9e6df; color: #2a2a2a; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .fis-satir { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .fis-sec { display: flex; gap: 8px; flex-wrap: wrap; }
   .fis {
     --r: #e9e4d8; --y: #2a2a2a;
-    width: 46px; height: 46px; border-radius: 50%; border: none; cursor: pointer; font: 800 12px var(--f-display); color: var(--y);
+    width: 56px; height: 56px; border-radius: 50%; border: none; cursor: grab; touch-action: none; user-select: none; font: 800 14px var(--f-display); color: var(--y);
     background: radial-gradient(circle, var(--r) 0 54%, transparent 55%), repeating-conic-gradient(var(--r) 0 20deg, #fff 20deg 40deg);
     box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35), 0 4px 8px rgba(0, 0, 0, 0.5), inset 0 0 0 4px rgba(0, 0, 0, 0.12);
     transition: transform 0.15s, box-shadow 0.15s;
@@ -410,12 +506,15 @@
   .fis:hover:not(:disabled) { transform: translateY(-3px); }
   .fis.secili { transform: translateY(-5px) scale(1.06); box-shadow: 0 0 0 3px var(--gold-glow), 0 8px 16px rgba(0, 0, 0, 0.55); }
   .fis:disabled { opacity: 0.35; cursor: not-allowed; }
+  .fis.eldeki { position: fixed; z-index: 90; margin: -28px 0 0 -28px; pointer-events: none; display: grid; place-items: center; rotate: -8deg; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35), 0 18px 24px rgba(0, 0, 0, 0.55); }
   .f50 { --r: #c0392b; --y: #fff; }
   .f100 { --r: #2e6bd1; --y: #fff; }
   .f500 { --r: #7b3fb8; --y: #fff; }
   .f1000 { --r: #1d1d1d; --y: #f0d878; }
   .f5000 { --r: #d4a73a; --y: #1b1608; }
-  .ipucu { color: rgba(236, 231, 218, 0.7); }
+  .ipucu { margin: 0; min-height: 22px; font-size: 13px; color: rgba(236, 231, 218, 0.75); }
+  .ipucu.var { color: var(--gold-glow); font-weight: 700; }
+  .yukleniyor { align-self: center; }
 
   @keyframes isik { from { box-shadow: 0 0 0 2px var(--gold-glow), 0 0 10px rgba(240, 216, 120, 0.5); } to { box-shadow: 0 0 0 3px #fff, 0 0 26px rgba(240, 216, 120, 0.95); } }
   @keyframes dus { from { transform: translate(-50%, -90%) scale(1.3); opacity: 0; } }

@@ -4,6 +4,8 @@
 //! Akış: ilk bahis gelince 20 sn bahis süresi başlar → çark 7 sn döner (sonuç kriptografik zarla bu anda
 //! belirlenir, uygulama çarkı o sayıya döndürür) → 5 sn sonuç gösterilir → yeni tur. Bahis konunca altın
 //! hemen düşer; kazanç bahis dahil geri ödenir (sayı 36 kat, düzine/sütun 3 kat, renk/tek-çift/yarı 2 kat).
+//! Sayıların arasına konan fiş (`n:1-2` gibi) kapsadığı sayıların hepsine oynar: ikili 18, üçlü 12, dörtlü 9,
+//! altılı 6 kat.
 
 use crate::db::Kullanici;
 use crate::istatistik::Bitis;
@@ -58,8 +60,36 @@ pub fn kirmizi_mi(n: u8) -> bool {
     KIRMIZI.contains(&n)
 }
 
+/// Sayıların arasına konan fişin kapsadığı sayılar (`n:1-2-4-5`, küçükten büyüğe). Tahtada yan yana olmayan
+/// ya da farklı yazılmış birleşimler geçersizdir.
+fn ara(alan: &str) -> Option<Vec<u8>> {
+    let n: Vec<u8> = alan
+        .strip_prefix("n:")?
+        .split('-')
+        .map(|x| x.parse::<u8>().ok().filter(|n| n.to_string() == x))
+        .collect::<Option<_>>()?;
+    let a = *n.first()?;
+    // Tahtada her sıra üç sayıdır (1-2-3, 4-5-6 …); `sira_ustu`: sayının aynı sırada bir üstü var.
+    let sira_ustu = !a.is_multiple_of(3);
+    let sira_basi = a % 3 == 1;
+    let gecerli = match n.as_slice() {
+        [0, b] => (1..=3).contains(b),
+        [0, 1, 2] | [0, 2, 3] | [0, 1, 2, 3] => true,
+        [0, ..] => false,
+        [_, b] => (*b == a + 1 && sira_ustu) || (*b == a + 3),
+        [_, b, c] => sira_basi && *b == a + 1 && *c == a + 2,
+        [_, b, c, d] => sira_ustu && *b == a + 1 && *c == a + 3 && *d == a + 4,
+        [_, _, _, _, _, _] => sira_basi && n.windows(2).all(|w| w[1] == w[0] + 1),
+        _ => false,
+    };
+    (gecerli && n.iter().all(|x| *x <= 36)).then_some(n)
+}
+
 /// Kazanınca bahis dahil kaç katı döner; geçersiz alan için None.
 pub fn kat(alan: &str) -> Option<i64> {
+    if alan.starts_with("n:") {
+        return ara(alan).map(|n| 36 / n.len() as i64);
+    }
     if let Some(n) = alan.strip_prefix("s:") {
         return n.parse::<u8>().ok().filter(|n| *n <= 36).map(|_| 36);
     }
@@ -71,6 +101,9 @@ pub fn kat(alan: &str) -> Option<i64> {
 }
 
 pub fn kazanir(alan: &str, n: u8) -> bool {
+    if alan.starts_with("n:") {
+        return ara(alan).is_some_and(|s| s.contains(&n));
+    }
     if let Some(s) = alan.strip_prefix("s:") {
         return s.parse::<u8>().ok() == Some(n);
     }
@@ -298,6 +331,28 @@ impl Oyun for Masa {
                 Ok(vec![Odeme::yeni(kim, -miktar, "Rulet bahsi")])
             }
             "geri_al" => Ok(self.geri_al(kim)),
+            // Masadaki fişini sürükleyen: başka alana taşır, masanın dışına bırakırsa geri alır.
+            "tasi" => {
+                let alan = e["alan"].as_str().unwrap_or("");
+                let yeni = e["yeni"].as_str();
+                if yeni.is_some_and(|y| kat(y).is_none()) {
+                    return Err("Geçersiz bahis alanı");
+                }
+                let i = self
+                    .bahisler
+                    .iter()
+                    .position(|b| b.kullanici == kim && b.alan == alan)
+                    .ok_or("Bu alanda fişin yok")?;
+                let miktar = self.bahisler.remove(i).miktar;
+                if let Some(y) = yeni {
+                    self.koy(kim, y, miktar, t);
+                    return Ok(vec![]);
+                }
+                if self.bahisler.is_empty() {
+                    self.bitis = 0;
+                }
+                Ok(vec![Odeme::yeni(kim, miktar, "Rulet bahsi geri alındı")])
+            }
             "tekrarla" | "ikiye" => {
                 let liste: Vec<(String, i64)> = if eylem == "ikiye" {
                     self.bahisler
@@ -406,6 +461,82 @@ mod testler {
         assert!(kazanir("kirmizi", 1) && !kazanir("kirmizi", 2) && !kazanir("siyah", 0));
         assert!(kazanir("k3", 36) && kazanir("k1", 34) && kazanir("d3", 25));
         assert!(!kazanir("tek", 0) && kazanir("s:0", 0));
+    }
+
+    #[test]
+    fn araya_konan_fisler() {
+        for (alan, k) in [
+            ("n:1-2", 18),
+            ("n:2-5", 18),
+            ("n:33-36", 18),
+            ("n:0-3", 18),
+            ("n:34-35-36", 12),
+            ("n:0-2-3", 12),
+            ("n:1-2-4-5", 9),
+            ("n:0-1-2-3", 9),
+            ("n:31-32-33-34-35-36", 6),
+        ] {
+            assert_eq!(kat(alan), Some(k), "{alan}");
+        }
+        for alan in [
+            "n:",
+            "n:5",
+            "n:3-4",
+            "n:2-1",
+            "n:1-5",
+            "n:0-4",
+            "n:36-39",
+            "n:35-38",
+            "n:01-2",
+            "n:2-3-4",
+            "n:3-4-6-7",
+            "n:2-3-4-5-6-7",
+            "n:1-2-3-4-5",
+            "n:34-35-36-37-38-39",
+            "n:0-1-3",
+            "n:1-+2",
+        ] {
+            assert_eq!(kat(alan), None, "{alan}");
+        }
+        assert!(kazanir("n:1-2-4-5", 4) && !kazanir("n:1-2-4-5", 3) && kazanir("n:0-1", 0));
+        // Bütün geçerli birleşimlerin sayısı: 60 ikili, 14 üçlü, 23 dörtlü, 11 altılı. Hepsinin payı aynı (36/37).
+        let mut say = [0; 7];
+        for a in 0..=36u32 {
+            for maske in 0..64u32 {
+                let mut v = vec![a];
+                v.extend((0..6).filter(|i| maske >> i & 1 == 1).map(|i| a + i + 1));
+                let alan = format!(
+                    "n:{}",
+                    v.iter().map(u32::to_string).collect::<Vec<_>>().join("-")
+                );
+                if let Some(k) = kat(&alan) {
+                    say[v.len()] += 1;
+                    let tutan = (0..=36).filter(|n| kazanir(&alan, *n)).count() as i64;
+                    assert_eq!(k * tutan, 36, "{alan}");
+                }
+            }
+        }
+        assert_eq!(say, [0, 0, 60, 14, 23, 0, 11]);
+    }
+
+    #[test]
+    fn fis_tasima() {
+        let mut m = Masa::yeni("a", &Value::Null, 0).unwrap();
+        m.otur(&kisi("a"), None, 1000, 0).unwrap();
+        let mut h = |e: Value| m.hamle("a", &e, 1000, 1_000);
+        h(json!({"eylem":"bahis","alan":"n:1-2","miktar":100})).unwrap();
+        h(json!({"eylem":"bahis","alan":"tek","miktar":50})).unwrap();
+        assert_eq!(
+            h(json!({"eylem":"tasi","alan":"tek","yeni":"n:1-2"})).unwrap(),
+            vec![]
+        );
+        assert!(h(json!({"eylem":"tasi","alan":"tek"})).is_err());
+        assert!(h(json!({"eylem":"tasi","alan":"n:1-2","yeni":"n:1-9"})).is_err());
+        assert_eq!(
+            h(json!({"eylem":"tasi","alan":"n:1-2"})).unwrap(),
+            vec![Odeme::yeni("a", 150, "Rulet bahsi geri alındı")]
+        );
+        assert_eq!((m.bahisler.len(), m.bitis), (0, 0));
     }
 
     #[test]

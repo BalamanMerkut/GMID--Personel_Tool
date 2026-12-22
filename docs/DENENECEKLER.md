@@ -469,3 +469,10 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 ## Botun yeni yüzü (v0.279, sunucu 0.60.0)
 - [ ] Botun resmi kâhya, adı GMID - BOT oldu mu?
+
+## Oyunlar tek tıkla masada (v0.280, sunucu 0.61.0)
+- [ ] Rulet, Okey, Poker ve Emlak'a bir kez tıklayınca doğrudan masa geliyor mu? Arkadaşın oturuyorsa onun masası mı açılıyor?
+- [ ] Slot kolunu basılı tutup aşağı çekince dönüyor, yarıda bırakınca geri yaylanıyor mu?
+- [ ] Rulette fişi sayıya, iki sayının ortasına ve dört sayının köşesine sürükleyebiliyor musun? Masadaki fişi dışarı sürükleyince altının geri geliyor mu?
+- [ ] Blackjack'te önerilen hamle parlıyor mu? "Hamle öner" kapatılınca kalkıyor mu?
+- [ ] Malikâne Emlak'ta kareler ve ortadaki kart kendi ekranında net okunuyor mu?

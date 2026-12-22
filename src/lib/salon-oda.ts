@@ -7,8 +7,9 @@ export type OdaOyunu = "rulet" | "okey" | "emlak";
 
 export type OdaCevap<T> = { id: number; oyun?: string; oda: T | null; sahip?: boolean; altin: number };
 
-export const odaListe = (oyun: string) =>
-  istek<{ odalar: LobiOda[]; benim: number | null; benim_oyun: OdaOyunu | null; altin: number }>("GET", `/api/salon/oda?oyun=${oyun}`);
+/** `bos`: kimsenin oturmadığı masanın görünümü (sunucu 0.61 ve sonrası). */
+export const odaListe = <T>(oyun: string) =>
+  istek<{ odalar: LobiOda[]; benim: number | null; benim_oyun: OdaOyunu | null; altin: number; bos?: T | null }>("GET", `/api/salon/oda?oyun=${oyun}`);
 export const odaAc = <T>(oyun: string, ayar: Record<string, unknown> = {}) => istek<OdaCevap<T>>("POST", "/api/salon/oda", { oyun, ...ayar });
 export const odaGetir = <T>(id: number) => istek<OdaCevap<T>>("GET", `/api/salon/oda/${id}`);
 export const odaHamle = <T>(id: number, eylem: string, ek: Record<string, unknown> = {}) =>

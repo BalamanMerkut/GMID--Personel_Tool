@@ -229,6 +229,42 @@ impl El {
         self.odeme = odeme;
     }
 
+    /// Temel strateji: açık kartlara göre en çok kazandıran hamle ("kart" | "dur" | "ikiye"). Kapalı karta bakmaz.
+    pub fn oneri(&self) -> &'static str {
+        let o = el_degeri(&self.oyuncu);
+        let k = el_degeri(&self.kurpiyer[..1]);
+        let duz: u32 = self
+            .oyuncu
+            .iter()
+            .map(|&x| (x as u32 % 13 + 1).min(10))
+            .sum();
+        // Aslardan biri 11 sayılıyorsa el "yumuşak": kart çekince batmaz.
+        let yumusak = o != duz;
+        let katla = self.oyuncu.len() == 2
+            && if yumusak {
+                (13..=18).contains(&o) && (if o >= 17 { 3 } else { 4 }..=6).contains(&k)
+            } else {
+                match o {
+                    9 => (3..=6).contains(&k),
+                    10 => k <= 9,
+                    11 => true,
+                    _ => false,
+                }
+            };
+        let dur = if yumusak {
+            o >= 19 || (o == 18 && k <= 8)
+        } else {
+            o >= 17 || (o >= 13 && k <= 6) || (o == 12 && (4..=6).contains(&k))
+        };
+        if katla {
+            "ikiye"
+        } else if dur {
+            "dur"
+        } else {
+            "kart"
+        }
+    }
+
     /// Uygulamaya gösterilecek hâli: el sürerken krupiyenin ikinci kartı kapalı (`null`), deste gizli.
     pub fn gorunum(&self) -> Value {
         let acik = self.sonuc.is_some();
@@ -253,6 +289,7 @@ impl El {
             "sonuc": self.sonuc,
             "odeme": self.odeme,
             "ikiye": !acik && self.oyuncu.len() == 2,
+            "oneri": if acik { Value::Null } else { json!(self.oneri()) },
         })
     }
 }
@@ -1443,6 +1480,53 @@ mod tests {
         assert_eq!(el_degeri(&[9, 8, 4]), 24);
         assert_eq!(gunluk_miktar(1), 500);
         assert_eq!(gunluk_miktar(9), 1_100);
+    }
+
+    /// Kasa kayırılmıyor mu: gerçek karıştırıcıyla binlerce el oynanır. Kitaba göre oynayan bahsinin %99'unu geri
+    /// alır; ellerin yarısına yakınını yine de krupiye kazanır (oyuncu önce battığı için).
+    #[test]
+    fn blackjack_adil() {
+        let n: usize = std::env::var("BJ_EL")
+            .ok()
+            .and_then(|x| x.parse().ok())
+            .unwrap_or(30_000);
+        let (mut yatan, mut donen) = (0i64, 0i64);
+        let (mut kazanc, mut esit, mut kayip) = (0usize, 0usize, 0usize);
+        let mut ilk = [0usize; 52];
+        for _ in 0..n {
+            let mut el = El::yeni(karisik_deste(), 100);
+            ilk[el.kurpiyer[0] as usize] += 1;
+            while el.sonuc.is_none() {
+                match el.oneri() {
+                    "ikiye" => el.ikiye(),
+                    "dur" => el.dur(),
+                    _ => el.kart(),
+                }
+            }
+            yatan += el.bahis;
+            donen += el.odeme;
+            match el.odeme.cmp(&el.bahis) {
+                std::cmp::Ordering::Greater => kazanc += 1,
+                std::cmp::Ordering::Equal => esit += 1,
+                std::cmp::Ordering::Less => kayip += 1,
+            }
+        }
+        let yuzde = |x: usize| x as f64 * 100.0 / n as f64;
+        let oran = donen as f64 / yatan as f64;
+        println!(
+            "{n} el: kazanç %{:.2}, berabere %{:.2}, kayıp %{:.2}, geri dönüş %{:.2}",
+            yuzde(kazanc),
+            yuzde(esit),
+            yuzde(kayip),
+            oran * 100.0
+        );
+        assert!((0.965..1.02).contains(&oran), "{oran}");
+        assert!((41.0..46.0).contains(&yuzde(kazanc)), "{kazanc}");
+        assert!((46.0..51.0).contains(&yuzde(kayip)), "{kayip}");
+        // Deste düzgün karışıyor: krupiyenin açık kartında 52 kartın her biri eşit sıklıkta.
+        let bek = n as f64 / 52.0;
+        let ki: f64 = ilk.iter().map(|&x| (x as f64 - bek).powi(2) / bek).sum();
+        assert!(ki < 110.0, "{ki}");
     }
 
     #[test]

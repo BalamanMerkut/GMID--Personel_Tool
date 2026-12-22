@@ -1,22 +1,21 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // Okey: lobi (yuvarlak keçe masalar) → masa: yeşil keçe, köşelerde atılan taşlar, ortada deste ve gösterge,
+  // Okey: oyuna girince doğrudan masa açılır, oturup oturmamaya orada karar verilir. Masa: yeşil keçe, köşelerde atılan taşlar, ortada deste ve gösterge,
   // altta ahşap ıstaka (sürükle bırak, tıkla seç / çift tıkla at). "Seri diz" ve "Çift diz" eli otomatik dizer,
   // eli bitirebileceğin an "Bitir" parlar. Kurallar ve denetim sunucuda; masa açıkken saniyede bir yenilenir.
   import { onMount } from "svelte";
   import Icon from "../../Icon.svelte";
   import Avatar from "../social/Avatar.svelte";
-  import MasaLobisi, { type LobiOda, type LobiKoltuk } from "./MasaLobisi.svelte";
+  import MasaKapisi from "./MasaKapisi.svelte";
+  import MasaLobisi, { type LobiKoltuk } from "./MasaLobisi.svelte";
   import OkeyTas from "./OkeyTas.svelte";
   import OyunSimge from "./OyunSimge.svelte";
-  import { odaListe, odaAc, odaGetir, odaHamle, type OdaCevap, type OdaOyunu } from "../../salon-oda";
+  import type { OdaOyunu } from "../../salon-oda";
+  import { OdaMasasi } from "../../salon-masa.svelte";
   import { seriDiz, ciftDiz, istakayaYerlestir, yerlesen, bitisAtisi, tur, sayi as tasSayi, renk, RENK_ADI } from "../../okey";
-  import { notify } from "../../toast.svelte";
   import { ses } from "../../oyunSes";
 
   let { altin = $bindable(0), git }: { altin: number; git: (oyun: OdaOyunu) => void } = $props();
-  /** Başka oyunun masasında oturuyorsa o masa (burada oturmadan önce kalkması gerekir). */
-  let baska = $state<{ id: number; oyun: OdaOyunu } | null>(null);
 
   type Kol = (NonNullable<LobiKoltuk> & { ben?: boolean }) | null;
   type Oyuncu = { koltuk: Kol; tas: number; yer: number | null; yer_sayisi: number; net: number };
@@ -35,15 +34,12 @@
   };
   const sayiYaz = (n: number) => n.toLocaleString("tr-TR");
 
-  let odalar = $state<LobiOda[]>([]);
-  let odaId = $state<number | null>(null);
-  let oda = $state<Oda | null>(null);
-  let sahip = $state(false);
-  let mesgul = $state(false);
   let giris = $state(100);
   let botlu = $state(true);
-  let zaman = $state(Date.now());
-  let alindi = $state(Date.now());
+  const m = new OdaMasasi<Oda>("okey", { altin: (n) => (altin = n), geldi, ayar: () => ({ giris, bot: botlu }) });
+  const oda = $derived(m.oda);
+  const sahip = $derived(m.sahip);
+  const mesgul = $derived(m.mesgul);
   let yuva = $state<(number | null)[]>(Array(EN * 2).fill(null));
   let yuvaEl = -1;
   let secili = $state<number | null>(null);
@@ -57,14 +53,10 @@
   const siram = $derived(!!oda && oda.asama === "oyun" && ben !== null && oda.sira === ben);
   const cekebilir = $derived(siram && !oda!.cekti);
   const atabilir = $derived(siram && oda!.cekti);
-  const kalan = $derived(oda && oda.kalan >= 0 ? Math.max(0, oda.kalan - (zaman - alindi)) : -1);
+  const kalan = $derived(oda && oda.kalan >= 0 ? Math.max(0, oda.kalan - (m.zaman - m.alindi)) : -1);
   const dizili = $derived(oda?.okey != null && oda.elim.length ? yerlesen(oda.elim, oda.okey) : 0);
   const bitisTasi = $derived(atabilir && oda?.okey != null ? bitisAtisi(oda.elim, oda.okey) : null);
   const kazananDizi = $derived(oda?.sonuc?.el.length && oda.okey != null ? seriDiz(oda.sonuc.el, oda.okey) : null);
-
-  function hataGoster(e: unknown) {
-    notify(String((e as Error).message ?? e), "coin");
-  }
 
   // Istakayı sunucudaki elle eşitler: giden taşlar kalkar, gelen taş sağ uca konur; yeni elde otomatik seri diz.
   function esitle(o: Oda) {
@@ -89,67 +81,16 @@
     yuva = y;
   }
 
-  function cevir(v: OdaCevap<Oda>) {
-    altin = v.altin;
-    if (!v.oda) {
-      oda = null;
-      odaId = null;
-      yuvaEl = -1;
-      void listeYukle();
-      return;
-    }
-    if (oda) {
-      const [o, y] = [oda, v.oda];
+  function geldi(y: Oda, o: Oda | null) {
+    if (o) {
       if (y.asama === "oyun" && (y.deste !== o.deste || y.sira !== o.sira)) ses("tas");
       if (y.asama === "oyun" && y.ben !== null && y.sira === y.ben && (o.sira !== o.ben || o.asama !== "oyun")) ses("sira", 200);
       if (y.asama === "bitti" && o.asama === "oyun" && y.ben !== null) ses(y.sonuc?.kazanan === y.ben ? "buyuk" : "kaybet", 200);
-    }
-    oda = v.oda;
-    sahip = !!v.sahip;
-    alindi = Date.now();
-    esitle(v.oda);
+    } else yuvaEl = -1;
+    esitle(y);
   }
 
-  async function listeYukle() {
-    try {
-      const v = await odaListe("okey");
-      odalar = v.odalar;
-      altin = v.altin;
-      if (v.benim && v.benim_oyun === "okey" && odaId === null) odaId = v.benim;
-      baska = v.benim && v.benim_oyun && v.benim_oyun !== "okey" ? { id: v.benim, oyun: v.benim_oyun } : null;
-    } catch (e) {
-      hataGoster(e);
-    }
-  }
-
-  async function odaYukle() {
-    if (odaId === null) return;
-    try {
-      cevir(await odaGetir<Oda>(odaId));
-    } catch (e) {
-      odaId = null;
-      oda = null;
-      hataGoster(e);
-    }
-  }
-
-  async function yap(f: () => Promise<OdaCevap<Oda>>) {
-    if (mesgul) return;
-    mesgul = true;
-    try {
-      const v = await f();
-      odaId = v.oda ? v.id : null;
-      cevir(v);
-    } catch (e) {
-      hataGoster(e);
-    } finally {
-      mesgul = false;
-    }
-  }
-
-  const yeni = () => yap(() => odaAc<Oda>("okey", { giris, bot: botlu }));
-  const katil = (id: number, yer: number | null) => yap(() => odaHamle<Oda>(id, "otur", yer === null ? {} : { yer }));
-  const hamle = (eylem: string, ek: Record<string, unknown> = {}) => (odaId !== null ? yap(() => odaHamle<Oda>(odaId!, eylem, ek)) : undefined);
+  const hamle = m.hamle;
   const at = (t: number) => {
     secili = null;
     void hamle("at", { tas: t });
@@ -199,23 +140,7 @@
     tasi(t, ne);
   }
 
-  onMount(() => {
-    void listeYukle();
-    const t = setInterval(() => (zaman = Date.now()), 250);
-    const y = setInterval(() => {
-      if (mesgul) return;
-      if (odaId !== null) void odaYukle();
-      else void listeYukle();
-    }, 1000);
-    return () => {
-      clearInterval(t);
-      clearInterval(y);
-    };
-  });
-
-  $effect(() => {
-    if (odaId !== null && !oda) void odaYukle();
-  });
+  onMount(() => m.baslat());
 </script>
 
 {#snippet koltukKarti(rel: number)}
@@ -233,8 +158,8 @@
       {/if}
       {#if oda?.asama === "oyun" && oda.sira === i && kalan >= 0}<span class="sure" style:width="{Math.min(100, (kalan / (o.koltuk.bot ? 1500 : 30000)) * 100)}%"></span>{/if}
     {:else}
-      <span class="kisi-av bos"><Icon name="plus" size={14} /></span>
-      <div class="kisi-tx"><b class="soluk">Boş koltuk</b><span>Lobiden + ile oturulur</span></div>
+      <button class="kisi-av bos" disabled={mesgul || ben !== null || oda?.asama === "oyun"} onclick={() => m.otur(i)} aria-label="Bu koltuğa otur" title={ben === null ? "Bu koltuğa otur" : ""}><Icon name="plus" size={14} /></button>
+      <div class="kisi-tx"><b class="soluk">Boş koltuk</b><span>{ben === null ? "Oturmak için + bas" : oda?.otomatik_bot ? "Bilgisayar oturacak" : "Arkadaşını bekliyor"}</span></div>
     {/if}
   </div>
 {/snippet}
@@ -273,31 +198,34 @@
   </div>
 {/snippet}
 
-{#if !oda}
+{#snippet ayarlar()}
+  <div class="seg kucuk-seg">
+      {#each GIRISLER as g (g)}<button aria-pressed={giris === g} onclick={() => (giris = g)}>{g === 0 ? "Altınsız" : sayiYaz(g)}</button>{/each}
+  </div>
+  <label class="kutu"><input type="checkbox" bind:checked={botlu} />Boş yerlere bilgisayar</label>
+{/snippet}
+
+{#if !m.yuklendi && !oda}
+  <p class="sub yukleniyor">Masa hazırlanıyor…</p>
+{:else if m.lobide || !oda}
   <section class="panel giris">
     <div class="tx">
       <h3 class="h2"><OyunSimge ad="okey" boy={20} />Okey</h3>
       <span class="sub">4 kişilik klasik okey. Boş yerlere bilgisayar oturabilir. El başında masanın girişi alınır, biten hepsini alır; çiftten ya da okey atarak bitirmek iki kat öder. Elin otomatik dizilir, bitirebileceğin an haber verilir.</span>
     </div>
   </section>
-  <MasaLobisi {odalar} {baska} {git} kalkti={listeYukle} kece="yesil" simge="okey" {mesgul} yeniYazi="Okey masası aç" yeniAlt="El başına giriş" {yeni} {katil}>
-    {#snippet ayarlar()}
-      <div class="seg kucuk-seg">
-        {#each GIRISLER as g (g)}<button aria-pressed={giris === g} onclick={() => (giris = g)}>{g === 0 ? "Altınsız" : sayiYaz(g)}</button>{/each}
-      </div>
-      <label class="kutu"><input type="checkbox" bind:checked={botlu} />Boş yerlere bilgisayar</label>
-    {/snippet}
-  </MasaLobisi>
+  <MasaLobisi odalar={m.odalar} baska={m.baska} {git} kalkti={() => m.liste()} kece="yesil" simge="okey" {mesgul} yeniYazi="Okey masası aç" yeniAlt="El başına giriş" yeni={m.yeni} katil={m.katil} izle={(id) => m.git(id)} geri={oda ? () => (m.lobide = false) : undefined} {ayarlar} />
 {:else}
   {@const o = oda}
   <div class="ust">
-    <span class="sub">{o.giris ? `Giriş ${sayiYaz(o.giris)} altın / el` : "Altınsız masa"} · {o.el_no ? `${o.el_no}. el` : "başlamadı"}</span>
+    <span class="sub">{m.onizleme ? "Okey · 4 kişi" : o.giris ? `Giriş ${sayiYaz(o.giris)} altın / el` : "Altınsız masa"} · {o.el_no ? `${o.el_no}. el` : "başlamadı"}</span>
     <div class="acts">
       {#if sahip && o.asama !== "oyun"}
         <button class="btn ghost sm" disabled={mesgul || !o.bos_var} onclick={() => hamle("bot_ekle")}>+ Bilgisayar</button>
         <button class="btn ghost sm" disabled={mesgul || !o.bot_var} onclick={() => hamle("bot_cikar")}>− Bilgisayar</button>
       {/if}
-      <button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>
+      {#if ben !== null}<button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>
+      {:else if o.asama !== "bekliyor"}<MasaKapisi {m} {git} />{/if}
     </div>
   </div>
 
@@ -339,6 +267,8 @@
           </div>
         {/if}
         {#if atabilir}<span class="orta-ipucu">{hedef === "bitir" ? "Bırak: eli bitir" : "Bitirmek için son taşı buraya sürükle"}</span>{/if}
+      {:else if ben === null}
+        <MasaKapisi {m} {git} kart {ayarlar} aciklama="4 kişilik klasik okey; boş yerlere bilgisayar oturur" />
       {:else}
         <div class="bekle">
           <OyunSimge ad="okey" boy={40} />
@@ -453,6 +383,7 @@
 {/if}
 
 <style>
+  .yukleniyor { align-self: center; }
   .giris { display: flex; align-items: center; gap: 14px; }
   .giris .tx { display: flex; flex-direction: column; gap: 4px; }
   .h2 { display: flex; align-items: center; gap: 8px; }
@@ -482,7 +413,8 @@
   .kisi.r3, .kisi.r1 { flex-direction: column; text-align: center; min-width: 0; width: 140px; }
   .kisi.sira { border-color: var(--gold); box-shadow: 0 0 18px rgba(227, 194, 112, 0.45); }
   .kisi-av { position: relative; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; box-shadow: 0 0 0 2px var(--gold-dim); flex: none; }
-  .kisi-av.bos { border: 2px dashed rgba(255, 255, 255, 0.3); box-shadow: none; color: rgba(255, 255, 255, 0.45); }
+  .kisi-av.bos { padding: 0; background: none; border: 2px dashed rgba(255, 255, 255, 0.3); box-shadow: none; color: rgba(255, 255, 255, 0.45); }
+  .kisi-av.bos:hover:not(:disabled) { color: var(--gold-glow); border-color: var(--gold); background: rgba(227, 194, 112, 0.14); }
   .bot { font-size: 24px; }
   .kisi-tx { display: flex; flex-direction: column; min-width: 0; }
   .kisi-tx b { color: #f6f1e4; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px; }

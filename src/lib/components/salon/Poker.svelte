@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // Poker: masa listesi (aç / otur), masa (arkadaşlarla Texas Hold'em), öğretici. Hepsi sunucuda oynanır;
+  // Poker: oyuna girince doğrudan masa açılır (açık masa varsa izleyerek, yoksa boş masa); oturmaya orada karar
+  // verilir. Öteki masalar "Masalar" listesinde. Arkadaşlarla Texas Hold'em, öğretici. Hepsi sunucuda oynanır;
   // masa açıkken 1,5 saniyede bir yenilenir.
   import { onMount } from "svelte";
   import Icon from "../../Icon.svelte";
@@ -41,10 +42,13 @@
   let kor = $state(5);
   let alis = $state(1000);
   let artis = $state(0);
-  let alisOtur = $state<Record<number, number>>({});
   let zaman = $state(Date.now());
   let alindi = $state(Date.now());
   let ilk = $state(true);
+  /** Kişi masa listesine bakıyor. */
+  let lobide = $state(false);
+  /** Masa kendisi seçilsin mi (ilk açılış, masadan kalkınca). */
+  let sec = true;
 
   const ben = $derived(masa?.oyuncular.find((o) => o.ben) ?? null);
   // Lobi kartları: 6 koltuk, boşlar "+".
@@ -74,7 +78,11 @@
     try {
       const v = await istek<{ masalar: Liste[]; benim: number | null }>("GET", "/api/poker");
       masalar = v.masalar;
-      if (v.benim && masaId === null) masaId = v.benim;
+      if (v.benim && masaId === null) {
+        masaId = v.benim;
+        lobide = false;
+      } else if (masaId === null && sec) masaId = v.masalar.find((m) => m.oyuncular.length < 6)?.id ?? null;
+      sec = false;
     } catch (e) {
       if (ilk) hataGoster(e);
     } finally {
@@ -87,6 +95,7 @@
     if (!v.masa) {
       masa = null;
       masaId = null;
+      sec = true;
       void listeYukle();
       return;
     }
@@ -105,13 +114,17 @@
   }
 
   async function masaYukle() {
-    if (masaId === null) return;
+    const id = masaId;
+    if (id === null) return;
     try {
-      yaz(await istek("GET", `/api/poker/${masaId}`));
+      const v = await istek<Parameters<typeof yaz>[0]>("GET", `/api/poker/${id}`);
+      if (id === masaId && !mesgul) yaz(v);
     } catch (e) {
+      if (id !== masaId) return;
+      if (ben) hataGoster(e);
       masa = null;
       masaId = null;
-      hataGoster(e);
+      sec = true;
       void listeYukle();
     }
   }
@@ -132,7 +145,7 @@
     mesgul = true;
     try {
       const v = await istek<{ id: number; masa: Masa; sahip: boolean; altin: number }>("POST", "/api/poker", { kucuk: kor, alis });
-      masaId = v.id;
+      bak(v.id);
       yaz(v);
       if (pratik) {
         for (let i = 0; i < 3; i++) await hamle("bot_ekle");
@@ -146,15 +159,20 @@
     }
   }
 
-  async function otur(m: Liste) {
-    masaId = m.id;
+  function bak(id: number | null) {
+    masa = null;
+    masaId = id;
+    sec = false;
+    lobide = false;
+  }
+
+  async function otur(m: { id: number; buyuk: number }) {
+    if (masaId !== m.id) bak(m.id);
     const [en_az, en_cok] = alisSinir(m.buyuk);
     if (en_cok < en_az) {
-      masaId = null;
       return notify(`Bu masaya oturmak için en az ${sayi(en_az)} altın gerekli`, "coin");
     }
-    await hamle("otur", alisOtur[m.id] ?? Math.min(m.buyuk * 100, en_cok));
-    if (!masa) masaId = null;
+    await hamle("otur", Math.min(m.buyuk * 100, en_cok));
   }
 
   function pratikAc() {
@@ -172,14 +190,19 @@
   // Masaya göre alış sınırları (40-200 büyük kör, altınınla sınırlı).
   const alisSinir = (buyuk: number) => [buyuk * 40, Math.min(buyuk * 200, altin)] as const;
 
+  const yeniMasa = () =>
+    alis >= kor * 80 && alis <= kor * 400 && alis <= altin ? void masaAc(false) : notify(alis > altin ? `Altının yetmiyor (${sayi(altin)})` : "Fiş miktarı sınırların dışında", "coin");
+  const baskaMasa = $derived(masalar.filter((m) => m.id !== masaId).length);
+
   onMount(() => {
+    let tur = 0;
     void listeYukle();
     const t = setInterval(() => {
       zaman = Date.now();
     }, 250);
     const y = setInterval(() => {
       if (masaId !== null && !mesgul) void masaYukle();
-      else if (masaId === null) void listeYukle();
+      if (masaId === null || lobide || (!ben && ++tur % 4 === 0)) void listeYukle();
     }, 1500);
     return () => {
       clearInterval(t);
@@ -198,7 +221,21 @@
 
 {#if ogretici}<PokerOgretici kapat={() => (ogretici = false)} pratik={pratikAc} />{/if}
 
-{#if !masa}
+{#snippet ayarlar()}
+  <div class="seg kucuk-seg">
+    {#each KORLER as k (k)}<button aria-pressed={kor === k} onclick={() => (kor = k)}>{sayi(k)}/{sayi(k * 2)}</button>{/each}
+  </div>
+  <label class="alis" title="Masaya getireceğin fiş ({sayi(kor * 2 * 40)} – {sayi(kor * 2 * 200)})">
+    <Icon name="coin" size={14} /><input type="number" min={kor * 80} max={kor * 400} step={kor * 2} bind:value={alis} />
+  </label>
+  <button class="btn ghost sm" disabled={mesgul || alis < kor * 80 || alis > kor * 400 || alis > altin} onclick={() => masaAc(true)} title="3 bilgisayar oyuncusuyla, ipuçları açık"><Icon name="play" size={14} />Pratik masası</button>
+{/snippet}
+
+{#snippet masalarDugmesi()}
+  {#if baskaMasa}<button class="btn ghost sm" onclick={() => (lobide = true)}><Icon name="grid" size={14} />Masalar ({baskaMasa})</button>{/if}
+{/snippet}
+
+{#if lobide}
   <section class="panel giris">
     <div class="tx">
       <h3 class="h2"><Icon name="grid" size={18} />Poker (Texas Hold'em)</h3>
@@ -214,22 +251,40 @@
     {mesgul}
     yeniYazi="Arkadaş masası aç"
     yeniAlt="Körler ve getireceğin fiş"
-    yeni={() => (alis >= kor * 80 && alis <= kor * 400 && alis <= altin ? void masaAc(false) : notify(alis > altin ? `Altının yetmiyor (${sayi(altin)})` : "Fiş miktarı sınırların dışında", "coin"))}
+    yeni={yeniMasa}
     katil={(id) => {
       const m = masalar.find((x) => x.id === id);
       if (m) void otur(m);
     }}
-  >
-    {#snippet ayarlar()}
-      <div class="seg kucuk-seg">
-        {#each KORLER as k (k)}<button aria-pressed={kor === k} onclick={() => (kor = k)}>{sayi(k)}/{sayi(k * 2)}</button>{/each}
+    izle={bak}
+    geri={() => (lobide = false)}
+    {ayarlar}
+  />
+{:else if !masa && (ilk || masaId !== null)}
+  <p class="sub yukleniyor">Masa hazırlanıyor…</p>
+{:else if !masa}
+  <div class="ust">
+    <span class="sub">Texas Hold'em · 2-6 kişi</span>
+    <div class="acts">
+      {@render masalarDugmesi()}
+      <button class="btn ghost sm" onclick={() => (ogretici = true)}><Icon name="book" size={14} />Nasıl oynanır?</button>
+    </div>
+  </div>
+  <section class="salon-masa">
+    <div class="cuha"></div>
+    {#each Array(6) as _, i (i)}
+      {@const a = Math.PI / 2 + (i * Math.PI) / 3}
+      <button class="koltuk bos-koltuk" style:left="{50 + 39 * Math.cos(a)}%" style:top="{47 + (Math.sin(a) > 0 ? 39 : 36) * Math.sin(a)}%" disabled={mesgul} onclick={yeniMasa} aria-label="Bu koltuğa otur" title="Bu koltuğa otur"><Icon name="plus" size={20} /></button>
+    {/each}
+    <div class="orta">
+      <div class="kapi">
+        <b>Masa boş</b>
+        <span class="sub">Otururken altınından fiş alırsın; kalkınca kalan fişin geri döner.</span>
+        {@render ayarlar()}
+        <button class="btn otur" disabled={mesgul} onclick={yeniMasa}><Icon name="users" size={16} />Masaya otur</button>
       </div>
-      <label class="alis" title="Masaya getireceğin fiş ({sayi(kor * 2 * 40)} – {sayi(kor * 2 * 200)})">
-        <Icon name="coin" size={14} /><input type="number" min={kor * 80} max={kor * 400} step={kor * 2} bind:value={alis} />
-      </label>
-      <button class="btn ghost sm" disabled={mesgul || alis < kor * 80 || alis > kor * 400 || alis > altin} onclick={() => masaAc(true)} title="3 bilgisayar oyuncusuyla, ipuçları açık"><Icon name="play" size={14} />Pratik masası</button>
-    {/snippet}
-  </MasaLobisi>
+    </div>
+  </section>
 {:else}
   {@const m = masa}
   <div class="ust">
@@ -237,7 +292,12 @@
     <div class="acts">
       <label class="ipucu-anahtar"><input type="checkbox" bind:checked={ipuclari} onchange={() => void setJson("poker.ipucu", ipuclari)} />İpuçları</label>
       <button class="btn ghost sm" onclick={() => (ogretici = true)}><Icon name="book" size={14} />Kurallar</button>
-      <button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>
+      {#if ben}<button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>
+      {:else}
+        {@render masalarDugmesi()}
+        <button class="btn ghost sm" onclick={() => bak(null)}><Icon name="plus" size={14} />Boş masa</button>
+        {#if m.oyuncular.length < 6}<button class="btn sm" disabled={mesgul} onclick={() => masaId !== null && otur({ id: masaId, buyuk: m.buyuk })}><Icon name="users" size={14} />Masaya otur</button>{/if}
+      {/if}
     </div>
   </div>
 
@@ -305,8 +365,6 @@
       {#if ben && ben.yigin === 0}
         <span class="sub">Fişin bitti.</span>
         <button class="btn" disabled={mesgul || altin < m.buyuk * 40} onclick={() => hamle("otur", Math.min(altin, m.buyuk * 100))}>Yeniden {sayi(Math.min(altin, m.buyuk * 100))} fiş al</button>
-      {:else if !ben}
-        <button class="btn" disabled={mesgul} onclick={() => hamle("otur", Math.min(altin, m.buyuk * 100))}>Otur ({sayi(Math.min(altin, m.buyuk * 100))} fiş)</button>
       {/if}
       {#if sonrakiEl >= 0 && m.el_no > 0}
         <span class="sub">Sonraki el {Math.ceil(sonrakiEl / 1000)} sn içinde…</span>
@@ -321,7 +379,7 @@
       {/if}
     </section>
   {:else}
-    <section class="panel kontroller"><span class="sub">{ben?.cekildi ? "Bu eli izliyorsun." : "Sıra başkasında…"}</span></section>
+    <section class="panel kontroller"><span class="sub">{!ben ? "İzliyorsun; istediğin an oturabilirsin." : ben.cekildi ? "Bu eli izliyorsun." : "Sıra başkasında…"}</span></section>
   {/if}
 {/if}
 
@@ -365,6 +423,12 @@
   @keyframes kay { from { opacity: 0; scale: 0.6; } }
   .orta { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 10px; }
   .kartlar { display: flex; gap: 8px; }
+  .yukleniyor { align-self: center; }
+  .bos-koltuk { width: 62px; height: 62px; display: grid; place-items: center; padding: 0; border-radius: 50%; color: rgba(255, 255, 255, 0.55); background: rgba(12, 13, 16, 0.55); border: 2px dashed rgba(255, 255, 255, 0.35); }
+  .bos-koltuk:hover:not(:disabled) { color: var(--gold-glow); border-color: var(--gold); background: rgba(227, 194, 112, 0.16); }
+  .kapi { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 18px 24px; border-radius: 22px; text-align: center; border: 1px solid rgba(227, 194, 112, 0.5); background: rgba(12, 10, 9, 0.74); }
+  .kapi b { font: 800 20px var(--f-display); color: var(--gold-glow); }
+  .kapi .otur { padding: 12px 26px; font-size: 16px; }
   .bos-kart { width: 58px; height: 82px; border-radius: 8px; border: 2px dashed rgba(255, 255, 255, 0.16); }
   .pot { display: flex; align-items: center; gap: 7px; padding: 4px 16px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); color: var(--gold-glow); font-size: 18px; font-family: var(--f-display); }
   .sonuc { position: absolute; top: calc(100% + 10px); white-space: nowrap; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 18px; border-radius: 14px; color: #b6f3cd; background: rgba(0, 0, 0, 0.6); z-index: 2; }

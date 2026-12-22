@@ -386,7 +386,8 @@ pub struct ListeSorgu {
     oyun: String,
 }
 
-/// GET /api/salon/oda?oyun=rulet → açık odalar ve oturduğum oda.
+/// GET /api/salon/oda?oyun=rulet → açık odalar, oturduğum oda ve kimsenin oturmadığı boş masa (`bos`): açık oda
+/// yokken uygulama lobi yerine doğrudan bu masayı gösterir, oturunca gerçek oda açılır.
 pub async fn liste(
     State(s): State<Arc<Sunucu>>,
     h: HeaderMap,
@@ -406,9 +407,14 @@ pub async fn liste(
         }
         None => None,
     };
-    Ok(Json(
-        json!({ "odalar": odalar, "benim": benim, "benim_oyun": benim_oyun, "altin": db.altin(&ben.id).map_err(hata_cevir)? }),
-    ))
+    let t = simdi();
+    let bos = Oda::yeni(&q.oyun, &ben, &Value::Null, t)
+        .ok()
+        .map(|o| o.o().gorunum(Some(&ben.id), t));
+    Ok(Json(json!({
+        "odalar": odalar, "benim": benim, "benim_oyun": benim_oyun, "bos": bos,
+        "altin": db.altin(&ben.id).map_err(hata_cevir)?,
+    })))
 }
 
 /// POST /api/salon/oda {oyun, ...ayar} → oda aç ve otur.

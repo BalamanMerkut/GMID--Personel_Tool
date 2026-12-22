@@ -9,14 +9,18 @@
     sonuc: string | null;
     odeme: number;
     ikiye: boolean;
+    /** Kitaba göre en iyi hamle (sunucu 0.61 ve sonrası). */
+    oneri?: "kart" | "dur" | "ikiye" | null;
   };
 </script>
 
 <script lang="ts">
   // Blackjack (tam ekran): yarım ay çuha masa; üstte krupiye, altta sen. Kısayollar: K kart, D dur, İ ikiye katla.
+  // "Öneri" açıkken kitaba göre en iyi hamlenin düğmesi parlar.
   import { istek } from "../../social.svelte";
   import { notify } from "../../toast.svelte";
   import { ses } from "../../oyunSes";
+  import { getJson, setJson } from "../../settings.svelte";
   import BahisCubugu from "./BahisCubugu.svelte";
 
   let { altin = $bindable(0), bahis = $bindable(100), el = $bindable(null) }: { altin: number; bahis: number; el: El | null } = $props();
@@ -34,6 +38,10 @@
   const kirmizi = (k: number) => Math.floor(k / 13) === 1 || Math.floor(k / 13) === 2;
   const yaz = (n: number) => n.toLocaleString("tr-TR");
   let mesgul = $state(false);
+  let ipucu = $state(getJson("bj.ipucu", true));
+  /** Bu oturumun skoru. */
+  let skor = $state({ iyi: 0, esit: 0, kotu: 0 });
+  const oneri = $derived(ipucu && el && !el.sonuc ? (el.oneri === "ikiye" && altin < el.bahis ? "kart" : el.oneri) : null);
   const gecerli = $derived(Number.isInteger(bahis) && bahis >= 10 && bahis <= Math.min(altin, 100000));
   const suruyor = $derived(!!el && !el.sonuc);
 
@@ -47,6 +55,7 @@
       for (let i = 0; i < yeni; i++) ses("kart", i * 110);
       if (eylem !== "kart") ses("fis");
       const tur = v.el.sonuc && SONUC[v.el.sonuc]?.[1];
+      if (tur) skor[tur]++;
       if (tur && tur !== "esit") ses(tur === "iyi" ? (v.el.sonuc === "blackjack" ? "buyuk" : "kazan") : "kaybet", yeni * 110 + 250);
       el = v.el;
       altin = v.altin;
@@ -96,14 +105,18 @@
     </div>
     {#if el}<span class="etiket sen" class:kotu={el.oyuncu_deger > 21}>Sen <b class="tnum">{el.oyuncu_deger}</b></span>{:else}<span class="etiket sen">21'e en yakın ol, geçme</span>{/if}
   </div>
+  <div class="kose">
+    {#if skor.iyi + skor.esit + skor.kotu}<span class="skor" title="Bu oturumda biten eller"><b class="iyi">{skor.iyi}</b> sen<i></i><b>{skor.esit}</b> eşit<i></i><b class="kotu">{skor.kotu}</b> krupiye</span>{/if}
+    <label title="Kitaba göre en iyi hamlenin düğmesi parlar"><input type="checkbox" bind:checked={ipucu} onchange={() => void setJson("bj.ipucu", ipucu)} />Hamle öner</label>
+  </div>
   {#if el}<span class="fis" title="Bahis">{yaz(el.bahis)}</span>{/if}
 </div>
 
 <BahisCubugu bind:bahis {altin} kilitli={mesgul || suruyor}>
   {#if suruyor && el}
-    <button class="b cek" disabled={mesgul} onclick={() => oyna("kart")}>Kart çek<kbd>K</kbd></button>
-    <button class="b dur" disabled={mesgul} onclick={() => oyna("dur")}>Dur<kbd>D</kbd></button>
-    {#if el.ikiye}<button class="b ikiye" disabled={mesgul || altin < el.bahis} onclick={() => oyna("ikiye")} title="Bahsi ikiye katla, tek kart al, dur">İkiye katla<kbd>İ</kbd></button>{/if}
+    <button class="b cek" class:onerilen={oneri === "kart"} disabled={mesgul} onclick={() => oyna("kart")}>Kart çek<kbd>K</kbd></button>
+    <button class="b dur" class:onerilen={oneri === "dur"} disabled={mesgul} onclick={() => oyna("dur")}>Dur<kbd>D</kbd></button>
+    {#if el.ikiye}<button class="b ikiye" class:onerilen={oneri === "ikiye"} disabled={mesgul || altin < el.bahis} onclick={() => oyna("ikiye")} title="Bahsi ikiye katla, tek kart al, dur">İkiye katla<kbd>İ</kbd></button>{/if}
   {:else}
     <button class="b dagit" disabled={mesgul || !gecerli} onclick={() => oyna("basla")}>{el ? "Yeni el" : "Dağıt"}</button>
   {/if}
@@ -147,9 +160,19 @@
   .b:hover:not(:disabled) { filter: brightness(1.12); }
   .b:disabled { opacity: 0.5; cursor: default; }
   .b kbd { font: 700 11px var(--f-body); padding: 1px 6px; border-radius: 5px; background: rgba(0, 0, 0, 0.28); }
+  .onerilen { position: relative; outline: 3px solid var(--gold-glow); outline-offset: 3px; }
+  .onerilen::before { content: "öneri"; position: absolute; left: 50%; bottom: calc(100% + 8px); translate: -50% 0; padding: 1px 9px; border-radius: 999px; font: 700 11px var(--f-body); color: #1b1608; background: var(--gold-glow); }
+  .kose { position: absolute; left: 34px; top: 30px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; font-size: 13px; color: rgba(255, 255, 255, 0.8); }
+  .kose label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+  .kose input { accent-color: var(--gold); }
+  .skor { display: flex; align-items: center; gap: 5px; padding: 4px 12px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); }
+  .skor b { font-family: var(--f-display); font-size: 15px; }
+  .skor b.iyi { color: #a4f2c3; }
+  .skor b.kotu { color: #ffb0a6; }
+  .skor i { width: 1px; height: 12px; margin: 0 5px; background: rgba(255, 255, 255, 0.25); }
   .cek { background: linear-gradient(180deg, #3fa56e, #237046); }
   .dur { background: linear-gradient(180deg, #c84a45, #8d2623); }
   .ikiye { background: linear-gradient(180deg, #7d52b0, #533080); }
   .dagit { background: linear-gradient(180deg, #ffe9a8, #e3b64f 55%, #b8842a); color: #3a1f07; padding: 0 36px; font-size: 18px; }
-  @media (max-width: 700px) { .deste { display: none; } .fis { left: 8%; } }
+  @media (max-width: 700px) { .deste { display: none; } .fis { left: 8%; } .kose .skor { display: none; } }
 </style>

@@ -1,7 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // Malikâne Slotu (tam ekran): üç makara gerçekten döner ve sırayla durur, sağda çekilen kol, solda ödeme tablosu.
-  // Sonucu sunucu belirler; makaralar yalnız gösterir. Boşluk tuşu ya da kol çevirir.
+  // Malikâne Slotu (tam ekran): üç makara gerçekten döner ve sırayla durur, sağda basılı tutup aşağı çekilen kol, solda ödeme
+  // tablosu. Sonucu sunucu belirler; makaralar yalnız gösterir. Boşluk tuşu, kol ya da ÇEVİR düğmesi çevirir.
   import { tick } from "svelte";
   import { istek } from "../../social.svelte";
   import { notify } from "../../toast.svelte";
@@ -30,7 +30,6 @@
   let kay = $state<number[]>([0, 0, 0]);
   let sure = $state<number[]>([0, 0, 0]);
   let donuyor = $state(false);
-  let kol = $state(false);
   let sonuc = $state<{ makara: number[]; odeme: number; net: number; bahis: number } | null>(null);
   let gecmis = $state<{ makara: number[]; net: number }[]>([]);
   let enBuyuk = $state(0);
@@ -41,11 +40,79 @@
     return sonuc.makara.filter((x) => x === sonuc!.makara[i]).length > 1;
   };
 
+  // ---- Kol: topuzdan tutulur, elle aşağı iner; dibe varınca makine döner, bırakınca yay geri çeker.
+  /** Çubuğun boyu ve topuzun inebildiği en alt nokta (px). */
+  const CUBUK = 118;
+  const DIP = 196;
+  let kolY = $state(0);
+  let tutuyor = $state(false);
+  let kolIpucu = $state(false);
+  let tutmaY = 0;
+  let sonDis = 0;
+  let dibe = false;
+  let yayKare = 0;
+  /** Topuz bize doğru gelip uzaklaşır: ortadayken en yakın, en büyük. */
+  const yakin = $derived(Math.sqrt(Math.max(0, 1 - (1 - kolY / CUBUK) ** 2)));
+
+  /** Topuzu hedefe yayla götürür (bırakınca yukarı seker, düğmeyle çevrilince aşağı iner). */
+  function yay(hedef: number, hizli: boolean, bitince?: () => void) {
+    cancelAnimationFrame(yayKare);
+    let hiz = 0;
+    let son = performance.now();
+    const adim = (t: number) => {
+      const dt = Math.min(0.032, (t - son) / 1000);
+      son = t;
+      hiz += ((hedef - kolY) * (hizli ? 620 : 300) - hiz * (hizli ? 50 : 17)) * dt;
+      kolY = Math.max(0, Math.min(DIP, kolY + hiz * dt));
+      if (Math.abs(hedef - kolY) < 1.2 && Math.abs(hiz) < 30) {
+        kolY = hedef;
+        bitince?.();
+      } else yayKare = requestAnimationFrame(adim);
+    };
+    yayKare = requestAnimationFrame(adim);
+  }
+  function kolTut(e: PointerEvent) {
+    if (e.button !== 0 || donuyor) return;
+    if (!gecerli) return notify(altin < 10 ? "Kasanda yeterli altın yok" : "Bahsini kontrol et", "coin");
+    cancelAnimationFrame(yayKare);
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    tutuyor = true;
+    dibe = false;
+    tutmaY = e.clientY - kolY;
+    sonDis = Math.floor(kolY / 16);
+  }
+  function kolCek(e: PointerEvent) {
+    if (!tutuyor) return;
+    kolY = Math.max(0, Math.min(DIP, e.clientY - tutmaY));
+    // Dişliler: indikçe tık tık.
+    const dis = Math.floor(kolY / 16);
+    if (dis !== sonDis) ses("tik");
+    sonDis = dis;
+    if (!dibe && kolY >= DIP * 0.94) {
+      dibe = true;
+      kolIpucu = false;
+      ses("dur");
+      void cevir();
+    }
+  }
+  function kolBirak() {
+    if (!tutuyor) return;
+    tutuyor = false;
+    if (!dibe) kolIpucu = true;
+    yay(0, false);
+  }
+  /** Düğme, boşluk ya da klavyeyle: kol kendiliğinden inip çıkar. */
+  function kendin() {
+    if (donuyor || !gecerli) return;
+    ses("tik");
+    yay(DIP, true, () => yay(0, false));
+    void cevir();
+  }
+
   async function cevir() {
     if (donuyor || !gecerli) return;
-    donuyor = kol = true;
+    donuyor = true;
     sonuc = null;
-    setTimeout(() => (kol = false), 320);
     const b = bahis;
     try {
       const v = await istek<{ makara: number[]; odeme: number; altin: number }>("POST", "/api/salon/slot", { bahis: b });
@@ -76,7 +143,7 @@
   function tus(e: KeyboardEvent) {
     if (e.code !== "Space" || (e.target as HTMLElement).closest("input, textarea, button")) return;
     e.preventDefault();
-    void cevir();
+    kendin();
   }
 </script>
 
@@ -107,10 +174,26 @@
       </div>
       <div class="lambalar" aria-hidden="true">{#each Array(15) as _, i (i)}<i style:--i={i}></i>{/each}</div>
       <p class="ekran" class:iyi={!!sonuc && sonuc.odeme > 0} aria-live="polite">
-        {#if donuyor}Dönüyor…{:else if sonuc}{sonuc.odeme === 0 ? "Bu sefer olmadı" : buyuk ? `BÜYÜK İKRAMİYE  +${yaz(sonuc.odeme)}` : `KAZANDIN  +${yaz(sonuc.odeme)}`}{:else}Kolu çek, şansını dene{/if}
+        {#if donuyor}Dönüyor…{:else if sonuc}{sonuc.odeme === 0 ? "Bu sefer olmadı" : buyuk ? `BÜYÜK İKRAMİYE  +${yaz(sonuc.odeme)}` : `KAZANDIN  +${yaz(sonuc.odeme)}`}{:else}Kolu tut, aşağı çek{/if}
       </p>
     </div>
-    <button class="kol" class:cekildi={kol} disabled={donuyor || !gecerli} onclick={cevir} aria-label="Kolu çek"><i class="cubuk"></i><i class="top"></i><i class="yuva"></i></button>
+    <button
+      class="kol"
+      class:tutuyor
+      class:kapali={donuyor || !gecerli}
+      style:--y="{kolY}px"
+      onpointerdown={kolTut}
+      onpointermove={kolCek}
+      onpointerup={kolBirak}
+      onpointercancel={kolBirak}
+      onclick={(e) => e.detail === 0 && kendin()}
+      aria-label="Kolu aşağı çek"
+    >
+      <i class="yuva"></i>
+      <i class="cubuk" style:transform="scaleY({(1 - kolY / CUBUK).toFixed(3)})"></i>
+      <i class="top" style:scale={(1 + yakin * 0.34).toFixed(3)}></i>
+      {#if !donuyor && kolY < 4 && (kolIpucu || !gecmis.length)}<i class="ok" aria-hidden="true"></i>{/if}
+    </button>
     <div class="kaide"></div>
   </div>
 
@@ -125,7 +208,7 @@
   </aside>
 </div>
 <BahisCubugu bind:bahis {altin} kilitli={donuyor}>
-  <button class="cevir" disabled={donuyor || !gecerli} onclick={cevir}>{donuyor ? "Dönüyor…" : "ÇEVİR"}</button>
+  <button class="cevir" disabled={donuyor || !gecerli} onclick={kendin}>{donuyor ? "Dönüyor…" : "ÇEVİR"}</button>
 </BahisCubugu>
 
 <style>
@@ -143,7 +226,7 @@
   b.kotu { color: #ff9c9c; }
   .bos { margin: 6px; font-size: 13px; color: var(--muted); text-align: center; }
 
-  .makine { position: relative; display: flex; flex-direction: column; align-items: center; margin-right: 46px; }
+  .makine { position: relative; display: flex; flex-direction: column; align-items: center; margin-right: 62px; }
   .tepe { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; padding: 12px 54px 14px; margin-bottom: -6px; border-radius: 90px 90px 12px 12px; font-family: var(--f-display); line-height: 1; color: #ffe9a8; background: linear-gradient(180deg, #a23548, #5b1f2a); border: 3px solid #d9b65e; box-shadow: 0 0 34px rgba(255, 190, 90, 0.35); }
   .tepe span { font-size: 12px; letter-spacing: 0.34em; margin-right: -0.34em; }
   .tepe b { font-size: 27px; letter-spacing: 0.12em; margin-right: -0.12em; text-shadow: 0 0 16px rgba(255, 200, 100, 0.8); }
@@ -168,15 +251,17 @@
   @keyframes sars { 25% { transform: rotate(-0.8deg) scale(1.015); } 75% { transform: rotate(0.8deg) scale(1.015); } }
   .kaide { width: 108%; height: 24px; margin-top: -4px; border-radius: 6px 6px 16px 16px; background: linear-gradient(180deg, #d9b65e, #7d5c22); box-shadow: 0 22px 40px rgba(0, 0, 0, 0.6); }
 
-  .kol { position: absolute; right: -56px; top: 30%; width: 54px; height: 210px; border: 0; padding: 0; background: none; }
+  .kol { position: absolute; right: -74px; top: 24%; width: 74px; height: 250px; border: 0; padding: 0; background: none; cursor: grab; touch-action: none; }
+  .kol.tutuyor { cursor: grabbing; }
+  .kol.kapali { cursor: default; }
   .kol i { position: absolute; display: block; }
-  .kol .yuva { left: 0; bottom: 14px; width: 34px; height: 64px; border-radius: 6px 14px 14px 6px; background: linear-gradient(90deg, #8d6a2b, #e3c270 60%, #8d6a2b); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5); }
-  .kol .cubuk { left: 22px; bottom: 44px; width: 10px; height: 130px; border-radius: 6px; background: linear-gradient(90deg, #7c8187, #f1f3f5 45%, #7c8187); transform-origin: bottom; transition: transform 0.3s cubic-bezier(0.3, 0.7, 0.3, 1); }
-  .kol .top { left: 8px; top: 0; width: 38px; height: 38px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #ff9d9d, #c8202c 50%, #6d0c14); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5); transition: transform 0.3s cubic-bezier(0.3, 0.7, 0.3, 1); }
-  .kol:hover:not(:disabled) .top { box-shadow: 0 0 20px rgba(255, 90, 90, 0.8); }
-  .kol.cekildi .top { transform: translateY(118px); }
-  .kol.cekildi .cubuk { transform: scaleY(0.22); }
-  .kol:disabled { cursor: default; }
+  .kol .yuva { left: 0; top: 108px; width: 46px; height: 70px; border-radius: 6px 18px 18px 6px; background: radial-gradient(circle at 70% 50%, #2a1a08 0 9px, transparent 10px), linear-gradient(90deg, #8d6a2b, #f0d48a 55%, #8d6a2b); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5), inset 0 0 0 2px rgba(60, 36, 8, 0.45); }
+  /* Çubuk yuvanın ortasından döner; öne gelirken kısalır, aşağı inince ters yöne uzar. */
+  .kol .cubuk { left: 27px; top: 25px; width: 13px; height: 118px; border-radius: 7px; background: linear-gradient(90deg, #747a80, #f6f8fa 42%, #7c8187); box-shadow: 0 0 6px rgba(0, 0, 0, 0.35); transform-origin: bottom; }
+  .kol .top { left: 9px; top: 0; width: 50px; height: 50px; border-radius: 50%; translate: 0 var(--y); background: radial-gradient(circle at 34% 28%, #ffc1c1 0, #ff6a6a 16%, #c8202c 52%, #6d0c14); box-shadow: 0 8px 16px rgba(0, 0, 0, 0.55), inset -4px -6px 10px rgba(60, 0, 6, 0.5); }
+  .kol:hover:not(.kapali) .top, .kol.tutuyor .top { box-shadow: 0 0 26px rgba(255, 90, 90, 0.75), 0 8px 16px rgba(0, 0, 0, 0.55), inset -4px -6px 10px rgba(60, 0, 6, 0.5); }
+  .kol .ok { left: 64px; top: 58px; width: 16px; height: 74px; background: linear-gradient(180deg, transparent, var(--gold-glow)); clip-path: polygon(38% 0, 62% 0, 62% 74%, 100% 74%, 50% 100%, 0 74%, 38% 74%); animation: ok 1.3s ease-in-out infinite; }
+  @keyframes ok { 0% { opacity: 0; transform: translateY(-12px); } 45% { opacity: 1; } 100% { opacity: 0; transform: translateY(18px); } }
 
   .cevir { border: 0; border-radius: 18px; padding: 0 38px; height: 58px; font-family: var(--f-display); font-size: 20px; font-weight: 800; letter-spacing: 0.08em; color: #3a1207; background: linear-gradient(180deg, #ffe9a8, #e3b64f 55%, #b8842a); box-shadow: 0 6px 0 #7d5516, 0 14px 26px rgba(0, 0, 0, 0.5); transition: transform 0.08s, box-shadow 0.08s; }
   .cevir:hover:not(:disabled) { filter: brightness(1.07); }

@@ -6,11 +6,12 @@
 
 <script lang="ts">
   // Oyun lobisi (sunucu listesi gibi): her oda yukarıdan bakılan yuvarlak bir masa; koltuklarda oturanların
-  // resimleri, boş koltuk gri "+" (tıklayınca o koltuğa oturulur). İlk kart "Yeni masa".
+  // resimleri, boş koltuk gri "+" (tıklayınca o koltuğa oturulur). İlk kart "Yeni masa". Oyuna girince önce masa
+  // açılır; bu liste masadaki "Masalar" düğmesiyle gelir.
   import type { Snippet } from "svelte";
   import Icon from "../../Icon.svelte";
-  import { odaHamle, type OdaOyunu } from "../../salon-oda";
-  import { notify } from "../../toast.svelte";
+  import type { OdaOyunu } from "../../salon-oda";
+  import BaskaMasa from "./BaskaMasa.svelte";
   import Avatar from "../social/Avatar.svelte";
   import OyunSimge from "./OyunSimge.svelte";
 
@@ -27,6 +28,8 @@
     baska = null,
     git,
     kalkti,
+    izle,
+    geri,
   }: {
     odalar: LobiOda[];
     kece?: "yesil" | "bordo" | "lacivert";
@@ -41,22 +44,11 @@
     baska?: { id: number; oyun: OdaOyunu } | null;
     git?: (oyun: OdaOyunu) => void;
     kalkti?: () => void;
+    /** Oturmadan masaya bakmak. */
+    izle?: (id: number) => void;
+    /** Listeden, bakılan masaya dönmek. */
+    geri?: () => void;
   } = $props();
-
-  const OYUN: Record<OdaOyunu, string> = { rulet: "Rulet", okey: "Okey", emlak: "Emlak" };
-  let kalkiyor = $state(false);
-  async function kalk() {
-    if (!baska) return;
-    kalkiyor = true;
-    try {
-      await odaHamle(baska.id, "kalk");
-      kalkti?.();
-    } catch (e) {
-      notify(String(e instanceof Error ? e.message : e), "info");
-    } finally {
-      kalkiyor = false;
-    }
-  }
 
   // Koltuğun masa çevresindeki yeri (üstten saat yönünde).
   function yer(i: number, n: number) {
@@ -65,14 +57,8 @@
   }
 </script>
 
-{#if baska}
-  <div class="baska" role="status">
-    <span class="amb"><OyunSimge ad={baska.oyun} boy={26} /></span>
-    <span class="yazi"><b>{OYUN[baska.oyun]} masasında oturuyorsun</b><span class="sub small">Aynı anda tek masada oynanır. Oyun sürüyorsa kalkınca yerine bilgisayar geçer.</span></span>
-    <button class="btn sm" onclick={() => baska && git?.(baska.oyun)}>Masaya dön</button>
-    <button class="btn ghost sm" disabled={kalkiyor} onclick={kalk}>Masadan kalk</button>
-  </div>
-{/if}
+{#if geri}<button class="btn ghost sm masaya" onclick={geri}><Icon name="back" size={15} />Masaya dön</button>{/if}
+{#if baska}<div class="baska-yer"><BaskaMasa {baska} {git} {kalkti} /></div>{/if}
 <div class="lobi">
   <article class="masa-kart yeni">
     <div class="sahne">
@@ -110,15 +96,18 @@
         <span class="sub small">{o.alt}</span>
         <span class="durum" class:canli={o.oynaniyor}><i></i>{o.durum}</span>
       </div>
-      <button class="btn sm katil" disabled={mesgul || dolu >= o.koltuklar.length} onclick={() => katil(o.id, null)}>{dolu >= o.koltuklar.length ? "Dolu" : "Katıl"}</button>
+      <div class="dugmeler">
+        {#if izle}<button class="btn ghost sm" onclick={() => izle(o.id)}>İzle</button>{/if}
+        <button class="btn sm katil" disabled={mesgul || dolu >= o.koltuklar.length} onclick={() => katil(o.id, null)}>{dolu >= o.koltuklar.length ? "Dolu" : "Otur"}</button>
+      </div>
     </article>
   {/each}
 </div>
 
 <style>
-  .baska { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; width: fit-content; max-width: 100%; margin: 0 auto 18px; padding: 12px 16px; border-radius: 16px; border: 1px solid rgba(227, 194, 112, 0.45); background: rgba(12, 10, 9, 0.6); }
-  .baska .amb { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(227, 194, 112, 0.14); }
-  .baska .yazi { display: flex; flex-direction: column; gap: 2px; text-align: left; min-width: 0; flex: 1 1 240px; }
+  .masaya { align-self: center; }
+  .baska-yer { align-self: center; }
+  .dugmeler { display: flex; justify-content: center; gap: 8px; }
   .lobi { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 270px)); justify-content: center; gap: 16px; }
   .masa-kart {
     position: relative; display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 12px; border-radius: 20px;
@@ -163,6 +152,6 @@
   .durum i { width: 7px; height: 7px; border-radius: 50%; background: #6b7077; }
   .durum.canli { color: var(--good); }
   .durum.canli i { background: var(--good); box-shadow: 0 0 8px var(--good); animation: nabiz 1.6s infinite; }
-  .katil { align-self: center; min-width: 110px; justify-content: center; }
+  .katil { min-width: 96px; justify-content: center; }
   @keyframes nabiz { 50% { opacity: 0.4; } }
 </style>
