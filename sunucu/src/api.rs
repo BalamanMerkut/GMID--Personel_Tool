@@ -54,10 +54,27 @@ pub async fn giris(State(s): State<Arc<Sunucu>>, Json(i): Json<GirisIstek>) -> S
             "Discord ile giriş henüz ayarlanmadı",
         ));
     };
-    let k = tokio::task::spawn_blocking(move || discord::giris(&d, &i.kod, &i.donus))
-        .await
-        .map_err(|e| hata(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
-        .map_err(|e| hata(StatusCode::FORBIDDEN, e))?;
+    // Dışarı açıkken adresi ele geçiren herkes giremesin: ayarda sunucu kimliği yoksa botun bulunduğu
+    // Discord sunucularının üyeliği aranır.
+    let ayarli = d.sunucu_id.is_some();
+    let izinli: Vec<String> = match &d.sunucu_id {
+        Some(g) => vec![g.clone()],
+        None if s.tunel.istenen() => crate::bot::sunuculari(),
+        None => Vec::new(),
+    };
+    let kapali = s.tunel.istenen() && izinli.is_empty();
+    let (k, uye) =
+        tokio::task::spawn_blocking(move || discord::giris(&d, &i.kod, &i.donus, &izinli))
+            .await
+            .map_err(|e| hata(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+            .map_err(|e| hata(StatusCode::FORBIDDEN, e))?;
+    // Daha önce girmiş olanlar (ör. sunucu sahibi) bot kapalıyken de girebilir.
+    if (!uye || kapali) && (ayarli || !s.db().taniniyor(&k.id)) {
+        return Err(hata(
+            StatusCode::FORBIDDEN,
+            "Yalnız GMID Discord sunucusunun üyeleri girebilir",
+        ));
+    }
     let a = s
         .db()
         .giris(&k)

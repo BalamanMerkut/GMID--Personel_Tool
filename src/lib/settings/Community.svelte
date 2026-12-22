@@ -3,13 +3,21 @@
   // Kontrol Odası → Topluluk: hesap (Discord ile giriş/çıkış) ve neyin paylaşılacağı.
   import Icon from "../Icon.svelte";
   import Switch from "../components/Switch.svelte";
+  import DisariAc from "../components/social/DisariAc.svelte";
   import Avatar from "../components/social/Avatar.svelte";
   import { nav } from "../player.svelte";
-  import { cikis, esitleSimdi, girisYap, oyunHaberiDegistir, paylasimDegistir, profilGoster, sosyal, sunucuDegistir, VARSAYILAN_SUNUCU } from "../social.svelte";
+  import { cikis, esitleSimdi, girisYap, oyunHaberiDegistir, paylasimDegistir, profilGoster, sosyal, davetCoz, gecici, sunucuDegistir, VARSAYILAN_SUNUCU } from "../social.svelte";
   import { notify } from "../toast.svelte";
 
   let esitleniyor = $state(false);
   let gelismis = $state(false);
+  let davet = $state("");
+  function davetAc() {
+    const d = davetCoz(davet);
+    if (!d) return notify("Bu bir GMID daveti değil. Discord'daki karttan Bağlan'a basınca gelen bağlantıyı yapıştır", "info");
+    davet = "";
+    sosyal.davet = d;
+  }
   let adres = $state(sosyal.sunucu);
   function adresKaydet() {
     const h = sunucuDegistir(adres);
@@ -39,7 +47,7 @@
   {#if sosyal.anahtar && sosyal.ben}
     <div class="hesap">
       <Avatar kisi={sosyal.ben} boy={52} />
-      <div class="hesap-yazi"><b>{sosyal.ben.ad}</b><span class="sub small">Discord ile giriş yapıldı · {sosyal.bagli ? "sunucuya bağlı" : "bağlanıyor…"}</span></div>
+      <div class="hesap-yazi"><b>{sosyal.ben.ad}</b><span class="sub small">Discord ile giriş yapıldı · {sosyal.bagli ? "sunucuya bağlı" : sosyal.ulasilamiyor ? "sunucuya ulaşılamıyor" : "bağlanıyor…"}</span></div>
       <button class="btn ghost sm" onclick={() => profilGoster(null)}>Profilimi gör</button>
       <button class="btn ghost sm" onclick={() => cikis()}>Çıkış yap</button>
     </div>
@@ -51,6 +59,20 @@
       </button>
       <button class="btn ghost sm" onclick={() => nav.go("social")}>Topluluk hakkında</button>
     </div>
+  {/if}
+</section>
+
+{#if sosyal.anahtar && sosyal.yonetici}<DisariAc />{/if}
+
+<section class="panel">
+  <h3 class="h2"><Icon name="link" />Davetle bağlan</h3>
+  <p class="sub small">Arkadaşının bilgisayarındaki GMID sunucusuna bağlan: Discord'daki <b>Malikâneye bağlan</b> kartında <b>Bağlan</b>'a bas, GMID Tool kendiliğinden açılır. Açılmazsa gelen bağlantıyı buraya yapıştır.</p>
+  <form class="row" onsubmit={(e) => { e.preventDefault(); davetAc(); }}>
+    <input class="adres" bind:value={davet} placeholder="https://….trycloudflare.com/baglan#k=…" aria-label="Davet bağlantısı" spellcheck="false" autocomplete="off" />
+    <button class="btn sm" disabled={!davet.trim()}>Bağlan</button>
+  </form>
+  {#if gecici(sosyal.sunucu)}
+    <p class="sub small uyari">{sosyal.ulasilamiyor ? "Arkadaşının sunucusuna ulaşılamıyor: kapalı olabilir ya da adresi değişti. Discord'daki karttan yeniden Bağlan'a bas." : `Arkadaşının sunucusundasın: ${sosyal.sunucu.replace("https://", "")}`}</p>
   {/if}
 </section>
 

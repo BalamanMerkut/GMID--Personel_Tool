@@ -25,7 +25,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' asset: http://asset.localhost data: blob: https: http://127.0.0.1:* http://*:8780; media-src 'self' asset: http://asset.localhost blob: https: http://127.0.0.1:* http://*:8780; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://gmid.molayazilim.com.tr wss://gmid.molayazilim.com.tr http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:* http://*:8780 ws://*:8780",
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' asset: http://asset.localhost data: blob: https: http://127.0.0.1:* http://*:8780; media-src 'self' asset: http://asset.localhost blob: https: http://127.0.0.1:* http://*:8780; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://gmid.molayazilim.com.tr wss://gmid.molayazilim.com.tr https://*.trycloudflare.com wss://*.trycloudflare.com http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:* http://*:8780 ws://*:8780",
       "assetProtocol": {
         "enable": true,
         "scope": []
@@ -50,7 +50,8 @@
       "nsis": {
         "installMode": "currentUser",
         "languages": ["Turkish", "English"],
-        "displayLanguageSelector": false
+        "displayLanguageSelector": false,
+        "installerHooks": "windows/hooks.nsh"
       }
     }
   }

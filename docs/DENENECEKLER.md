@@ -426,3 +426,10 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] `/blackjack 100`: yeşil masa kartı geliyor, Kart / Dur / İkiye katla çalışıyor mu?
 - [ ] Uygulamada başlattığın eli Discord'da `/blackjack` yazınca kaldığı yerden sürüyor mu?
 - [ ] Başkası düğmene basınca yalnız ona "Bu masada başkası oynuyor" çıkıyor mu?
+
+## Sunucuyu arkadaşlara açma (v0.271, sunucu 0.54)
+- [ ] Kontrol Odası → Topluluk → "Sunucunu arkadaşlarına aç": yarım dakika içinde yeşil "Açık" yazıyor mu?
+- [ ] Discord'da `/davet`: kart geliyor mu; arkadaşın Bağlan'a basınca GMID Tool açılıp onay istiyor mu?
+- [ ] Arkadaşın bağlanınca Topluluk'ta çevrim içi görünüyor, sohbet ve akış iki tarafta da anında geliyor mu?
+- [ ] Bilgisayarı yeniden başlatınca arkadaşın aynı karttan yeniden bağlanabiliyor mu?
+- [ ] Anahtarı kapatınca arkadaşının bağlantısı kesiliyor mu?

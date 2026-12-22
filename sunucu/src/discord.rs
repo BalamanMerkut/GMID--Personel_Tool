@@ -52,8 +52,13 @@ fn json(mut r: ureq::http::Response<ureq::Body>, ne: &str) -> Result<Value, Stri
     Ok(v)
 }
 
-/// Kodu değiştirir, kullanıcıyı döner. Sunucu kimliği ayarlıysa üyelik de denetlenir.
-pub fn giris(ayar: &DiscordAyar, kod: &str, donus: &str) -> Result<Kullanici, String> {
+/// Kodu değiştirir, kullanıcıyı döner. `izinli` doluysa bu Discord sunucularından birinin üyesi mi, o da döner.
+pub fn giris(
+    ayar: &DiscordAyar,
+    kod: &str,
+    donus: &str,
+    izinli: &[String],
+) -> Result<(Kullanici, bool), String> {
     if !donus_gecerli(donus) {
         return Err("Geçersiz dönüş adresi".into());
     }
@@ -83,7 +88,8 @@ pub fn giris(ayar: &DiscordAyar, kod: &str, donus: &str) -> Result<Kullanici, St
         "Kullanıcı bilgisi",
     )?;
     let k = kullanici_oku(&ben).ok_or("Discord kullanıcı bilgisi eksik")?;
-    if let Some(sunucu) = &ayar.sunucu_id {
+    let mut uye = true;
+    if !izinli.is_empty() {
         let liste = json(
             a.get(&format!("{API}/users/@me/guilds"))
                 .header("Authorization", &yetki)
@@ -91,14 +97,13 @@ pub fn giris(ayar: &DiscordAyar, kod: &str, donus: &str) -> Result<Kullanici, St
                 .map_err(|e| format!("Discord'a ulaşılamadı: {e}"))?,
             "Sunucu listesi",
         )?;
-        let uye = liste
-            .as_array()
-            .is_some_and(|l| l.iter().any(|g| g["id"].as_str() == Some(sunucu.as_str())));
-        if !uye {
-            return Err("Yalnız GMID Discord sunucusunun üyeleri girebilir".into());
-        }
+        uye = liste.as_array().is_some_and(|l| {
+            l.iter()
+                .filter_map(|g| g["id"].as_str())
+                .any(|g| izinli.iter().any(|x| x == g))
+        });
     }
-    Ok(k)
+    Ok((k, uye))
 }
 
 #[cfg(test)]

@@ -1,0 +1,106 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
+//! `/davet`: GMID Tool'u olanların bu sunucuya bağlanacağı kart. Kart bir kez atılır; "Bağlan"a basan kişiye
+//! yalnız onun gördüğü, o anki adresi ve tek kullanımlık giriş kodunu taşıyan bağlantı verilir. Adres değişse
+//! de kart geçerli kalır.
+
+use super::{lfg, Bot};
+use crate::discord;
+use serde_json::{json, Value};
+
+const DUGME: &str = "davet:al";
+
+pub fn komut() -> Value {
+    json!({
+        "name": "davet",
+        "type": 1,
+        "description": "GMID Tool ile bu sunucuya bağlanma kartını bu kanala atar",
+        "default_member_permissions": "32",
+        "contexts": [0],
+    })
+}
+
+pub fn dugme_mi(d: &Value) -> bool {
+    d["data"]["custom_id"] == DUGME
+}
+
+fn kart() -> Value {
+    json!({
+        "embeds": [{
+            "color": super::oda::RENK,
+            "title": "🏰 Malikâneye bağlan",
+            "description": "GMID Tool'daki sohbet, akış, dinleme odaları ve Altın Salonu bu sunucudan yürüyor.\n\n**1.** GMID Tool kurulu değilse **İndir**'e basıp kurun.\n**2.** **Bağlan**'a basın; size özel bağlantı gelir.\n**3.** Açılan sayfada **GMID Tool'u aç** deyin. Bu kadar.\n\nBağlantı koparsa yine buradan **Bağlan**'a basmanız yeterli, efendim.",
+            "footer": { "text": "Port açmak ya da başka program kurmak gerekmez" },
+        }],
+        "allowed_mentions": { "parse": [] },
+        "components": [{ "type": 1, "components": [
+            { "type": 2, "style": 3, "label": "Bağlan", "emoji": { "name": "🔑" }, "custom_id": DUGME },
+            { "type": 2, "style": 5, "label": "İndir", "url": crate::sayfa::KURULUM },
+        ] }],
+    })
+}
+
+/// Kişiye özel bağlantı. Kod `#`ten sonra durur: tarayıcı onu sunucuya ya da başka siteye göndermez.
+fn baglanti(adres: &str, kod: &str) -> String {
+    format!("{adres}/baglan#k={kod}")
+}
+
+impl Bot {
+    pub(super) fn davet(&self, d: &Value) {
+        let (Some(id), Some(token)) = (d["id"].as_str(), d["token"].as_str()) else {
+            return;
+        };
+        let govde = if dugme_mi(d) {
+            self.davet_baglantisi(&d["member"]["user"])
+        } else {
+            json!({ "type": 4, "data": kart() })
+        };
+        let yol = format!("/interactions/{id}/{token}/callback");
+        if let Err(e) = self.rest.iste("POST", &yol, Some(&govde)) {
+            eprintln!("[bot] Davet gönderilemedi: {e}");
+        }
+    }
+
+    fn davet_baglantisi(&self, u: &Value) -> Value {
+        let Some(adres) = self.s.tunel.adres() else {
+            return lfg::gizli(if self.s.tunel.istenen() {
+                "Sunucu şu an dışarı açılıyor, efendim. Yarım dakika sonra yeniden **Bağlan**'a basın."
+            } else {
+                "Sunucu şu an dışarıya kapalı, efendim. Sunucu sahibi GMID Tool → Kontrol Odası → Topluluk'tan açabilir."
+            });
+        };
+        let kod = discord::kullanici_oku(u)
+            .ok_or_else(|| "kişi okunamadı".to_string())
+            .and_then(|k| self.s.tunel.davet_yaz(k, crate::db::simdi()));
+        let kod = match kod {
+            Ok(k) => k,
+            Err(e) => {
+                eprintln!("[bot] Davet kodu üretilemedi: {e}");
+                return lfg::gizli("Davet hazırlanamadı, efendim; yeniden deneyin.");
+            }
+        };
+        let url = baglanti(&adres, &kod);
+        let mut v = lfg::gizli(&format!(
+            "Bağlantınız hazır, efendim. Yalnız sizin için, 15 dakika ve bir kez geçerli; başkasıyla paylaşmayın.\n\nSayfa GMID Tool'u açmazsa şunu kopyalayıp GMID Tool → Kontrol Odası → Topluluk → **Davetle bağlan** kutusuna yapıştırın:\n```\n{url}\n```"
+        ));
+        v["data"]["components"] = json!([{ "type": 1, "components": [
+            { "type": 2, "style": 5, "label": "GMID Tool'da aç", "url": url },
+        ] }]);
+        v
+    }
+}
+
+#[cfg(test)]
+mod testler {
+    use super::*;
+
+    #[test]
+    fn kart_ve_baglanti() {
+        let k = kart();
+        assert_eq!(k["components"][0]["components"][0]["custom_id"], DUGME);
+        assert!(dugme_mi(&json!({ "data": { "custom_id": "davet:al" } })));
+        assert_eq!(
+            baglanti("https://a.trycloudflare.com", "ab12"),
+            "https://a.trycloudflare.com/baglan#k=ab12"
+        );
+    }
+}

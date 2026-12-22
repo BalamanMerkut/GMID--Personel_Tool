@@ -31,6 +31,9 @@
   import Community from "./lib/screens/Community.svelte";
   import Feed from "./lib/screens/Feed.svelte";
   import Profile from "./lib/screens/Profile.svelte";
+  import DavetOnay from "./lib/components/social/DavetOnay.svelte";
+  import { davetCoz, sosyal } from "./lib/social.svelte";
+  import { notify } from "./lib/toast.svelte";
   import FriendsDock from "./lib/components/social/FriendsDock.svelte";
   import BirlikteCubuk from "./lib/components/social/BirlikteCubuk.svelte";
   import OdaPanel from "./lib/components/social/OdaPanel.svelte";
@@ -103,6 +106,12 @@
   nav.go = (r) => navigate(r);
 
   function navigate(target: string) {
+    // Davet bağlantısı (gmid://…): ekran değişmez, onay penceresi açılır.
+    if (target.startsWith("gmid://")) {
+      sosyal.davet = davetCoz(target);
+      if (!sosyal.davet) notify("Bu davet bağlantısı geçersiz", "info");
+      return;
+    }
     // Ses & Mikrofon Kontrol Odası'na taşındı; eski bağlantılar oraya gider.
     if (target === "audio") target = "settings/ses";
     const [id, sub] = target.split("/");
@@ -293,6 +302,7 @@
 
   <!-- Steam'deki gibi: arkadaş listesi ve sohbet her ekranda sağ altta. -->
   <FriendsDock />
+  {#if sosyal.davet && revealed}<DavetOnay davet={sosyal.davet} />{/if}
   <!-- Birlikte dinleme: kiminle dinlediğin / yayındaysan kaç kişinin dinlediği. -->
   <BirlikteCubuk />
   <OdaPanel />

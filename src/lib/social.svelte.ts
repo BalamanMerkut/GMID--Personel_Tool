@@ -166,6 +166,36 @@ const SUNUCU = "social.server";
 const PAYLAS = "social.share";
 const OYUN_HABERI = "social.notifyGames";
 
+/** Arkadaşının sunucusuna davet: adres ve (varsa) tek kullanımlık giriş kodu. */
+export interface Davet {
+  adres: string;
+  kod: string | null;
+}
+
+/** Uygulamanın konuşmasına izin verilen adresler (tauri.conf.json'daki güvenlik kuralıyla aynı). */
+export function adresUygun(a: string): boolean {
+  return (
+    a === VARSAYILAN_SUNUCU ||
+    /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(a) ||
+    /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(a)
+  );
+}
+export const gecici = (a: string) => a.endsWith(".trycloudflare.com");
+
+/** `gmid://baglan?u=…&k=…`, `https://….trycloudflare.com/baglan#k=…` ya da yalnız adres. */
+export function davetCoz(metin: string): Davet | null {
+  try {
+    const u = new URL(metin.trim());
+    const p = new URLSearchParams(u.protocol === "gmid:" ? u.search : u.hash.slice(1));
+    const adres = u.protocol === "gmid:" ? (p.get("u") ?? "") : u.origin;
+    const kod = p.get("k");
+    if (!adresUygun(adres) || (kod !== null && !/^[0-9a-f]{64}$/.test(kod))) return null;
+    return { adres, kod };
+  } catch {
+    return null;
+  }
+}
+
 export async function oyunHaberiDegistir(v: boolean) {
   sosyal.oyunHaberi = v;
   await setJson(OYUN_HABERI, v);
@@ -176,6 +206,10 @@ export const sosyal = $state({
   anahtar: null as string | null,
   ben: null as Kisi | null,
   bagli: false,
+  /** Oturum açık ama sunucuya bir süredir ulaşılamıyor. */
+  ulasilamiyor: false,
+  /** Onay bekleyen davet (arkadaşının sunucusu). */
+  davet: null as Davet | null,
   giriliyor: false,
   /** Çevrim içi olanlar (kimlik → kişi). */
   cevrimici: {} as Record<string, Kisi>,
@@ -363,6 +397,7 @@ function baglan() {
   const w = new WebSocket(sosyal.sunucu.replace(/^http/, "ws") + "/ws");
   ws = w;
   w.onopen = () => {
+    sosyal.ulasilamiyor = false;
     w.send(JSON.stringify({ tip: "merhaba", anahtar: sosyal.anahtar }));
     sosyal.bagli = true;
     bekleme = 2000;
@@ -461,12 +496,19 @@ function baglan() {
     }
   };
   w.onclose = () => {
+    // Çıkışta bırakılmış eski bağlantı: yenisine dokunmasın.
+    if (ws !== w) return;
     ws = null;
     sosyal.bagli = false;
     sosyal.cevrimici = {};
     if (sosyal.anahtar && calisiyor) {
       yeniden = setTimeout(baglan, bekleme);
       bekleme = Math.min(bekleme * 2, 60_000);
+      // Üçüncü denemeden sonra bir kez söylenir (kısa kopmalarda değil).
+      if (bekleme >= 16_000 && !sosyal.ulasilamiyor) {
+        sosyal.ulasilamiyor = true;
+        if (gecici(sosyal.sunucu)) notify("Arkadaşının sunucusuna ulaşılamıyor. Kapalı olabilir ya da adresi değişti: Discord'daki karttan yeniden Bağlan'a bas", "info");
+      }
     }
   };
 }
@@ -607,20 +649,49 @@ export async function girisYap(): Promise<void> {
   sosyal.giriliyor = true;
   try {
     const v = await api.social.login(sosyal.sunucu);
-    sosyal.anahtar = v.anahtar;
-    sosyal.ben = v.kullanici;
-    await setJson(ANAHTAR, v.anahtar);
-    await setJson(BEN, v.kullanici);
-    notify(`Hoş geldin, ${v.kullanici.ad}`, "users");
-    baslat();
+    await oturumAc(v);
   } finally {
     sosyal.giriliyor = false;
   }
 }
 
+async function oturumAc(v: { anahtar: string; kullanici: Kisi }) {
+  sosyal.anahtar = v.anahtar;
+  sosyal.ben = v.kullanici;
+  await setJson(ANAHTAR, v.anahtar);
+  await setJson(BEN, v.kullanici);
+  notify(`Hoş geldin, ${v.kullanici.ad}`, "users");
+  baslat();
+}
+
+/** Davetle bağlan: kod varsa onunla, yoksa Discord'la girilir. Eski sunucudaki oturum ancak yenisi açılınca kapanır. */
+export async function davetleBaglan(d: Davet): Promise<void> {
+  if (!d.kod) {
+    const h = sunucuDegistir(d.adres);
+    if (h) throw new Error(h);
+    if (!sosyal.anahtar) await girisYap();
+    return;
+  }
+  const r = await fetch(`${d.adres}/api/davet`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ kod: d.kod }),
+  }).catch(() => {
+    throw new Error("Sunucuya ulaşılamadı. Kapalı olabilir; Discord'daki karttan yeniden Bağlan'a bas");
+  });
+  const v = await r.json().catch(() => ({}));
+  if (!r.ok || !v.anahtar) throw new Error(v.hata ?? "Sunucuya ulaşılamadı; Discord'daki karttan yeniden Bağlan'a bas");
+  const h = sunucuDegistir(d.adres);
+  if (h) throw new Error(h);
+  // Aynı adrese yeniden bağlanılıyorsa adres değişmez, eski oturum burada kapanır.
+  if (sosyal.anahtar) cikis(true);
+  await oturumAc(v);
+}
+
 export function cikis(sunucuya = true) {
   if (sunucuya && sosyal.anahtar) void istek("POST", "/api/cikis").catch(() => {});
   calisiyor = false;
+  sosyal.ulasilamiyor = false;
   sosyal.anahtar = null;
   sosyal.ben = null;
   sosyal.okunmamis = {};
@@ -633,6 +704,8 @@ export function cikis(sunucuya = true) {
   sosyal.liste = false;
   ws?.close();
   ws = null;
+  sosyal.bagli = false;
+  sosyal.cevrimici = {};
   void setJson(ANAHTAR, null);
   void setJson(BEN, null);
 }
@@ -682,8 +755,7 @@ function baslat() {
  * http://127.0.0.1:8780). Boş bırakılırsa varsayılan sunucuya döner. Oturum kapanır. */
 export function sunucuDegistir(adres: string): string | null {
   const a = adres.trim().replace(/\/+$/, "") || VARSAYILAN_SUNUCU;
-  if (!/^https:\/\/[^\s/]+$/.test(a) && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(a))
-    return "Adres https:// ile başlamalı (kendi bilgisayarın için http://127.0.0.1:8780)";
+  if (!adresUygun(a)) return "Bu adrese bağlanılamaz. Arkadaşının adresi https://….trycloudflare.com, kendi bilgisayarın http://127.0.0.1:8780 olmalı";
   if (a === sosyal.sunucu) return null;
   cikis(true);
   sosyal.sunucu = a;

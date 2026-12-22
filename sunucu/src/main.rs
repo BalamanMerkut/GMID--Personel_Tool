@@ -31,6 +31,7 @@ mod sayfa;
 mod sosyal;
 mod sosyal_api;
 mod topluluk;
+mod tunel;
 mod turnuva;
 mod ws;
 mod yedek;
@@ -49,6 +50,8 @@ pub struct Sunucu {
     pub dinleme: dinle::Odalar,
     /// Dinleme odaları 2.0 (bellekte).
     pub odalar: oda::Odalar,
+    /// Dışarı açma (Cloudflare tüneli) ve davet kodları.
+    pub tunel: tunel::Tunel,
 }
 
 impl Sunucu {
@@ -89,7 +92,10 @@ pub fn uygulama(s: Arc<Sunucu>) -> Router {
     Router::new()
         .route("/", get(sayfa::ana))
         .route("/indir", get(sayfa::indir))
+        .route("/baglan", get(sayfa::baglan))
         .route("/saglik", get(api::saglik))
+        .route("/api/davet", post(tunel::davet))
+        .route("/api/tunel", get(tunel::durum).post(tunel::ayarla))
         .route("/api/giris", post(api::giris))
         .route("/api/ben", get(api::ben))
         .route("/api/cikis", post(api::cikis))
@@ -275,6 +281,7 @@ async fn main() {
         klip_kilidi: tokio::sync::Mutex::new(()),
         dinleme: dinle::Odalar::default(),
         odalar: oda::Odalar::default(),
+        tunel: tunel::Tunel::default(),
     });
     if !bot::baslat(s.clone()) {
         eprintln!("Discord botu kapalı (GMID_BOT_TOKEN boş)");
@@ -353,12 +360,16 @@ async fn main() {
         "GMID sunucusu {} çalışıyor ({adres})",
         env!("CARGO_PKG_VERSION")
     );
+    // Kapı alındıktan sonra: ikinci kez açılan kopya çalışan bağlantıya dokunmasın.
+    tunel::calis(s.clone());
+    let s9 = s.clone();
     if let Err(e) = axum::serve(dinleyici, uygulama(s))
         .with_graceful_shutdown(kapanis())
         .await
     {
         eprintln!("Sunucu durdu: {e}");
     }
+    tunel::kapat(&s9);
 }
 
 #[cfg(test)]
@@ -388,6 +399,7 @@ mod tests {
             klip_kilidi: tokio::sync::Mutex::new(()),
             dinleme: dinle::Odalar::default(),
             odalar: oda::Odalar::default(),
+            tunel: tunel::Tunel::default(),
         })
     }
 

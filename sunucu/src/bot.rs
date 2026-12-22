@@ -21,6 +21,7 @@ mod bakiye;
 mod blackjack;
 mod calar;
 mod cizim;
+mod davet;
 mod destek;
 mod duello;
 mod duello_oda;
@@ -186,6 +187,8 @@ enum Is {
     Duello(Value),
     /// `/slot` ya da kartındaki "Yine çevir" (etkileşimin tamamı).
     Slot(Value),
+    /// `/davet` ya da kartındaki "Bağlan" (etkileşimin tamamı).
+    Davet(Value),
     /// `/blackjack` ya da kartındaki düğmeler (etkileşimin tamamı).
     Blackjack(Value),
     /// `/profil [kişi]` (etkileşimin tamamı).
@@ -470,6 +473,12 @@ impl Durum {
                     || (d["type"] == 3 && slot::yine(d).is_some()) =>
             {
                 isler.push(Is::Slot(d.clone()));
+            }
+            "INTERACTION_CREATE"
+                if (d["type"] == 2 && d["data"]["name"] == "davet")
+                    || (d["type"] == 3 && davet::dugme_mi(d)) =>
+            {
+                isler.push(Is::Davet(d.clone()));
             }
             "INTERACTION_CREATE"
                 if (d["type"] == 2 && d["data"]["name"] == "blackjack")
@@ -981,6 +990,13 @@ pub fn muzik_caliyor() -> bool {
 /// Müzik adresleri (`api`) bota buradan ulaşır.
 static BOT: std::sync::OnceLock<Arc<Bot>> = std::sync::OnceLock::new();
 
+/// Botun bulunduğu Discord sunucularının kimlikleri (bot kapalıysa boş).
+pub fn sunuculari() -> Vec<String> {
+    BOT.get()
+        .map(|b| b.durum().sunucular.keys().cloned().collect())
+        .unwrap_or_default()
+}
+
 /// Yönetim panelinden: kişiyi botun bulunduğu bütün Discord sunucularından yasaklar (ya da yasağı kaldırır),
 /// kayıt kanalına not düşer. Kaç sunucuda yapıldığını döndürür.
 pub fn discord_yasak(
@@ -1154,6 +1170,7 @@ impl Bot {
             } => self.karsilama(&kanal, &uye, &ad, resim, sira),
             Is::Malikane(d) => self.malikane(&d),
             Is::Slot(d) => self.slot(&d),
+            Is::Davet(d) => self.davet(&d),
             Is::Blackjack(d) => self.blackjack(&d),
             Is::Profil(d) => self.profil(&d),
             Is::Istatistik(d) => self.istatistik(&d),
@@ -1173,6 +1190,7 @@ impl Bot {
                     a.push(bakiye::komut());
                     a.push(malikane::komut());
                     a.push(slot::komut());
+                    a.push(davet::komut());
                     a.push(blackjack::komut());
                     a.push(profil::komut());
                     a.push(istatistik::komut());

@@ -96,7 +96,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
 
 /// Pencereyi açar ve belirli bir ekrana götürür. Pencere yeni oluşturulduysa arayüz
 /// henüz dinlemiyor olabilir; bu yüzden hedef ayrıca saklanır ve açılışta okunur.
-fn navigate(app: &AppHandle, route: &str) {
+pub fn navigate(app: &AppHandle, route: &str) {
     if let Ok(mut pending) = app.state::<Launch>().pending_route.lock() {
         *pending = Some(route.to_owned());
     }

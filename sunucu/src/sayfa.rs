@@ -5,7 +5,7 @@
 use axum::http::header;
 use axum::response::{Html, IntoResponse, Redirect};
 
-const KURULUM: &str =
+pub const KURULUM: &str =
     "https://github.com/BalamanMerkut/GMID--Personel_Tool/releases/latest/download/GMID-Tool-Kurulum.exe";
 
 pub async fn indir() -> Redirect {
@@ -18,6 +18,63 @@ pub async fn ana() -> impl IntoResponse {
         Html(SAYFA),
     )
 }
+
+/// `/baglan#k=…`: Discord'daki davetten gelinen sayfa; GMID Tool'u `gmid://` bağlantısıyla açar.
+pub async fn baglan() -> impl IntoResponse {
+    (
+        [
+            (header::CACHE_CONTROL, "no-store"),
+            (header::REFERRER_POLICY, "no-referrer"),
+        ],
+        Html(BAGLAN.replace("{KURULUM}", KURULUM)),
+    )
+}
+
+const BAGLAN: &str = r##"<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Malikâneye bağlan · GMID Tool</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px; font-family: "Segoe UI", system-ui, sans-serif; color: #ecebe6;
+    background: radial-gradient(900px 500px at 50% -10%, rgba(227,194,112,.2), transparent 60%), #121418; }
+  main { max-width: 460px; width: 100%; text-align: center; padding: 34px 28px 26px; border-radius: 22px; border: 1px solid rgba(227,194,112,.3); background: #191c22; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+  h1 { font-size: 25px; margin: 0 0 10px; color: #f3dc9b; }
+  p { margin: 0 0 18px; color: #a9adb5; line-height: 1.55; font-size: 15px; }
+  a.ac { display: inline-block; padding: 14px 28px; border-radius: 14px; font-weight: 800; font-size: 16px; color: #1a1408; text-decoration: none; background: linear-gradient(160deg, #f3dc9b, #e3c270); }
+  a.ac:hover { filter: brightness(1.06); }
+  button { margin-top: 12px; padding: 10px 16px; border-radius: 11px; border: 1px solid rgba(255,255,255,.16); background: transparent; color: #ecebe6; font: inherit; font-size: 14px; cursor: pointer; }
+  small { display: block; margin-top: 22px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.08); color: #858a94; line-height: 1.55; font-size: 13px; }
+  small a { color: #e3c270; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Malikâneye bağlan</h1>
+  <div id="var" hidden>
+    <p>Tarayıcı izin isterse <b>Aç</b>'a bas; GMID Tool açılıp bağlanmak için sana soracak.</p>
+    <a class="ac" id="ac">GMID Tool'u aç</a><br>
+    <button id="kopya">Açılmadı mı? Daveti kopyala</button>
+  </div>
+  <p id="yok" hidden>Bu bağlantıda davet kodu yok. Discord'daki karttan <b>Bağlan</b>'a basıp yeniden dene.</p>
+  <small>GMID Tool yok mu? <a href="{KURULUM}">İndir</a>, kur, sonra bu sayfadaki düğmeye bas.<br>
+  Düğme çalışmazsa daveti kopyala, GMID Tool → Kontrol Odası → Topluluk → Davetle bağlan kutusuna yapıştır.</small>
+</main>
+<script>
+  const kod = /[#&]k=([0-9a-f]{64})/.exec(location.hash)?.[1];
+  document.getElementById(kod ? "var" : "yok").hidden = false;
+  if (kod) {
+    document.getElementById("ac").href = "gmid://baglan?u=" + encodeURIComponent(location.origin) + "&k=" + kod;
+    const k = document.getElementById("kopya");
+    k.onclick = () => navigator.clipboard.writeText(location.href).then(() => (k.textContent = "Kopyalandı"), () => (k.textContent = "Kopyalanamadı: adres çubuğundan kopyala"));
+  }
+</script>
+</body>
+</html>
+"##;
 
 const SAYFA: &str = r##"<!doctype html>
 <html lang="tr">

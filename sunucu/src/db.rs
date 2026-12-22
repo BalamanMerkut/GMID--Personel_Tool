@@ -34,7 +34,7 @@ fn ozet(anahtar: &str) -> String {
         .collect()
 }
 
-fn yeni_anahtar() -> Result<String, String> {
+pub fn yeni_anahtar() -> Result<String, String> {
     let mut b = [0u8; 32];
     getrandom::fill(&mut b).map_err(|e| e.to_string())?;
     Ok(b.iter().map(|x| format!("{x:02x}")).collect())
@@ -72,6 +72,7 @@ impl Db {
         crate::malikane::kur(&c)?;
         crate::basarim::kur(&c)?;
         crate::istatistik::kur(&c)?;
+        crate::tunel::kur(&c)?;
         Ok(Db(c))
     }
 

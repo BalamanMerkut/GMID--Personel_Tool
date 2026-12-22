@@ -8,6 +8,7 @@ mod chime;
 mod clips;
 mod commands;
 mod convert;
+mod davet;
 mod db;
 mod deals;
 mod dictation;
@@ -89,8 +90,12 @@ pub fn run() {
 
     tauri::Builder::default()
         // İkinci kez çalıştırılırsa yeni kopya açılmaz, mevcut pencere öne gelir.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            window::show_main(app);
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            // Davet bağlantısına basıldıysa arayüz onay penceresini açar.
+            match davet::ayikla(&args) {
+                Some(d) => tray::navigate(app, &d),
+                None => window::show_main(app),
+            }
         }))
         .plugin(
             tauri_plugin_window_state::Builder::default()
@@ -198,8 +203,9 @@ pub fn run() {
             app.manage(audio::Audio::start(handle.clone(), mic_lock));
             app.manage(Launch {
                 splash: AtomicBool::new(!minimized),
-                pending_route: Mutex::new(None),
+                pending_route: Mutex::new(davet::ayikla(&std::env::args().collect::<Vec<_>>())),
             });
+            davet::kaydet();
 
             tray::create(handle)?;
             hotkeys::register_all(handle);
