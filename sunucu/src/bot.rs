@@ -24,6 +24,7 @@ mod destek;
 mod duyuru;
 mod duzen;
 mod futbol;
+mod karsilama;
 mod kayit;
 mod lfg;
 mod lobi;
@@ -100,6 +101,8 @@ struct Durum {
     mesaj_sirasi: std::collections::VecDeque<String>,
     /// Bot temizliği yapılan kanallar → bitiş (ms): o arada silinenler kayda yazılmaz.
     temizlenen: HashMap<String, i64>,
+    /// Sunucu → üye sayısı (karşılama kartındaki "N. sakin").
+    uye_sayisi: HashMap<String, u64>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -164,6 +167,16 @@ enum Is {
     },
     /// Müzik düğmelerinin simgeleri (uygulama emojileri).
     MuzikSimgeleri,
+    /// Yeni üyeye karşılama kartı.
+    Karsilama {
+        kanal: String,
+        uye: String,
+        ad: String,
+        resim: Option<String>,
+        sira: Option<u64>,
+    },
+    /// Karşılama rol düğmesi (etkileşimin tamamı).
+    KarsilamaRol(Value),
     /// Oda paneli işlemi.
     OdaAyar {
         id: String,
@@ -301,6 +314,14 @@ impl Durum {
         !self.ses.values().any(|k| k == kanal)
     }
 
+    fn karsilama_kanali(&self, sunucu: &str) -> Option<String> {
+        self.kanallar
+            .iter()
+            .filter(|(_, k)| k.sunucu == sunucu && karsilama::kanal_mi(&k.ad, k.tur))
+            .map(|(id, _)| id.clone())
+            .min()
+    }
+
     fn kayit_kanali(&self, sunucu: &str) -> Option<String> {
         self.kanallar
             .iter()
@@ -413,6 +434,9 @@ impl Durum {
             {
                 isler.push(Is::Anket(d.clone()));
             }
+            "INTERACTION_CREATE" if d["type"] == 3 && karsilama::rol_secimi(d).is_some() => {
+                isler.push(Is::KarsilamaRol(d.clone()));
+            }
             "INTERACTION_CREATE"
                 if d["type"] == 2
                     && (d["data"]["name"] == "puan" || d["data"]["name"] == "öner") =>
@@ -514,6 +538,9 @@ impl Durum {
                     g.to_string(),
                     (d["name"].as_str().unwrap_or("Sunucu").to_string(), simge),
                 );
+                if let Some(n) = d["member_count"].as_u64() {
+                    self.uye_sayisi.insert(g.to_string(), n);
+                }
                 self.kanallar.retain(|_, k| k.sunucu != g);
                 self.ses.retain(|(s, _), _| s != g);
                 self.roller.retain(|_, r| r.sunucu != g);
@@ -591,6 +618,30 @@ impl Durum {
                 };
                 if let (Some(kanal), Some(govde)) = (self.kayit_kanali(g), govde) {
                     isler.push(Is::Yaz { kanal, govde });
+                }
+                let n = self.uye_sayisi.entry(g.to_string()).or_insert(0);
+                if tur == "GUILD_MEMBER_ADD" {
+                    *n += 1;
+                } else {
+                    *n = n.saturating_sub(1);
+                }
+                let sira = (*n > 0).then_some(*n);
+                let u = &d["user"];
+                if tur == "GUILD_MEMBER_ADD" && u["bot"] != true {
+                    if let (Some(kanal), Some(uye)) = (self.karsilama_kanali(g), u["id"].as_str()) {
+                        isler.push(Is::Karsilama {
+                            kanal,
+                            uye: uye.to_string(),
+                            ad: d["nick"]
+                                .as_str()
+                                .or(u["global_name"].as_str())
+                                .or(u["username"].as_str())
+                                .unwrap_or("Yeni sakin")
+                                .to_string(),
+                            resim: kayit::avatar(u),
+                            sira,
+                        });
+                    }
                 }
             }
             "MESSAGE_CREATE" => {
@@ -1045,6 +1096,14 @@ impl Bot {
     fn calistir(&self, is: Is) {
         match is {
             Is::Unut { kanal } => self.oda_unut(&kanal),
+            Is::Karsilama {
+                kanal,
+                uye,
+                ad,
+                resim,
+                sira,
+            } => self.karsilama(&kanal, &uye, &ad, resim, sira),
+            Is::KarsilamaRol(d) => self.karsilama_rol(&d),
             Is::Cevap { id, token, govde } => {
                 let yol = format!("/interactions/{id}/{token}/callback");
                 if let Err(e) = self.rest.iste("POST", &yol, Some(&govde)) {

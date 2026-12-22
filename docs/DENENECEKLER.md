@@ -335,3 +335,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## Görsel inceleme turu (v0.250)
 - [ ] Sunucular, Oyunlarım ve Araçlar → Fotoğraf'taki sekmeler öteki ekranlarla aynı (kayan altın zemin) mi?
 - [ ] Araçlar → Belge / Ses / Dönüştürücü boşken ortada büyük bir bırakma alanı görünüyor mu? Dosya sürükleyince simge kıpırdıyor mu?
+
+## Discord karşılama kartı (v0.251; sunucu 0.44.0)
+- [ ] Discord'da `/kur yap`: 🏰 GİRİŞ altında #hoş-geldin açılıp içine "Malikâneye hoş geldin" paneli geliyor mu?
+- [ ] Bir arkadaş (ya da yan hesap) sunucuya katılınca #hoş-geldin'e profil resimli, altın çerçeveli kart geliyor mu? "N. sakini" doğru mu?
+- [ ] Rol düğmesine bas: rol ekleniyor, yeniden basınca kalkıyor mu? Yanıtı yalnız sen görüyor musun?

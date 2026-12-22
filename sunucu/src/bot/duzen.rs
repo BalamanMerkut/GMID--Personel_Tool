@@ -2,6 +2,7 @@
 //! Topluluk sunucusu düzeni: `/kur öneri` hangi GMID kanallarının olduğunu/eksik olduğunu gösterir,
 //! `/kur yap` eksikleri kategorileriyle kurar. **Var olan hiçbir kanala, role dokunmaz, silmez.**
 //!
+//! - 🏰 GİRİŞ (herkes okur, yalnız bot yazar): hoş-geldin (karşılama kartları ve rol seçme paneli)
 //! - 🛡️ YETKİLİ (gizli, yalnız yetkililer): yetkili-sohbet, denetim-kaydı, destek-kayıt, 🔊 Yetkili Odası
 //! - 📢 DUYURULAR (herkes okur, yalnız bot yazar): ücretsiz-oyunlar, yama-notları, gmid-güncelleme, yayın-bildirim, futbol
 //! - 🎮 OYUN: oyuncu-ara, bot-komutları, ➕ Oda Kur
@@ -14,7 +15,8 @@
 
 use super::lfg::gizli;
 use super::{
-    destek, duyuru, futbol, kayit, kur_kanali_mi, lfg, temizlik, yayin, Bot, Durum, Kanal,
+    destek, duyuru, futbol, karsilama, kayit, kur_kanali_mi, lfg, temizlik, yayin, Bot, Durum,
+    Kanal,
 };
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -49,7 +51,8 @@ pub struct Oge {
     pub var: bool,
 }
 
-const KATEGORILER: [(&str, &str, Izin); 7] = [
+const KATEGORILER: [(&str, &str, Izin); 8] = [
+    ("giriş", "🏰 GİRİŞ", Izin::SaltOkunur),
     ("yetkili", "🛡️ YETKİLİ", Izin::Gizli),
     ("duyuru", "📢 DUYURULAR", Izin::SaltOkunur),
     ("oyun", "🎮 OYUN", Izin::Acik),
@@ -116,6 +119,13 @@ impl Durum {
             var,
         };
         vec![
+            oge(
+                "giriş",
+                "hoş-geldin",
+                0,
+                Izin::SaltOkunur,
+                var(&|k| karsilama::kanal_mi(&k.ad, k.tur)),
+            ),
             oge(
                 "yetkili",
                 "yetkili-sohbet",
@@ -541,6 +551,15 @@ impl Bot {
                         } else {
                             format!("#{}", o.ad)
                         });
+                        if o.ad == "hoş-geldin" {
+                            if let Some(k) = v["id"].as_str() {
+                                let _ = self.rest.iste(
+                                    "POST",
+                                    &format!("/channels/{k}/messages"),
+                                    Some(&karsilama::panel_mesaji()),
+                                );
+                            }
+                        }
                         if o.ad == "destek" {
                             if let Some(k) = v["id"].as_str() {
                                 let _ = self.rest.iste(
@@ -633,7 +652,7 @@ mod tests {
                 "destek"
             ]
         );
-        assert!(oneri_yazisi(&p).contains("19 eksik"));
+        assert!(oneri_yazisi(&p).contains("20 eksik"));
         // Kurulan adlar kendi bulucularına uyar (bir sonraki öneride ✅ çıksın).
         let mut d2 = Durum::default();
         for (i, o) in p.iter().enumerate() {
