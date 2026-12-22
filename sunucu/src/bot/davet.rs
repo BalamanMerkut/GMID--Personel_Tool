@@ -28,7 +28,7 @@ fn kart() -> Value {
         "embeds": [{
             "color": super::oda::RENK,
             "title": "🏰 Malikâneye bağlan",
-            "description": "GMID Tool'daki sohbet, akış, dinleme odaları ve Altın Salonu bu sunucudan yürüyor.\n\n**1.** GMID Tool kurulu değilse **İndir**'e basıp kurun.\n**2.** **Bağlan**'a basın; size özel bağlantı gelir.\n**3.** Açılan sayfada **GMID Tool'u aç** deyin. Bu kadar.\n\nBağlantı koparsa yine buradan **Bağlan**'a basmanız yeterli, efendim.",
+            "description": "GMID Tool'daki sohbet, akış, dinleme odaları ve Altın Salonu bu sunucudan yürüyor.\n\n**1.** GMID Tool kurulu değilse ya da eskiyse **İndir**'e basıp kurun.\n**2.** **Bağlan**'a basın; size özel bağlantı gelir.\n**3.** Açılan sayfada **GMID Tool'u aç** deyin. Bu kadar.\n\nBağlantı koparsa yine buradan **Bağlan**'a basmanız yeterli, efendim.",
             "footer": { "text": "Port açmak ya da başka program kurmak gerekmez" },
         }],
         "allowed_mentions": { "parse": [] },

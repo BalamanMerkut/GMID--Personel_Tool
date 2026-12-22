@@ -442,3 +442,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## Arkadaşlarla deneme düzeltmeleri (v0.273)
 - [ ] Mesaj yollayınca yazın hemen görünüyor mu?
 - [ ] Okey masasındayken Rulet'i aç: "Okey masasında oturuyorsun" uyarısı ve Masaya dön / Masadan kalk çalışıyor mu?
+
+## Davetle ilk kez gelen arkadaş (v0.274, sunucu 0.55.1)
+- [ ] GMID Tool'u yeni kuran arkadaşın davetten girince önce "Malikâneye davet" penceresi geliyor mu?
+- [ ] Turnuvada kazananın adına ilk tıklamada "Kazandı mı?" çıkıyor, ikinci tıklamada üst tura geçiyor mu?

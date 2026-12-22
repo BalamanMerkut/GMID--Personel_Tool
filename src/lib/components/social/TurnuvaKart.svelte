@@ -26,6 +26,9 @@
   const sampiyon = $derived(t?.sampiyon ?? yedek?.sampiyon ?? null);
   let bekliyor = $state(false);
   let silOnay = $state(false);
+  /** Kazananı seçmek iki tıklama: yanlışlıkla üst tura çıkarmasın. */
+  let kazananOnay = $state<string | null>(null);
+  let kazananZaman: ReturnType<typeof setTimeout> | undefined;
 
   /** Turlar: sütun sütun. */
   const turlar = $derived.by(() => {
@@ -61,6 +64,14 @@
 
   function kazandi(m: TurnuvaMac, k: Kisi | null) {
     if (!k || !secebilir(m) || m.kazanan === k.id) return;
+    const an = `${m.tur}-${m.sira}-${k.id}`;
+    clearTimeout(kazananZaman);
+    if (kazananOnay !== an) {
+      kazananOnay = an;
+      kazananZaman = setTimeout(() => (kazananOnay = null), 4000);
+      return;
+    }
+    kazananOnay = null;
     void yap(() => macSonucu(id, m.tur, m.sira, k.id), `${k.ad} bir üst tura çıktı`);
   }
 
@@ -124,15 +135,17 @@
               {#each tur as m (m.sira)}
                 <div class="mac" class:secilir={secebilir(m)}>
                   {#each [m.a, m.b] as k, j (j)}
+                    {@const onay = !!k && kazananOnay === `${m.tur}-${m.sira}-${k.id}`}
                     <button
                       class="oyuncu"
+                      class:onay
                       class:kazanan={!!k && m.kazanan === k.id}
                       class:kaybeden={!!k && !!m.kazanan && m.kazanan !== k.id}
                       disabled={!k || !secebilir(m)}
-                      title={k && secebilir(m) ? `${k.ad} kazandı` : ""}
+                      title={onay ? "Onaylamak için yeniden tıkla" : k && secebilir(m) ? `${k.ad} kazandı` : ""}
                       onclick={() => kazandi(m, k)}
                     >
-                      {#if k}<Avatar kisi={k} boy={20} nokta={false} /><span>{k.ad}</span>{:else}<span class="sub">{i === 0 ? "bay" : "—"}</span>{/if}
+                      {#if k}<Avatar kisi={k} boy={20} nokta={false} /><span>{onay ? "Kazandı mı?" : k.ad}</span>{:else}<span class="sub">{i === 0 ? "bay" : "—"}</span>{/if}
                       {#if k && m.kazanan === k.id}<Icon name="check" size={13} />{/if}
                     </button>
                   {/each}
@@ -142,7 +155,7 @@
           </div>
         {/each}
       </div>
-      {#if t.durum === "suruyor"}<span class="sub small">Maç bitince kazananın adına tıkla (maçın oyuncuları ya da turnuvayı açan).</span>{/if}
+      {#if t.durum === "suruyor"}<span class="sub small">Maç bitince kazananın adına iki kez tıkla (maçın oyuncuları ya da turnuvayı açan).</span>{/if}
       {#if yetkili}<div class="dugmeler"><button class="sil" class:onay={silOnay} onclick={sil}>{silOnay ? "Silinsin mi?" : "Turnuvayı sil"}</button></div>{/if}
     {/if}
   {:else if !yedek}
@@ -185,5 +198,6 @@
   .oyuncu:not(:disabled) { cursor: pointer; }
   .oyuncu:not(:disabled):hover { background: rgba(227, 194, 112, 0.1); }
   .oyuncu.kazanan { color: #ffd36e; font-weight: 800; background: rgba(255, 211, 110, 0.08); }
+  .oyuncu.onay { opacity: 1 !important; background: rgba(227, 194, 112, 0.24); color: var(--gold); font-weight: 700; }
   .oyuncu.kaybeden { opacity: 0.45; }
 </style>

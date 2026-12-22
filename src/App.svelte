@@ -320,7 +320,7 @@
     />
   {/if}
 
-  {#if welcome.open && !showSplash}
+  {#if welcome.open && !showSplash && !sosyal.davet}
     <Welcome onnavigate={navigate} />
   {/if}
 

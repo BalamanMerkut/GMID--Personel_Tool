@@ -656,7 +656,15 @@ export async function esitleSimdi(): Promise<void> {
 export async function girisYap(): Promise<void> {
   sosyal.giriliyor = true;
   try {
-    const v = await api.social.login(sosyal.sunucu);
+    const v = await api.social.login(sosyal.sunucu).catch((e: unknown) => {
+      // Ağ hatasının teknik metni yerine ne yapacağı yazılır.
+      if (!String(e).includes("ulaşılamadı")) throw e;
+      throw new Error(
+        sosyal.sunucu.startsWith("http://")
+          ? "Bu bilgisayardaki GMID sunucusuna ulaşılamadı: sunucu penceresi açık mı?"
+          : "GMID sunucusuna ulaşılamadı. Arkadaşının sunucusuna bağlanacaksan Discord'daki davet kartından Bağlan'a bas",
+      );
+    });
     await oturumAc(v);
   } finally {
     sosyal.giriliyor = false;

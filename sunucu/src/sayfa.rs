@@ -60,7 +60,7 @@ const BAGLAN: &str = r##"<!doctype html>
     <button id="kopya">Açılmadı mı? Daveti kopyala</button>
   </div>
   <p id="yok" hidden>Bu bağlantıda davet kodu yok. Discord'daki karttan <b>Bağlan</b>'a basıp yeniden dene.</p>
-  <small>GMID Tool yok mu? <a href="{KURULUM}">İndir</a>, kur, sonra bu sayfadaki düğmeye bas.<br>
+  <small>GMID Tool yok ya da eski mi? <a href="{KURULUM}">İndir</a>, kur (eskisinin üstüne kurulur, ayarların kalır), sonra bu sayfadaki düğmeye bas.<br>
   Düğme çalışmazsa daveti kopyala, GMID Tool → Kontrol Odası → Topluluk → Davetle bağlan kutusuna yapıştır.</small>
 </main>
 <script>
