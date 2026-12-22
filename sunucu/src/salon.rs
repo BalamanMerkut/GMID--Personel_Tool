@@ -399,6 +399,21 @@ impl Db {
         Ok((sonuc.into(), kazandi, altin))
     }
 
+    /// Malikâne slotu: üç makara (0 Kale … 5 Kart; ağırlıklı). Üçlü: Kale 50×, Taç 20×, Şömine 10×,
+    /// Şarap 6×, Zar 4×, Kart 3×; herhangi bir ikili 1,5×. Oyuncuya dönüş ≈ %93.
+    pub fn slot(&self, k: &str, bahis: i64, makara: [u32; 3]) -> R<(i64, i64)> {
+        if !(EN_AZ_BAHIS..=EN_COK_BAHIS).contains(&bahis) {
+            return Err(Hata::Gecersiz("Bahis 10 ile 100.000 altın arasında olmalı"));
+        }
+        if self.altin(k)? < bahis {
+            return Err(Hata::Yetersiz);
+        }
+        let odeme = slot_odemesi(bahis, makara);
+        let net = odeme - bahis;
+        let neden = if odeme == 0 { "Slot" } else { "Slot kazancı" };
+        Ok((odeme, self.ekle(k, net, neden)?))
+    }
+
     pub fn el(&self, k: &str) -> R<Option<El>> {
         let s: Option<String> = self
             .0
@@ -555,6 +570,47 @@ pub async fn ozet(State(s): State<Arc<Sunucu>>, h: HeaderMap) -> Sonuc {
 #[derive(Deserialize)]
 pub struct OdulIstek {
     tur: String,
+}
+
+/// Slot sembolleri: ağırlık (çok olan sık gelir) ve üçlü çarpanı.
+pub const SLOT: [(u32, i64); 6] = [(1, 50), (2, 20), (3, 10), (4, 6), (5, 4), (6, 3)];
+
+/// Ağırlıklı bir makara: `z` 0..21.
+pub fn slot_makara(mut z: u32) -> u32 {
+    for (i, (w, _)) in SLOT.iter().enumerate() {
+        if z < *w {
+            return i as u32;
+        }
+        z -= w;
+    }
+    SLOT.len() as u32 - 1
+}
+
+pub fn slot_odemesi(bahis: i64, m: [u32; 3]) -> i64 {
+    if m[0] == m[1] && m[1] == m[2] {
+        bahis * SLOT[m[0] as usize].1
+    } else if m[0] == m[1] || m[1] == m[2] || m[0] == m[2] {
+        bahis * 3 / 2
+    } else {
+        0
+    }
+}
+
+#[derive(Deserialize)]
+pub struct SlotIstek {
+    bahis: i64,
+}
+
+/// POST /api/salon/slot {bahis}
+pub async fn slot(State(s): State<Arc<Sunucu>>, h: HeaderMap, Json(i): Json<SlotIstek>) -> Sonuc {
+    let ben = oyuncu(&s, &h)?;
+    let toplam: u32 = SLOT.iter().map(|(w, _)| w).sum();
+    let makara = [0; 3].map(|_: u32| slot_makara(zar(toplam)));
+    let db = s.db();
+    let (odeme, altin) = db.slot(&ben.id, i.bahis, makara).map_err(hata_cevir)?;
+    Ok(Json(
+        json!({ "makara": makara, "odeme": odeme, "altin": altin }),
+    ))
 }
 
 /// POST /api/salon/odul {tur: saatlik|gunluk|haftalik}
@@ -1343,6 +1399,32 @@ mod tests {
         assert_eq!(el_degeri(&[9, 8, 4]), 24);
         assert_eq!(gunluk_miktar(1), 500);
         assert_eq!(gunluk_miktar(9), 1_100);
+    }
+
+    #[test]
+    fn slot_odeme_ve_oran() {
+        assert_eq!(slot_odemesi(100, [0, 0, 0]), 5000);
+        assert_eq!(slot_odemesi(100, [5, 5, 5]), 300);
+        assert_eq!(slot_odemesi(100, [2, 4, 2]), 150);
+        assert_eq!(slot_odemesi(100, [0, 1, 2]), 0);
+        // Tüm 21³ olasılık: oyuncuya dönüş %90-96 arası.
+        let (mut top, mut n) = (0i64, 0i64);
+        for a in 0..21 {
+            for b in 0..21 {
+                for c in 0..21 {
+                    top += slot_odemesi(1000, [slot_makara(a), slot_makara(b), slot_makara(c)]);
+                    n += 1000;
+                }
+            }
+        }
+        let oran = top as f64 / n as f64;
+        assert!((0.90..0.96).contains(&oran), "{oran}");
+        let d = db();
+        let a = d.altin("u").unwrap();
+        let (o, b) = d.slot("u", 100, [0, 1, 2]).unwrap();
+        assert_eq!((o, b), (0, a - 100));
+        let (o, b2) = d.slot("u", 100, [1, 1, 1]).unwrap();
+        assert_eq!((o, b2), (2000, b + 1900));
     }
 
     #[test]

@@ -343,3 +343,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 ## Giriş Salonu yenilendi (v0.252)
 - [ ] Açılışta üstte şömine ışıklı karşılama bandı ve altında 6 oda kartı (Oyun Masaları, Sinema Odası, Müzik Odası, Şömine Başı, Kütüphane, Futbol Kulübü) görünüyor mu? Tıklayınca doğru ekrana gidiyor mu?
+
+## Altın Salonu: Şans Oyunları (v0.253; sunucu 0.45.0)
+- [ ] Yazı tura: para havaya kalkıp dönüyor, sonuç yüzüne oturuyor mu? Altta son atışlar (Y/T) birikiyor mu?
+- [ ] Malikâne Slotu: Çevir'e bas; makaralar soldan sağa tek tek duruyor mu? Kazanınca lambalar yanıp sönüyor, altın değişiyor mu?
+- [ ] Blackjack: ahşap kenarlı yeşil masa, kartlar kayarak geliyor mu, bahis fişi görünüyor mu?
