@@ -383,3 +383,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Oyun Modu: Çalıştır'a basınca gösterge çizgileri sırayla yanıyor, Kapat'a basınca sönüyor mu?
 - [ ] Ses Paneli: çalan sesin kartı kendi renginde parlıyor mu?
 - [ ] Hatırlatıcılar: her satırda doğru gün yazan takvim yaprağı var mı?
+
+## Discord'da /slot (v0.264; sunucu 0.48.0)
+- [ ] `/slot 100`: ahşap makine kartı geliyor, altın uygulamadaki kasadan düşüyor mu?
+- [ ] 🎰 Yine çevir kartı yerinde yeniliyor mu? Başkası basınca uyarıyı yalnız o mu görüyor?

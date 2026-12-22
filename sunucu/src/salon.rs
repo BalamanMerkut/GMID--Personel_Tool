@@ -575,6 +575,12 @@ pub struct OdulIstek {
 /// Slot sembolleri: ağırlık (çok olan sık gelir) ve üçlü çarpanı.
 pub const SLOT: [(u32, i64); 6] = [(1, 50), (2, 20), (3, 10), (4, 6), (5, 4), (6, 3)];
 
+/// Rastgele çevrilmiş üç makara.
+pub fn slot_cevir() -> [u32; 3] {
+    let toplam: u32 = SLOT.iter().map(|(w, _)| w).sum();
+    [0; 3].map(|_: u32| slot_makara(zar(toplam)))
+}
+
 /// Ağırlıklı bir makara: `z` 0..21.
 pub fn slot_makara(mut z: u32) -> u32 {
     for (i, (w, _)) in SLOT.iter().enumerate() {
@@ -604,8 +610,7 @@ pub struct SlotIstek {
 /// POST /api/salon/slot {bahis}
 pub async fn slot(State(s): State<Arc<Sunucu>>, h: HeaderMap, Json(i): Json<SlotIstek>) -> Sonuc {
     let ben = oyuncu(&s, &h)?;
-    let toplam: u32 = SLOT.iter().map(|(w, _)| w).sum();
-    let makara = [0; 3].map(|_: u32| slot_makara(zar(toplam)));
+    let makara = slot_cevir();
     let db = s.db();
     let (odeme, altin) = db.slot(&ben.id, i.bahis, makara).map_err(hata_cevir)?;
     Ok(Json(
