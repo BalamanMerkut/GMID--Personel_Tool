@@ -346,6 +346,30 @@ pub fn kapat(s: &Sunucu) {
 }
 
 /// Arka plan işi: istenen duruma getirir, koparsa yeniden kurar.
+/// Bilgisayarı uyanık tutma isteği (yalnız Windows; ekran yine kapanabilir). İstek çağıran iş parçacığına aittir:
+/// hep aynı yerden çağrılmalı, program kapanınca kendiliğinden kalkar.
+fn uyanik_tut(evet: bool) {
+    #[cfg(windows)]
+    {
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn SetThreadExecutionState(bayrak: u32) -> u32;
+        }
+        const SUREKLI: u32 = 0x8000_0000;
+        const SISTEM: u32 = 1;
+        let bayrak = if evet { SUREKLI | SISTEM } else { SUREKLI };
+        // SAFETY: yalnız bir sayı alır, bellek paylaşmaz.
+        unsafe { SetThreadExecutionState(bayrak) };
+    }
+    #[cfg(not(windows))]
+    let _ = evet;
+}
+
+/// Yöneticiden başka bağlı biri var mı?
+fn misafir_var(s: &Sunucu) -> bool {
+    s.durum.liste().iter().any(|k| !s.yonetici_mi(&k.id))
+}
+
 pub fn calis(s: Arc<Sunucu>) {
     if s.db().tunel_istenen() {
         s.tunel.iste(true);
@@ -355,7 +379,22 @@ pub fn calis(s: Arc<Sunucu>) {
         // Sağlıklı görüldüğü (ya da başlatıldığı) son an.
         let mut saglam = Instant::now();
         let mut soylenen: Option<String> = None;
+        let mut uyanik = false;
         loop {
+            // Arkadaşlar bağlıyken bilgisayar uykuya geçip herkesi düşürmesin.
+            let gerek = s.tunel.istenen() && misafir_var(&s);
+            if gerek != uyanik {
+                uyanik = gerek;
+                uyanik_tut(gerek);
+                eprintln!(
+                    "[dışarı aç] {}",
+                    if gerek {
+                        "Arkadaşların bağlı: bilgisayar uykuya geçmeyecek (ekran kapanabilir)."
+                    } else {
+                        "Bağlı arkadaş kalmadı: bilgisayar yine her zamanki gibi uyuyabilir."
+                    }
+                );
+            }
             if !s.tunel.istenen() {
                 if cocuk.is_some() || soylenen.is_some() {
                     eprintln!("[dışarı aç] Kapatıldı: artık yalnız bu bilgisayardan ulaşılır.");
@@ -515,6 +554,12 @@ mod tests {
         let c = t.davet_yaz(k("1"), 0).unwrap();
         assert_eq!(t.davet_al(&b, 1), None);
         assert_eq!(t.davet_al(&c, DAVET_OMRU_MS + 1), None);
+    }
+
+    #[test]
+    fn uyanik_tutma_cokmez() {
+        uyanik_tut(true);
+        uyanik_tut(false);
     }
 
     #[test]

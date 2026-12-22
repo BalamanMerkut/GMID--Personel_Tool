@@ -17,9 +17,14 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 /// Sırada en çok bu kadar şarkı.
 const SIRA_SINIRI: usize = 50;
+/// Sunucu bu süre içinde yeniden açılırsa odalar kaldığı yerden sürer.
+const GERI_YUKLE_MS: i64 = 10 * 60 * 1000;
+/// Yeniden açılıştan sonra üyelerin bağlanması için tanınan süre.
+const DONUS_PAYI: Duration = Duration::from_secs(75);
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Sarki {
@@ -38,7 +43,7 @@ pub struct Sarki {
     pub sayfa: Option<String>,
 }
 
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Oge {
     pub id: u64,
     pub sarki: Sarki,
@@ -86,7 +91,7 @@ pub enum Tekrar {
     Liste,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Oda {
     pub id: String,
     pub ad: String,
@@ -242,6 +247,22 @@ impl Odalar {
         self.kilit().values().cloned().collect()
     }
 
+    /// Kayıttaki odaları yerine koyar; yeni öğe numaraları kayıttakilerin ardından sürer.
+    fn yukle(&self, odalar: Vec<Oda>) {
+        let en_buyuk = odalar
+            .iter()
+            .flat_map(|o| o.sira.iter().chain(&o.simdiki))
+            .map(|x| x.id)
+            .max()
+            .unwrap_or(0);
+        self.sayac.fetch_max(en_buyuk, Ordering::Relaxed);
+        self.kilit().extend(odalar.into_iter().map(|mut o| {
+            // Ekran paylaşımı üyeler arasındaydı; yeniden başlatılması gerekir.
+            o.yayinci = None;
+            (o.id.clone(), o)
+        }));
+    }
+
     pub fn al(&self, id: &str) -> Option<Oda> {
         self.kilit().get(id).cloned()
     }
@@ -297,6 +318,84 @@ fn cevir(e: Hata) -> (StatusCode, Json<Value>) {
         Hata::Dolu => hata(StatusCode::CONFLICT, "Oda dolu"),
         Hata::Gecersiz(m) => hata(StatusCode::BAD_REQUEST, m),
     }
+}
+
+// ---------------- yeniden açılış ----------------
+
+#[derive(Serialize, Deserialize)]
+struct Kayit {
+    zaman: i64,
+    odalar: Vec<Oda>,
+}
+
+impl crate::db::Db {
+    fn odalari_yaz(&self, k: &Kayit) -> Result<(), String> {
+        let v = serde_json::to_string(k).map_err(|e| e.to_string())?;
+        self.0
+            .execute(
+                "INSERT OR REPLACE INTO sunucu_ayar (ad, deger) VALUES ('odalar', ?1)",
+                [v],
+            )
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+
+    fn odalari_oku(&self, simdi: i64) -> Vec<Oda> {
+        self.0
+            .query_row(
+                "SELECT deger FROM sunucu_ayar WHERE ad = 'odalar'",
+                [],
+                |r| r.get::<_, String>(0),
+            )
+            .ok()
+            .and_then(|v| serde_json::from_str::<Kayit>(&v).ok())
+            .filter(|k| (0..GERI_YUKLE_MS).contains(&(simdi - k.zaman)))
+            .map(|k| k.odalar)
+            .unwrap_or_default()
+    }
+}
+
+/// Sunucu kendini güncelleyince ya da kapatılıp açılınca dinleme odaları kaybolmasın: açık odalar iki saniyede
+/// bir (değiştiyse) kaydedilir, açılışta geri konur. Geri dönmeyen üyeler bir süre sonra çıkarılır.
+pub fn sakla(s: Arc<Sunucu>) {
+    let eski = s.db().odalari_oku(simdi());
+    let donecek: Vec<String> = eski
+        .iter()
+        .flat_map(|o| o.uyeler.iter().map(|u| u.id.clone()))
+        .collect();
+    if !eski.is_empty() {
+        eprintln!("{} dinleme odası kaldığı yerden sürüyor", eski.len());
+        s.odalar.yukle(eski);
+        let s = s.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(DONUS_PAYI).await;
+            for id in donecek {
+                if s.durum.kisi(&id).is_none() {
+                    kisi_gitti(&s, &id);
+                }
+            }
+        });
+    }
+    tokio::spawn(async move {
+        let mut son = String::new();
+        let mut son_yazma = 0;
+        let mut t = tokio::time::interval(Duration::from_secs(2));
+        loop {
+            t.tick().await;
+            let mut odalar = s.odalar.hepsi();
+            odalar.sort_by(|a, b| a.id.cmp(&b.id));
+            let hal = serde_json::to_string(&odalar).unwrap_or_default();
+            let zaman = simdi();
+            // Uzun şarkıda hiçbir şey değişmez; kaydın tazeliği dakikada bir yenilenir.
+            if hal == son && (odalar.is_empty() || zaman - son_yazma < 60_000) {
+                continue;
+            }
+            match s.db().odalari_yaz(&Kayit { zaman, odalar }) {
+                Ok(()) => (son, son_yazma) = (hal, zaman),
+                Err(e) => eprintln!("Dinleme odaları kaydedilemedi: {e}"),
+            }
+        }
+    });
 }
 
 // ---------------- yayın ----------------
@@ -915,6 +1014,36 @@ mod tests {
         assert!(!x.ayril("2"));
         assert_eq!(x.sahip.id, "3");
         assert!(x.ayril("3"));
+    }
+
+    #[test]
+    fn yeniden_acilista_surer() {
+        let db = crate::db::Db::bellekte();
+        let mut o = oda();
+        for id in [7, 9] {
+            let oge = Oge {
+                id,
+                sarki: sarki("a", 100.0),
+                ekleyen: k("1"),
+            };
+            assert!(o.ekle(oge, 1000));
+        }
+        o.yayinci = Some("1".into());
+        let id = o.id.clone();
+        db.odalari_yaz(&Kayit {
+            zaman: 5000,
+            odalar: vec![o],
+        })
+        .unwrap();
+        // Çok eski kayıt kullanılmaz.
+        assert!(db.odalari_oku(5000 + GERI_YUKLE_MS).is_empty());
+        let l = Odalar::default();
+        l.yukle(db.odalari_oku(8000));
+        let g = l.al(&id).unwrap();
+        assert_eq!(g.konum_simdi(8000), 7.0);
+        assert_eq!((g.sira.len(), g.yayinci), (1, None));
+        // Yeni şarkının numarası eskilerle çakışmaz.
+        assert_eq!(l.yeni_oge(sarki("b", 1.0), &k("1")).id, 10);
     }
 
     #[test]

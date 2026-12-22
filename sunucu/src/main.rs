@@ -369,6 +369,7 @@ async fn main() {
     );
     // Kapı alındıktan sonra: ikinci kez açılan kopya çalışan bağlantıya dokunmasın.
     tunel::calis(s.clone());
+    oda::sakla(s.clone());
     let s9 = s.clone();
     if let Err(e) = axum::serve(dinleyici, uygulama(s))
         .with_graceful_shutdown(kapanis())

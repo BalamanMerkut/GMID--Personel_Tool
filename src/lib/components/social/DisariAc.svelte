@@ -74,7 +74,7 @@
       </ol>
       <div class="adres"><code>{d.adres.replace("https://", "")}</code><button class="btn ghost sm" onclick={kopyala}><Icon name="copy" size={14} />Adresi kopyala</button></div>
     {/if}
-    {#if d.acik}<p class="sub small">Bilgisayarın ve sunucu penceresi açık olduğu sürece çalışır. Bilgisayarı kapatıp açınca adres değişir; arkadaşların aynı karttan yeniden Bağlan'a basar. Yalnız botun olduğu Discord sunucusunun üyeleri girebilir. Bağlantı Cloudflare üzerinden geçer.</p>{/if}
+    {#if d.acik}<p class="sub small">Bilgisayarın ve sunucu penceresi açık olduğu sürece çalışır. Arkadaşların bağlıyken bilgisayar kendiliğinden uykuya geçmez (ekran kapanabilir). Bilgisayarı kapatıp açınca adres değişir; arkadaşların aynı karttan yeniden Bağlan'a basar. Yalnız botun olduğu Discord sunucusunun üyeleri girebilir. Bağlantı Cloudflare üzerinden geçer.</p>{/if}
   {/if}
 </section>
 

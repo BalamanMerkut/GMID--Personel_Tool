@@ -10,7 +10,7 @@ use std::path::Path;
 /// Bu kadar kullanılmayan oturum geçersiz olur.
 const OTURUM_OMRU_MS: i64 = 90 * 24 * 3600 * 1000;
 
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
 pub struct Kullanici {
     /// Discord kullanıcı kimliği.
     pub id: String,

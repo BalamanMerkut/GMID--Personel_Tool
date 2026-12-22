@@ -450,3 +450,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## Dinleme odası internet üzerinden (v0.275, sunucu 0.56.0)
 - [ ] Arkadaşınla aynı odada şarkı aynı anda mı çalıyor (sesli konuşurken dinleyin)?
 - [ ] Arkadaşının interneti birkaç saniye kopup gelince odada kalıyor, şarkıyı doğru yerden sürdürüyor mu?
+
+## Sunucu yeniden başlayınca (v0.276, sunucu 0.57.0)
+- [ ] Dinleme odasında şarkı çalarken sunucu penceresini kapatıp aç: oda, sıra ve arkadaşların yerinde duruyor mu?
+- [ ] Arkadaşın bağlıyken sunucu penceresinde "bilgisayar uykuya geçmeyecek" yazıyor mu?

@@ -143,6 +143,14 @@ async function saatOlc() {
 /** Odanın şu an çaldığı saniye. */
 const odaKonumu = (o: Oda) => o.konum + (o.caliyor ? Math.max(0, (Date.now() + fark - o.guncelleme) / 1000) : 0);
 
+let sonBitti = 0;
+function bittiBildir() {
+  const id = birlikte.odaId;
+  if (!id || yukluOge == null) return;
+  sonBitti = Date.now();
+  void istek("POST", `/api/oda/${id}/sonraki`, { oge: yukluOge, bitti: true }).catch(() => {});
+}
+
 let sonAtlama = 0;
 /** Çalarken oluşan kayma (takılma, yavaş açılma): küçükse hız çok az değiştirilerek kulağa batmadan kapanır,
  *  büyükse doğru saniyeye atlanır (en çok 10 saniyede bir; inmemiş yere tekrar tekrar atlayıp takılmasın). */
@@ -150,6 +158,8 @@ function kaymayiDuzelt() {
   const o = benimOdam();
   const m = medya;
   if (!m || !o?.simdiki || o.simdiki.id !== yukluOge) return;
+  // Şarkı bağlantı kopukken bittiyse haber ulaşmamıştır: oda takılı kalmasın.
+  if (m.ended && o.caliyor && sosyal.bagli && Date.now() - sonBitti > 4000) return bittiBildir();
   if (!o.caliyor || m.paused || m.seeking || m.readyState < 3 || birlikte.hazirlaniyor) {
     m.playbackRate = 1;
     return;
@@ -539,10 +549,7 @@ export function medyaElemani(): HTMLVideoElement {
     if (isFinite(m.duration)) birlikte.sure = m.duration;
   });
   // Şarkı bitti: sıradakine geçilsin (sunucu iki kez geçirmez).
-  m.addEventListener("ended", () => {
-    const id = birlikte.odaId;
-    if (id && yukluOge != null) void istek("POST", `/api/oda/${id}/sonraki`, { oge: yukluOge, bitti: true }).catch(() => {});
-  });
+  m.addEventListener("ended", bittiBildir);
   medya = m;
   medyaYedekKutusu().appendChild(m);
   return m;
