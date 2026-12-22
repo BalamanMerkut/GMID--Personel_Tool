@@ -7,11 +7,13 @@
   import Avatar from "../social/Avatar.svelte";
   import MasaLobisi, { type LobiOda, type LobiKoltuk } from "./MasaLobisi.svelte";
   import OyunSimge from "./OyunSimge.svelte";
-  import { odaListe, odaAc, odaGetir, odaHamle, type OdaCevap } from "../../salon-oda";
+  import { odaListe, odaAc, odaGetir, odaHamle, type OdaCevap, type OdaOyunu } from "../../salon-oda";
   import { notify } from "../../toast.svelte";
   import { ses } from "../../oyunSes";
 
-  let { altin = $bindable(0) }: { altin: number } = $props();
+  let { altin = $bindable(0), git }: { altin: number; git: (oyun: OdaOyunu) => void } = $props();
+  /** Başka oyunun masasında oturuyorsa o masa (burada oturmadan önce kalkması gerekir). */
+  let baska = $state<{ id: number; oyun: OdaOyunu } | null>(null);
 
   type Kol = (NonNullable<LobiKoltuk> & { ben?: boolean }) | null;
   type Kare = { ad: string; tur: string; fiyat: number; grup: number; sahip: number | null; seviye: number; kira: number; kiralar: number[]; insa: number };
@@ -157,6 +159,7 @@
       odalar = v.odalar;
       altin = v.altin;
       if (v.benim && v.benim_oyun === "emlak" && odaId === null) odaId = v.benim;
+      baska = v.benim && v.benim_oyun && v.benim_oyun !== "emlak" ? { id: v.benim, oyun: v.benim_oyun } : null;
     } catch (e) {
       hataGoster(e);
     }
@@ -226,7 +229,7 @@
       <span class="sub">2-6 kişilik mülk oyunu, kendi tahtamız ve kurallarımızla. Semtleri topla, grubu tamamlayınca köşk dik, kirayı topla. Vergiler Şömine Başı'ndaki kumbarada birikir; oraya gelen hepsini alır. Kâhya kartları sürpriz getirir. Tur sınırı dolunca en zengin kazanır.</span>
     </div>
   </section>
-  <MasaLobisi {odalar} kece="lacivert" simge="emlak" {mesgul} yeniYazi="Emlak masası aç" yeniAlt="Giriş ve oyun uzunluğu" {yeni} {katil}>
+  <MasaLobisi {odalar} {baska} {git} kalkti={listeYukle} kece="lacivert" simge="emlak" {mesgul} yeniYazi="Emlak masası aç" yeniAlt="Giriş ve oyun uzunluğu" {yeni} {katil}>
     {#snippet ayarlar()}
       <div class="seg kucuk-seg">
         {#each GIRISLER as g (g)}<button aria-pressed={giris === g} onclick={() => (giris = g)}>{g === 0 ? "Altınsız" : sayi(g)}</button>{/each}

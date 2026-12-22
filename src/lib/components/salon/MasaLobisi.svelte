@@ -9,6 +9,8 @@
   // resimleri, boş koltuk gri "+" (tıklayınca o koltuğa oturulur). İlk kart "Yeni masa".
   import type { Snippet } from "svelte";
   import Icon from "../../Icon.svelte";
+  import { odaHamle, type OdaOyunu } from "../../salon-oda";
+  import { notify } from "../../toast.svelte";
   import Avatar from "../social/Avatar.svelte";
   import OyunSimge from "./OyunSimge.svelte";
 
@@ -22,6 +24,9 @@
     yeni,
     katil,
     ayarlar,
+    baska = null,
+    git,
+    kalkti,
   }: {
     odalar: LobiOda[];
     kece?: "yesil" | "bordo" | "lacivert";
@@ -32,7 +37,26 @@
     yeni: () => void;
     katil: (id: number, yer: number | null) => void;
     ayarlar?: Snippet;
+    /** Kişi başka bir oyunun masasında oturuyor. */
+    baska?: { id: number; oyun: OdaOyunu } | null;
+    git?: (oyun: OdaOyunu) => void;
+    kalkti?: () => void;
   } = $props();
+
+  const OYUN: Record<OdaOyunu, string> = { rulet: "Rulet", okey: "Okey", emlak: "Emlak" };
+  let kalkiyor = $state(false);
+  async function kalk() {
+    if (!baska) return;
+    kalkiyor = true;
+    try {
+      await odaHamle(baska.id, "kalk");
+      kalkti?.();
+    } catch (e) {
+      notify(String(e instanceof Error ? e.message : e), "info");
+    } finally {
+      kalkiyor = false;
+    }
+  }
 
   // Koltuğun masa çevresindeki yeri (üstten saat yönünde).
   function yer(i: number, n: number) {
@@ -41,6 +65,14 @@
   }
 </script>
 
+{#if baska}
+  <div class="baska" role="status">
+    <span class="amb"><OyunSimge ad={baska.oyun} boy={26} /></span>
+    <span class="yazi"><b>{OYUN[baska.oyun]} masasında oturuyorsun</b><span class="sub small">Aynı anda tek masada oynanır. Oyun sürüyorsa kalkınca yerine bilgisayar geçer.</span></span>
+    <button class="btn sm" onclick={() => baska && git?.(baska.oyun)}>Masaya dön</button>
+    <button class="btn ghost sm" disabled={kalkiyor} onclick={kalk}>Masadan kalk</button>
+  </div>
+{/if}
 <div class="lobi">
   <article class="masa-kart yeni">
     <div class="sahne">
@@ -84,6 +116,9 @@
 </div>
 
 <style>
+  .baska { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; width: fit-content; max-width: 100%; margin: 0 auto 18px; padding: 12px 16px; border-radius: 16px; border: 1px solid rgba(227, 194, 112, 0.45); background: rgba(12, 10, 9, 0.6); }
+  .baska .amb { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(227, 194, 112, 0.14); }
+  .baska .yazi { display: flex; flex-direction: column; gap: 2px; text-align: left; min-width: 0; flex: 1 1 240px; }
   .lobi { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 270px)); justify-content: center; gap: 16px; }
   .masa-kart {
     position: relative; display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 12px; border-radius: 20px;

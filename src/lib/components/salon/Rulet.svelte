@@ -7,11 +7,13 @@
   import Avatar from "../social/Avatar.svelte";
   import OyunSimge from "./OyunSimge.svelte";
   import MasaLobisi, { type LobiOda, type LobiKoltuk } from "./MasaLobisi.svelte";
-  import { odaListe, odaAc, odaGetir, odaHamle, kisa, type OdaCevap } from "../../salon-oda";
+  import { odaListe, odaAc, odaGetir, odaHamle, kisa, type OdaCevap, type OdaOyunu } from "../../salon-oda";
   import { notify } from "../../toast.svelte";
   import { ses, tikirti } from "../../oyunSes";
 
-  let { altin = $bindable(0) }: { altin: number } = $props();
+  let { altin = $bindable(0), git }: { altin: number; git: (oyun: OdaOyunu) => void } = $props();
+  /** Başka oyunun masasında oturuyorsa o masa (burada oturmadan önce kalkması gerekir). */
+  let baska = $state<{ id: number; oyun: OdaOyunu } | null>(null);
 
   type Alan = { alan: string; toplam: number; benim: number; kisiler: string[] };
   type Oda = {
@@ -117,6 +119,7 @@
       odalar = v.odalar;
       altin = v.altin;
       if (v.benim && v.benim_oyun === "rulet" && odaId === null) odaId = v.benim;
+      baska = v.benim && v.benim_oyun && v.benim_oyun !== "rulet" ? { id: v.benim, oyun: v.benim_oyun } : null;
     } catch (e) {
       hataGoster(e);
     }
@@ -201,7 +204,7 @@
       <span class="sub">Avrupa ruleti (tek sıfır). Aynı masadakiler birlikte bahis koyar, çark herkes için aynı anda döner. Sayı 36 kat, düzine ve sütun 3 kat, renk / tek-çift / yarı 2 kat öder.</span>
     </div>
   </section>
-  <MasaLobisi {odalar} kece="bordo" simge="rulet" {mesgul} yeniAlt="8 kişilik çark masası" {yeni} {katil} />
+  <MasaLobisi {odalar} {baska} {git} kalkti={listeYukle} kece="bordo" simge="rulet" {mesgul} yeniAlt="8 kişilik çark masası" {yeni} {katil} />
 {:else}
   {@const o = oda}
   {@const son = o.sonuc}

@@ -290,6 +290,14 @@
     }
   });
 
+  // Akış ekrandayken gelen beğeni ve yanıtlar rozette birikmesin; pencere arkadaysa dönünce sıfırlanır.
+  const goruldu = () => {
+    if (document.hasFocus()) sosyal.bildirim = 0;
+  };
+  $effect(() => {
+    if (sosyal.bildirim) goruldu();
+  });
+
   onMount(() => {
     sosyal.bildirim = 0;
     void yukle();
@@ -298,6 +306,8 @@
     return () => resimKaldir();
   });
 </script>
+
+<svelte:window onfocus={goruldu} />
 
 {#snippet sekmeBar()}
   <div class="sekmeler" role="tablist">

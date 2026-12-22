@@ -9,12 +9,14 @@
   import MasaLobisi, { type LobiOda, type LobiKoltuk } from "./MasaLobisi.svelte";
   import OkeyTas from "./OkeyTas.svelte";
   import OyunSimge from "./OyunSimge.svelte";
-  import { odaListe, odaAc, odaGetir, odaHamle, type OdaCevap } from "../../salon-oda";
+  import { odaListe, odaAc, odaGetir, odaHamle, type OdaCevap, type OdaOyunu } from "../../salon-oda";
   import { seriDiz, ciftDiz, istakayaYerlestir, yerlesen, bitisAtisi, tur, sayi as tasSayi, renk, RENK_ADI } from "../../okey";
   import { notify } from "../../toast.svelte";
   import { ses } from "../../oyunSes";
 
-  let { altin = $bindable(0) }: { altin: number } = $props();
+  let { altin = $bindable(0), git }: { altin: number; git: (oyun: OdaOyunu) => void } = $props();
+  /** Başka oyunun masasında oturuyorsa o masa (burada oturmadan önce kalkması gerekir). */
+  let baska = $state<{ id: number; oyun: OdaOyunu } | null>(null);
 
   type Kol = (NonNullable<LobiKoltuk> & { ben?: boolean }) | null;
   type Oyuncu = { koltuk: Kol; tas: number; yer: number | null; yer_sayisi: number; net: number };
@@ -114,6 +116,7 @@
       odalar = v.odalar;
       altin = v.altin;
       if (v.benim && v.benim_oyun === "okey" && odaId === null) odaId = v.benim;
+      baska = v.benim && v.benim_oyun && v.benim_oyun !== "okey" ? { id: v.benim, oyun: v.benim_oyun } : null;
     } catch (e) {
       hataGoster(e);
     }
@@ -223,7 +226,7 @@
       <span class="kisi-av">{#if o.koltuk.bot}<span class="bot">🤖</span>{:else}<Avatar kisi={{ id: o.koltuk.kullanici ?? `k${i}`, ad: o.koltuk.ad, avatar: o.koltuk.avatar }} boy={42} nokta={false} />{/if}</span>
       <div class="kisi-tx">
         <b>{o.koltuk.ad}</b>
-        <span>{#if oda?.giris}<span class:arti={o.net > 0} class:eksi={o.net < 0}>{o.net > 0 ? "+" : ""}{sayiYaz(o.net)}</span>{/if}{#if oda?.asama === "oyun" && rel !== 0} · {o.tas} taş{/if}</span>
+        <span>{#if oda?.giris}<span class:arti={o.net > 0} class:eksi={o.net < 0}>{o.net > 0 ? "+" : ""}{sayiYaz(o.net)}</span>{/if}{#if oda?.asama === "oyun" && rel !== 0}{oda?.giris ? " · " : ""}{o.tas} taş{/if}</span>
       </div>
       {#if rel !== 0 && oda?.asama === "oyun"}
         <div class="sirt">{#each Array(Math.min(o.tas, 8)) as _, j (j)}<span style:--j={j}></span>{/each}</div>
@@ -277,7 +280,7 @@
       <span class="sub">4 kişilik klasik okey. Boş yerlere bilgisayar oturabilir. El başında masanın girişi alınır, biten hepsini alır; çiftten ya da okey atarak bitirmek iki kat öder. Elin otomatik dizilir, bitirebileceğin an haber verilir.</span>
     </div>
   </section>
-  <MasaLobisi {odalar} kece="yesil" simge="okey" {mesgul} yeniYazi="Okey masası aç" yeniAlt="El başına giriş" {yeni} {katil}>
+  <MasaLobisi {odalar} {baska} {git} kalkti={listeYukle} kece="yesil" simge="okey" {mesgul} yeniYazi="Okey masası aç" yeniAlt="El başına giriş" {yeni} {katil}>
     {#snippet ayarlar()}
       <div class="seg kucuk-seg">
         {#each GIRISLER as g (g)}<button aria-pressed={giris === g} onclick={() => (giris = g)}>{g === 0 ? "Altınsız" : sayiYaz(g)}</button>{/each}

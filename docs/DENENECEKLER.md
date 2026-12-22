@@ -438,3 +438,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Arkadaşın Kontrol Odası → Hakkında → Sorun bildir → "Yöneticiye gönder": sana bildirim geliyor mu?
 - [ ] Kontrol Odası → Topluluk → Gelen sorun raporları: yazı, sürüm ve günlük görünüyor, Kopyala çalışıyor mu?
 - [ ] "Çözüldü"ye basınca arkadaşına haber gidiyor mu?
+
+## Arkadaşlarla deneme düzeltmeleri (v0.273)
+- [ ] Mesaj yollayınca yazın hemen görünüyor mu?
+- [ ] Okey masasındayken Rulet'i aç: "Okey masasında oturuyorsun" uyarısı ve Masaya dön / Masadan kalk çalışıyor mu?

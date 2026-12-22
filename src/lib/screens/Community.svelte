@@ -68,7 +68,7 @@
     <div class="parilti" aria-hidden="true"></div>
     <img class="logo" src={logo} alt="GMID" />
     <div class="hero-yazi">
-      <span class="ust-baslik">Game Mansion In Discord</span>
+      <span class="ust-baslik" lang="en">Game Mansion In Discord</span>
       <h2>Malikâneye hoş geldin</h2>
       <p>
         GMID, oyun oynayan, film ve dizi konuşan arkadaşların buluştuğu bir Discord malikânesi. Akşam kim hangi oyunda,

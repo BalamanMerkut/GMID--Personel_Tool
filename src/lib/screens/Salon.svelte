@@ -190,9 +190,9 @@
         {:else if oyun === "yazitura"}<YaziTuraOyunu bind:altin={o.altin} bind:bahis />
         {:else if oyun === "blackjack"}<BlackjackOyunu bind:altin={o.altin} bind:bahis bind:el={o.el} />
         {:else if oyun === "poker"}<Poker bind:altin={o.altin} />
-        {:else if oyun === "okey"}<Okey bind:altin={o.altin} />
-        {:else if oyun === "rulet"}<Rulet bind:altin={o.altin} />
-        {:else}<Emlak bind:altin={o.altin} />{/if}
+        {:else if oyun === "okey"}<Okey bind:altin={o.altin} git={(x) => (oyun = x)} />
+        {:else if oyun === "rulet"}<Rulet bind:altin={o.altin} git={(x) => (oyun = x)} />
+        {:else}<Emlak bind:altin={o.altin} git={(x) => (oyun = x)} />{/if}
       </OyunSahnesi>
     {/key}
   {/if}

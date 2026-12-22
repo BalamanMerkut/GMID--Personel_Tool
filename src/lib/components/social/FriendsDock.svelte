@@ -43,6 +43,9 @@
   // ---------- sohbet ----------
   let mesajlar = $state<Record<string, Mesaj[]>>({});
   let taslak = $state("");
+  /** Yollanmakta olan mesajlar (sunucu henüz onaylamadı). */
+  let gidenler = $state<{ no: number; kime: string; metin: string }[]>([]);
+  let giderSay = 0;
   let akis: HTMLDivElement | undefined = $state();
   const aktif = $derived(sosyal.sohbetler.find((k) => k.id === sosyal.aktifSohbet) ?? null);
 
@@ -63,14 +66,19 @@
     }
   }
 
-  // Sekme değişince (ya da pencere açılınca) o konuşma yüklenir ve okundu olur.
+  // Sekme değişince, pencere açılınca ve bağlantı kopup geri gelince (arada yazılanlar) konuşma yüklenir, okundu olur.
   $effect(() => {
+    void sosyal.bagli;
     if (sosyal.sohbetAcik && aktif) void yukle(aktif);
   });
 
   $effect(() =>
     mesajlariDinle((m) => {
       const diger = m.kimden === sosyal.ben?.id ? m.kime : m.kimden;
+      if (m.kimden === sosyal.ben?.id) {
+        const i = gidenler.findIndex((g) => g.kime === diger && g.metin === m.metin);
+        if (i >= 0) gidenler = gidenler.filter((_, j) => j !== i);
+      }
       const l = mesajlar[diger];
       if (l && !l.some((x) => x.id === m.id)) mesajlar = { ...mesajlar, [diger]: [...l, m] };
       if (sosyal.sohbetAcik && sosyal.aktifSohbet === diger) {
@@ -83,12 +91,22 @@
   async function gonder() {
     const metin = taslak.trim();
     if (!metin || !aktif) return;
+    const kime = aktif.id;
     taslak = "";
+    // Yazdığın hemen görünür; sunucudan asıl mesaj gelince yerini ona bırakır.
+    const g = { no: ++giderSay, kime, metin };
+    gidenler = [...gidenler, g];
+    void sona();
     try {
-      await istek("POST", `/api/mesaj/${aktif.id}`, { metin });
+      const m = await istek<Mesaj>("POST", `/api/mesaj/${kime}`, { metin });
+      const l = mesajlar[kime];
+      if (l && !l.some((x) => x.id === m.id)) mesajlar = { ...mesajlar, [kime]: [...l, m] };
     } catch (e) {
-      taslak = metin;
+      if (!taslak && sosyal.aktifSohbet === kime) taslak = metin;
       hata(e);
+    } finally {
+      gidenler = gidenler.filter((x) => x.no !== g.no);
+      void sona();
     }
   }
 
@@ -129,8 +147,9 @@
             {#if i === 0 || m.zaman - l[i - 1].zaman > 30 * 60_000}<div class="zaman">{GUN.format(m.zaman)} {SAAT.format(m.zaman)}</div>{/if}
             <div class="balon" class:benim={m.kimden === sosyal.ben?.id} title={SAAT.format(m.zaman)}>{m.metin}</div>
           {:else}
-            <p class="bos">{aktif.ad} ile sohbetin burada başlar.</p>
+            {#if !gidenler.some((g) => g.kime === aktif.id)}<p class="bos">{aktif.ad} ile sohbetin burada başlar.</p>{/if}
           {/each}
+          {#each gidenler.filter((g) => g.kime === aktif.id) as g (g.no)}<div class="balon benim gidiyor">{g.metin}</div>{/each}
         </div>
         <form class="yaz" onsubmit={(e) => (e.preventDefault(), gonder())}>
           <input bind:value={taslak} placeholder="Mesaj yaz…" maxlength="1000" aria-label="Mesaj" />
@@ -293,6 +312,7 @@
   .akis { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
   .zaman { align-self: center; font-size: 11px; color: var(--dim); margin: 8px 0 2px; }
   .balon { align-self: flex-start; max-width: 80%; padding: 7px 11px; border-radius: 14px 14px 14px 4px; background: rgba(255, 255, 255, 0.07); font-size: 13.5px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .balon.gidiyor { opacity: 0.65; }
   .balon.benim { align-self: flex-end; border-radius: 14px 14px 4px 14px; background: linear-gradient(160deg, rgba(227, 194, 112, 0.32), rgba(227, 194, 112, 0.2)); color: #fff4d8; }
   .yaz { display: flex; gap: 6px; padding: 10px; border-top: 1px solid var(--line); }
   .yaz input { flex: 1; min-width: 0; }

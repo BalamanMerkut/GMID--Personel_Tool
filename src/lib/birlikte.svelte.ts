@@ -190,7 +190,7 @@ export async function odaAc(a: OdaAyar = {}) {
     odayiGoster();
   } catch (e) {
     const m = hataYaz(e);
-    notify(m.includes("404") ? "GMID sunucusu henüz güncellenmemiş (Mola sohbetinde sunucu güncellemesi)" : m, "info");
+    notify(m.includes("404") ? "GMID sunucusunun güncellenmesi gerekiyor (yöneticiye haber ver)" : m, "info");
   }
 }
 
