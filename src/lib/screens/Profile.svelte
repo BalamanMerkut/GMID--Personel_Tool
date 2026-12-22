@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import KapiGiris from "../components/KapiGiris.svelte";
   // Steam tarzı profil: kapak arka planı, büyük resim, seviye ve sayılar; vitrinler (favori oyunlar, en çok
   // oynananlar, film ve dizi vitrinleri, ortak oyunlar, son etkinlik).
   import Icon from "../Icon.svelte";
@@ -204,11 +205,12 @@
 
 <div class="profil">
   {#if !sosyal.anahtar}
-    <section class="panel bos">
-      <Icon name="user" size={30} />
-      <b>Profil için Topluluk'a giriş yap</b>
-      <button class="btn" onclick={() => nav.go("social")}><Icon name="users" size={16} />Topluluk'a git</button>
-    </section>
+    <KapiGiris
+      simge="user"
+      baslik="Malikânedeki odan seni bekliyor"
+      aciklama="Profilin; oyun saatlerin, puanların ve başarılarınla arkadaşlarına görünür."
+      ozellikler={["Oyun ve film vitrinin", "Seviye, rozet ve istatistikler", "Arkadaşlarının profillerine göz at"]}
+    />
   {:else if hataMetni}
     <section class="panel bos"><Icon name="info" size={26} /><span>{hataMetni}</span></section>
   {:else if !veri}

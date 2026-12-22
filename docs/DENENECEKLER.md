@@ -348,3 +348,6 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Yazı tura: para havaya kalkıp dönüyor, sonuç yüzüne oturuyor mu? Altta son atışlar (Y/T) birikiyor mu?
 - [ ] Malikâne Slotu: Çevir'e bas; makaralar soldan sağa tek tek duruyor mu? Kazanınca lambalar yanıp sönüyor, altın değişiyor mu?
 - [ ] Blackjack: ahşap kenarlı yeşil masa, kartlar kayarak geliyor mu, bahis fişi görünüyor mu?
+
+## Giriş kapısı (v0.254)
+- [ ] Çıkış yapmışken Sosyal, Oyun Masası ve Profil'de ahşap kapılı giriş kartı çıkıyor mu? "Discord ile giriş yap" doğrudan girişi başlatıyor mu?

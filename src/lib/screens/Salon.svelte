@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import KapiGiris from "../components/KapiGiris.svelte";
   import Sekmeler from "../components/Sekmeler.svelte";
   // Altın Salonu (Faz 12): altın (gerçek para değil), saatlik/günlük/haftalık ödül, yazı tura, slot, blackjack.
   // Her şey GMID sunucusunda hesaplanır; burası yalnız gösterir.
@@ -10,7 +11,6 @@
   import SalonYonetim from "../components/salon/SalonYonetim.svelte";
   import { getJson, setJson } from "../settings.svelte";
   import { istek, sosyal, type Kisi } from "../social.svelte";
-  import { nav } from "../player.svelte";
   import { notify } from "../toast.svelte";
 
   type Odul = { ad: "saatlik" | "gunluk" | "haftalik"; kalan: number; miktar: number };
@@ -187,12 +187,12 @@
 </script>
 
 {#if !sosyal.anahtar}
-  <section class="panel bos">
-    <Icon name="coin" size={30} />
-    <b>Altın Salonu</b>
-    <span class="sub">Altın topla; yazı tura, slot ve blackjack oyna, arkadaşlarla masaya otur. Altının sunucuda saklanır; bunun için Topluluk'tan Discord ile giriş yap.</span>
-    <button class="btn" onclick={() => nav.go("social")}><Icon name="users" size={16} />Topluluk'a git</button>
-  </section>
+  <KapiGiris
+    simge="coin"
+    baslik="Altın Salonu'na buyur"
+    aciklama="Altın biriktir, şansını dene, arkadaşlarla aynı masaya otur. Altın oyun parasıdır; gerçek para değildir."
+    ozellikler={["Saatlik, günlük ve haftalık altın ödülü", "Yazı tura, Malikâne Slotu, blackjack", "Arkadaşlarla poker, okey, rulet ve emlak masaları"]}
+  />
 {:else}
   <div class="salon">
     <section class="panel kasa">
@@ -378,8 +378,6 @@
 
 <style>
   .salon { display: flex; flex-direction: column; gap: 14px; max-width: 1100px; margin: 0 auto; }
-  .bos { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; max-width: 520px; margin: 40px auto; color: var(--gold); }
-  .bos b { color: var(--text); font-size: 18px; }
   .kasa { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; border-color: rgba(227, 194, 112, 0.45); background: linear-gradient(120deg, rgba(227, 194, 112, 0.1), rgba(34, 37, 42, 0.72) 60%); }
   .para { width: 60px; height: 60px; border-radius: 18px; display: grid; place-items: center; color: var(--gold); background: rgba(227, 194, 112, 0.14); flex: none; }
   .tx { flex: 1 1 220px; display: flex; flex-direction: column; gap: 2px; }

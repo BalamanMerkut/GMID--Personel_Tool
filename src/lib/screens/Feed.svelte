@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import KapiGiris from "../components/KapiGiris.svelte";
   // Sosyal: üstte malikâneye not bırakma kutusu (yazı, resim, hazır başlangıçlar), ortada tek sütun akış (gönderiler,
   // puanlar, oyuna girişler, klipler; beğeni ve yanıt), sağda şu an oyunda olanlar, gündem (son 7 gün, #etiketler,
   // beğeniler) ve tanıyor olabileceklerin. Bir #etikete ya da gündeme tıklayınca akış o konuya süzülür.
@@ -15,7 +16,6 @@
   import { getJson, setJson } from "../settings.svelte";
   import { turnuvaAc } from "../social.svelte";
   import { arkadasEkle, gonderiPaylas, istek, konuGoster, profilGoster, sosyal, uyelerYukle, type Kisi, type Olay } from "../social.svelte";
-  import { nav } from "../player.svelte";
   import { notify } from "../toast.svelte";
 
   const SINIR = 500;
@@ -302,12 +302,12 @@
 {/snippet}
 
 {#if !sosyal.anahtar}
-  <section class="panel bos yalniz">
-    <Icon name="sparkle" size={30} />
-    <b>Topluluğun gönderileri, puanları ve klipleri burada</b>
-    <span class="sub">Görmek ve paylaşmak için Topluluk'tan Discord ile giriş yap.</span>
-    <button class="btn" onclick={() => nav.go("social")}><Icon name="users" size={16} />Topluluk'a git</button>
-  </section>
+  <KapiGiris
+    simge="sparkle"
+    baslik="Şömine başına buyur"
+    aciklama="Arkadaşların ne oynuyor, ne izliyor, hangi klibi paylaştı: hepsi burada toplanıyor."
+    ozellikler={["Gönderiler, film ve oyun puanları", "Arkadaşlarının klipleri ve başarıları", "Beğen, yorum yap, kendi anını paylaş"]}
+  />
 {:else}
   <div class="duzen">
     <main class="zaman-tuneli" bind:this={tunel}>
@@ -604,7 +604,6 @@
   .konu-serit { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 14px 10px; padding: 8px 8px 8px 14px; border-radius: 12px; background: rgba(227, 194, 112, 0.1); border: 1px solid rgba(227, 194, 112, 0.3); font-size: 14px; }
   .konu-serit b { color: var(--gold-glow); }
   .bos { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 40px 24px; color: var(--muted); }
-  .bos.yalniz { max-width: 620px; margin: 0 auto; }
   .devam { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; color: #6cb6ff; font: inherit; font-size: 14px; padding: 16px; cursor: pointer; }
   .devam:hover { background: rgba(255, 255, 255, 0.03); }
   .iskelet { display: grid; grid-template-columns: 44px 1fr; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
