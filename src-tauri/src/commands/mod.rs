@@ -851,6 +851,29 @@ pub struct ReportResult {
     summary: String,
 }
 
+#[derive(Serialize)]
+pub struct ReportBrief {
+    info: String,
+    log: Option<String>,
+}
+
+/// GMID sunucusuna yollanacak raporun sürüm satırı ve günlüğü (dosya oluşturmaz).
+#[tauri::command]
+pub async fn report_brief(
+    app: AppHandle,
+    dir: State<'_, DataDir>,
+    with_logs: bool,
+) -> CmdResult<ReportBrief> {
+    use tauri::Manager;
+    let home = app
+        .path()
+        .home_dir()
+        .map(|h| h.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let (info, log) = crate::report::brief(dir.root(), &home, with_logs);
+    Ok(ReportBrief { info, log })
+}
+
 /// Sorun raporu (zip) oluşturur ve klasörde gösterir; panoya konacak özeti döner.
 #[tauri::command]
 pub fn report_create(

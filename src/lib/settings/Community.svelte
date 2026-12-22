@@ -4,6 +4,7 @@
   import Icon from "../Icon.svelte";
   import Switch from "../components/Switch.svelte";
   import DisariAc from "../components/social/DisariAc.svelte";
+  import Raporlar from "../components/social/Raporlar.svelte";
   import Avatar from "../components/social/Avatar.svelte";
   import { nav } from "../player.svelte";
   import { cikis, esitleSimdi, girisYap, oyunHaberiDegistir, paylasimDegistir, profilGoster, sosyal, davetCoz, gecici, sunucuDegistir, VARSAYILAN_SUNUCU } from "../social.svelte";
@@ -62,7 +63,7 @@
   {/if}
 </section>
 
-{#if sosyal.anahtar && sosyal.yonetici}<DisariAc />{/if}
+{#if sosyal.anahtar && sosyal.yonetici}<DisariAc /><Raporlar />{/if}
 
 <section class="panel">
   <h3 class="h2"><Icon name="link" />Davetle bağlan</h3>

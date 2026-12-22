@@ -73,6 +73,7 @@ impl Db {
         crate::basarim::kur(&c)?;
         crate::istatistik::kur(&c)?;
         crate::tunel::kur(&c)?;
+        crate::rapor::kur(&c)?;
         Ok(Db(c))
     }
 

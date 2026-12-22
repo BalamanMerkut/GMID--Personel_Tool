@@ -433,3 +433,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Arkadaşın bağlanınca Topluluk'ta çevrim içi görünüyor, sohbet ve akış iki tarafta da anında geliyor mu?
 - [ ] Bilgisayarı yeniden başlatınca arkadaşın aynı karttan yeniden bağlanabiliyor mu?
 - [ ] Anahtarı kapatınca arkadaşının bağlantısı kesiliyor mu?
+
+## Sorun raporu yöneticiye (v0.272, sunucu 0.55)
+- [ ] Arkadaşın Kontrol Odası → Hakkında → Sorun bildir → "Yöneticiye gönder": sana bildirim geliyor mu?
+- [ ] Kontrol Odası → Topluluk → Gelen sorun raporları: yazı, sürüm ve günlük görünüyor, Kopyala çalışıyor mu?
+- [ ] "Çözüldü"ye basınca arkadaşına haber gidiyor mu?

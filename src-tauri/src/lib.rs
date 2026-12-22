@@ -294,6 +294,7 @@ pub fn run() {
             commands::social_stream_file,
             commands::social_toast,
             commands::report_create,
+            commands::report_brief,
             commands::search_all,
             commands::wrapped_get,
             commands::wrapped_save,

@@ -1353,6 +1353,8 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
     case "report_create":
       await wait(500);
       return { path: "C:\\Users\\Sen\\Documents\\GMID Tool\\Raporlar\\GMID-Sorun.zip", summary: `🐞 GMID Tool sorunu: ${String(a.description).split("\n")[0] || "açıklama yok"}` };
+    case "report_brief":
+      return { info: "GMID Tool 0.1.0 · Derleme 312 · Windows 11 Pro 24H2 (derleme 26100)", log: a.withLogs ? "2026-12-22 14:00:00 Örnek günlük satırı" : null };
     case "community_discord":
       return "https://discord.gg/upu9VQwFrV";
     case "fps_status":

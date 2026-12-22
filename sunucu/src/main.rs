@@ -24,6 +24,7 @@ mod okey;
 mod oyna;
 mod poker;
 mod puanlar;
+mod rapor;
 mod rulet;
 mod salon;
 mod salon_oda;
@@ -150,6 +151,12 @@ pub fn uygulama(s: Arc<Sunucu>) -> Router {
         .route("/api/yorum/{id}", delete(sosyal_api::yorum_sil))
         .route("/api/akis/{id}/sikayet", post(sosyal_api::sikayet))
         .route("/api/arkadaslar", get(sosyal_api::arkadaslar))
+        .route("/api/rapor", post(rapor::yaz))
+        .route("/api/raporlar", get(rapor::liste))
+        .route(
+            "/api/rapor/{id}",
+            get(rapor::gunluk).post(rapor::isaretle).delete(rapor::sil),
+        )
         .route(
             "/api/arkadas/{id}",
             post(sosyal_api::arkadas_ekle).delete(sosyal_api::arkadas_sil),
@@ -621,6 +628,59 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM kullanicilar", [], |r| r.get(0))
             .unwrap();
         assert_eq!(n, 1);
+    }
+
+    #[tokio::test]
+    async fn rapor_yalniz_yoneticiye() {
+        let s = sunucu();
+        let giris = |id: &str| {
+            s.db()
+                .giris(&db::Kullanici {
+                    id: id.into(),
+                    ad: format!("K{id}"),
+                    avatar: None,
+                })
+                .unwrap()
+        };
+        let (a, v) = (giris("1"), giris("2"));
+        let ist = |y: &str, yol: &str, k: &str, g: &str| {
+            Request::builder()
+                .method(y)
+                .uri(yol)
+                .header("authorization", format!("Bearer {k}"))
+                .header("content-type", "application/json")
+                .body(Body::from(g.to_string()))
+                .unwrap()
+        };
+        let (t1, mut ali) = tokio::sync::mpsc::unbounded_channel();
+        let (t2, mut veli) = tokio::sync::mpsc::unbounded_channel();
+        s.durum.kaydol("1", t1);
+        s.durum.kaydol("2", t2);
+        let (kod, _) = iste(&s, ist("POST", "/api/rapor", &v, r#"{"metin":" "}"#)).await;
+        assert_eq!(kod, StatusCode::BAD_REQUEST);
+        let g = r#"{"metin":"Panel açılmıyor","bilgi":"Derleme 9","gunluk":"satır"}"#;
+        let (kod, _) = iste(&s, ist("POST", "/api/rapor", &v, g)).await;
+        assert_eq!(kod, StatusCode::OK);
+        assert!(ali.try_recv().unwrap().contains("Panel açılmıyor"));
+        for (y, yol) in [
+            ("GET", "/api/raporlar"),
+            ("GET", "/api/rapor/1"),
+            ("DELETE", "/api/rapor/1"),
+        ] {
+            let (kod, _) = iste(&s, ist(y, yol, &v, "")).await;
+            assert_eq!(kod, StatusCode::FORBIDDEN, "{yol}");
+        }
+        let (_, l) = iste(&s, ist("GET", "/api/raporlar", &a, "")).await;
+        assert_eq!(l["raporlar"][0]["kisi"]["ad"], "K2");
+        assert_eq!(l["raporlar"][0]["gunluk"], true);
+        let (_, g) = iste(&s, ist("GET", "/api/rapor/1", &a, "")).await;
+        assert_eq!(g["gunluk"], "satır");
+        let (kod, _) = iste(&s, ist("POST", "/api/rapor/1", &a, r#"{"cozuldu":true}"#)).await;
+        assert_eq!(kod, StatusCode::OK);
+        assert!(veli.try_recv().unwrap().contains("rapor-cozuldu"));
+        iste(&s, ist("DELETE", "/api/rapor/1", &a, "")).await;
+        let (_, l) = iste(&s, ist("GET", "/api/raporlar", &a, "")).await;
+        assert_eq!(l["raporlar"].as_array().unwrap().len(), 0);
     }
 
     #[tokio::test]

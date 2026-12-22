@@ -208,6 +208,8 @@ export const sosyal = $state({
   bagli: false,
   /** Oturum açık ama sunucuya bir süredir ulaşılamıyor. */
   ulasilamiyor: false,
+  /** Yeni sorun raporu geldikçe artar (yönetici). */
+  raporSurum: 0,
   /** Onay bekleyen davet (arkadaşının sunucusu). */
   davet: null as Davet | null,
   giriliyor: false,
@@ -348,6 +350,10 @@ function bildirimYazisi(tur: string, ad: string, v: Record<string, unknown>): [s
       return [`${ad} paylaşımını beğendi`, "heart"];
     case "sikayet":
       return [`${ad} bir paylaşımı şikâyet etti${v.metin ? `: ${v.metin}` : ""} · Sosyal'de bak`, "flag"];
+    case "rapor":
+      return [`${ad} sorun bildirdi${v.metin ? `: ${v.metin}` : ""} · Kontrol Odası → Topluluk'ta bak`, "flag"];
+    case "rapor-cozuldu":
+      return [`Bildirdiğin sorun çözüldü olarak işaretlendi · ${ad}`, "star"];
     case "anma":
       return [`${ad} senden bahsetti`, "users"];
     case "davet":
@@ -480,7 +486,9 @@ function baglan() {
         break;
       case "bildirim": {
         const kisi = v.kisi as Kisi;
-        sosyal.bildirim++;
+        // Raporlar Akış rozetine sayılmaz (orada görünmezler).
+        if (v.tur === "rapor") sosyal.raporSurum++;
+        else if (v.tur !== "rapor-cozuldu") sosyal.bildirim++;
         const [yazi, ikon] = bildirimYazisi(String(v.tur), kisi.ad, v);
         notify(yazi, ikon);
         disaridaysaGoster(ikon, "GMID", yazi);

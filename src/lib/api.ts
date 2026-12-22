@@ -460,6 +460,8 @@ export const api = {
     /** Sorun raporu (zip) oluşturur, klasörde gösterir; panoya konacak özeti döner. */
     create: (description: string, withLogs: boolean) =>
       call<{ path: string; summary: string }>("report_create", { description, withLogs }),
+    /** GMID sunucusuna yollanacak sürüm satırı ve günlük (dosya oluşturmaz). */
+    brief: (withLogs: boolean) => call<{ info: string; log: string | null }>("report_brief", { withLogs }),
   },
 
   community: {

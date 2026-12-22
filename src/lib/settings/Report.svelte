@@ -1,14 +1,31 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // Sorun bildir: kısa açıklama + günlük dosyaları tek zip; özet panoya, GMID Discord'u açılır.
+  // Sorun bildir: giriş yapıldıysa doğrudan bağlı GMID sunucusunun yöneticisine; yoksa (ya da istenirse) tek zip,
+  // özet panoya, GMID Discord'u açılır.
   import { api } from "../api";
   import { community, joinDiscord } from "../community.svelte";
   import Icon from "../Icon.svelte";
+  import { gecici, istek, sosyal } from "../social.svelte";
   import { notify } from "../toast.svelte";
 
   let text = $state("");
   let logs = $state(true);
   let busy = $state(false);
+  let gitti = $state(false);
+
+  async function yolla() {
+    busy = true;
+    try {
+      const b = await api.report.brief(logs);
+      await istek("POST", "/api/rapor", { metin: text, bilgi: b.info, gunluk: b.log });
+      gitti = true;
+      text = "";
+    } catch (e) {
+      notify(String(e instanceof Error ? e.message : e), "info");
+    } finally {
+      busy = false;
+    }
+  }
   let done = $state<{ path: string; summary: string } | null>(null);
 
   async function create() {
@@ -31,7 +48,13 @@
 
 <section class="panel rep">
   <h3 class="h2"><Icon name="flag" />Sorun bildir</h3>
-  {#if done}
+  {#if gitti}
+    <div class="ok">
+      <Icon name="check" size={18} />
+      <div><b>Raporun ulaştı.</b><span class="sub small">Sorun çözüldü olarak işaretlenince, GMID Tool açıksa haber gelir.</span></div>
+    </div>
+    <div class="row"><button class="btn ghost" onclick={() => (gitti = false)}>Yeni rapor</button></div>
+  {:else if done}
     <div class="ok">
       <Icon name="check" size={18} />
       <div>
@@ -47,13 +70,18 @@
     </div>
   {:else}
     <p class="sub small">
-      Bir şey bozulduysa ne olduğunu kısaca yaz. Sürüm, Windows bilgisi ve günlük dosyası tek bir zip'e konur; kullanıcı adın
-      gibi kişisel klasör yolları gizlenir.
+      Bir şey bozulduysa ne olduğunu ve o sırada ne yaptığını kısaca yaz.
+      {sosyal.anahtar
+        ? `Yazdığın, sürüm, Windows bilgisi ve seçersen günlüğün son satırları ${gecici(sosyal.sunucu) ? "bağlı olduğun arkadaşının" : "bağlı olduğun"} GMID sunucusunun yöneticisine gider.`
+        : "Sürüm, Windows bilgisi ve günlük dosyası tek bir zip'e konur."} Windows kullanıcı klasörünün yolu gizlenir.
     </p>
     <textarea bind:value={text} rows="3" placeholder="Ör. Oyun paneli açılınca oyun küçülüyor (VALORANT, kenarlıksız)…"></textarea>
     <div class="spread">
       <label class="chk"><input type="checkbox" bind:checked={logs} />Günlük dosyasını ekle (önerilir)</label>
-      <button class="btn" disabled={busy} onclick={create}><Icon name="flag" size={15} />{busy ? "Hazırlanıyor…" : "Raporu hazırla"}</button>
+      <span class="row">
+        <button class="btn" class:ghost={!!sosyal.anahtar} disabled={busy} onclick={create}><Icon name="folder" size={15} />{sosyal.anahtar ? "Dosya olarak hazırla" : busy ? "Hazırlanıyor…" : "Raporu hazırla"}</button>
+        {#if sosyal.anahtar}<button class="btn" disabled={busy || !text.trim()} onclick={yolla}><Icon name="flag" size={15} />{busy ? "Gönderiliyor…" : "Yöneticiye gönder"}</button>{/if}
+      </span>
     </div>
   {/if}
 </section>

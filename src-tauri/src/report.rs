@@ -72,13 +72,24 @@ pub(crate) fn reg_string(key: &str, value: &str) -> Option<String> {
     Some(String::from_utf16_lossy(&buf[..len]))
 }
 
-/// Kullanıcı klasörü yolunu gizler: "C:\Users\Ali\…" → "%USERPROFILE%\…" (büyük/küçük harf fark etmez).
+/// Kullanıcı klasörü yolunu gizler: "C:\Users\Ali\…" → "%USERPROFILE%\…" (büyük/küçük harf fark etmez; düz bölü
+/// ve çift ters bölüyle yazılmışları da).
 pub fn redact(text: &str, home: &str) -> String {
     if home.len() < 4 {
         return text.to_string();
     }
-    let lower = text.to_lowercase();
-    let needle = home.to_lowercase();
+    let mut out = replace_path(text, home);
+    if home.contains('\\') {
+        out = replace_path(&out, &home.replace('\\', "/"));
+        out = replace_path(&out, &home.replace('\\', "\\\\"));
+    }
+    out
+}
+
+fn replace_path(text: &str, home: &str) -> String {
+    // ASCII küçültme bayt sayısını değiştirmez ("İ" küçülünce uzuyor, konumlar kayıyordu).
+    let lower = text.to_ascii_lowercase();
+    let needle = home.to_ascii_lowercase();
     let mut out = String::with_capacity(text.len());
     let mut i = 0;
     while let Some(pos) = lower[i..].find(&needle) {
@@ -88,6 +99,25 @@ pub fn redact(text: &str, home: &str) -> String {
     }
     out.push_str(&text[i..]);
     out
+}
+
+/// Sunucuya yollanacak rapor: sürüm satırı ve (istenirse) günlüğün son satırları. Yollar gizlenir.
+pub fn brief(root: &Path, home: &str, with_logs: bool) -> (String, Option<String>) {
+    let info = system_info()
+        .into_iter()
+        .filter(|(k, _)| k != "Saat")
+        .map(|(k, v)| format!("{k} {v}"))
+        .collect::<Vec<_>>()
+        .join(" · ");
+    let log = with_logs
+        .then(|| std::fs::read(root.join("gmid.log")).ok())
+        .flatten()
+        .map(|b| {
+            let t = String::from_utf8_lossy(&b).into_owned();
+            let l: Vec<&str> = t.lines().collect();
+            redact(&l[l.len().saturating_sub(400)..].join("\n"), home)
+        });
+    (redact(&info, home), log)
 }
 
 /// Zip'i oluşturur, yolunu ve panoya konacak kısa özeti döner.
@@ -191,6 +221,13 @@ mod tests {
             r"Açılamadı: %USERPROFILE%\Documents\GMID Tool\a.mp4 ve %USERPROFILE%\x"
         );
         assert_eq!(redact("yol yok", ""), "yol yok");
+        assert_eq!(
+            redact(
+                r"İİİ İndirildi: C:\Users\Ali\ş.mp4, C:/Users/Ali/a, C:\\Users\\Ali\\b",
+                r"C:\Users\Ali"
+            ),
+            r"İİİ İndirildi: %USERPROFILE%\ş.mp4, %USERPROFILE%/a, %USERPROFILE%\\b"
+        );
     }
 
     #[test]
@@ -214,6 +251,9 @@ mod tests {
             .read_to_string(&mut log)
             .unwrap();
         assert!(log.contains("%USERPROFILE%/x") && !log.contains("/home/ali"));
+        let (info, log) = brief(&root, "/home/ali", true);
+        assert!(info.contains("Derleme") && log.unwrap().contains("%USERPROFILE%/x"));
+        assert!(brief(&root, "/home/ali", false).1.is_none());
         let mut txt = String::new();
         z.by_name("rapor.txt")
             .unwrap()
