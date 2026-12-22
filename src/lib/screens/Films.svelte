@@ -264,10 +264,49 @@
     line2: metaLine(t),
     series: t.kind === "series",
   });
+  // Sinema bandı: arşivin özeti ve şu an izlenenler.
+  const ozet = $derived.by(() => {
+    const puanli = items.filter((i) => i.r.overall != null);
+    return {
+      film: items.filter((i) => i.t.kind !== "series").length,
+      dizi: items.filter((i) => i.t.kind === "series").length,
+      ort: puanli.length ? puanli.reduce((a, i) => a + (i.r.overall ?? 0), 0) / puanli.length : null,
+      sirada: items.filter((i) => i.r.status === "watchlist").length,
+      izleniyor: items.filter((i) => i.r.status === "watching").slice(0, 3),
+    };
+  });
   const fmtDay = (ms: number) => new Date(ms).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
 </script>
 
 <div class="arc">
+  <header class="sinema">
+    <span class="perde sol" aria-hidden="true"></span>
+    <span class="perde sag" aria-hidden="true"></span>
+    <div class="tabela">
+      <div class="ampul" aria-hidden="true">{#each Array(14) as _, i (i)}<i style:--i={i}></i>{/each}</div>
+      <b>SİNEMA ODASI</b>
+      <button class="sor" onclick={roll} disabled={!shown.length} title="Arşivinden rastgele bir film ya da dizi seçer">🎲 Bu akşam ne izlesek?</button>
+      <div class="ampul" aria-hidden="true">{#each Array(14) as _, i (i)}<i style:--i={i + 7}></i>{/each}</div>
+    </div>
+    <div class="bilet">
+      <span><b class="tnum">{ozet.film}</b>film</span>
+      <span><b class="tnum">{ozet.dizi}</b>dizi</span>
+      <span><b class="tnum">{ozet.ort == null ? "–" : fmtScore(ozet.ort)}</b>ortalama</span>
+      <span><b class="tnum">{ozet.sirada}</b>izlenecek</span>
+    </div>
+    {#if ozet.izleniyor.length}
+      <div class="simdi">
+        <small>Şu an izliyorsun</small>
+        {#each ozet.izleniyor as i (i.r.id)}
+          <button onclick={() => openDetail(i)} title={i.t.name}>
+            {#if src(i.t.poster)}<img src={src(i.t.poster)} alt="" />{:else}<span class="ph-k">{i.t.name.slice(0, 1)}</span>{/if}
+            <span>{i.t.name}{#if progress(i.r)}<em>{progress(i.r)}</em>{/if}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
+  </header>
+
   <div class="layout">
     <section class="panel main">
       <div class="spread bar">
@@ -281,7 +320,6 @@
             {#each SORTS as [s, label] (s)}<option value={s}>{label}</option>{/each}
           </select>
           <button class="btn ghost filt" onclick={() => (drawer = true)}><Icon name="list" size={16} />Filtrele{active ? ` · ${active}` : ""}</button>
-          <button class="btn ghost" onclick={roll} disabled={!shown.length}>🎲 Bana bir film seç</button>
           <button class="btn" onclick={() => ((adding = true), (addSearch = ""), (hits = []))}><Icon name="plus" size={17} />Film / dizi ekle</button>
         </div>
       </div>
@@ -585,6 +623,39 @@
   .arc { display: flex; flex-direction: column; gap: 16px; max-width: 1600px; margin: 0 auto; }
   .panel { display: flex; flex-direction: column; gap: 14px; }
 
+  .sinema {
+    position: relative; overflow: hidden; display: flex; align-items: center; gap: 22px; flex-wrap: wrap; justify-content: center;
+    padding: 22px 90px; margin-bottom: 16px; border-radius: 20px; border: 1px solid rgba(227, 194, 112, 0.28);
+    background: radial-gradient(ellipse at 50% -20%, rgba(255, 214, 140, 0.18), transparent 60%), linear-gradient(180deg, #1d1418, #121014);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
+  }
+  .perde { position: absolute; top: 0; bottom: 0; width: 78px; pointer-events: none;
+    background: repeating-linear-gradient(90deg, #5a121d 0 9px, #8a1f2e 9px 15px, #6b1724 15px 22px); box-shadow: inset 0 -30px 40px rgba(0, 0, 0, 0.45); }
+  .perde.sol { left: 0; border-radius: 0 0 60% 0 / 0 0 22% 0; }
+  .perde.sag { right: 0; border-radius: 0 0 0 60% / 0 0 0 22%; }
+  .perde::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 16px; background: linear-gradient(180deg, #c9a14a, #8a6a2a); box-shadow: 0 3px 6px rgba(0, 0, 0, 0.4); }
+  .tabela { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 22px; border-radius: 12px; background: #0d0b0d; box-shadow: inset 0 0 0 2px rgba(227, 194, 112, 0.5), 0 0 30px rgba(227, 194, 112, 0.12); }
+  .tabela b { font-family: var(--f-display); font-size: 26px; letter-spacing: 0.16em; color: var(--gold-glow); text-shadow: 0 0 14px rgba(227, 194, 112, 0.5); }
+  .sor { border: 1px solid rgba(227, 194, 112, 0.35); background: rgba(227, 194, 112, 0.08); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; padding: 3px 12px; border-radius: 999px; cursor: pointer; }
+  .sor:hover:not(:disabled) { background: rgba(227, 194, 112, 0.2); border-color: var(--gold); }
+  .sor:disabled { opacity: 0.5; cursor: default; }
+  .ampul { display: flex; gap: 9px; }
+  .ampul i { width: 6px; height: 6px; border-radius: 50%; background: #ffe3a0; box-shadow: 0 0 6px #ffcf6b; animation: ampul 1.6s calc(var(--i) * 0.11s) ease-in-out infinite; }
+  @keyframes ampul { 50% { opacity: 0.35; box-shadow: none; } }
+  .bilet { display: flex; gap: 0; border-radius: 12px; border: 1px dashed rgba(227, 194, 112, 0.4); background: rgba(227, 194, 112, 0.05); }
+  .bilet span { display: flex; flex-direction: column; align-items: center; padding: 8px 14px; font-size: 11.5px; color: var(--muted); border-left: 1px dashed rgba(227, 194, 112, 0.3); }
+  .bilet span:first-child { border-left: 0; }
+  .bilet b { font-family: var(--f-display); font-size: 19px; color: var(--text); }
+  .simdi { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .simdi small { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+  .simdi button { display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.04); color: var(--text); font-size: 12.5px; cursor: pointer; max-width: 200px; }
+  .simdi button:hover { border-color: var(--gold-dim); }
+  .simdi img, .ph-k { width: 26px; height: 38px; border-radius: 5px; object-fit: cover; flex: none; }
+  .ph-k { display: grid; place-items: center; background: #3a2030; font-weight: 800; }
+  .simdi button > span { display: flex; flex-direction: column; text-align: left; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .simdi em { font-style: normal; font-size: 11px; color: var(--gold); }
+  @media (max-width: 900px) { .sinema { padding: 18px 60px; } .perde { width: 48px; } }
+  @media (prefers-reduced-motion: reduce) { .ampul i { animation: none; } }
   .layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 16px; align-items: start; }
   .bar { flex-wrap: wrap; row-gap: 10px; }
   .bar h2 { margin: 0; }

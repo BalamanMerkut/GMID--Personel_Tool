@@ -351,3 +351,6 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 ## Giriş kapısı (v0.254)
 - [ ] Çıkış yapmışken Sosyal, Oyun Masası ve Profil'de ahşap kapılı giriş kartı çıkıyor mu? "Discord ile giriş yap" doğrudan girişi başlatıyor mu?
+
+## Sinema bandı (v0.255)
+- [ ] Film & Dizi'nin üstünde perdeli "SİNEMA ODASI" tabelası, sayılar ve "Şu an izliyorsun" görünüyor mu? "Bu akşam ne izlesek?" rastgele film seçiyor mu?
