@@ -421,3 +421,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Slot, yazı tura, blackjack, poker, rulet, okey ve emlakta sesler geliyor mu; menüdeki "Oyun sesleri" kapatınca susuyor mu?
 - [ ] Sesle yazma: cümle ortasında 3-4 saniye düşünüp sürdürünce devamı da yazılıyor mu?
 - [ ] Mikrofonu bilerek kısınca "Mikrofon çok kısık" uyarısı çıkıyor mu?
+
+## Discord'da blackjack (v0.270, sunucu 0.53)
+- [ ] `/blackjack 100`: yeşil masa kartı geliyor, Kart / Dur / İkiye katla çalışıyor mu?
+- [ ] Uygulamada başlattığın eli Discord'da `/blackjack` yazınca kaldığı yerden sürüyor mu?
+- [ ] Başkası düğmene basınca yalnız ona "Bu masada başkası oynuyor" çıkıyor mu?

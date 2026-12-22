@@ -18,6 +18,7 @@
 mod anket;
 pub mod api;
 mod bakiye;
+mod blackjack;
 mod calar;
 mod cizim;
 mod destek;
@@ -185,6 +186,8 @@ enum Is {
     Duello(Value),
     /// `/slot` ya da kartındaki "Yine çevir" (etkileşimin tamamı).
     Slot(Value),
+    /// `/blackjack` ya da kartındaki düğmeler (etkileşimin tamamı).
+    Blackjack(Value),
     /// `/profil [kişi]` (etkileşimin tamamı).
     Profil(Value),
     /// `/istatistik [kişi]` (etkileşimin tamamı).
@@ -467,6 +470,12 @@ impl Durum {
                     || (d["type"] == 3 && slot::yine(d).is_some()) =>
             {
                 isler.push(Is::Slot(d.clone()));
+            }
+            "INTERACTION_CREATE"
+                if (d["type"] == 2 && d["data"]["name"] == "blackjack")
+                    || (d["type"] == 3 && blackjack::dugme(d).is_some()) =>
+            {
+                isler.push(Is::Blackjack(d.clone()));
             }
             "INTERACTION_CREATE" if d["type"] == 2 && d["data"]["name"] == "istatistik" => {
                 isler.push(Is::Istatistik(d.clone()));
@@ -1145,6 +1154,7 @@ impl Bot {
             } => self.karsilama(&kanal, &uye, &ad, resim, sira),
             Is::Malikane(d) => self.malikane(&d),
             Is::Slot(d) => self.slot(&d),
+            Is::Blackjack(d) => self.blackjack(&d),
             Is::Profil(d) => self.profil(&d),
             Is::Istatistik(d) => self.istatistik(&d),
             Is::Duello(d) => self.duello(&d),
@@ -1163,6 +1173,7 @@ impl Bot {
                     a.push(bakiye::komut());
                     a.push(malikane::komut());
                     a.push(slot::komut());
+                    a.push(blackjack::komut());
                     a.push(profil::komut());
                     a.push(istatistik::komut());
                     a.push(duello::komut());
