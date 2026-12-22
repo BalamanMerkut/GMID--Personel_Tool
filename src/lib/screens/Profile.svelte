@@ -392,7 +392,7 @@
             <b class="kutu-baslik">Rozetler</b>
             <div class="rozetler">
               {#each veri.rozetler as r (r.id)}
-                {@const [ikon, renk] = ROZET[r.id] ?? ["star", "#e3c270"]}
+                {@const [ikon, renk] = ROZET[r.id] ?? [r.id.startsWith("salon-") ? "trophy" : "star", "#e3c270"]}
                 <span class="rz" style:--r={renk} title={r.aciklama}>
                   <span class="rz-ikon"><Icon name={ikon} size={15} /></span>{r.ad}{#if r.kez > 1}<b class="tnum">×{r.kez}</b>{/if}
                 </span>

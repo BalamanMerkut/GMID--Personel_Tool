@@ -9,6 +9,7 @@
   import Avatar from "../components/social/Avatar.svelte";
   import Masalar from "../components/salon/Masalar.svelte";
   import Malikanem from "../components/salon/Malikanem.svelte";
+  import Kupalar from "../components/salon/Kupalar.svelte";
   import SalonYonetim from "../components/salon/SalonYonetim.svelte";
   import { getJson, setJson } from "../settings.svelte";
   import { istek, sosyal, type Kisi } from "../social.svelte";
@@ -26,7 +27,7 @@
     ikiye: boolean;
   };
   type Hareket = { zaman: number; miktar: number; neden: string };
-  type Ozet = { altin: number; oduller: Odul[]; el: El | null; hareketler: Hareket[]; liderler: { kisi: Kisi; altin: number }[] };
+  type Ozet = { altin: number; oduller: Odul[]; el: El | null; hareketler: Hareket[]; liderler: { kisi: Kisi; altin: number }[]; basarim_hazir?: number };
 
   const ODUL_ADI = { saatlik: "Saatlik", gunluk: "Günlük", haftalik: "Haftalık" } as const;
   const SONUC: Record<string, [string, "iyi" | "kotu" | "esit"]> = {
@@ -45,6 +46,7 @@
   let mesgul = $state(false);
   let simdi = $state(Date.now());
   let alindi = $state(0);
+  let hazirKupa = $state(0);
   let bahis = $state(100);
   let ytSonuc = $state<{ sonuc: string; kazandi: boolean } | null>(null);
   let donuyor = $state(false);
@@ -62,10 +64,12 @@
   let duran = $state<boolean[]>([true, true, true]);
   let slotSonuc = $state<{ odeme: number; net: number } | null>(null);
   const bekle = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  let sekme = $state<"altin" | "masalar" | "malikane" | "yonetim">(((s: string) => (s === "poker" ? "masalar" : s))(getJson("salon.sekme", "altin")) as "altin" | "masalar" | "malikane" | "yonetim");
+  let sekme = $state<"altin" | "masalar" | "malikane" | "kupalar" | "yonetim">(((s: string) => (s === "poker" ? "masalar" : s))(getJson("salon.sekme", "altin")) as "altin" | "masalar" | "malikane" | "kupalar" | "yonetim");
   function sekmeSec(s: typeof sekme) {
     sekme = s;
     void setJson("salon.sekme", s);
+    // Oynarken tamamlanan kupa sekmede sayı olarak görünsün.
+    if (!mesgul) void yukle();
   }
 
   const altin = (n: number) => n.toLocaleString("tr-TR");
@@ -84,6 +88,7 @@
     if (!sosyal.anahtar) return;
     try {
       o = await istek<Ozet>("GET", "/api/salon");
+      hazirKupa = o.basarim_hazir ?? 0;
       alindi = simdi = Date.now();
       hata = "";
     } catch (e) {
@@ -222,6 +227,7 @@
           { id: "altin" as const, ad: "Şans Oyunları", simge: "coin" as const },
           { id: "masalar" as const, ad: "Oyun Masaları", simge: "grid" as const },
           { id: "malikane" as const, ad: "Malikânem", simge: "castle" as const },
+          { id: "kupalar" as const, ad: "Kupalar", simge: "trophy" as const, sayi: hazirKupa || undefined },
           ...(sosyal.yonetici ? [{ id: "yonetim" as const, ad: "Yönetim", simge: "shield" as const }] : []),
         ]}
         secili={sekme}
@@ -234,6 +240,8 @@
       <Masalar bind:altin={o.altin} />
     {:else if sekme === "malikane" && o}
       <Malikanem bind:altin={o.altin} />
+    {:else if sekme === "kupalar" && o}
+      <Kupalar bind:altin={o.altin} bind:hazir={hazirKupa} />
     {:else if sekme === "yonetim" && sosyal.yonetici}
       <SalonYonetim />
     {:else}

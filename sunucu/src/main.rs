@@ -6,6 +6,7 @@
 
 mod api;
 mod ayar;
+mod basarim;
 mod bot;
 mod db;
 mod dinle;
@@ -172,6 +173,10 @@ pub fn uygulama(s: Arc<Sunucu>) -> Router {
         .route(
             "/api/salon/malikane",
             get(malikane::durum).post(malikane::eylem),
+        )
+        .route(
+            "/api/salon/basarimlar",
+            get(basarim::liste).post(basarim::al),
         )
         .route("/api/salon/blackjack", post(salon::blackjack))
         .route("/api/salon/ozur", get(salon::ozur_durum).post(salon::ozur))

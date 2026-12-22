@@ -291,6 +291,7 @@ impl Db {
             "INSERT INTO salon_hareket (kullanici, zaman, miktar, neden) VALUES (?1, ?2, ?3, ?4)",
             params![k, simdi(), miktar, neden],
         )?;
+        self.basarim_isle(k, miktar, neden)?;
         // Kişi başı son 50 hareket kalır.
         self.0.execute(
             "DELETE FROM salon_hareket WHERE kullanici = ?1 AND id NOT IN
@@ -322,7 +323,11 @@ impl Db {
         if miktar != 0 {
             self.hareket(k, miktar, neden)?;
         }
-        self.altin(k)
+        let altin = self.altin(k)?;
+        if miktar > 0 {
+            self.kasa_rekoru(k, altin)?;
+        }
+        Ok(altin)
     }
 
     /// Ödül durumu: [(ad, kalan ms (0 = hazır), miktar)].
@@ -411,6 +416,9 @@ impl Db {
         let odeme = slot_odemesi(bahis, makara);
         let net = odeme - bahis;
         let neden = if odeme == 0 { "Slot" } else { "Slot kazancı" };
+        if odeme >= bahis * 10 {
+            self.say_arti(k, "ikramiye", 1)?;
+        }
         Ok((odeme, self.ekle(k, net, neden)?))
     }
 
@@ -571,6 +579,7 @@ fn durum(db: &Db, k: &str) -> R<Value> {
         "el": db.el(k)?.map(|e| e.gorunum()),
         "hareketler": db.son_hareketler(k)?,
         "liderler": liderler,
+        "basarim_hazir": db.basarim_hazir(k)?,
     }))
 }
 

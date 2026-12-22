@@ -70,6 +70,7 @@ impl Db {
         crate::salon::kur(&c)?;
         crate::salon_oda::kur(&c)?;
         crate::malikane::kur(&c)?;
+        crate::basarim::kur(&c)?;
         Ok(Db(c))
     }
 

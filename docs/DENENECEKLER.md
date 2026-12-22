@@ -392,3 +392,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] `/düello @arkadaş 100`: rakibe bildirim gidiyor, yeşil masalı kart geliyor mu?
 - [ ] Rakip Kabul deyince zarlar açılıp altın kazanana geçiyor mu? Rövanş yeni davet açıyor mu?
 - [ ] Rakip Vazgeç deyince kimsenin altını değişmeden kapanıyor mu?
+
+## Kupa Dolabı (v0.266; sunucu 0.50.0)
+- [ ] Altın Salonu → Kupalar: ahşap dolapta madalyalar, ilerleme çubukları görünüyor mu?
+- [ ] Yazı turada bir kez bilince "Parayı Gözünden Tanı" ilerliyor mu?
+- [ ] Tamamlanan kupada altın düğmesine basınca altın kasaya geçiyor, "Rozet" yazanlar profilinde çıkıyor mu?
