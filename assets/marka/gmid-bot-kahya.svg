@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+<radialGradient id="bg" cx="50%" cy="40%" r="65%"><stop offset="0" stop-color="#3a4f8f"/><stop offset=".45" stop-color="#1d2a55"/><stop offset="1" stop-color="#0a1024"/></radialGradient>
+<radialGradient id="isi" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffd98a" stop-opacity=".85"/><stop offset=".5" stop-color="#e3a850" stop-opacity=".32"/><stop offset="1" stop-color="#e3a850" stop-opacity="0"/></radialGradient>
+<linearGradient id="al" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffedb8"/><stop offset=".5" stop-color="#e3c270"/><stop offset="1" stop-color="#a97b30"/></linearGradient>
+<linearGradient id="yaka" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d78d"/><stop offset="1" stop-color="#94692a"/></linearGradient>
+<linearGradient id="ceket" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16203f"/><stop offset="1" stop-color="#070b18"/></linearGradient>
+<linearGradient id="yuz" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0b1126"/><stop offset="1" stop-color="#18224a"/></linearGradient>
+<clipPath id="d"><circle cx="256" cy="256" r="240"/></clipPath>
+</defs>
+<rect width="512" height="512" fill="#0a1024"/>
+<g clip-path="url(#d)">
+<rect width="512" height="512" fill="url(#bg)"/>
+<!-- malikâne -->
+<g fill="#111a38" stroke="#e3c270" stroke-opacity=".5" stroke-width="4" stroke-linejoin="round">
+<path d="M40 420V214h16v-18h18v18h18v-18h18v18h18v206z"/><path d="M384 420V214h18v-18h18v18h18v-18h18v18h16v206z"/>
+</g>
+<g fill="#ffce73"><path d="M72 292v-26a12 12 0 0 1 24 0v26z"/><path d="M416 292v-26a12 12 0 0 1 24 0v26z"/></g>
+<circle cx="256" cy="196" r="205" fill="url(#isi)"/>
+<g transform="translate(256 236) scale(1.13) translate(-256 -226)">
+<!-- gövde -->
+<path d="M52 520C54 412 96 372 184 348L256 330l72 18c88 24 130 64 132 172z" fill="url(#ceket)" stroke="url(#al)" stroke-width="7"/>
+<!-- gömlek -->
+<path d="M196 336L256 330 316 336 276 520H236z" fill="#f7eedb"/>
+<circle cx="256" cy="396" r="5" fill="#a97b30"/><circle cx="256" cy="426" r="5" fill="#a97b30"/>
+<!-- yakalar -->
+<path d="M202 330L160 354 138 412 172 418 160 436 236 520H252z" fill="url(#yaka)"/>
+<path d="M310 330L352 354 374 412 340 418 352 436 276 520H260z" fill="url(#yaka)"/>
+<!-- boyun + baş -->
+<path d="M214 280h84v52l-42 28-42-28z" fill="#0b1126"/>
+<path d="M211 306L201 330 222 366 254 346z M301 306L311 330 290 366 258 346z" fill="#fffaf0" stroke="#c9b993" stroke-width="2.500" stroke-linejoin="round"/>
+<ellipse cx="168" cy="206" rx="15" ry="24" fill="#0b1126" stroke="url(#al)" stroke-width="6"/><ellipse cx="344" cy="206" rx="15" ry="24" fill="#18224a" stroke="url(#al)" stroke-width="6"/>
+<path d="M170 168C166 92 206 62 258 62s92 32 84 106c2 60-6 92-34 122-18 19-34 26-52 26s-34-7-52-26c-28-30-36-62-34-122z" fill="url(#yuz)" stroke="url(#al)" stroke-width="7"/>
+<!-- saç -->
+<path d="M168 178C156 92 200 50 262 52c60 0 92 42 82 126-8-14-12-30-14-46-50 6-92-2-122-26 2 14-2 22-10 30-14 12-22 24-30 42z" fill="url(#al)"/>
+<path d="M212 104c34 18 74 22 116 14M226 84c30 14 62 18 94 12" fill="none" stroke="#8a6225" stroke-width="5" stroke-linecap="round"/>
+<!-- kaş, göz, monokl -->
+<path d="M190 184q18-12 40-4" fill="none" stroke="url(#al)" stroke-width="8" stroke-linecap="round"/>
+<path d="M196 210q15 10 30 0" fill="none" stroke="#ffe9b0" stroke-width="7" stroke-linecap="round"/>
+<path d="M278 170q22-12 44 2" fill="none" stroke="url(#al)" stroke-width="8" stroke-linecap="round"/>
+<circle cx="300" cy="208" r="29" fill="#9fc4ff" fill-opacity=".22" stroke="url(#al)" stroke-width="9"/>
+<path d="M285 210q15 10 30 0" fill="none" stroke="#ffe9b0" stroke-width="7" stroke-linecap="round"/>
+<path d="M283 198q5-9 14-11" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+<path d="M328 216c12 40 4 74-2 112" fill="none" stroke="#e3c270" stroke-width="4" stroke-dasharray="2 7" stroke-linecap="round"/>
+<!-- burun, bıyık, gülüş -->
+<path d="M258 206l-8 32q6 6 14 2" fill="none" stroke="#e3c270" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M256 254c-10-9-26-7-34 2-7 8-16 9-24 3 4 16 22 21 36 15 9-3 17-9 22-9s13 6 22 9c14 6 32 1 36-15-8 6-17 5-24-3-8-9-24-11-34-2z" fill="url(#al)"/>
+<path d="M240 286q16 9 32 0" fill="none" stroke="#e3c270" stroke-width="5" stroke-linecap="round"/>
+<!-- oyun kolu papyon: küçük, koyu -->
+<g transform="translate(256 352) scale(.6) translate(-256 -364)">
+<path d="M256 352c-14-14-40-20-62-16-22 5-32 58-20 74 10 12 28 2 42-14 10-10 24-12 40-12s30 2 40 12c14 16 32 26 42 14 12-16 2-69-20-74-22-4-48 2-62 16z" fill="#141d3c" stroke="#d9b767" stroke-width="5.5" stroke-linejoin="round"/>
+<g fill="none" stroke="#d9b767" stroke-opacity=".75" stroke-linecap="round"><path d="M200 352v24M188 364h24" stroke-width="5"/></g>
+<g fill="#d9b767" fill-opacity=".75"><circle cx="312" cy="353" r="4"/><circle cx="312" cy="375" r="4"/><circle cx="301" cy="364" r="4"/><circle cx="323" cy="364" r="4"/></g>
+<rect x="245" y="352" width="22" height="26" rx="7" fill="#1e2a55" stroke="#d9b767" stroke-width="4.500"/></g>
+</g></g>
+<circle cx="256" cy="256" r="243" fill="none" stroke="url(#al)" stroke-width="14"/>
+</svg>

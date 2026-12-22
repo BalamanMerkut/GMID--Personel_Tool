@@ -216,7 +216,7 @@ enum Is {
     KomutKaydet {
         uygulama: String,
     },
-    /// Botun profil resmini GMID logosu yapar (logo değişince bir kez).
+    /// Botun profil resmini (resim değişince bir kez) ve adını koyar.
     Avatar {
         /// Botun şu an resmi yok: daha önce yüklenmiş görünse de yeniden yüklenir.
         yok: bool,
@@ -1229,7 +1229,10 @@ impl Bot {
                     Err(e) => eprintln!("[bot] Komutlar kaydedilemedi: {e}"),
                 }
             }
-            Is::Avatar { yok } => self.avatar_yukle(yok),
+            Is::Avatar { yok } => {
+                self.avatar_yukle(yok);
+                self.adini_koy();
+            }
             Is::MuzikSimgeleri => self.muzik_simgeleri(),
             Is::Anket(d) => self.anket(&d),
             Is::Futbol(d) => self.futbol_komutu(&d),
@@ -1810,6 +1813,7 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
 }
 
 /// Botun profil resmi (GMID logosu).
+const BOT_ADI: &str = "GMID - BOT";
 const AVATAR: &[u8] = include_bytes!("../varlik/bot-avatar.png");
 
 fn base64(b: &[u8]) -> String {
@@ -1831,6 +1835,23 @@ fn base64(b: &[u8]) -> String {
 }
 
 impl Bot {
+    /// Botun adını bir kez koyar; yönetici sonradan değiştirirse dokunulmaz.
+    fn adini_koy(&self) {
+        let anahtar = format!("ad:{BOT_ADI}");
+        if self.goruldu(&anahtar) {
+            return;
+        }
+        let govde = json!({ "username": BOT_ADI });
+        match self.rest.iste("PATCH", "/users/@me", Some(&govde)) {
+            Ok(_) => {
+                self.gor(&anahtar);
+                eprintln!("[bot] Botun adı {BOT_ADI} yapıldı");
+            }
+            // Discord ad değişimini sık yaptırmaz: bir sonraki bağlanışta yeniden denenir.
+            Err(e) => eprintln!("[bot] Botun adı değiştirilemedi: {e}"),
+        }
+    }
+
     fn avatar_yukle(&self, yok: bool) {
         use sha2::Digest;
         let ozet: String = sha2::Sha256::digest(AVATAR)
@@ -1846,7 +1867,7 @@ impl Bot {
         match self.rest.iste("PATCH", "/users/@me", Some(&govde)) {
             Ok(_) => {
                 self.gor(&anahtar);
-                eprintln!("[bot] Profil resmi GMID logosu yapıldı");
+                eprintln!("[bot] Profil resmi GMID kâhyası yapıldı");
             }
             Err(e) => eprintln!("[bot] Profil resmi değiştirilemedi: {e}"),
         }

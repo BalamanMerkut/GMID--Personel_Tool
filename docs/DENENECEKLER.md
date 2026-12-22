@@ -466,3 +466,6 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Yeni bir hesapla (ya da bir arkadaşın çıkıp girerek) katılınca önce kural onayı, sonra "Neyle ilgileniyorsun?" ekranı çıkıyor mu?
 - [ ] Seçilen ilgi alanlarının rolleri kendiliğinden geliyor mu? Kanalların hepsi görünüyor mu?
 - [ ] `/kur kurallar` ile kuralı değiştirince hem #kurallar kanalı hem onay ekranı değişiyor mu?
+
+## Botun yeni yüzü (v0.279, sunucu 0.60.0)
+- [ ] Botun resmi kâhya, adı GMID - BOT oldu mu?
