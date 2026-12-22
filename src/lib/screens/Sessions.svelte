@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import Sekmeler from "../components/Sekmeler.svelte";
   // Oturum Geçmişi: hangi gün hangi oyunu ne kadar oynadın. Günlük sütunlar en çok oynanan 5 oyuna
   // göre bölünür (gerisi "Diğer"); sütunun üstüne gelince ayrıntı.
   import { onMount } from "svelte";
@@ -134,10 +135,7 @@
 
 <div class="ses">
   <div class="spread">
-    <div class="seg" role="tablist">
-      <button aria-pressed={range === 7} onclick={() => (range = 7)}>Son 7 gün</button>
-      <button aria-pressed={range === 30} onclick={() => (range = 30)}>Son 30 gün</button>
-    </div>
+    <Sekmeler sekmeler={[{ id: "7", ad: "Son 7 gün" }, { id: "30", ad: "Son 30 gün" }]} secili={String(range)} sec={(v) => (range = Number(v) as typeof range)} etiket="Zaman aralığı" />
     <button class="btn ghost" onclick={() => onnavigate("library")}><Icon name="library" size={17} />Kütüphanem</button>
   </div>
 

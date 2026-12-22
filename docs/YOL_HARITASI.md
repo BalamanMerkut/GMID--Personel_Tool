@@ -61,16 +61,16 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 
 ## Faz 1 — Uygulama kabuğu (her ekranı etkiler)
 - [x] Sol menü sürüklenerek daraltılıp genişletilebilsin; daralınca yalnız ikonlar kalsın (durum hatırlansın).
-- [ ] Tek, profesyonel **sekme bileşeni** (Kütüphane/Oturumlar…, Tümü/Klipler/Ekran görüntüleri, Steam/Epic…) ve yumuşak sekme geçişi; tüm uygulamada aynı.
+- [x] Tek, profesyonel **sekme bileşeni** (Kütüphane/Oturumlar…, Tümü/Klipler/Ekran görüntüleri, Steam/Epic…) ve yumuşak sekme geçişi; tüm uygulamada aynı. (v0.249: `Sekmeler` bileşeni — Kliplerim, Videolar, Oturumlar, Futbol, Altın Salonu)
 - [x] **Arkadaşlar** balonu: normalde küçük ikon, üzerine gelince animasyonla büyüsün; video/tam ekranda araya girmesin.
-- [ ] Menü düzeni:
-  - [ ] Yeni sol sekme **Araçlar**: Bağlantı testi (Sunucular'dan taşınır), **Format** (eski "Programlar": format sonrası kurulacak uygulamalar), Kaldırıcı, Dönüştürücü (Faz 5), Ses düzenleyici (Faz 5).
+- [x] Menü düzeni:
+  - [x] Yeni sol sekme **Araçlar**: Bağlantı testi (Sunucular'dan taşınır), **Format** (eski "Programlar": format sonrası kurulacak uygulamalar), Kaldırıcı, Dönüştürücü (Faz 5), Ses düzenleyici (Faz 5).
   - [x] **DNS** ayarı Kontrol Odası'nda ayrı bölüm.
   - [x] Sol menüdeki **Ses & Mikrofon**, Kontrol Odası'ndaki Ses ve Mikrofon ile birleşsin.
 
 ## Faz 2 — Video oynatıcı ve Medya (en öncelikli)
 - [x] Video oynatıcı: akıcı, sade kontroller (oynat/duraklat, ileri-geri sarma, ses, hız, tam ekran, sürükleyince küçük önizleme, klavye kısayolları, kaldığı yerden devam).
-- [ ] Medya ekranı baştan tasarım: düğmelerin yeri belli olsun, her videonun kime ait olduğu (kanal/kaynak) net görünsün, kaliteli kartlar, düzgün listeler/filtreler.
+- [x] Medya ekranı baştan tasarım: düğmelerin yeri belli olsun, her videonun kime ait olduğu (kanal/kaynak) net görünsün, kaliteli kartlar, düzgün listeler/filtreler.
 
 ## Faz 3 — Kliplerim ve Fırsatlar
 - [x] Kliplerim: Tümü/Klipler/Ekran görüntüleri sekmeleri ve kartlar görsel olarak yenilensin.

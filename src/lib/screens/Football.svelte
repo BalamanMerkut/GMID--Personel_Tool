@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import Sekmeler from "../components/Sekmeler.svelte";
   // Futbol: solda ligler (Türkiye · Avrupa kupaları · Avrupa ligleri), sağda seçilen ligin maçları, puan durumu ve
   // gol/asist krallığı. Takıma tıklayınca takım sayfası açılır: kadro (mevkiye göre), son maçlar ve fikstür.
   // Canlı maç varken skorlar 30 sn'de bir, yoksa 5 dk'da bir kendiliğinden yenilenir.
@@ -469,10 +470,7 @@
             <span class="star">{isFav(teamOpen.team.id) ? "★" : "☆"}</span>{isFav(teamOpen.team.id) ? "Favoride" : "Favorilere ekle"}
           </button>
         </div>
-        <div class="seg" role="tablist">
-          <button aria-pressed={teamTab === "squad"} onclick={() => (teamTab = "squad")}>Kadro{tp ? ` · ${tp.players.length}` : ""}</button>
-          <button aria-pressed={teamTab === "games"} onclick={() => (teamTab = "games")}>Maçlar</button>
-        </div>
+        <Sekmeler sekmeler={[{ id: "squad" as const, ad: "Kadro", sayi: tp?.players.length }, { id: "games" as const, ad: "Maçlar" }]} secili={teamTab} sec={(t) => (teamTab = t)} etiket="Takım" />
       </section>
       <section class="panel">
         {#if error}
@@ -523,12 +521,17 @@
         <div class="spread">
           <h2>{league === "all" && tab === "transfers" ? "Tüm ligler" : leagueName(league)}</h2>
           <div class="row">
-            <div class="seg" role="tablist">
-              <button aria-pressed={tab === "matches"} onclick={() => setTab("matches")}>Maçlar</button>
-              <button aria-pressed={tab === "table"} disabled={league === "all"} title={league === "all" ? "Soldan bir lig seç" : undefined} onclick={() => setTab("table")}>Puan durumu</button>
-              <button aria-pressed={tab === "leaders"} disabled={league === "all"} title={league === "all" ? "Soldan bir lig seç" : undefined} onclick={() => setTab("leaders")}>Krallık</button>
-              <button aria-pressed={tab === "transfers"} onclick={() => setTab("transfers")}>Transferler</button>
-            </div>
+            <Sekmeler
+              sekmeler={[
+                { id: "matches" as const, ad: "Maçlar" },
+                { id: "table" as const, ad: "Puan durumu", kapali: league === "all", ipucu: league === "all" ? "Soldan bir lig seç" : undefined },
+                { id: "leaders" as const, ad: "Krallık", kapali: league === "all", ipucu: league === "all" ? "Soldan bir lig seç" : undefined },
+                { id: "transfers" as const, ad: "Transferler" },
+              ]}
+              secili={tab}
+              sec={setTab}
+              etiket="Lig bölümü"
+            />
             <button class="btn ghost sm" class:spin={loading || refreshing} onclick={() => ((force = true), reload())} disabled={loading || refreshing} title="Yenile"><Icon name="refresh" size={15} />{loading || refreshing ? "Güncelleniyor…" : "Yenile"}</button>
           </div>
         </div>

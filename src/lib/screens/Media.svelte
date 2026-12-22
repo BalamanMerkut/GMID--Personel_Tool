@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import Sekmeler from "../components/Sekmeler.svelte";
   // Medya Oynatıcı: iki ayrı bölüm. Müzik (solda listeler, üstte "Şimdi çalan", şarkılar liste ya da kapak
   // görünümünde) ve Videolar (büyük kapaklı kartlar). Çalma, ekran değişse de sürer (alttaki mini oynatıcı).
   import { onMount, untrack } from "svelte";
@@ -498,13 +499,7 @@
           <button class="btn ghost sm" onclick={() => api.openDataFolder("Videolar")}><Icon name="folder" size={16} />Klasör</button>
         </div>
       </div>
-      <div class="seg" role="tablist">
-        {#each SITES as [t, label] (t)}
-          {#if t === "all" || siteCounts[t]}
-            <button aria-pressed={site === t} onclick={() => (site = t)}>{label} <span class="n">{siteCounts[t]}</span></button>
-          {/if}
-        {/each}
-      </div>
+      <Sekmeler sekmeler={SITES.filter(([t]) => t === "all" || siteCounts[t]).map(([id, ad]) => ({ id, ad, sayi: siteCounts[id] }))} secili={site} sec={(t) => (site = t)} etiket="Kaynak" />
       {#if videoLists.length}
         <div class="lists">
           <span class="sub small">Listeler:</span>
@@ -721,7 +716,6 @@
   /* Videolar */
   .panel { display: flex; flex-direction: column; gap: 12px; }
   .lib .h2 .sub { font-family: var(--f-body); font-weight: 500; margin-left: 4px; }
-  .seg .n { color: var(--dim); margin-left: 3px; font-variant-numeric: tabular-nums; }
   .lists { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .chipbtn { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line-2); background: var(--coal-2); border-radius: 999px; padding: 4px 10px; font-size: 12px; color: var(--text); }
   .chipbtn:hover { border-color: var(--gold-dim); }

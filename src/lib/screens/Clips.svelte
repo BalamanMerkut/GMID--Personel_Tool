@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import Sekmeler from "../components/Sekmeler.svelte";
   // Kliplerim: NVIDIA, Xbox Game Bar, AMD, OBS, Steam, Medal kayıtları oyuna göre. Dosyalar yerinde kalır.
   // Üzerine gelince sessiz önizleme, tıklayınca büyük görünüm, çift tıklayınca varsayılan programda açılır.
   import { onMount, untrack } from "svelte";
@@ -29,12 +30,6 @@
     ["shot", "Ekran görüntüleri", "image"],
     ["fav", "Favoriler", "star"],
   ];
-  // Sekmelerde seçili olanın altın zemini kayarak geçer.
-  let tabEls: HTMLButtonElement[] = $state([]);
-  const ind = $derived.by(() => {
-    const el = tabEls[KINDS.findIndex(([k]) => k === kind)];
-    return el ? { x: el.offsetLeft, w: el.offsetWidth } : null;
-  });
   const SOURCES: Record<Clip["source"], string> = {
     nvidia: "NVIDIA", xbox: "Xbox", amd: "AMD", obs: "OBS", steam: "Steam", medal: "Medal", folder: "Klasör", gmid: "GMID",
   };
@@ -317,14 +312,7 @@
 <div class="clips">
   <section class="panel">
     <div class="spread bar">
-      <div class="tabs" role="tablist">
-        {#if ind}<i class="ind" style:transform="translateX({ind.x}px)" style:width="{ind.w}px"></i>{/if}
-        {#each KINDS as [k, l, ic], i (k)}
-          <button bind:this={tabEls[i]} role="tab" aria-selected={kind === k} class:on={kind === k} onclick={() => (kind = k)}>
-            <Icon name={ic} size={15} />{l}<span class="n tnum">{counts[k]}</span>
-          </button>
-        {/each}
-      </div>
+      <Sekmeler sekmeler={KINDS.map(([id, ad, simge]) => ({ id, ad, simge, sayi: counts[id] }))} secili={kind} sec={(k) => (kind = k)} etiket="Klip türü" />
       <div class="row">
         <select bind:value={game} aria-label="Oyun">
           <option value="">Tüm oyunlar</option>
@@ -547,13 +535,6 @@
   .panel { display: flex; flex-direction: column; gap: 16px; }
   .bar { flex-wrap: wrap; row-gap: 10px; }
   /* Sekmeler: tek kutu, seçili olanın altın zemini kayar */
-  .tabs { position: relative; display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 14px; background: rgba(10, 11, 13, 0.55); border: 1px solid var(--line); }
-  .tabs button { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; transition: color 0.2s; }
-  .tabs button:hover { color: var(--text); }
-  .tabs button.on { color: #1b1608; }
-  .tabs .n { padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(255, 255, 255, 0.07); color: var(--dim); transition: background 0.2s, color 0.2s; }
-  .tabs button.on .n { background: rgba(27, 22, 8, 0.16); color: #1b1608; }
-  .ind { position: absolute; left: 0; top: 4px; bottom: 4px; border-radius: 10px; background: linear-gradient(180deg, var(--gold-glow), var(--gold)); box-shadow: 0 4px 14px rgba(227, 194, 112, 0.25); transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
   /* Kart: alt gölge, üzerine gelince oynat düğmesi */
   .shade { position: absolute; inset: auto 0 0 0; height: 45%; background: linear-gradient(0deg, rgba(0, 0, 0, 0.55), transparent); pointer-events: none; }
   .hplay { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 44px; height: 44px; border-radius: 999px; display: grid; place-items: center; background: rgba(227, 194, 112, 0.92); color: #1b1608; opacity: 0; scale: 0.8; transition: opacity 0.18s, scale 0.18s; pointer-events: none; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }

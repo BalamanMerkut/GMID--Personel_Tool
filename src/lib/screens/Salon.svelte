@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import Sekmeler from "../components/Sekmeler.svelte";
   // Altın Salonu (Faz 12): altın (gerçek para değil), saatlik/günlük/haftalık ödül, yazı tura, blackjack.
   // Her şey GMID sunucusunda hesaplanır; burası yalnız gösterir.
   import { onMount } from "svelte";
@@ -173,10 +174,17 @@
     </section>
     {#if hata}<p class="err">{hata}</p>{/if}
 
-    <nav class="seg sekmeler">
-      <button aria-pressed={sekme === "altin"} onclick={() => sekmeSec("altin")}><Icon name="coin" size={14} />Yazı Tura & Blackjack</button>
-      <button aria-pressed={sekme === "masalar"} onclick={() => sekmeSec("masalar")}><Icon name="grid" size={14} />Oyun Masaları</button>
-      {#if sosyal.yonetici}<button aria-pressed={sekme === "yonetim"} onclick={() => sekmeSec("yonetim")}><Icon name="shield" size={14} />Yönetim</button>{/if}
+    <nav class="sekme-sira">
+      <Sekmeler
+        sekmeler={[
+          { id: "altin" as const, ad: "Yazı Tura & Blackjack", simge: "coin" as const },
+          { id: "masalar" as const, ad: "Oyun Masaları", simge: "grid" as const },
+          ...(sosyal.yonetici ? [{ id: "yonetim" as const, ad: "Yönetim", simge: "shield" as const }] : []),
+        ]}
+        secili={sekme}
+        sec={sekmeSec}
+        etiket="Salon bölümleri"
+      />
     </nav>
 
     {#if sekme === "masalar" && o}
@@ -278,7 +286,6 @@
 {/if}
 
 <style>
-  .sekmeler button { display: inline-flex; align-items: center; gap: 6px; }
   .salon { display: flex; flex-direction: column; gap: 14px; max-width: 1100px; margin: 0 auto; }
   .bos { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; max-width: 520px; margin: 40px auto; color: var(--gold); }
   .bos b { color: var(--text); font-size: 18px; }

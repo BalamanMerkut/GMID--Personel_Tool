@@ -327,3 +327,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Kontrol Odası → Sesle yazma'da Whisper kurulu olsun. Sesli komutlar'da bir kendi komutun olsun (ör. "video sitesini aç").
 - [ ] Cümleyi hızlı ya da biraz kısık söyle: eskiden kaçıyorsa şimdi bir iki saniye gecikmeyle açılıyor mu?
 - [ ] Sohbette benzemeyen sözler komutu yanlışlıkla açmıyor mu?
+
+## Tek sekme bileşeni (v0.249)
+- [ ] Kliplerim, Medya → Videolar, Oturum Geçmişi, Futbol ve Altın Salonu'nda sekmeler aynı görünüyor mu? Seçince altın zemin kayarak geçiyor mu?
+- [ ] Bir sekmeye tıklayıp sağ/sol ok tuşlarıyla sekmeler arasında gezilebiliyor mu?
