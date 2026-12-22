@@ -839,6 +839,16 @@
   .favb { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
   .favb.on { border-color: var(--gold); color: var(--gold-glow); background: rgba(227, 194, 112, 0.12); }
   h2 { margin: 0; font-family: var(--f-display); font-size: 22px; }
+  /* Başlık: yukarıdan bakılan saha (biçilmiş çim şeritleri, orta saha çizgisi, santra yuvarlağı). */
+  .panel.head { position: relative; overflow: hidden; border-color: rgba(92, 192, 138, 0.28);
+    background:
+      radial-gradient(circle at 50% 50%, transparent 0 46px, rgba(255, 255, 255, 0.13) 47px 48px, transparent 49px),
+      linear-gradient(90deg, transparent calc(50% - 1px), rgba(255, 255, 255, 0.13) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 60px, transparent 60px 120px),
+      linear-gradient(180deg, #17402b, #11301f); }
+  .panel.head::before { content: ""; position: absolute; inset: 8px; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 12px; pointer-events: none; }
+  .panel.head .spread { position: relative; }
+  .panel.head h2 { text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
   .sm { padding: 6px 11px; font-size: 13px; }
   .seg button:disabled { opacity: 0.4; cursor: default; }
   .dayh { margin-top: 14px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-weight: 700; font-size: 14px; color: var(--text); text-transform: capitalize; }
