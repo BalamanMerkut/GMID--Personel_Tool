@@ -16,6 +16,9 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::broadcast::error::RecvError;
 
+/// Bağlantısı kopan kişinin dinleme odasındaki yeri bu kadar bekler (GMID Tool birkaç saniyede yeniden bağlanır).
+const KOPMA_PAYI: Duration = Duration::from_secs(45);
+
 pub async fn baglan(ws: WebSocketUpgrade, State(s): State<Arc<Sunucu>>) -> Response {
     ws.max_message_size(16 * 1024)
         .on_upgrade(move |sock| oturum(sock, s))
@@ -34,8 +37,10 @@ async fn oturum(mut sock: WebSocket, s: Arc<Sunucu>) {
             .and_then(|v| v["anahtar"].as_str().map(str::to_string)),
         _ => None,
     };
-    let kisi = anahtar.and_then(|a| s.oturum(&a));
-    let Some(kisi) = kisi else {
+    // Giriş mesajı hiç gelmediyse (yavaş ya da kopan internet) yalnız bağlantı kapanır: uygulama yeniden dener.
+    // "Giriş geçersiz" yalnız gerçekten geçersiz anahtarda söylenir; uygulama buna çıkış yaparak karşılık verir.
+    let Some(anahtar) = anahtar else { return };
+    let Some(kisi) = s.oturum(&anahtar) else {
         gonder(
             &mut sock,
             json!({"tip": "hata", "mesaj": "Giriş geçersiz"}).to_string(),
@@ -90,9 +95,15 @@ async fn oturum(mut sock: WebSocket, s: Arc<Sunucu>) {
     }
     s.durum.birak(&kisi.id, &ozel_tx);
     s.durum.ayrildi(&kisi.id);
-    // Son bağlantısı da kapandıysa dinleme odası kapanır, dinlediği odadan çıkar.
+    // Son bağlantısı da kapandıysa dinleme odasından çıkar; internet bir anlığına kesildiyse oda dağılmasın.
     if s.durum.kisi(&kisi.id).is_none() {
-        crate::dinle::kisi_gitti(&s, &kisi.id);
-        crate::oda::kisi_gitti(&s, &kisi.id);
+        let gelis = s.durum.gelis(&kisi.id);
+        tokio::spawn(async move {
+            tokio::time::sleep(KOPMA_PAYI).await;
+            if s.durum.gelis(&kisi.id) == gelis {
+                crate::dinle::kisi_gitti(&s, &kisi.id);
+                crate::oda::kisi_gitti(&s, &kisi.id);
+            }
+        });
     }
 }

@@ -110,8 +110,73 @@ export function odayiGoster() {
   birlikte.panel = true;
 }
 
+/** Saat farkının son ölçümü (yerel ms; 0: hiç). */
+let olcum = 0;
+/** Mesajla gelen sunucu saati yolda geçen süre kadar eskidir; yalnız yakında ölçüm yoksa kullanılır. */
 function saat(simdi: unknown) {
-  if (typeof simdi === "number") fark = simdi - Date.now();
+  if (typeof simdi === "number" && Date.now() - olcum > 10 * 60_000) fark = simdi - Date.now();
+}
+
+/** Sunucu saatini gidiş-dönüş süresinin ortasına göre ölçer: uzaktaki arkadaş da aynı anı duyar. */
+async function saatOlc() {
+  try {
+    let enKisa = Infinity;
+    let sonuc = 0;
+    for (let i = 0; i < 3; i++) {
+      const t0 = performance.now();
+      const r = await istek<{ simdi: number }>("GET", "/api/odalar");
+      const yol = performance.now() - t0;
+      if (yol < enKisa) {
+        enKisa = yol;
+        sonuc = r.simdi + yol / 2 - Date.now();
+      }
+    }
+    // Çok yavaş yanıtta tahmin güvenilmez.
+    if (enKisa > 1500) return;
+    fark = sonuc;
+    olcum = Date.now();
+  } catch {
+    /* mesajlardaki saat kullanılır */
+  }
+}
+
+/** Odanın şu an çaldığı saniye. */
+const odaKonumu = (o: Oda) => o.konum + (o.caliyor ? Math.max(0, (Date.now() + fark - o.guncelleme) / 1000) : 0);
+
+let sonAtlama = 0;
+/** Çalarken oluşan kayma (takılma, yavaş açılma): küçükse hız çok az değiştirilerek kulağa batmadan kapanır,
+ *  büyükse doğru saniyeye atlanır (en çok 10 saniyede bir; inmemiş yere tekrar tekrar atlayıp takılmasın). */
+function kaymayiDuzelt() {
+  const o = benimOdam();
+  const m = medya;
+  if (!m || !o?.simdiki || o.simdiki.id !== yukluOge) return;
+  if (!o.caliyor || m.paused || m.seeking || m.readyState < 3 || birlikte.hazirlaniyor) {
+    m.playbackRate = 1;
+    return;
+  }
+  const hedef = odaKonumu(o);
+  const kayma = hedef - m.currentTime;
+  if (isFinite(m.duration) && hedef > m.duration - 1) return;
+  if (Math.abs(kayma) > 1.2) {
+    m.playbackRate = 1;
+    if (Date.now() - sonAtlama < 10_000) return;
+    sonAtlama = Date.now();
+    m.currentTime = hedef;
+  } else {
+    m.playbackRate = Math.abs(kayma) > 0.05 ? 1 + Math.max(-0.05, Math.min(0.05, kayma / 4)) : 1;
+  }
+}
+
+let duzeltici: ReturnType<typeof setInterval> | undefined;
+/** Odaya girince: saat ölçülür, kayma iki saniyede bir denetlenir. */
+function izlemeyeBasla() {
+  clearInterval(duzeltici);
+  void saatOlc();
+  let n = 0;
+  duzeltici = setInterval(() => {
+    if (++n % 150 === 0) void saatOlc();
+    kaymayiDuzelt();
+  }, 2000);
 }
 
 function odaYaz(o: Oda) {
@@ -126,8 +191,10 @@ export async function odalariYukle() {
     birlikte.odalar = Object.fromEntries(r.odalar.map((o) => [o.id, o]));
     // Bağlantı koptuysa sunucu odadan çıkarmış olabilir.
     const o = benimOdam();
-    if (birlikte.odaId && (!o || !o.uyeler.some((u) => u.id === ben()))) cikildi();
-    else if (o) void eslestir();
+    if (birlikte.odaId && (!o || !o.uyeler.some((u) => u.id === ben()))) {
+      cikildi();
+      notify("Bağlantı koptuğu için dinleme odasından çıktın", "headphones");
+    } else if (o) void eslestir();
   } catch {
     /* sunucu henüz bilmiyor */
   }
@@ -187,6 +254,7 @@ export async function odaAc(a: OdaAyar = {}) {
     odaYaz(r.oda);
     sesAyarla(BASLANGIC_SESI);
     birlikte.odaId = r.oda.id;
+    izlemeyeBasla();
     odayiGoster();
   } catch (e) {
     const m = hataYaz(e);
@@ -215,6 +283,7 @@ export async function katil(id: string) {
     odaYaz(r.oda);
     sesAyarla(BASLANGIC_SESI);
     birlikte.odaId = id;
+    izlemeyeBasla();
     odayiGoster();
     // Kendi oynatıcın çalıyorsa duraklasın (iki ses üst üste binmesin).
     if (player.playing) controls.toggle();
@@ -225,6 +294,7 @@ export async function katil(id: string) {
 }
 
 function cikildi() {
+  clearInterval(duzeltici);
   durdur();
   birlikte.odaId = null;
   birlikte.panel = false;
@@ -481,6 +551,7 @@ export function medyaElemani(): HTMLVideoElement {
 function durdur() {
   if (medya) {
     medya.pause();
+    medya.playbackRate = 1;
     medya.removeAttribute("src");
     medya.load();
   }
@@ -507,6 +578,9 @@ async function eslestir() {
     return;
   }
   const yeni = simdiki.id !== yukluOge;
+  // Şarkı ben odadayken mi başladı (sonradan katılan ya da yeniden giren odanın saatini değiştirmesin)?
+  const baslangic = o.guncelleme;
+  const yeniBasladi = Date.now() + fark - baslangic < 3000;
   if (yeni) {
     if (yukleniyor === simdiki.id) return;
     yukleniyor = simdiki.id;
@@ -543,13 +617,12 @@ async function eslestir() {
   // Hazırlanırken gelen son durum geçerli.
   const son = benimOdam();
   if (!son?.simdiki || son.simdiki.id !== yukluOge) return;
-  const gecen = son.caliyor ? (Date.now() + fark - son.guncelleme) / 1000 : 0;
-  let hedef = son.konum + Math.max(0, gecen);
+  let hedef = odaKonumu(son);
   // Odanın saati video hazırlanırken de işler. Hedef daha inmediyse oraya atlanmaz (inen kısmın ucunda
-  // sürekli takılıyordu): video inen kısımdan oynamaya devam eder. Video yeni açıldıysa ve yöneten bensem
-  // oda da buradan başlasın (herkes baştan izler).
-  if (yeni && yonetir(son) && son.konum < 1 && hedef > 2) {
-    // Kimse sarmamış, saat yalnız hazırlanırken işlemiş: şarkı baştan başlasın.
+  // sürekli takılıyordu): video inen kısımdan oynamaya devam eder. Şarkı yeni açıldıysa ve ilk hazır olan yönetici
+  // bensem oda da buradan başlasın (herkes baştan dinler). Başkası başlattıysa odanın saati değişmiştir; sonra
+  // hazır olan DJ şarkıyı herkeste başa döndürmesin.
+  if (yeni && yeniBasladi && yonetir(son) && son.guncelleme === baslangic && son.konum < 1 && hedef > 2) {
     hedef = 0;
     void oynatBildir(hedef, son.caliyor);
   }

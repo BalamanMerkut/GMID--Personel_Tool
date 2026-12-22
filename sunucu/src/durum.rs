@@ -28,6 +28,8 @@ pub struct Durum {
     yayin: broadcast::Sender<String>,
     /// Kişiye özel iletiler (özel mesaj, bildirim): kişinin açık bağlantılarının kanalları.
     kanallar: Mutex<HashMap<String, Vec<mpsc::UnboundedSender<String>>>>,
+    /// Kişinin kaçıncı bağlanışı (kısa kopmayı gerçek ayrılıştan ayırmak için).
+    gelis: Mutex<HashMap<String, u64>>,
 }
 
 /// Oyun adı temizlenir: boşsa yok, çok uzunsa kısaltılır.
@@ -42,6 +44,7 @@ impl Default for Durum {
             ic: Mutex::new(HashMap::new()),
             yayin: broadcast::channel(256).0,
             kanallar: Mutex::new(HashMap::new()),
+            gelis: Mutex::default(),
         }
     }
 }
@@ -98,7 +101,19 @@ impl Durum {
         json!({ "tip": "liste", "kisiler": self.liste() }).to_string()
     }
 
+    /// Kişinin son bağlanışının sırası; değiştiyse arada yeniden bağlanmıştır.
+    pub fn gelis(&self, id: &str) -> u64 {
+        let g = self.gelis.lock().unwrap_or_else(|e| e.into_inner());
+        g.get(id).copied().unwrap_or(0)
+    }
+
     pub fn geldi(&self, k: &Kullanici) {
+        *self
+            .gelis
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entry(k.id.clone())
+            .or_default() += 1;
         let mut ic = self.ic.lock().unwrap_or_else(|e| e.into_inner());
         let kayit = ic.entry(k.id.clone()).or_insert_with(|| Kayit {
             kisi: Kisi {
@@ -194,6 +209,23 @@ mod tests {
         assert_eq!(d.liste().len(), 1, "bir bağlantısı hâlâ açık");
         d.ayrildi("1");
         assert!(d.liste().is_empty());
+    }
+
+    #[test]
+    fn yeniden_baglanan_ayirt_edilir() {
+        let d = Durum::default();
+        let k = Kullanici {
+            id: "1".into(),
+            ad: "Ali".into(),
+            avatar: None,
+        };
+        d.geldi(&k);
+        d.ayrildi("1");
+        let g = d.gelis("1");
+        assert!(d.kisi("1").is_none() && d.gelis("1") == g);
+        d.geldi(&k);
+        d.ayrildi("1");
+        assert_ne!(d.gelis("1"), g);
     }
 
     #[test]

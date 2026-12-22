@@ -499,7 +499,8 @@ function baglan() {
         for (const f of wsEk) f(v);
         break;
       case "hata":
-        cikis(false);
+        // Eski sunucu bunu bağlantı yavaşken de yollar: anahtar gerçekten geçersizse bu istek (401) çıkış yaptırır.
+        void istek("GET", "/api/odalar").catch(() => {});
         break;
     }
   };

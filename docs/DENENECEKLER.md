@@ -446,3 +446,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## Davetle ilk kez gelen arkadaş (v0.274, sunucu 0.55.1)
 - [ ] GMID Tool'u yeni kuran arkadaşın davetten girince önce "Malikâneye davet" penceresi geliyor mu?
 - [ ] Turnuvada kazananın adına ilk tıklamada "Kazandı mı?" çıkıyor, ikinci tıklamada üst tura geçiyor mu?
+
+## Dinleme odası internet üzerinden (v0.275, sunucu 0.56.0)
+- [ ] Arkadaşınla aynı odada şarkı aynı anda mı çalıyor (sesli konuşurken dinleyin)?
+- [ ] Arkadaşının interneti birkaç saniye kopup gelince odada kalıyor, şarkıyı doğru yerden sürdürüyor mu?
