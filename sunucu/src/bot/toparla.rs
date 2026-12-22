@@ -4,7 +4,8 @@
 //! 1. Eksik GMID kanallarını kurar (`duzen`).
 //! 2. Sıraya koyar: 🏰 GİRİŞ en üstte, içinde önce hoş-geldin; GMID kanalları kendi kategorilerine taşınır.
 //! 3. hoş-geldin kanalında karşılama yazısı yoksa koyar, `#sunucu-durumu` kartını atar.
-//! 4. Botla ilgisi olmayan kanal, kategori ve rolleri **listeler**; ancak yönetici "Sil"e basınca siler.
+//! 4. Yeni gelenin giriş ekranını kurar (`giris`, yalnız kendiliğinden toparlarken).
+//! 5. Botla ilgisi olmayan kanal, kategori ve rolleri **listeler**; ancak yönetici "Sil"e basınca siler.
 //!
 //! Silinmeden önce yalnız kartta adı yazanlar silinir; listeden sonra adı değişen ya da içinde biri olan ses
 //! odası atlanır. Silinenlerin ayarları saklanır: "Geri aç" kanalları ve rolleri boş olarak yeniden kurar
@@ -17,14 +18,18 @@ use super::{destek, karsilama, Bot, BOT};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 /// Bir kartta en çok bu kadar öğe (Discord'un yazı ve seçim sınırı); kalanlar sonraki kartta.
 const EN_COK: usize = 50;
 /// Düzen değişince artırılır: bot bir kez daha kendiliğinden toparlar.
-const SURUM: &str = "1";
+const SURUM: &str = "2";
 /// Aynı anda tek toparlama.
 static KILIT: Mutex<()> = Mutex::new(());
+
+pub(super) fn kilit() -> MutexGuard<'static, ()> {
+    KILIT.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, PartialOrd)]
 enum Tur {
@@ -434,7 +439,16 @@ impl Bot {
                 && m["embeds"][0]["title"] == json!(karsilama::PANEL_BASLIGI)
         };
         match ilkler {
-            Ok(v) if !v.as_array().is_some_and(|a| a.iter().any(var)) => {
+            Ok(v) if v.as_array().is_some_and(|a| a.iter().any(var)) => {
+                // Eski yazı güncellenir.
+                let eski = v.as_array().into_iter().flatten().find(|m| {
+                    var(m) && m["embeds"][0]["description"] != json!(karsilama::PANEL_YAZISI)
+                });
+                if let Some(m) = eski.and_then(|m| m["id"].as_str()) {
+                    self.kart_yenile(&k, m, &karsilama::panel_mesaji());
+                }
+            }
+            Ok(_) => {
                 let yol = format!("/channels/{k}/messages");
                 if let Err(e) = self
                     .rest
@@ -443,9 +457,13 @@ impl Bot {
                     eprintln!("[bot] Karşılama yazısı konamadı: {e}");
                 }
             }
-            Ok(_) => {}
             Err(e) => eprintln!("[bot] Karşılama kanalı okunamadı: {e}"),
         }
+    }
+
+    pub(super) fn yetkili_kanali(&self, g: &str) -> Option<String> {
+        self.plan_kanali(g, "yetkili-sohbet")
+            .or_else(|| self.durum().kayit_kanali(g))
     }
 
     /// Silinecekler listesini yetkili kanalına koyar. Dönüş: kartın kanalı (ilgisiz bir şey yoksa `None`).
@@ -455,15 +473,7 @@ impl Bot {
         if aday.is_empty() {
             return Ok(None);
         }
-        let kanal = {
-            let d = self.durum();
-            d.plan(g)
-                .iter()
-                .find(|o| o.ad == "yetkili-sohbet")
-                .and_then(|o| o.kanallar.first().cloned())
-                .or_else(|| d.kayit_kanali(g))
-        }
-        .ok_or("yetkili kanalı yok")?;
+        let kanal = self.yetkili_kanali(g).ok_or("yetkili kanalı yok")?;
         let fazla = aday.len().saturating_sub(EN_COK);
         aday.truncate(EN_COK);
         let mut t = Teklif {
@@ -511,40 +521,50 @@ impl Bot {
         let g = g.to_string();
         std::thread::spawn(move || {
             let Some(b) = BOT.get() else { return };
-            let _k = KILIT.lock().unwrap_or_else(|e| e.into_inner());
+            let _k = kilit();
             let ad = format!("toparla-surum:{g}");
             let eski = b.s.db().ayar_oku(&ad);
             if eski.as_deref() == Some(SURUM) {
                 return;
             }
-            match b.toparla(&g) {
+            // Önceki sürümle toparlandıysa yalnız yeni gelenler: silinen kanallar geri açılmaz, liste yeniden sorulmaz.
+            let sonuc = if eski.is_some() {
+                b.kurulum_yap_yalniz(&g, Some("kurallar"));
+                b.sirala(&g).map(|_| {
+                    b.karsilama_yazisi(&g);
+                    "kurallar kanalı eklendi".to_string()
+                })
+            } else {
+                b.toparla(&g)
+            };
+            match sonuc {
                 Ok(m) => {
                     b.s.db().ayar_yaz(&ad, SURUM);
                     eprintln!("[bot] Sunucu toparlandı: {m}");
                 }
                 // Bir sonraki bağlanışta yeniden denenir.
-                Err(e) => eprintln!("[bot] Sunucu toparlanamadı: {e}"),
+                Err(e) => {
+                    eprintln!("[bot] Sunucu toparlanamadı: {e}");
+                    return;
+                }
+            }
+            // Sunucu ayarları değiştiği için sonuç yetkililere de yazılır.
+            let m = b.giris_kur(&g, false).unwrap_or_else(|e| {
+                format!("🚪 Giriş ekranını kuramadım, efendim. {e}\n-# Yeniden denemek için: `/kur giriş`")
+            });
+            eprintln!("[bot] {m}");
+            if let Some(k) = b.yetkili_kanali(&g) {
+                let govde = json!({ "content": m, "allowed_mentions": { "parse": [] } });
+                let _ = b
+                    .rest
+                    .iste("POST", &format!("/channels/{k}/messages"), Some(&govde));
             }
         });
     }
 
     pub(super) fn duzenle_komutu(&self, id: &str, token: &str, g: &str) {
-        let bekle = json!({ "type": 5, "data": { "flags": 64 } });
-        let yol = format!("/interactions/{id}/{token}/callback");
-        if self.rest.iste("POST", &yol, Some(&bekle)).is_err() {
-            return;
-        }
-        let (g, token) = (g.to_string(), token.to_string());
-        std::thread::spawn(move || {
-            let Some(b) = BOT.get() else { return };
-            let _k = KILIT.lock().unwrap_or_else(|e| e.into_inner());
-            let m = b.toparla(&g).unwrap_or_else(|e| format!("⚠️ {e}"));
-            let uyg = b.durum().uygulama.clone();
-            let govde = json!({ "content": m, "allowed_mentions": { "parse": [] } });
-            let yol = format!("/webhooks/{uyg}/{token}/messages/@original");
-            if let Err(e) = b.rest.iste("PATCH", &yol, Some(&govde)) {
-                eprintln!("[bot] Yanıt verilemedi: {e}");
-            }
+        self.sonra_yanitla(id, token, g, |b, g| {
+            b.toparla(g).unwrap_or_else(|e| format!("⚠️ {e}"))
         });
     }
 
@@ -578,7 +598,7 @@ impl Bot {
                 let g = g.to_string();
                 std::thread::spawn(move || {
                     let Some(b) = BOT.get() else { return };
-                    let _k = KILIT.lock().unwrap_or_else(|e| e.into_inner());
+                    let _k = kilit();
                     let m = b.geri_ac(&g);
                     b.kart_yenile(&kanal, &mesaj, &sonuc_karti("↩️ Geri açıldı", &m, false));
                 });
@@ -617,7 +637,7 @@ impl Bot {
                 let g = g.to_string();
                 std::thread::spawn(move || {
                     let Some(b) = BOT.get() else { return };
-                    let _k = KILIT.lock().unwrap_or_else(|e| e.into_inner());
+                    let _k = kilit();
                     let (m, geri) = b.temizle_yap(&g, &t);
                     b.kart_yenile(&kanal, &mesaj, &sonuc_karti("🧹 Temizlendi", &m, geri));
                     if t.fazla > 0 {
@@ -655,7 +675,7 @@ impl Bot {
     fn kart_yenile(&self, kanal: &str, mesaj: &str, govde: &Value) {
         let yol = format!("/channels/{kanal}/messages/{mesaj}");
         if let Err(e) = self.rest.iste("PATCH", &yol, Some(govde)) {
-            eprintln!("[bot] Temizlik kartı güncellenemedi: {e}");
+            eprintln!("[bot] Kart güncellenemedi: {e}");
         }
     }
 

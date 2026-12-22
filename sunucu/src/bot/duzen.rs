@@ -3,7 +3,7 @@
 //! `/kur yap` eksikleri kategorileriyle kurar. **Var olan hiçbir kanala, role dokunmaz, silmez.**
 //! Sıralama ve temizlik ayrıdır: bkz. `toparla` (`/kur düzenle`).
 //!
-//! - 🏰 GİRİŞ (herkes okur, yalnız bot yazar): hoş-geldin (karşılama kartları ve rol seçme paneli), sunucu-durumu
+//! - 🏰 GİRİŞ (herkes okur, yalnız bot yazar): hoş-geldin (karşılama kartları ve rol seçme paneli), kurallar, sunucu-durumu
 //! - 💬 SOHBET: genel-sohbet
 //! - 🛡️ YETKİLİ (gizli, yalnız yetkililer): yetkili-sohbet, denetim-kaydı, destek-kayıt, 🔊 Yetkili Odası
 //! - 📢 DUYURULAR (herkes okur, yalnız bot yazar): ücretsiz-oyunlar, yama-notları, gmid-güncelleme, yayın-bildirim, futbol
@@ -139,6 +139,13 @@ impl Durum {
                 0,
                 Izin::SaltOkunur,
                 var(&|k| karsilama::kanal_mi(&k.ad, k.tur)),
+            ),
+            oge(
+                "giriş",
+                "kurallar",
+                0,
+                Izin::SaltOkunur,
+                var(&|k| (k.tur == 0 || k.tur == 5) && icerir(&k.ad, &["kural", "rules"])),
             ),
             oge(
                 "giriş",
@@ -447,6 +454,12 @@ impl Bot {
         if eylem == "düzenle" {
             return self.duzenle_komutu(id, token, sunucu);
         }
+        if eylem == "giriş" {
+            return self.giris_komutu(id, token, sunucu);
+        }
+        if eylem == "kurallar" {
+            return self.kural_penceresi(id, token, sunucu);
+        }
         if eylem != "yap" {
             let metin = oneri_yazisi(&self.durum().plan(sunucu));
             let yol = format!("/interactions/{id}/{token}/callback");
@@ -525,6 +538,11 @@ impl Bot {
 
     /// Eksikleri kurar; (yanıt metni, hepsi kuruldu mu).
     pub(super) fn kurulum_yap(&self, sunucu: &str) -> (String, bool) {
+        self.kurulum_yap_yalniz(sunucu, None)
+    }
+
+    /// `yalniz`: yalnız bu kanal (yönetici ötekileri bilerek sildiyse geri açılmasın).
+    pub(super) fn kurulum_yap_yalniz(&self, sunucu: &str, yalniz: Option<&str>) -> (String, bool) {
         let (plan, bot, mut yetkili, mut uretici, mevcut_kat) = {
             let d = self.durum();
             let kat = d.gmid_kategorileri(sunucu);
@@ -536,7 +554,10 @@ impl Bot {
                 kat,
             )
         };
-        let eksik: Vec<&Oge> = plan.iter().filter(|o| !o.var).collect();
+        let eksik: Vec<&Oge> = plan
+            .iter()
+            .filter(|o| !o.var && yalniz.is_none_or(|a| a == o.ad))
+            .collect();
         if eksik.is_empty() {
             return ("Her şey zaten kurulu. 👍".into(), true);
         }
@@ -689,6 +710,8 @@ pub fn komut() -> Value {
             { "type": 1, "name": "öneri", "description": "Hangi GMID kanalları var, hangileri eksik?" },
             { "type": 1, "name": "yap", "description": "Eksik kanalları kur (var olanlara dokunmaz)" },
             { "type": 1, "name": "düzenle", "description": "Eksikleri kur, sıraya koy, ilgisiz kanal ve rolleri silmek için listele" },
+            { "type": 1, "name": "giriş", "description": "Yeni gelene kural onayı ve ilgi alanı seçme ekranı" },
+            { "type": 1, "name": "kurallar", "description": "Sunucu kurallarını yaz ya da değiştir" },
         ],
     })
 }
@@ -731,7 +754,7 @@ mod tests {
                 "destek"
             ]
         );
-        assert!(oneri_yazisi(&p).contains("22 eksik"));
+        assert!(oneri_yazisi(&p).contains("23 eksik"));
         // Kurulan adlar kendi bulucularına uyar (bir sonraki öneride ✅ çıksın).
         let mut d2 = Durum::default();
         for (i, o) in p.iter().enumerate() {

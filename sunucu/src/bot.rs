@@ -12,6 +12,7 @@
 //! Destek talepleri: bkz. `destek` (`/destek panel`, özel talep kanalı, döküm).
 //! Yayıncılar: bkz. `yayin`.
 //! Sunucu düzeni: bkz. `duzen` (`/kur öneri|yap`) ve `toparla` (`/kur düzenle`: sıralama, ilgisizleri silme).
+//! İlk giriş ekranı (kural onayı, ilgi alanı seçimi): bkz. `giris` (`/kur giriş|kurallar`).
 //! Oyun sunucularının canlı durumu: bkz. `oyun_durum` (`#sunucu-durumu`).
 //! Gece temizliği: bkz. `temizlik` (bot komutları kanalı 03:00'te boşalır; `/sil`).
 //! Duyurular: bkz. `duyuru` (ücretsiz oyunlar, Steam yama notları, GMID Tool sürümleri; `/yama`).
@@ -29,6 +30,7 @@ mod duello_oda;
 mod duyuru;
 mod duzen;
 mod futbol;
+mod giris;
 mod istatistik;
 mod karsilama;
 mod kayit;
@@ -215,7 +217,10 @@ enum Is {
         uygulama: String,
     },
     /// Botun profil resmini GMID logosu yapar (logo değişince bir kez).
-    Avatar,
+    Avatar {
+        /// Botun şu an resmi yok: daha önce yüklenmiş görünse de yeniden yüklenir.
+        yok: bool,
+    },
     IlanAc {
         id: String,
     },
@@ -255,6 +260,8 @@ enum Is {
     },
     /// Temizlik kartındaki seçim ya da düğme (etkileşimin tamamı).
     Toparla(Value),
+    /// `/kur kurallar` penceresinin yanıtı.
+    Kurallar(Value),
     /// `/sil [adet]`.
     Temizle {
         id: String,
@@ -377,7 +384,9 @@ impl Durum {
                     isler.push(Is::KomutKaydet {
                         uygulama: self.uygulama.clone(),
                     });
-                    isler.push(Is::Avatar);
+                    isler.push(Is::Avatar {
+                        yok: d["user"]["avatar"].is_null(),
+                    });
                     isler.push(Is::MuzikSimgeleri);
                 }
             }
@@ -496,6 +505,9 @@ impl Durum {
             }
             "INTERACTION_CREATE" if d["type"] == 2 && d["data"]["name"] == "profil" => {
                 isler.push(Is::Profil(d.clone()));
+            }
+            "INTERACTION_CREATE" if giris::form_mu(d) => {
+                isler.push(Is::Kurallar(d.clone()));
             }
             "INTERACTION_CREATE" if d["type"] == 3 && toparla::dugme(d).is_some() => {
                 isler.push(Is::Toparla(d.clone()));
@@ -1217,7 +1229,7 @@ impl Bot {
                     Err(e) => eprintln!("[bot] Komutlar kaydedilemedi: {e}"),
                 }
             }
-            Is::Avatar => self.avatar_yukle(),
+            Is::Avatar { yok } => self.avatar_yukle(yok),
             Is::MuzikSimgeleri => self.muzik_simgeleri(),
             Is::Anket(d) => self.anket(&d),
             Is::Futbol(d) => self.futbol_komutu(&d),
@@ -1263,6 +1275,7 @@ impl Bot {
                 self.oto_duzen(&sunucu);
             }
             Is::Toparla(d) => self.toparla_dugmesi(&d),
+            Is::Kurallar(d) => self.kural_kaydet(&d),
             Is::Temizle {
                 id,
                 token,
@@ -1818,7 +1831,7 @@ fn base64(b: &[u8]) -> String {
 }
 
 impl Bot {
-    fn avatar_yukle(&self) {
+    fn avatar_yukle(&self, yok: bool) {
         use sha2::Digest;
         let ozet: String = sha2::Sha256::digest(AVATAR)
             .iter()
@@ -1826,7 +1839,7 @@ impl Bot {
             .map(|b| format!("{b:02x}"))
             .collect();
         let anahtar = format!("avatar:{ozet}");
-        if self.goruldu(&anahtar) {
+        if !yok && self.goruldu(&anahtar) {
             return;
         }
         let govde = json!({ "avatar": format!("data:image/png;base64,{}", base64(AVATAR)) });

@@ -289,7 +289,7 @@ impl Bot {
     }
 
     /// Kanalda tek duran kart: bilinen mesaj güncellenir, silinmişse yenisi atılır.
-    fn kalici_kart(&self, kanal: &str, ad: &str, govde: &Value) {
+    pub(super) fn kalici_kart(&self, kanal: &str, ad: &str, govde: &Value) {
         let anahtar = format!("{ad}:{kanal}");
         let eski = self.s.db().ayar_oku(&anahtar);
         if let Some(m) = eski {

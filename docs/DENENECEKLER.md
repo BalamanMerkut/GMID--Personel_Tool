@@ -460,3 +460,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] #sunucu-durumu kanalında oyun sunucuları doğru görünüyor mu (açık/kapalı, oyuncu sayısı), kart birkaç dakikada bir yenileniyor mu?
 - [ ] #yetkili-sohbet kanalındaki "Bunları kaldırayım mı?" listesi doğru mu? Kalmasını istediklerini seç, sonra "Listedekileri sil".
 - [ ] Yanlış silinen olursa "Geri aç" kanalı ve rolü geri getiriyor mu (mesajlar gelmez)?
+
+## Discord giriş ekranı (v0.278, sunucu 0.59.0)
+- [ ] #yetkili-sohbet kanalına "Giriş ekranı hazır" yazdı mı?
+- [ ] Yeni bir hesapla (ya da bir arkadaşın çıkıp girerek) katılınca önce kural onayı, sonra "Neyle ilgileniyorsun?" ekranı çıkıyor mu?
+- [ ] Seçilen ilgi alanlarının rolleri kendiliğinden geliyor mu? Kanalların hepsi görünüyor mu?
+- [ ] `/kur kurallar` ile kuralı değiştirince hem #kurallar kanalı hem onay ekranı değişiyor mu?

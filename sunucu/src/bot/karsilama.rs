@@ -79,12 +79,14 @@ pub fn mesaj(uye: &str) -> Value {
 
 pub const PANEL_BASLIGI: &str = "🏰 Malikâneye hoş geldin";
 
+pub const PANEL_YAZISI: &str = "Efendim, burası Game Mansion In Discord: oyun oynayan, film ve dizi konuşan arkadaşların malikânesi.\n\n**İlgi alanların** girişte seçtiklerinle geldi. Fikrin değişirse aşağıdan ekle ya da çıkar: basınca rolün eklenir, yeniden basınca kalkar. Oyuncu aramada (`/lfg`) ve duyurularda seni bulmamızı kolaylaştırır.\n\nHepsi bir arada: <id:customize>";
+
 /// Kanalın başındaki kalıcı panel (eski üyeler de rol seçebilsin).
 pub fn panel_mesaji() -> Value {
     json!({
         "embeds": [{
             "title": PANEL_BASLIGI,
-            "description": "Efendim, burası Game Mansion In Discord: oyun oynayan, film ve dizi konuşan arkadaşların malikânesi.\n\n**Neyle ilgileniyorsun?** Aşağıdan seç; rolün eklenir, yeniden basarsan kalkar. Oyuncu aramada (`/lfg`) ve duyurularda seni bulmamızı kolaylaştırır.",
+            "description": PANEL_YAZISI,
             "color": 0xE3C270,
         }],
         "components": dugmeler(),
@@ -282,6 +284,25 @@ impl Bot {
         }
     }
 
+    /// İlgi alanı rolü; yoksa açılır.
+    pub(super) fn ilgi_rolu(&self, g: &str, i: usize) -> Option<String> {
+        let (ad, _, renk) = ROLLER[i];
+        let mevcut = self
+            .durum()
+            .roller
+            .iter()
+            .find(|(_, r)| r.sunucu == g && r.ad == ad)
+            .map(|(k, _)| k.clone());
+        mevcut.or_else(|| {
+            let govde = json!({ "name": ad, "color": renk, "hoist": false, "mentionable": true, "permissions": "0" });
+            self.rest
+                .iste("POST", &format!("/guilds/{g}/roles"), Some(&govde))
+                .map_err(|e| eprintln!("[bot] Rol açılamadı ({ad}): {e}"))
+                .ok()
+                .and_then(|v| v["id"].as_str().map(String::from))
+        })
+    }
+
     /// Rol düğmesi: rol yoksa açar, kişide varsa kaldırır, yoksa ekler; yanıt yalnız ona görünür.
     pub(super) fn karsilama_rol(&self, d: &Value) {
         let (Some(id), Some(token), Some(g), Some(u), Some(i)) = (
@@ -293,21 +314,7 @@ impl Bot {
         ) else {
             return;
         };
-        let (ad, _, renk) = ROLLER[i];
-        let mevcut = self
-            .durum()
-            .roller
-            .iter()
-            .find(|(_, r)| r.sunucu == g && r.ad == ad)
-            .map(|(k, _)| k.clone());
-        let rol = mevcut.or_else(|| {
-            let govde = json!({ "name": ad, "color": renk, "hoist": false, "mentionable": true, "permissions": "0" });
-            self.rest
-                .iste("POST", &format!("/guilds/{g}/roles"), Some(&govde))
-                .ok()
-                .and_then(|v| v["id"].as_str().map(String::from))
-        });
-        let cevap = match rol {
+        let cevap = match self.ilgi_rolu(g, i) {
             Some(r) => {
                 let var = d["member"]["roles"]
                     .as_array()
