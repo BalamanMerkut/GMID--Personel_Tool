@@ -90,7 +90,8 @@ fn odalar_yazi(m: &Malikane) -> String {
 }
 
 impl Db {
-    pub fn malikane(&self, k: &str, t: i64) -> R<Malikane> {
+    /// Malikâneyi okur; hiç açılmamışsa `None` (başkasına bakmak ona malikâne açmaz).
+    pub fn malikane_oku(&self, k: &str) -> R<Option<Malikane>> {
         let v: Option<(String, i64, i64)> = self
             .0
             .query_row(
@@ -100,29 +101,36 @@ impl Db {
             )
             .optional()?;
         let Some((o, son, gorkem)) = v else {
-            // İlk ziyaret: mutfak hazır, ocak yanıyor.
-            let mut m = Malikane {
-                seviye: [0; ODALAR.len()],
-                son: t,
-                gorkem: 0,
-            };
-            m.seviye[0] = 1;
-            self.0.execute(
-                "INSERT INTO salon_malikane (kullanici, odalar, son, gorkem) VALUES (?1, ?2, ?3, 0)",
-                params![k, odalar_yazi(&m), t],
-            )?;
-            return Ok(m);
+            return Ok(None);
         };
         let o: Value = serde_json::from_str(&o).unwrap_or_default();
         let mut seviye = [0; ODALAR.len()];
         for (i, (id, ..)) in ODALAR.iter().enumerate() {
             seviye[i] = o[*id].as_i64().unwrap_or(0).clamp(0, Malikane::en_ust(i));
         }
-        Ok(Malikane {
+        Ok(Some(Malikane {
             seviye,
             son,
             gorkem,
-        })
+        }))
+    }
+
+    pub fn malikane(&self, k: &str, t: i64) -> R<Malikane> {
+        if let Some(m) = self.malikane_oku(k)? {
+            return Ok(m);
+        }
+        // İlk ziyaret: mutfak hazır, ocak yanıyor.
+        let mut m = Malikane {
+            seviye: [0; ODALAR.len()],
+            son: t,
+            gorkem: 0,
+        };
+        m.seviye[0] = 1;
+        self.0.execute(
+            "INSERT INTO salon_malikane (kullanici, odalar, son, gorkem) VALUES (?1, ?2, ?3, 0)",
+            params![k, odalar_yazi(&m), t],
+        )?;
+        Ok(m)
     }
 
     fn malikane_yaz(&self, k: &str, m: &Malikane) -> R<()> {
@@ -304,6 +312,7 @@ mod testler {
     fn topla_ve_gelistir() {
         let d = db();
         let t0 = 1_000 * SAAT;
+        assert_eq!(d.malikane_oku("u").unwrap(), None);
         let m = d.malikane("u", t0).unwrap();
         assert_eq!(m.seviye[0], 1);
         let a0 = d.altin("u").unwrap();

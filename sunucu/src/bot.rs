@@ -28,6 +28,7 @@ mod karsilama;
 mod kayit;
 mod lfg;
 mod lobi;
+mod malikane;
 mod muzik;
 mod oda;
 mod puan;
@@ -175,6 +176,8 @@ enum Is {
         resim: Option<String>,
         sira: Option<u64>,
     },
+    /// `/malikane` ya da kartındaki "Topla" (etkileşimin tamamı).
+    Malikane(Value),
     /// Karşılama rol düğmesi (etkileşimin tamamı).
     KarsilamaRol(Value),
     /// Oda paneli işlemi.
@@ -433,6 +436,12 @@ impl Durum {
                             .is_some_and(|c| c.starts_with("anket:"))) =>
             {
                 isler.push(Is::Anket(d.clone()));
+            }
+            "INTERACTION_CREATE"
+                if (d["type"] == 2 && d["data"]["name"] == "malikane")
+                    || (d["type"] == 3 && malikane::topla_sahibi(d).is_some()) =>
+            {
+                isler.push(Is::Malikane(d.clone()));
             }
             "INTERACTION_CREATE" if d["type"] == 3 && karsilama::rol_secimi(d).is_some() => {
                 isler.push(Is::KarsilamaRol(d.clone()));
@@ -1103,6 +1112,7 @@ impl Bot {
                 resim,
                 sira,
             } => self.karsilama(&kanal, &uye, &ad, resim, sira),
+            Is::Malikane(d) => self.malikane(&d),
             Is::KarsilamaRol(d) => self.karsilama_rol(&d),
             Is::Cevap { id, token, govde } => {
                 let yol = format!("/interactions/{id}/{token}/callback");
@@ -1116,6 +1126,7 @@ impl Bot {
                 if let Some(a) = komutlar.as_array_mut() {
                     a.extend(muzik::komutlar());
                     a.push(bakiye::komut());
+                    a.push(malikane::komut());
                     a.push(anket::komut());
                     a.push(futbol::komut());
                     a.extend(puan::komutlar());

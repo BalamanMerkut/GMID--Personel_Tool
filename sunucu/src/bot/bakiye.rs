@@ -26,6 +26,19 @@ fn sure(ms: i64) -> String {
     }
 }
 
+/// 12500 → "12.500".
+pub fn binlik(n: i64) -> String {
+    let s = n.abs().to_string();
+    let mut o = String::from(if n < 0 { "-" } else { "" });
+    for (i, c) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i).is_multiple_of(3) {
+            o.push('.');
+        }
+        o.push(c);
+    }
+    o
+}
+
 /// Bakiye kartı. `oduller`: (ad, kalan ms, miktar).
 pub fn kart(
     kim: &str,
@@ -35,21 +48,6 @@ pub fn kart(
     sira: i64,
     oduller: &[(&str, i64, i64)],
 ) -> Value {
-    let binlik = |n: i64| {
-        let s = n.abs().to_string();
-        let mut o = String::new();
-        for (i, c) in s.chars().enumerate() {
-            if i > 0 && (s.len() - i).is_multiple_of(3) {
-                o.push('.');
-            }
-            o.push(c);
-        }
-        if n < 0 {
-            format!("-{o}")
-        } else {
-            o
-        }
-    };
     let odul: Vec<String> = oduller
         .iter()
         .map(|(a, kalan, miktar)| {

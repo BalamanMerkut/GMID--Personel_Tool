@@ -367,3 +367,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 ## Kronometre kadranı (v0.259)
 - [ ] Ajanda → Sayaç: kronometre kadranında altın yay saniyelerle doluyor, ibre dönüyor mu? Tur alınca kadranda nokta çıkıyor mu?
+
+## Discord'da /malikane (v0.260; sunucu 0.47.0)
+- [ ] `/malikane`: gece manzaralı kart geliyor mu? 🪙 Topla'ya basınca altın kasaya geçip kart yenileniyor mu?
+- [ ] Başkasının kartında Topla'ya basınca "size ait değil" yanıtını yalnız sen mi görüyorsun?
