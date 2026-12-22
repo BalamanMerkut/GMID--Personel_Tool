@@ -44,7 +44,7 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [x] **Masa lobisi (sunucu listesi gibi):** her oyunun odaları liste/kart olarak; her odada koltuklar avatarla, boş koltuk gri **+**, tıklayınca katılınır (ör. Okey'de 4 oda, ikisinde toplam 2 kişi eksik). Lobi görselleri özenli (masa, keçe, ahşap; Malikâne teması). Poker de bu lobiye taşınır. (v0.245: yuvarlak keçe masa kartları, Poker taşındı)
 - [x] **Okey:** 4 kişilik, arkadaşlarla birlikte; boş yere isteğe bağlı bilgisayar oyuncusu; altınla masa. (v0.246: otomatik seri/çift diz, bitiş denetimi, gösterge)
 - [x] **Rulet:** aynı masada birden çok kişi bahis koyar, çark herkes için birlikte döner. (v0.245)
-- [ ] **Emlak oyunu (Monopoly tarzı, kendi kurallarımız ve kendi tahtamız):** 2-6 kişi, kısa süren (30-40 dk) bir tur; özgün mülk adları ve kartlar.
+- [x] **Emlak oyunu (Monopoly tarzı, kendi kurallarımız ve kendi tahtamız):** 2-6 kişi, kısa süren (30-40 dk) bir tur; özgün mülk adları ve kartlar. (v0.247: Malikâne Emlak — 28 kare, Kâhya kartları, Şömine kumbarası, tur sınırı)
 - [ ] Sonra: küçük bir idle MMO; en son, yalnızca ücretsiz kotayla çalışan yapay zekâ uşak.
 
 ## Faz 13 — Ses değiştirici (sunucu gerekmez; plan, onay bekliyor)

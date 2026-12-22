@@ -9,7 +9,7 @@
 use crate::api::{hata, Sonuc};
 use crate::db::{simdi, Db, Kullanici};
 use crate::salon::{hata_cevir, oyuncu, Hata, R};
-use crate::{okey, rulet, Sunucu};
+use crate::{emlak, okey, rulet, Sunucu};
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
@@ -123,6 +123,7 @@ pub trait Oyun {
 pub enum Oda {
     Rulet(rulet::Masa),
     Okey(okey::Masa),
+    Emlak(emlak::Masa),
 }
 
 impl Oda {
@@ -130,6 +131,7 @@ impl Oda {
         Ok(match oyun {
             "rulet" => Oda::Rulet(rulet::Masa::yeni(&ben.id, ayar, t)?),
             "okey" => Oda::Okey(okey::Masa::yeni(&ben.id, ayar, t)?),
+            "emlak" => Oda::Emlak(emlak::Masa::yeni(&ben.id, ayar, t)?),
             _ => return Err("Böyle bir oyun yok"),
         })
     }
@@ -137,18 +139,21 @@ impl Oda {
         match self {
             Oda::Rulet(_) => "rulet",
             Oda::Okey(_) => "okey",
+            Oda::Emlak(_) => "emlak",
         }
     }
     pub fn o(&self) -> &dyn Oyun {
         match self {
             Oda::Rulet(m) => m,
             Oda::Okey(m) => m,
+            Oda::Emlak(m) => m,
         }
     }
     pub fn o_mut(&mut self) -> &mut dyn Oyun {
         match self {
             Oda::Rulet(m) => m,
             Oda::Okey(m) => m,
+            Oda::Emlak(m) => m,
         }
     }
     fn insan_var(&self) -> bool {

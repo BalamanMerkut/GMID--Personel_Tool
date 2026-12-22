@@ -314,3 +314,11 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Elin bitmeye hazır olunca "Bitir" ve bitiren taş parlıyor mu? Basınca kazanıyor musun (okeyle bitirince iki kat)?
 - [ ] Göstergenin eşi elindeyse ilk hamlende "Göstergeyi göster" çıkıyor, basınca ödül geliyor mu?
 - [ ] Arkadaşın lobide boş + koltuğa oturup seninle oynayabiliyor mu?
+
+## Malikâne Emlak (v0.247; uygulama + sunucu 0.43.0)
+- [ ] Oyun Masaları → **Malikâne Emlak** → giriş ve tur sayısı seç → masa aç → "+ Bilgisayar" ile 2 bilgisayar ekle → Oyunu başlat.
+- [ ] Zar at: zarlar sallanıp duruyor, piyonun kare kare yürüyor mu? Boş mülke gelince "Satın al / Geç" çıkıyor mu?
+- [ ] Bir kareye tıkla → sağda tapu kartı (kiralar, köşk bedeli, sahibi) görünüyor mu? Grubun ikisi de senin olunca "Köşk dik" çıkıyor mu?
+- [ ] Kâhya karesine gelince ortada kâhya kartı ("Efendim, …") çıkıyor, etkisi uygulanıyor mu?
+- [ ] Vergiler Şömine Başı'ndaki kumbarada birikiyor, oraya gelen alıyor mu? Muhafız → Mahzen; Mahzen'den Kefalet / çift zar ile çıkılıyor mu?
+- [ ] Bilgisayarlar kendi kendine oynuyor mu? Tur sınırı dolunca kazanan ve altın ödülü görünüyor mu?
