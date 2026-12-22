@@ -322,3 +322,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Kâhya karesine gelince ortada kâhya kartı ("Efendim, …") çıkıyor, etkisi uygulanıyor mu?
 - [ ] Vergiler Şömine Başı'ndaki kumbarada birikiyor, oraya gelen alıyor mu? Muhafız → Mahzen; Mahzen'den Kefalet / çift zar ile çıkılıyor mu?
 - [ ] Bilgisayarlar kendi kendine oynuyor mu? Tur sınırı dolunca kazanan ve altın ödülü görünüyor mu?
+
+## Sesli komutlarda Whisper doğrulaması (v0.248)
+- [ ] Kontrol Odası → Sesle yazma'da Whisper kurulu olsun. Sesli komutlar'da bir kendi komutun olsun (ör. "video sitesini aç").
+- [ ] Cümleyi hızlı ya da biraz kısık söyle: eskiden kaçıyorsa şimdi bir iki saniye gecikmeyle açılıyor mu?
+- [ ] Sohbette benzemeyen sözler komutu yanlışlıkla açmıyor mu?

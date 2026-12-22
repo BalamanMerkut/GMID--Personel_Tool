@@ -102,7 +102,8 @@
       <span class="sub small">
         Bir cümle yaz, duyunca neyin açılacağını seç: bir bağlantı (ör. bir site) ya da bilgisayarındaki bir program.
         Açıkken mikrofon, öteki tuşsuz komutlar gibi sürekli <b>bu bilgisayarda</b> dinlenir; ses hiçbir yere gitmez.
-        Cümleyi duyunca seçtiğin şey kendiliğinden açılır.
+        Cümleyi duyunca seçtiğin şey kendiliğinden açılır. Küçük dinleyici emin olamazsa ve Whisper kuruluysa (Sesle yazma), son birkaç saniye
+        Whisper'la doğrulanır (yine bu bilgisayarda); böylece hızlı ya da kısık söylenen cümle de kaçmaz.
       </span>
       {#if acik && durum}<span class="sub small durum">{durum}</span>{/if}
     </div>

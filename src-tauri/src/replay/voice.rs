@@ -65,6 +65,8 @@ pub const PHRASE: &str = "bana haset getir sana kaset getirdim";
 const WORDS: [&str; 6] = ["bana", "haset", "getir", "sana", "kaset", "getirdim"];
 /// Dilbilgisi modunda kelimelerin ortalama en az bu güvenle duyulması gerekir (benzer sesler tetiklemesin).
 const MIN_CONF: f64 = 0.7;
+/// Kendi komutlarında bu güvenle `MIN_CONF` arası "belki": Whisper kuruluysa son sesle doğrulanır.
+const ADAY_CONF: f64 = 0.4;
 #[cfg_attr(not(windows), allow(dead_code))]
 const RATE: f32 = 16_000.0;
 
@@ -549,6 +551,87 @@ pub fn custom_hit(json: &str, phrases: &[&str], grammar: bool) -> Option<usize> 
     Some(i)
 }
 
+/// Kendi komutlarından biri "yarım" duyulduysa (Whisper'la doğrulanmaya değer aday): dilbilgisinde cümle
+/// tam ama güven `MIN_CONF` altında (en az `ADAY_CONF`); serbest tanımada cümleye en az %60 benzeyen söz.
+/// Sırası ve cümlenin ilk kelimesinin başladığı an (saniye; tanıyıcıya verilen sesin başından).
+pub fn custom_near(json: &str, phrases: &[&str], grammar: bool) -> Option<(usize, f64)> {
+    let v = serde_json::from_str::<serde_json::Value>(json).ok()?;
+    let words = v["result"].as_array().cloned().unwrap_or_default();
+    let text = normalize(v["text"].as_str().unwrap_or(""));
+    if text.is_empty() {
+        return None;
+    }
+    let start_of = |first: &str| {
+        words
+            .iter()
+            .find(|w| w["word"].as_str() == Some(first))
+            .or_else(|| words.first())
+            .and_then(|w| w["start"].as_f64())
+            .unwrap_or(0.0)
+    };
+    if grammar {
+        let padded = format!(" {text} ");
+        let (i, p) = phrases
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| padded.contains(&format!(" {p} ")))
+            .max_by_key(|(_, p)| p.len())?;
+        let ws: Vec<&str> = p.split(' ').collect();
+        let confs: Vec<f64> = words
+            .iter()
+            .filter(|w| ws.contains(&w["word"].as_str().unwrap_or("")))
+            .filter_map(|w| w["conf"].as_f64())
+            .collect();
+        let c = confs.iter().sum::<f64>() / confs.len().max(1) as f64;
+        return (ADAY_CONF..MIN_CONF)
+            .contains(&c)
+            .then(|| (i, start_of(ws[0])));
+    }
+    let (i, oran) = phrases
+        .iter()
+        .enumerate()
+        .map(|(i, p)| (i, en_iyi_benzerlik(&text, p)))
+        .max_by(|a, b| a.1.total_cmp(&b.1))?;
+    (oran >= 0.6).then(|| (i, start_of(phrases[i].split(' ').next().unwrap_or(""))))
+}
+
+/// Whisper'ın yazdığı metinde komut cümlesi geçiyor mu (küçük yazım farklarına izinli: %80 benzerlik).
+pub fn whisper_dogrular(metin: &str, phrase: &str) -> bool {
+    let t = normalize(metin);
+    format!(" {t} ").contains(&format!(" {phrase} ")) || en_iyi_benzerlik(&t, phrase) >= 0.8
+}
+
+/// Metnin, cümleyle aynı kelime sayısındaki parçalarından cümleye en çok benzeyeninin benzerliği (0..1).
+fn en_iyi_benzerlik(text: &str, phrase: &str) -> f64 {
+    let tw: Vec<&str> = text.split(' ').collect();
+    let n = phrase.split(' ').count();
+    (n.saturating_sub(1)..=n + 1)
+        .filter(|&k| k > 0 && k <= tw.len())
+        .flat_map(|k| tw.windows(k).map(|w| w.join(" ")).collect::<Vec<_>>())
+        .map(|w| benzerlik(&w, phrase))
+        .fold(0.0, f64::max)
+}
+
+/// Karakter düzeyinde benzerlik: 1 − düzenleme uzaklığı / uzun olanın uzunluğu.
+fn benzerlik(a: &str, b: &str) -> f64 {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let n = a.len().max(b.len());
+    if n == 0 {
+        return 1.0;
+    }
+    let mut onceki: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.iter().enumerate() {
+        let mut simdi = vec![i + 1; b.len() + 1];
+        for (j, cb) in b.iter().enumerate() {
+            simdi[j + 1] = (onceki[j] + usize::from(ca != cb))
+                .min(onceki[j + 1] + 1)
+                .min(simdi[j] + 1);
+        }
+        onceki = simdi;
+    }
+    1.0 - onceki[b.len()] as f64 / n as f64
+}
+
 /// Komutun hedefini açar: bağlantı (yalnız http/https) ya da kullanıcının seçtiği program/dosya.
 pub fn run_custom(kind: &str, target: &str) -> Result<(), String> {
     let t = target.trim();
@@ -693,6 +776,37 @@ fn solve(app: &AppHandle, audio: Vec<i16>, fallback: String) {
     });
 }
 
+/// Küçük modelin emin olamadığı kendi komutunu Whisper'la (sesle yazmanın modeli) doğrular; doğruysa açar.
+/// Whisper kurulu değilse sessizce vazgeçer (yalnız kayıt). Dinlemeyi bekletmemek için ayrı iş parçacığında.
+fn whisperla_dogrula(app: &AppHandle, audio: Vec<i16>, c: Custom) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        match crate::dictation::hear_short(&app, &audio, &format!("{}.", c.phrase)) {
+            Ok(t) if whisper_dogrular(&t, &c.phrase) => {
+                crate::log!(
+                    "Kendi sesli komutu (Whisper doğruladı: {t}): \u{201c}{}\u{201d} \u{2192} {}",
+                    c.phrase,
+                    c.target
+                );
+                match run_custom(&c.kind, &c.target) {
+                    Ok(()) => crate::overlay::show_toast(
+                        &app,
+                        "mic",
+                        &format!("\u{201c}{}\u{201d}", c.phrase),
+                        "Açılıyor\u{2026}",
+                    ),
+                    Err(e) => crate::overlay::show_toast(&app, "mic", "Komut açılamadı", e),
+                }
+            }
+            Ok(t) => crate::log!(
+                "Sesli komut adayı Whisper'da tutmadı: {t} (beklenen: {})",
+                c.phrase
+            ),
+            Err(e) => crate::log!("Sesli komut adayı doğrulanamadı (Whisper: {e})"),
+        }
+    });
+}
+
 /// Arka planda: kayıt açıkken mikrofonu dinler.
 pub fn start(app: &AppHandle) {
     let app = app.clone();
@@ -806,6 +920,8 @@ fn listen(app: &AppHandle, e: &Engine) -> Result<(), String> {
     let mut checked = Instant::now();
     // Aynı komut art arda iki kez açılmasın.
     let mut last_run: Option<(usize, Instant)> = None;
+    // Son Whisper doğrulaması (art arda yığılmasın).
+    let mut dogrulama: Option<Instant> = None;
     loop {
         std::thread::sleep(Duration::from_millis(50));
         if checked.elapsed() >= Duration::from_secs(1) {
@@ -847,6 +963,14 @@ fn listen(app: &AppHandle, e: &Engine) -> Result<(), String> {
                         ),
                         Err(e) => crate::overlay::show_toast(app, "mic", "Komut açılamadı", e),
                     }
+                } else if let Some((i, start)) = custom_near(&r, &phrases, rec.grammar)
+                    .filter(|_| dogrulama.map_or(true, |t| t.elapsed() > Duration::from_secs(3)))
+                {
+                    // Küçük model emin değil: cümlenin başından bu yana sesi Whisper'a sor.
+                    dogrulama = Some(Instant::now());
+                    let from = ((start - 0.3).max(0.0) * RATE as f64) as usize;
+                    let c = mode.custom[i].clone();
+                    whisperla_dogrula(app, hist.since(from), c);
                 }
                 if draw && draw_heard(&r, rec.grammar) {
                     crate::log!("Sesli komut: çizim tahtası açılıyor");
@@ -953,6 +1077,24 @@ mod tests {
             Some(0)
         );
         assert!(run_custom("url", "javascript:alert(1)").is_err());
+        // Yarım duyulan: dilbilgisinde düşük güven, serbestte benzer söz → Whisper'a sorulacak aday.
+        assert_eq!(
+            custom_near(&j("müzik aç", 0.5), &p, true).map(|x| x.0),
+            Some(0)
+        );
+        assert_eq!(custom_near(&j("müzik aç", 0.9), &p, true), None);
+        assert_eq!(custom_near(&j("müzik aç", 0.2), &p, true), None);
+        assert_eq!(
+            custom_near(r#"{"text":"şimdi müzik açsana"}"#, &p, false).map(|x| x.0),
+            Some(0)
+        );
+        assert_eq!(
+            custom_near(r#"{"text":"bugün hava güzel"}"#, &p, false),
+            None
+        );
+        assert!(whisper_dogrular("Müzik aç.", "müzik aç"));
+        assert!(whisper_dogrular("tamam müzik açç lütfen", "müzik aç"));
+        assert!(!whisper_dogrular("Bugün hava çok güzel.", "müzik aç"));
         assert!(run_custom("url", "file:///c:/x").is_err());
         assert!(run_custom("app", "/yok/boyle/bir/dosya.exe").is_err());
         assert!(run_custom("komut", "x").is_err());
