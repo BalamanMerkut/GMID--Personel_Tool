@@ -196,7 +196,12 @@
     <section class="panel">
       <h3 class="h2"><Icon name="clock" />Yaklaşanlar</h3>
       {#each upcoming as r (r.id)}
+        {@const g = new Date(r.dueAt)}
         <div class="item">
+          <!-- Takvim yaprağı -->
+          <span class="yaprak" class:bugun={g.toDateString() === new Date(now).toDateString()} aria-hidden="true">
+            <i>{g.toLocaleDateString("tr-TR", { month: "short" })}</i><b class="tnum">{g.getDate()}</b><small>{g.toLocaleDateString("tr-TR", { weekday: "short" })}</small>
+          </span>
           <div class="when tnum"><b>{when(r.dueAt, now)}</b><span>{relative(r.dueAt, now)}</span></div>
           <div class="txt">
             <b>{r.title}</b>
@@ -208,7 +213,7 @@
           </div>
         </div>
       {:else}
-        <p class="empty">Yaklaşan hatırlatıcı yok. Soldan bir tane kur.</p>
+        <div class="bos"><span class="canli"><Icon name="bell" size={26} /></span><b>Takvim boş</b><span class="sub small">Yaklaşan hatırlatıcı yok. Soldan bir tane kur: çay, maç, ücretsiz oyun…</span></div>
       {/each}
     </section>
 
@@ -246,7 +251,7 @@
   .item { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); }
   .item.hot { border: 1px solid rgba(227, 194, 112, 0.45); background: rgba(227, 194, 112, 0.08); }
   .item.muted { opacity: 0.7; }
-  .when { display: flex; flex-direction: column; min-width: 120px; }
+  .when { display: flex; flex-direction: column; min-width: 140px; }
   .when b { font-weight: 600; }
   .when span { font-size: 12px; color: var(--teal); }
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -256,7 +261,13 @@
   .mini { border: 0; background: transparent; color: var(--dim); padding: 6px; border-radius: 6px; display: grid; place-items: center; }
   .mini:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
   .hot { color: var(--gold-glow); }
-  .empty { color: var(--dim); margin: 0; }
+  .yaprak { flex: none; width: 50px; border-radius: 9px; overflow: hidden; display: flex; flex-direction: column; align-items: center; line-height: 1.15; background: #ece5d6; color: #23201a; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4); }
+  .yaprak i { align-self: stretch; text-align: center; padding: 2px 0; font-style: normal; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; background: #a3473f; color: #fff; }
+  .yaprak.bugun i { background: var(--gold); color: #1b1608; }
+  .yaprak b { font-family: var(--f-display); font-size: 20px; font-weight: 800; padding-top: 2px; }
+  .yaprak small { font-size: 10.5px; padding-bottom: 3px; color: #6a6152; }
+  .bos { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 26px 16px; text-align: center; }
+  .canli { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; color: var(--gold); background: rgba(227, 194, 112, 0.12); }
   .toggle { border: 0; background: none; padding: 0; display: flex; align-items: center; gap: 8px; font-family: var(--f-display); font-weight: 700; font-size: 15px; text-align: left; }
   .line { border-top: 1px solid var(--line); padding-top: 10px; }
   @media (max-width: 1000px) { .rem { grid-template-columns: minmax(0, 1fr); } }

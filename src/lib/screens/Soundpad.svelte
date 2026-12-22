@@ -148,6 +148,8 @@
   const devices = $derived(st?.devices);
   const realMics = $derived(devices?.inputs.filter((d) => !d.virtualCable) ?? []);
   const playingAny = $derived((st?.playing.length ?? 0) > 0);
+
+  const PAD_RENK = ["#e3c270", "#4fb6b0", "#a889e8", "#ff9a4a", "#6f9fe8", "#e8708f", "#5cc08a", "#d9d36a"];
 </script>
 
 <svelte:window onkeydown={onKey} />
@@ -255,11 +257,11 @@
 
       {#if cfg.pads.length}
         <div class="pads">
-          {#each cfg.pads as p (p.id)}
+          {#each cfg.pads as p, sira (p.id)}
             {@const playing = st?.playing.includes(p.id)}
             {@const missing = st?.missing.includes(p.id)}
             {@const kerr = st?.keyErrors[p.id]}
-            <div class="pad" class:playing class:missing>
+            <div class="pad" class:playing class:missing style:--r={PAD_RENK[sira % PAD_RENK.length]}>
               <div class="pad-top">
                 <button class="key" class:wait={capturing === p.id} class:none={!p.key} onclick={() => (capturing = capturing === p.id ? null : p.id)} title="Tuş ata (Sil: tuşu kaldır, Esc: vazgeç)">
                   {#if capturing === p.id}Tuşa bas…{:else if p.key}{#each keyLabel(p.key) as k, i (i)}<kbd>{k}</kbd>{/each}{:else}Tuş yok{/if}
@@ -419,8 +421,12 @@
   .mt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 
   .pads { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
-  .pad { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.025); transition: border-color 0.15s, background 0.15s; }
-  .pad.playing { border-color: var(--gold); background: rgba(227, 194, 112, 0.08); box-shadow: 0 0 0 2px rgba(227, 194, 112, 0.18); }
+  /* Pad: her sesin kendi rengi; çalarken ışığı yanar. */
+  .pad { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 14px 12px 12px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--r) 30%, transparent); background: linear-gradient(170deg, color-mix(in srgb, var(--r) 14%, transparent), rgba(255, 255, 255, 0.02) 60%); transition: border-color 0.15s, background 0.15s, box-shadow 0.15s; }
+  .pad::before { content: ""; position: absolute; left: 14px; right: 14px; top: 5px; height: 3px; border-radius: 3px; background: var(--r); opacity: 0.45; transition: opacity 0.15s, box-shadow 0.15s; }
+  .pad:hover { border-color: color-mix(in srgb, var(--r) 60%, transparent); }
+  .pad.playing { border-color: var(--r); background: linear-gradient(170deg, color-mix(in srgb, var(--r) 34%, transparent), color-mix(in srgb, var(--r) 8%, transparent)); box-shadow: 0 0 26px color-mix(in srgb, var(--r) 38%, transparent); }
+  .pad.playing::before { opacity: 1; box-shadow: 0 0 10px var(--r); }
   .pad.missing { opacity: 0.7; }
   .pad-top, .pad-bot { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
   .key { display: inline-flex; align-items: center; gap: 3px; min-height: 28px; padding: 3px 8px; border-radius: 8px; border: 1px dashed transparent; background: none; font-size: 12px; color: var(--muted); }
@@ -438,8 +444,8 @@
   .play:disabled { cursor: default; }
   .play b { font-weight: 600; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pi { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--coal); color: var(--text); }
-  .play:hover:not(:disabled) .pi { background: var(--gold); color: #1b1608; }
-  .playing .pi { background: var(--gold); color: #1b1608; }
+  .play:hover:not(:disabled) .pi { background: var(--r); color: #14161a; }
+  .playing .pi { background: var(--r); color: #14161a; }
   .play:disabled .pi { opacity: 0.5; }
   .rename { flex: 1; min-width: 0; background: var(--coal-2); border: 1px solid var(--gold-dim); border-radius: 6px; padding: 4px 8px; font-weight: 600; }
   .fn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

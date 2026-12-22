@@ -378,3 +378,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## Şömine başı ve boş ekran kartları (v0.262)
 - [ ] Sosyal → sağ sütun: şömine yanıyor mu, çevrim içi arkadaşların önünde oturuyor mu? Birine tıklayınca profili açılıyor mu?
 - [ ] Araçlar → Fotoğraf, Dönüştürücü, Belge: dosya açmadan önce kartlar görünüyor, dosya ekleyince kayboluyor mu?
+
+## Oyun Modu, Ses Paneli, Ses Değiştirici, Hatırlatıcılar görünümü (v0.263)
+- [ ] Oyun Modu: Çalıştır'a basınca gösterge çizgileri sırayla yanıyor, Kapat'a basınca sönüyor mu?
+- [ ] Ses Paneli: çalan sesin kartı kendi renginde parlıyor mu?
+- [ ] Hatırlatıcılar: her satırda doğru gün yazan takvim yaprağı var mı?

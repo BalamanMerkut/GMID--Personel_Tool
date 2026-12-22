@@ -180,9 +180,18 @@
         </label>
       {/if}
     </div>
-    <button class="big" class:on={status.active} onclick={toggle} disabled={busy}>
-      <Icon name="bolt" size={26} />{status.active ? "Kapat" : "Aç"}
-    </button>
+    <!-- Araba çalıştırma düğmesi: çevresinde devir göstergesi; açılınca çizgiler sırayla yanar. -->
+    <div class="kadran" class:on={status.active}>
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        {#each Array(31) as _, i (i)}
+          <line x1="100" y1="8" x2="100" y2={i % 5 ? 16 : 22} transform="rotate({-135 + i * 9} 100 100)" class:kirmizi={i > 24} style:--i={i} />
+        {/each}
+      </svg>
+      <button class="big" class:on={status.active} onclick={toggle} disabled={busy}>
+        <Icon name="bolt" size={26} />{status.active ? "Kapat" : "Çalıştır"}
+        <span class="lamba"></span>
+      </button>
+    </div>
   </section>
 
   <section class="panel">
@@ -366,9 +375,17 @@
   .htx p { margin: 0; max-width: 620px; }
   .badge { align-self: flex-start; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); color: var(--muted); }
   .hero.on .badge { background: var(--gold); color: #1b1608; }
-  .big { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 120px; height: 120px; border-radius: 50%; border: 2px solid var(--line-2); background: var(--coal-2); color: var(--text); font-weight: 800; font-size: 15px; transition: transform 0.15s, box-shadow 0.15s, background 0.15s; }
+  .kadran { position: relative; width: 190px; height: 190px; flex: none; display: grid; place-items: center; }
+  .kadran > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .kadran line { stroke: rgba(255, 255, 255, 0.16); stroke-width: 3; stroke-linecap: round; transition: stroke 0.12s calc(var(--i) * 22ms); }
+  .kadran.on line { stroke: var(--gold); }
+  .kadran.on line.kirmizi { stroke: #e0594a; }
+  .lamba { width: 26px; height: 4px; border-radius: 4px; margin-top: 5px; background: rgba(255, 255, 255, 0.15); }
+  .big.on .lamba { background: #3fae6a; box-shadow: 0 0 8px #3fae6a; }
+  @media (prefers-reduced-motion: reduce) { .kadran line { transition: none; } }
+  .big { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 124px; height: 124px; border-radius: 50%; border: 3px solid #5a5e66; box-shadow: inset 0 3px 10px rgba(255, 255, 255, 0.07), inset 0 -8px 16px rgba(0, 0, 0, 0.45), 0 0 0 6px #17191d, 0 8px 22px rgba(0, 0, 0, 0.5); background: radial-gradient(circle at 40% 30%, #30343b, #16181c); color: var(--text); font-weight: 800; font-size: 15px; transition: transform 0.15s, box-shadow 0.15s, background 0.15s; }
   .big:hover:not(:disabled) { transform: scale(1.04); border-color: var(--gold); }
-  .big.on { background: var(--gold); color: #1b1608; border-color: var(--gold-glow); box-shadow: 0 0 34px rgba(227, 194, 112, 0.45); }
+  .big.on { color: var(--gold-glow); border-color: var(--gold); box-shadow: inset 0 -8px 16px rgba(0, 0, 0, 0.45), 0 0 0 6px #17191d, 0 0 38px rgba(227, 194, 112, 0.5); }
   .line { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
   .line > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 260px; }
   .line.col { flex-direction: column; align-items: stretch; }

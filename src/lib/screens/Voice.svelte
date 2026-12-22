@@ -71,6 +71,8 @@
   const latency = $derived(50 + (shifts ? 20 : 0));
   const pitchText = (p: number) => (p > 0 ? `+${p}` : `${p}`);
   const keyLabel = (k: string) => k.split("+");
+
+  const RENK = ["#e3c270", "#6f9fe8", "#e8a0c8", "#ff9a4a", "#5cc08a", "#9fb4c8", "#8fae5a", "#4fb6b0", "#a889e8", "#7fe07a"];
 </script>
 
 <div class="vc">
@@ -108,11 +110,12 @@
     <section class="panel wide">
       <h3 class="h2"><Icon name="grid" />Sesler <span class="sub small">· karta bas: hemen geçer</span></h3>
       <div class="cards">
-        {#each st.voices as v (v.id)}
+        {#each st.voices as v, sira (v.id)}
           {@const on = voice.preset === v.id}
           {@const kerr = st.keyErrors[`voice:${v.id}`]}
-          <button class="card" class:on aria-pressed={on} onclick={() => set((x) => (x.preset = v.id))}>
+          <button class="card" class:on aria-pressed={on} style:--r={RENK[sira % RENK.length]} onclick={() => set((x) => (x.preset = v.id))}>
             <span class="ci"><Icon name={ICONS[v.id] ?? "wave"} size={22} /></span>
+            {#if on}<span class="cubuk" aria-hidden="true">{#each Array(5) as _, i (i)}<i style:animation-delay={`${i * -0.23}s`}></i>{/each}</span>{/if}
             <b>{v.name}</b>
             <span class="sub small">{v.desc}</span>
             {#if kerr}
@@ -179,13 +182,16 @@
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
   .card {
     display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px; text-align: left;
-    border-radius: 14px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.02); color: var(--text);
+    position: relative; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--r) 26%, transparent); background: linear-gradient(160deg, color-mix(in srgb, var(--r) 11%, transparent), rgba(255, 255, 255, 0.02) 65%); color: var(--text);
     transition: border-color 0.15s, background 0.15s, transform 0.15s;
   }
-  .card:hover { border-color: var(--gold-dim); transform: translateY(-1px); }
-  .card.on { border-color: var(--gold); background: rgba(227, 194, 112, 0.1); }
-  .ci { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--coal); color: var(--muted); }
-  .card.on .ci { color: var(--gold); background: rgba(227, 194, 112, 0.16); }
+  .card:hover { border-color: color-mix(in srgb, var(--r) 60%, transparent); transform: translateY(-1px); }
+  .card.on { border-color: var(--r); background: linear-gradient(160deg, color-mix(in srgb, var(--r) 28%, transparent), color-mix(in srgb, var(--r) 7%, transparent)); box-shadow: 0 0 22px color-mix(in srgb, var(--r) 25%, transparent); }
+  .cubuk { position: absolute; right: 14px; top: 16px; display: flex; align-items: flex-end; gap: 3px; height: 22px; }
+  .cubuk i { width: 3px; height: 100%; border-radius: 2px; background: var(--r); transform-origin: 50% 100%; animation: cubuk 0.9s ease-in-out infinite alternate; }
+  @keyframes cubuk { from { transform: scaleY(0.2); } to { transform: scaleY(1); } }
+  @media (prefers-reduced-motion: reduce) { .cubuk i { animation: none; transform: scaleY(0.6); } }
+  .ci { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--r) 14%, transparent); color: var(--r); }
   .keys { display: flex; gap: 3px; margin-top: 2px; }
   kbd { font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--coal); color: var(--muted); }
 
