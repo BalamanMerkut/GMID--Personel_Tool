@@ -414,6 +414,19 @@ impl Db {
         Ok((odeme, self.ekle(k, net, neden)?))
     }
 
+    /// Discord düellosu: `bahis` kaybedenden kazanana geçer (ikisi birden ya da hiçbiri).
+    /// Kazananın ve kaybedenin yeni bakiyesi.
+    pub fn duello(&self, kazanan: &str, kaybeden: &str, bahis: i64) -> R<(i64, i64)> {
+        if !(EN_AZ_BAHIS..=EN_COK_BAHIS).contains(&bahis) || kazanan == kaybeden {
+            return Err(Hata::Gecersiz("Bahis 10 ile 100.000 altın arasında olmalı"));
+        }
+        let tx = self.0.unchecked_transaction()?;
+        let az = self.ekle(kaybeden, -bahis, "Düello kaybı")?;
+        let cok = self.ekle(kazanan, bahis, "Düello kazancı")?;
+        tx.commit()?;
+        Ok((cok, az))
+    }
+
     pub fn el(&self, k: &str) -> R<Option<El>> {
         let s: Option<String> = self
             .0
@@ -1530,6 +1543,27 @@ mod tests {
         d.yasakla("u", "Hile", 0, "y", t, 0, false).unwrap();
         assert!(d.ozur_ekle("u", 1, t + 70_000).is_err());
         assert!(d.yasak("u", t + 70_000).unwrap().is_some());
+    }
+
+    #[test]
+    fn duello_altini_tasir() {
+        let d = db();
+        d.0.execute(
+            "INSERT INTO kullanicilar (id, ad, ilk, son) VALUES ('v', 'Veli', 0, 0)",
+            [],
+        )
+        .unwrap();
+        let (u, v) = (d.altin("u").unwrap(), d.altin("v").unwrap());
+        assert_eq!(d.duello("u", "v", 100).unwrap(), (u + 100, v - 100));
+        // Kaybedenin altını yetmezse kimsenin kasası değişmez.
+        d.altin_duzelt("v", 50).unwrap();
+        assert_eq!(d.duello("u", "v", 100), Err(Hata::Yetersiz));
+        assert_eq!(d.altin("u").unwrap(), u + 100);
+        assert_eq!(d.altin("v").unwrap(), 50);
+        // Kasası olmayan (uygulamaya hiç girmemiş) kişi: kazanan taraf yazılamazsa kayıp da geri alınır.
+        assert!(matches!(d.duello("yok", "u", 100), Err(Hata::Db(_))));
+        assert_eq!(d.altin("u").unwrap(), u + 100);
+        assert!(d.duello("u", "u", 100).is_err());
     }
 
     #[test]

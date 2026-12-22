@@ -387,3 +387,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## Discord'da /slot (v0.264; sunucu 0.48.0)
 - [ ] `/slot 100`: ahşap makine kartı geliyor, altın uygulamadaki kasadan düşüyor mu?
 - [ ] 🎰 Yine çevir kartı yerinde yeniliyor mu? Başkası basınca uyarıyı yalnız o mu görüyor?
+
+## Discord'da /düello (v0.265; sunucu 0.49.0)
+- [ ] `/düello @arkadaş 100`: rakibe bildirim gidiyor, yeşil masalı kart geliyor mu?
+- [ ] Rakip Kabul deyince zarlar açılıp altın kazanana geçiyor mu? Rövanş yeni davet açıyor mu?
+- [ ] Rakip Vazgeç deyince kimsenin altını değişmeden kapanıyor mu?

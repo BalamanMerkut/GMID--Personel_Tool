@@ -36,12 +36,12 @@ pub fn yine(d: &Value) -> Option<(&str, i64)> {
     Some((kim, bahis.parse().ok()?))
 }
 
-fn renk(h: u32) -> Rgba<u8> {
+pub(super) fn renk(h: u32) -> Rgba<u8> {
     Rgba([(h >> 16) as u8, (h >> 8) as u8, h as u8, 255])
 }
 
 /// (x, y) köşesindeki `boy`luk karede, 0–100 birimlik koordinatlarla şekil (kenarlar yumuşak).
-fn sekil(t: &mut RgbaImage, k: (u32, u32, u32), c: u32, ic: &dyn Fn(f32, f32) -> bool) {
+pub(super) fn sekil(t: &mut RgbaImage, k: (u32, u32, u32), c: u32, ic: &dyn Fn(f32, f32) -> bool) {
     let (x, y, boy) = k;
     let o = 100.0 / boy as f32;
     for py in 0..boy {
@@ -64,12 +64,12 @@ fn dik(u: f32, v: f32, k: [f32; 4]) -> bool {
     u >= k[0] && u <= k[2] && v >= k[1] && v <= k[3]
 }
 
-fn daire(u: f32, v: f32, x: f32, y: f32, r: f32) -> bool {
+pub(super) fn daire(u: f32, v: f32, x: f32, y: f32, r: f32) -> bool {
     (u - x).powi(2) + (v - y).powi(2) <= r * r
 }
 
 /// Köşeleri yuvarlak dikdörtgen.
-fn yuvarlak(u: f32, v: f32, k: [f32; 4], r: f32) -> bool {
+pub(super) fn yuvarlak(u: f32, v: f32, k: [f32; 4], r: f32) -> bool {
     let dx = (k[0] + r - u).max(u - k[2] + r).max(0.0);
     let dy = (k[1] + r - v).max(v - k[3] + r).max(0.0);
     dx * dx + dy * dy <= r * r
@@ -82,7 +82,7 @@ fn alev(u: f32, v: f32, x: f32, ust: f32, alt: f32, gen: f32) -> bool {
         && (u - x - 3.0 * (h * 6.0).sin()).abs() <= gen * (h.powf(1.3) * (1.0 - h).sqrt()) * 2.0
 }
 
-fn sembol(t: &mut RgbaImage, no: u32, k: (u32, u32, u32)) {
+pub(super) fn sembol(t: &mut RgbaImage, no: u32, k: (u32, u32, u32)) {
     match no {
         0 => {
             sekil(t, k, 0xE3C270, &|u, v| {

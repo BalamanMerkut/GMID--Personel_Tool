@@ -21,6 +21,7 @@ mod bakiye;
 mod calar;
 mod cizim;
 mod destek;
+mod duello;
 mod duyuru;
 mod duzen;
 mod futbol;
@@ -177,6 +178,8 @@ enum Is {
         resim: Option<String>,
         sira: Option<u64>,
     },
+    /// `/düello` ya da kartındaki Kabul / Vazgeç (etkileşimin tamamı).
+    Duello(Value),
     /// `/slot` ya da kartındaki "Yine çevir" (etkileşimin tamamı).
     Slot(Value),
     /// `/malikane` ya da kartındaki "Topla" (etkileşimin tamamı).
@@ -445,6 +448,12 @@ impl Durum {
                     || (d["type"] == 3 && malikane::topla_sahibi(d).is_some()) =>
             {
                 isler.push(Is::Malikane(d.clone()));
+            }
+            "INTERACTION_CREATE"
+                if (d["type"] == 2 && d["data"]["name"] == duello::AD)
+                    || (d["type"] == 3 && duello::Dugme::oku(d).is_some()) =>
+            {
+                isler.push(Is::Duello(d.clone()));
             }
             "INTERACTION_CREATE"
                 if (d["type"] == 2 && d["data"]["name"] == "slot")
@@ -1123,6 +1132,7 @@ impl Bot {
             } => self.karsilama(&kanal, &uye, &ad, resim, sira),
             Is::Malikane(d) => self.malikane(&d),
             Is::Slot(d) => self.slot(&d),
+            Is::Duello(d) => self.duello(&d),
             Is::KarsilamaRol(d) => self.karsilama_rol(&d),
             Is::Cevap { id, token, govde } => {
                 let yol = format!("/interactions/{id}/{token}/callback");
@@ -1138,6 +1148,7 @@ impl Bot {
                     a.push(bakiye::komut());
                     a.push(malikane::komut());
                     a.push(slot::komut());
+                    a.push(duello::komut());
                     a.push(anket::komut());
                     a.push(futbol::komut());
                     a.extend(puan::komutlar());
