@@ -16,6 +16,7 @@ mod guncelle;
 mod hafta;
 mod klip;
 mod oda;
+mod okey;
 mod oyna;
 mod poker;
 mod puanlar;

@@ -9,7 +9,7 @@
 use crate::api::{hata, Sonuc};
 use crate::db::{simdi, Db, Kullanici};
 use crate::salon::{hata_cevir, oyuncu, Hata, R};
-use crate::{rulet, Sunucu};
+use crate::{okey, rulet, Sunucu};
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
@@ -110,7 +110,8 @@ pub trait Oyun {
     /// `yer` boşsa ilk boş koltuk. `bakiye`: oturanın altını (giriş ücreti için).
     fn otur(&mut self, ben: &Kullanici, yer: Option<usize>, bakiye: i64, t: i64) -> Sonucu;
     fn kalk(&mut self, kim: &str, t: i64) -> Vec<Odeme>;
-    fn zaman(&mut self, t: i64) -> Vec<Odeme>;
+    /// Zamanla olanlar; `bakiye` oturanların altınını söyler (el başı giriş ücreti için).
+    fn zaman(&mut self, t: i64, bakiye: &dyn Fn(&str) -> i64) -> Vec<Odeme>;
     fn hamle(&mut self, kim: &str, e: &Value, bakiye: i64, t: i64) -> Sonucu;
     fn gorunum(&self, ben: Option<&str>, t: i64) -> Value;
     /// Lobi satırı için: {alt, durum, oynaniyor}.
@@ -121,28 +122,33 @@ pub trait Oyun {
 #[serde(tag = "oyun", rename_all = "lowercase")]
 pub enum Oda {
     Rulet(rulet::Masa),
+    Okey(okey::Masa),
 }
 
 impl Oda {
     pub fn yeni(oyun: &str, ben: &Kullanici, ayar: &Value, t: i64) -> Result<Oda, &'static str> {
         Ok(match oyun {
             "rulet" => Oda::Rulet(rulet::Masa::yeni(&ben.id, ayar, t)?),
+            "okey" => Oda::Okey(okey::Masa::yeni(&ben.id, ayar, t)?),
             _ => return Err("Böyle bir oyun yok"),
         })
     }
     pub fn ad(&self) -> &'static str {
         match self {
             Oda::Rulet(_) => "rulet",
+            Oda::Okey(_) => "okey",
         }
     }
     pub fn o(&self) -> &dyn Oyun {
         match self {
             Oda::Rulet(m) => m,
+            Oda::Okey(m) => m,
         }
     }
     pub fn o_mut(&mut self) -> &mut dyn Oyun {
         match self {
             Oda::Rulet(m) => m,
+            Oda::Okey(m) => m,
         }
     }
     fn insan_var(&self) -> bool {
@@ -246,7 +252,7 @@ impl Db {
         for k in &uzak {
             odeme.extend(oyun.kalk(k, t));
         }
-        odeme.extend(oyun.zaman(t));
+        odeme.extend(oyun.zaman(t, &|k| self.altin(k).unwrap_or(0)));
         self.odeme_isle(odeme)?;
         if !uzak.is_empty() {
             self.oturanlari_esitle(id, &o)?;
@@ -302,7 +308,7 @@ impl Db {
                 .map_err(Hata::Gecersiz)?,
         };
         self.odeme_isle(odeme)?;
-        let ek = o.o_mut().zaman(t);
+        let ek = o.o_mut().zaman(t, &|k| self.altin(k).unwrap_or(0));
         self.odeme_isle(ek)?;
         self.oturanlari_esitle(id, &o)?;
         self.oda_yaz(id, &o)?;

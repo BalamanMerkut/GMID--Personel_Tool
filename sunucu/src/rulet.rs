@@ -260,7 +260,7 @@ impl Oyun for Masa {
         }
     }
 
-    fn zaman(&mut self, t: i64) -> Vec<Odeme> {
+    fn zaman(&mut self, t: i64, _bakiye: &dyn Fn(&str) -> i64) -> Vec<Odeme> {
         self.ilerle(t, &mut || zar(37) as u8)
     }
 

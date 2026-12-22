@@ -3,14 +3,16 @@
   // Oyun Masaları: üstte oyun seçici (her oyun kendi keçe rengiyle), altında seçilen oyunun lobisi ya da masası.
   import Poker from "./Poker.svelte";
   import Rulet from "./Rulet.svelte";
+  import Okey from "./Okey.svelte";
   import OyunSimge from "./OyunSimge.svelte";
   import { getJson, setJson } from "../../settings.svelte";
 
   let { altin = $bindable(0) }: { altin: number } = $props();
 
-  type OyunAdi = "poker" | "rulet";
+  type OyunAdi = "poker" | "okey" | "rulet";
   const OYUNLAR: { ad: OyunAdi; baslik: string; alt: string; simge: string; kece: string }[] = [
     { ad: "poker", baslik: "Poker", alt: "Texas Hold'em · 2-6 kişi", simge: "poker", kece: "yesil" },
+    { ad: "okey", baslik: "Okey", alt: "4 kişi · bilgisayar eşli", simge: "okey", kece: "yesil" },
     { ad: "rulet", baslik: "Rulet", alt: "Ortak çark · 8 kişi", simge: "rulet", kece: "bordo" },
   ];
   let secili = $state<OyunAdi>(getJson("salon.oyun", "poker"));
@@ -30,7 +32,7 @@
 </nav>
 
 {#key secili}
-  {#if secili === "rulet"}<Rulet bind:altin />{:else}<Poker bind:altin />{/if}
+  {#if secili === "rulet"}<Rulet bind:altin />{:else if secili === "okey"}<Okey bind:altin />{:else}<Poker bind:altin />{/if}
 {/key}
 
 <style>

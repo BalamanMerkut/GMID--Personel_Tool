@@ -305,3 +305,12 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Süre bitince çark dönüp yavaşlayarak bir sayıda duruyor, top tepede mi? Kazanan alanlar parlıyor, kazanç ekleniyor mu?
 - [ ] İki kişi aynı masada: arkadaşın fişi tabloda adıyla görünüyor, çark ikinizde aynı sayıda mı duruyor?
 - [ ] Tekrarla / ×2 / Geri al düğmeleri doğru çalışıyor mu? Bahis süresinde masadan kalkınca bahis geri geliyor mu?
+
+## Okey (v0.246; uygulama + sunucu 0.42.0)
+- [ ] Oyun Masaları → **Okey** → giriş seç, "Boş yerlere bilgisayar" açık → Okey masası aç → Eli başlat: 3 bilgisayarla el başlıyor mu?
+- [ ] Istakadaki taşlar otomatik dizili geliyor mu? **Seri diz** / **Çift diz** düzeni değiştiriyor mu? Taşları sürükleyip yer değiştirebiliyor musun?
+- [ ] Sıra sende: ortadaki desteye (Çek) ya da soldaki köşeye (Al) bas → taş ıstakanın sağ ucuna geliyor mu? Bir taşı sağ alt köşeye sürükle (ya da çift tıkla) → atılıyor mu?
+- [ ] Bilgisayarlar sırayla oynuyor, atıyor, bazen bitiriyor mu? Bitince kazananın dizili eli ve kazanç görünüyor, 10 sn sonra yeni el başlıyor mu?
+- [ ] Elin bitmeye hazır olunca "Bitir" ve bitiren taş parlıyor mu? Basınca kazanıyor musun (okeyle bitirince iki kat)?
+- [ ] Göstergenin eşi elindeyse ilk hamlende "Göstergeyi göster" çıkıyor, basınca ödül geliyor mu?
+- [ ] Arkadaşın lobide boş + koltuğa oturup seninle oynayabiliyor mu?
