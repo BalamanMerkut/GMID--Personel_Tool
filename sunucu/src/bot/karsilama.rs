@@ -77,11 +77,13 @@ pub fn mesaj(uye: &str) -> Value {
     })
 }
 
+pub const PANEL_BASLIGI: &str = "🏰 Malikâneye hoş geldin";
+
 /// Kanalın başındaki kalıcı panel (eski üyeler de rol seçebilsin).
 pub fn panel_mesaji() -> Value {
     json!({
         "embeds": [{
-            "title": "🏰 Malikâneye hoş geldin",
+            "title": PANEL_BASLIGI,
             "description": "Efendim, burası Game Mansion In Discord: oyun oynayan, film ve dizi konuşan arkadaşların malikânesi.\n\n**Neyle ilgileniyorsun?** Aşağıdan seç; rolün eklenir, yeniden basarsan kalkar. Oyuncu aramada (`/lfg`) ve duyurularda seni bulmamızı kolaylaştırır.",
             "color": 0xE3C270,
         }],

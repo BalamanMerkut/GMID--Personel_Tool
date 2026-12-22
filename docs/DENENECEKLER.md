@@ -454,3 +454,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## Sunucu yeniden başlayınca (v0.276, sunucu 0.57.0)
 - [ ] Dinleme odasında şarkı çalarken sunucu penceresini kapatıp aç: oda, sıra ve arkadaşların yerinde duruyor mu?
 - [ ] Arkadaşın bağlıyken sunucu penceresinde "bilgisayar uykuya geçmeyecek" yazıyor mu?
+
+## Discord sunucusu kendini toparlıyor (v0.277, sunucu 0.58.0)
+- [ ] Sunucu programı 0.58.0 olunca bir dakika içinde 🏰 GİRİŞ en üste geliyor, içinde ilk sırada hoş-geldin duruyor mu?
+- [ ] #sunucu-durumu kanalında oyun sunucuları doğru görünüyor mu (açık/kapalı, oyuncu sayısı), kart birkaç dakikada bir yenileniyor mu?
+- [ ] #yetkili-sohbet kanalındaki "Bunları kaldırayım mı?" listesi doğru mu? Kalmasını istediklerini seç, sonra "Listedekileri sil".
+- [ ] Yanlış silinen olursa "Geri aç" kanalı ve rolü geri getiriyor mu (mesajlar gelmez)?

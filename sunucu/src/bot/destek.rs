@@ -45,7 +45,7 @@ pub fn rol_oku(v: &Value, sunucu: &str) -> Option<(String, Rol)> {
     ))
 }
 
-fn adi_yetkili(ad: &str) -> bool {
+pub(super) fn adi_yetkili(ad: &str) -> bool {
     let ad = ad.to_lowercase();
     [
         "yetkili",
@@ -64,7 +64,7 @@ fn adi_yetkili(ad: &str) -> bool {
 /// Yönetici, Kanalları Yönet, Mesajları Yönet.
 const YETKI: u64 = (1 << 3) | (1 << 4) | (1 << 13);
 /// Rol izinlerinde yetkili sayılanlar: ek olarak At, Yasakla, Zaman Aşımı.
-const ROL_YETKI: u64 = YETKI | (1 << 1) | (1 << 2) | (1 << 40);
+pub(super) const ROL_YETKI: u64 = YETKI | (1 << 1) | (1 << 2) | (1 << 40);
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Talep {

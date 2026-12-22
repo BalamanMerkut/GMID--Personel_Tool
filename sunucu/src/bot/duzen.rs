@@ -1,8 +1,10 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Topluluk sunucusu düzeni: `/kur öneri` hangi GMID kanallarının olduğunu/eksik olduğunu gösterir,
 //! `/kur yap` eksikleri kategorileriyle kurar. **Var olan hiçbir kanala, role dokunmaz, silmez.**
+//! Sıralama ve temizlik ayrıdır: bkz. `toparla` (`/kur düzenle`).
 //!
-//! - 🏰 GİRİŞ (herkes okur, yalnız bot yazar): hoş-geldin (karşılama kartları ve rol seçme paneli)
+//! - 🏰 GİRİŞ (herkes okur, yalnız bot yazar): hoş-geldin (karşılama kartları ve rol seçme paneli), sunucu-durumu
+//! - 💬 SOHBET: genel-sohbet
 //! - 🛡️ YETKİLİ (gizli, yalnız yetkililer): yetkili-sohbet, denetim-kaydı, destek-kayıt, 🔊 Yetkili Odası
 //! - 📢 DUYURULAR (herkes okur, yalnız bot yazar): ücretsiz-oyunlar, yama-notları, gmid-güncelleme, yayın-bildirim, futbol
 //! - 🎮 OYUN: oyuncu-ara, bot-komutları, ➕ Oda Kur
@@ -15,8 +17,8 @@
 
 use super::lfg::gizli;
 use super::{
-    destek, duyuru, futbol, karsilama, kayit, kur_kanali_mi, lfg, temizlik, yayin, Bot, Durum,
-    Kanal,
+    destek, duyuru, futbol, karsilama, kayit, kur_kanali_mi, lfg, oyun_durum, temizlik, yayin, Bot,
+    Durum, Kanal,
 };
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -49,17 +51,21 @@ pub struct Oge {
     pub tur: u64,
     pub izin: Izin,
     pub var: bool,
+    /// Bu işi gören kanallar (en eskisi önce).
+    pub kanallar: Vec<String>,
 }
 
-const KATEGORILER: [(&str, &str, Izin); 8] = [
+/// Yukarıdan aşağıya sıra da budur.
+pub(super) const KATEGORILER: [(&str, &str, Izin); 9] = [
     ("giriş", "🏰 GİRİŞ", Izin::SaltOkunur),
-    ("yetkili", "🛡️ YETKİLİ", Izin::Gizli),
     ("duyuru", "📢 DUYURULAR", Izin::SaltOkunur),
+    ("sohbet", "💬 SOHBET", Izin::Acik),
     ("oyun", "🎮 OYUN", Izin::Acik),
-    ("destek", "🎫 DESTEK", Izin::Acik),
-    ("içerik", "🎥 İÇERİK ÜRETİCİ", Izin::Acik),
-    ("sosyal", "🌐 Sosyal Medya", Izin::SaltOkunur),
     ("meme", "🗿 meme/geek", Izin::Acik),
+    ("sosyal", "🌐 Sosyal Medya", Izin::SaltOkunur),
+    ("içerik", "🎥 İÇERİK ÜRETİCİ", Izin::Acik),
+    ("destek", "🎫 DESTEK", Izin::Acik),
+    ("yetkili", "🛡️ YETKİLİ", Izin::Gizli),
 ];
 
 /// Adı (harf ve rakamlar, küçük) verilenlerden biriyle aynı yazı kanalı mı? ("📺│youtube" = "youtube")
@@ -72,11 +78,11 @@ fn adi(k: &Kanal, l: &[&str]) -> bool {
 }
 
 /// Küçük harf ("İ" → "i", birleşik nokta olmadan).
-fn kucuk(s: &str) -> String {
+pub(super) fn kucuk(s: &str) -> String {
     s.to_lowercase().replace("i\u{307}", "i")
 }
 
-fn icerir(ad: &str, l: &[&str]) -> bool {
+pub(super) fn icerir(ad: &str, l: &[&str]) -> bool {
     let ad = kucuk(ad);
     l.iter().any(|x| ad.contains(x))
 }
@@ -88,7 +94,7 @@ fn destek_paneli_mi(k: &Kanal) -> bool {
         && !k.ad.contains("talep-")
 }
 
-fn rol_uretici(ad: &str) -> bool {
+pub(super) fn rol_uretici(ad: &str) -> bool {
     icerir(
         ad,
         &[
@@ -105,18 +111,26 @@ fn rol_uretici(ad: &str) -> bool {
 impl Durum {
     /// Sunucudaki düzen: her öğe için var mı.
     pub(super) fn plan(&self, sunucu: &str) -> Vec<Oge> {
-        let kanallar: Vec<&Kanal> = self
+        let mut kanallar: Vec<(&String, &Kanal)> = self
             .kanallar
-            .values()
-            .filter(|k| k.sunucu == sunucu)
+            .iter()
+            .filter(|(_, k)| k.sunucu == sunucu)
             .collect();
-        let var = |f: &dyn Fn(&Kanal) -> bool| kanallar.iter().any(|k| f(k));
-        let oge = |kategori, ad, tur, izin, var| Oge {
+        kanallar.sort_by_key(|(id, _)| (id.len(), id.as_str()));
+        let var = |f: &dyn Fn(&Kanal) -> bool| -> Vec<String> {
+            kanallar
+                .iter()
+                .filter(|(_, k)| f(k))
+                .map(|(id, _)| id.to_string())
+                .collect()
+        };
+        let oge = |kategori, ad, tur, izin, kanallar: Vec<String>| Oge {
             kategori,
             ad,
             tur,
             izin,
-            var,
+            var: !kanallar.is_empty(),
+            kanallar,
         };
         vec![
             oge(
@@ -125,6 +139,29 @@ impl Durum {
                 0,
                 Izin::SaltOkunur,
                 var(&|k| karsilama::kanal_mi(&k.ad, k.tur)),
+            ),
+            oge(
+                "giriş",
+                "sunucu-durumu",
+                0,
+                Izin::SaltOkunur,
+                var(&|k| oyun_durum::kanal_mi(&k.ad, k.tur)),
+            ),
+            oge(
+                "sohbet",
+                "genel-sohbet",
+                0,
+                Izin::Acik,
+                var(&|k| {
+                    k.tur == 0
+                        && icerir(&k.ad, &["sohbet", "genel", "general", "chat"])
+                        && !icerir(
+                            &k.ad,
+                            &[
+                                "yetkili", "staff", "moderat", "içerik", "icerik", "youtuber",
+                            ],
+                        )
+                }),
             ),
             oge(
                 "yetkili",
@@ -309,6 +346,23 @@ impl Durum {
         ]
     }
 
+    /// GMID kategorileri: anahtar → kanal kimliği (en eskisi).
+    pub(super) fn gmid_kategorileri(&self, sunucu: &str) -> HashMap<&'static str, String> {
+        KATEGORILER
+            .iter()
+            .filter_map(|(anahtar, _, _)| {
+                self.kanallar
+                    .iter()
+                    .filter(|(_, k)| {
+                        k.sunucu == sunucu && k.tur == 4 && kucuk(&k.ad).contains(anahtar)
+                    })
+                    .map(|(id, _)| id.clone())
+                    .min()
+                    .map(|id| (*anahtar, id))
+            })
+            .collect()
+    }
+
     fn uretici_rolleri(&self, sunucu: &str) -> Vec<String> {
         let mut v: Vec<String> = self
             .roller
@@ -367,7 +421,7 @@ pub fn oneri_yazisi(plan: &[Oge]) -> String {
         s += "\nHer şey kurulu. 👍";
     } else {
         s += &format!(
-            "\n{eksik} eksik var. `/kur yap` yazarsan yalnız eksikleri kurarım; var olan kanallara ve rollere dokunmam."
+            "\n{eksik} eksik var. `/kur yap` yazarsan yalnız eksikleri kurarım; var olan kanallara ve rollere dokunmam. `/kur düzenle` ayrıca sıraya koyar, ilgisizleri listeler."
         );
     }
     s
@@ -390,6 +444,9 @@ impl Bot {
     }
 
     pub(super) fn kurulum(&self, id: &str, token: &str, sunucu: &str, eylem: &str) {
+        if eylem == "düzenle" {
+            return self.duzenle_komutu(id, token, sunucu);
+        }
         if eylem != "yap" {
             let metin = oneri_yazisi(&self.durum().plan(sunucu));
             let yol = format!("/interactions/{id}/{token}/callback");
@@ -467,22 +524,10 @@ impl Bot {
     }
 
     /// Eksikleri kurar; (yanıt metni, hepsi kuruldu mu).
-    fn kurulum_yap(&self, sunucu: &str) -> (String, bool) {
+    pub(super) fn kurulum_yap(&self, sunucu: &str) -> (String, bool) {
         let (plan, bot, mut yetkili, mut uretici, mevcut_kat) = {
             let d = self.durum();
-            let kat: HashMap<&'static str, String> = KATEGORILER
-                .iter()
-                .filter_map(|(anahtar, _, _)| {
-                    d.kanallar
-                        .iter()
-                        .filter(|(_, k)| {
-                            k.sunucu == sunucu && k.tur == 4 && kucuk(&k.ad).contains(anahtar)
-                        })
-                        .map(|(id, _)| id.clone())
-                        .min()
-                        .map(|id| (*anahtar, id))
-                })
-                .collect();
+            let kat = d.gmid_kategorileri(sunucu);
             (
                 d.plan(sunucu),
                 d.kendi_id.clone(),
@@ -524,14 +569,13 @@ impl Bot {
                 continue;
             }
             if !kategoriler.contains_key(anahtar) {
-                let govde = json!({ "name": baslik, "type": 4,
-                    "permission_overwrites": izinler(izin, sunucu, &bot, &yetkili, &uretici) });
-                match self.rest.iste("POST", &yol, Some(&govde)) {
-                    Ok(v) => {
-                        if let Some(k) = v["id"].as_str() {
-                            kategoriler.insert(anahtar, k.to_string());
-                        }
-                        self.tanit(&v, sunucu);
+                match self.kategori_ac(
+                    sunucu,
+                    baslik,
+                    izinler(izin, sunucu, &bot, &yetkili, &uretici),
+                ) {
+                    Ok(k) => {
+                        kategoriler.insert(anahtar, k);
                     }
                     Err(e) => hata.push(format!("{baslik}: {e}")),
                 }
@@ -592,6 +636,40 @@ impl Bot {
         (s, tamam)
     }
 
+    fn kategori_ac(&self, sunucu: &str, baslik: &str, izinler: Value) -> Result<String, String> {
+        let v = self.rest.iste(
+            "POST",
+            &format!("/guilds/{sunucu}/channels"),
+            Some(&json!({ "name": baslik, "type": 4, "permission_overwrites": izinler })),
+        )?;
+        self.tanit(&v, sunucu);
+        Ok(v["id"].as_str().unwrap_or("").to_string())
+    }
+
+    /// Kanalları önceden var olduğu için hiç açılmamış GMID kategorilerini açar.
+    pub(super) fn kategorileri_tamamla(&self, sunucu: &str) -> Result<(), String> {
+        let (plan, var, bot, yetkili, uretici) = {
+            let d = self.durum();
+            (
+                d.plan(sunucu),
+                d.gmid_kategorileri(sunucu),
+                d.kendi_id.clone(),
+                d.yetkili_rolleri(sunucu).0,
+                d.uretici_rolleri(sunucu),
+            )
+        };
+        for (anahtar, baslik, izin) in KATEGORILER {
+            if !var.contains_key(anahtar) && plan.iter().any(|o| o.kategori == anahtar && o.var) {
+                self.kategori_ac(
+                    sunucu,
+                    baslik,
+                    izinler(izin, sunucu, &bot, &yetkili, &uretici),
+                )?;
+            }
+        }
+        Ok(())
+    }
+
     /// Açılan kanalı ağ geçidi olayını beklemeden bilinenlere ekler.
     fn tanit(&self, v: &Value, sunucu: &str) {
         if let Some((id, k)) = super::kanal_oku(v, sunucu) {
@@ -610,6 +688,7 @@ pub fn komut() -> Value {
         "options": [
             { "type": 1, "name": "öneri", "description": "Hangi GMID kanalları var, hangileri eksik?" },
             { "type": 1, "name": "yap", "description": "Eksik kanalları kur (var olanlara dokunmaz)" },
+            { "type": 1, "name": "düzenle", "description": "Eksikleri kur, sıraya koy, ilgisiz kanal ve rolleri silmek için listele" },
         ],
     })
 }
@@ -652,7 +731,7 @@ mod tests {
                 "destek"
             ]
         );
-        assert!(oneri_yazisi(&p).contains("20 eksik"));
+        assert!(oneri_yazisi(&p).contains("22 eksik"));
         // Kurulan adlar kendi bulucularına uyar (bir sonraki öneride ✅ çıksın).
         let mut d2 = Durum::default();
         for (i, o) in p.iter().enumerate() {

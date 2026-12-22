@@ -11,7 +11,8 @@
 //! Müzik botu: bkz. `muzik` ve `api` (GMID Tool'dan gönderilen şarkılar, `/p`, `/s`, `/q`, `/dc`, düğmeli panel: `calar`).
 //! Destek talepleri: bkz. `destek` (`/destek panel`, özel talep kanalı, döküm).
 //! Yayıncılar: bkz. `yayin`.
-//! Sunucu düzeni: bkz. `duzen` (`/kur öneri|yap`).
+//! Sunucu düzeni: bkz. `duzen` (`/kur öneri|yap`) ve `toparla` (`/kur düzenle`: sıralama, ilgisizleri silme).
+//! Oyun sunucularının canlı durumu: bkz. `oyun_durum` (`#sunucu-durumu`).
 //! Gece temizliği: bkz. `temizlik` (bot komutları kanalı 03:00'te boşalır; `/sil`).
 //! Duyurular: bkz. `duyuru` (ücretsiz oyunlar, Steam yama notları, GMID Tool sürümleri; `/yama`).
 
@@ -36,10 +37,12 @@ mod lobi;
 mod malikane;
 mod muzik;
 mod oda;
+mod oyun_durum;
 mod profil;
 mod puan;
 mod slot;
 mod temizlik;
+mod toparla;
 mod yayin;
 mod ytdlp;
 
@@ -250,6 +253,8 @@ enum Is {
         sunucu: String,
         eylem: String,
     },
+    /// Temizlik kartındaki seçim ya da düğme (etkileşimin tamamı).
+    Toparla(Value),
     /// `/sil [adet]`.
     Temizle {
         id: String,
@@ -491,6 +496,9 @@ impl Durum {
             }
             "INTERACTION_CREATE" if d["type"] == 2 && d["data"]["name"] == "profil" => {
                 isler.push(Is::Profil(d.clone()));
+            }
+            "INTERACTION_CREATE" if d["type"] == 3 && toparla::dugme(d).is_some() => {
+                isler.push(Is::Toparla(d.clone()));
             }
             "INTERACTION_CREATE" if d["type"] == 3 && karsilama::rol_secimi(d).is_some() => {
                 isler.push(Is::KarsilamaRol(d.clone()));
@@ -1250,7 +1258,11 @@ impl Bot {
                 sunucu,
                 eylem,
             } => self.kurulum(&id, &token, &sunucu, &eylem),
-            Is::OtoKurulum { sunucu } => self.oto_kurulum(&sunucu),
+            Is::OtoKurulum { sunucu } => {
+                self.oto_kurulum(&sunucu);
+                self.oto_duzen(&sunucu);
+            }
+            Is::Toparla(d) => self.toparla_dugmesi(&d),
             Is::Temizle {
                 id,
                 token,
@@ -1702,6 +1714,7 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
         }
     });
     temizlik::zamanla(bot.clone());
+    oyun_durum::zamanla(bot.clone());
     duello_oda::zamanla(bot.clone());
     // Yayıncılar: açılıştan 1 dk sonra, sonra 3 dakikada bir (YouTube 9 dakikada bir).
     let (b5, k5) = (bot.clone(), kuyruk.clone());

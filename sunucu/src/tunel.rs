@@ -44,6 +44,24 @@ pub fn kur(c: &Connection) -> rusqlite::Result<()> {
 }
 
 impl Db {
+    /// Küçük kalıcı değerler (ör. botun tek duran kartının mesaj kimliği).
+    pub fn ayar_oku(&self, ad: &str) -> Option<String> {
+        self.0
+            .query_row("SELECT deger FROM sunucu_ayar WHERE ad = ?1", [ad], |r| {
+                r.get(0)
+            })
+            .ok()
+    }
+
+    pub fn ayar_yaz(&self, ad: &str, deger: &str) {
+        if let Err(e) = self.0.execute(
+            "INSERT OR REPLACE INTO sunucu_ayar (ad, deger) VALUES (?1, ?2)",
+            [ad, deger],
+        ) {
+            eprintln!("Ayar kaydedilemedi ({ad}): {e}");
+        }
+    }
+
     fn tunel_istenen(&self) -> bool {
         self.0
             .query_row(
