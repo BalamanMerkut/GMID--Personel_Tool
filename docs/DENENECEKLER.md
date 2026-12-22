@@ -360,7 +360,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Futbol: üstteki başlık paneli yeşil saha gibi (orta çizgi, santra yuvarlağı) görünüyor mu?
 
 ## Malikânem (v0.258; sunucu 0.46.0)
-- [ ] Oyun Masası → Malikânem: gece manzarasında kalen ve mutfak bacasından duman görünüyor mu?
+- [ ] Oyun Masası → Altın Salonu → Malikânem: gece manzarasında kalen ve mutfak bacasından duman görünüyor mu?
 - [ ] Depo çubuğu saniye saniye doluyor mu? "Topla"ya basınca altın paralar uçup cüzdan artıyor mu?
 - [ ] Bir oda kur (ör. Şarap Mahzeni): çizimde yan kapı ve fener beliriyor, "Saatte" artıyor mu?
 - [ ] Gözcü Kulesi'ni geliştir: kule uzuyor, depo süresi artıyor mu?
@@ -371,3 +371,6 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## Discord'da /malikane (v0.260; sunucu 0.47.0)
 - [ ] `/malikane`: gece manzaralı kart geliyor mu? 🪙 Topla'ya basınca altın kasaya geçip kart yenileniyor mu?
 - [ ] Başkasının kartında Topla'ya basınca "size ait değil" yanıtını yalnız sen mi görüyorsun?
+
+## Çark çerçevesi (v0.261)
+- [ ] Çark & Çekiliş: ahşap çerçevede ampuller var mı, çark dönerken ışıklar koşuyor mu?

@@ -300,7 +300,7 @@ fn mesaj(kim: &str, ad: &str, resim: Option<String>, toplanan: Option<i64>) -> V
                 "color": super::oda::RENK,
                 "description": yazi,
                 "image": { "url": format!("attachment://{DOSYA}") },
-                "footer": { "text": "Odaları GMID Tool → Oyun Masası → Malikânem'den geliştirirsin" },
+                "footer": { "text": "Odaları GMID Tool → Altın Salonu → Malikânem'den geliştirirsin" },
             }],
             "attachments": [{ "id": 0, "filename": DOSYA }],
             "allowed_mentions": { "parse": [] },
@@ -376,7 +376,7 @@ impl Bot {
         }
         match db.malikane_oku(kim).map_err(|_| OLMADI)? {
             Some(m) => Ok((m, toplanan, t)),
-            None if kim == basan => Err("Malikâneniz henüz açılmadı, efendim. GMID Tool'da Discord ile giriş yapıp Oyun Masası → Malikânem'e bir kez uğrayın."),
+            None if kim == basan => Err("Malikâneniz henüz açılmadı, efendim. GMID Tool'da Discord ile giriş yapıp Altın Salonu → Malikânem'e bir kez uğrayın."),
             None => Err("Bu kişinin malikânesi henüz yok, efendim."),
         }
     }

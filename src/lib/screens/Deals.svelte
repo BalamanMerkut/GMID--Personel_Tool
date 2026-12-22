@@ -193,7 +193,7 @@
         {#each wish as d (d.gameId)}
           <div class="wrow" class:fresh={wishNew(d)}>
             {#if d.cover}<img src={d.cover.startsWith("http") || d.cover.startsWith("data:") ? d.cover : api.fileSrc(d.cover)} alt="" />{:else}<span class="wph"></span>{/if}
-            <span class="wn"><b>{d.name}{#if wishNew(d)} <span class="newtag sm">YENİ</span>{/if}</b><span class="sub small">{d.store}</span></span>
+            <span class="wn"><b>{d.name}{#if wishNew(d)}<span class="newtag sm">YENİ</span>{/if}</b><span class="sub small">{d.store}</span></span>
             <span class="off">-%{d.discount}</span>
             <span class="wp">{#if d.regular}<s>{d.regular}</s>{/if}<b>{d.price}</b></span>
             <button class="btn ghost sm" onclick={() => open(d.url, d.store)}>Mağazada aç</button>
@@ -303,7 +303,7 @@
   .card.fresh { border: 2px solid var(--bad); box-shadow: 0 0 0 3px rgba(224, 106, 106, 0.16), 0 8px 24px rgba(224, 106, 106, 0.12); }
   .card.fresh:hover { border-color: #f08080; }
   .newtag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 6px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; }
-  .newtag.sm { font-size: 10px; padding: 1px 6px; vertical-align: 2px; }
+  .newtag.sm { font-size: 10px; padding: 1px 6px; margin-left: 8px; vertical-align: 2px; }
   .newtag.corner { position: absolute; right: 8px; top: 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
   .newhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .sep { display: flex; align-items: center; gap: 10px; margin: 6px 0 2px; color: var(--dim); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }

@@ -100,12 +100,23 @@
   }
 </script>
 
-<div class="wheel">
+<div class="wheel" class:busy>
+  <!-- Duran çerçeve: koyu ahşap halka, altın kenarlar, 24 ampul (çevrilirken sırayla koşar). -->
+  <svg class="cerceve" viewBox="0 0 400 400" aria-hidden="true">
+    <circle cx={C} cy={C} r="189" class="ahsap" />
+    <circle cx={C} cy={C} r="198" class="kenar" /><circle cx={C} cy={C} r="180" class="kenar" />
+    {#each Array(24) as _, i (i)}
+      <circle cx={C} cy="11" r="3.6" class="ampul" transform="rotate({i * 15 + 7.5} {C} {C})" style:--i={i} />
+    {/each}
+  </svg>
   {#key kick}<span class="pointer" class:kicked={kick > 0} aria-hidden="true"></span>{/key}
-  <svg viewBox="0 0 400 400" style:transform="rotate({rotation}deg)" role="img" aria-label="Çark: {items.length} dilim">
+  <svg class="disk" viewBox="0 0 400 400" style:transform="rotate({rotation}deg)" role="img" aria-label="Çark: {items.length} dilim">
     <circle cx={C} cy={C} r={R + 4} class="rim" />
     {#if arcs.length === 0}
       <circle cx={C} cy={C} r={R} class="empty" />
+      <g class="hayalet">
+        {#each Array(8) as _, i (i)}<path d={slicePath(C, R, i * 45, (i + 1) * 45)} fill={sliceColor(i, 8)} />{/each}
+      </g>
     {:else}
       {#each arcs as a (a.id)}
         <path d={slicePath(C, R, a.from, a.to)} fill={a.color} />
@@ -142,7 +153,16 @@
 
 <style>
   .wheel { position: relative; width: 100%; aspect-ratio: 1; max-width: 560px; margin: 0 auto; }
-  svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 14px 30px rgba(0, 0, 0, 0.45)); will-change: transform; pointer-events: none; /* döndürülünce köşeleri alttaki düğmeleri örtmesin */ }
+  .cerceve { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(0 14px 30px rgba(0, 0, 0, 0.45)); }
+  .ahsap { fill: #15171a; stroke: #4a2c14; stroke-width: 20; }
+  .kenar { fill: none; stroke: rgba(227, 194, 112, 0.75); stroke-width: 2; }
+  .ampul { fill: #ffe3a0; filter: drop-shadow(0 0 3px #ffcf6b); opacity: 0.75; }
+  .busy .ampul { animation: kos 0.8s calc(var(--i) * -0.1s) linear infinite; }
+  @keyframes kos { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+  .hayalet { opacity: 0.2; transform-origin: 200px 200px; animation: yavas 60s linear infinite; }
+  @keyframes yavas { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .busy .ampul, .hayalet { animation: none; } }
+  .disk { position: absolute; inset: 5%; width: 90%; height: 90%; display: block; will-change: transform; pointer-events: none; /* döndürülünce köşeleri alttaki düğmeleri örtmesin */ }
   .rim { fill: #15171a; stroke: rgba(227, 194, 112, 0.7); stroke-width: 3; }
   .empty { fill: var(--coal-2); }
   .sep { stroke: rgba(18, 20, 23, 0.55); stroke-width: 2; }
@@ -166,5 +186,5 @@
     transition: transform 0.15s, color 0.15s;
   }
   .hub:hover:not(:disabled) { transform: translate(-50%, -50%) scale(1.06); color: var(--gold-glow); }
-  .hub:disabled { cursor: default; opacity: 0.85; }
+  .hub:disabled { cursor: default; }
 </style>
