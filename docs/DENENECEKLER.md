@@ -331,3 +331,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## Tek sekme bileşeni (v0.249)
 - [ ] Kliplerim, Medya → Videolar, Oturum Geçmişi, Futbol ve Altın Salonu'nda sekmeler aynı görünüyor mu? Seçince altın zemin kayarak geçiyor mu?
 - [ ] Bir sekmeye tıklayıp sağ/sol ok tuşlarıyla sekmeler arasında gezilebiliyor mu?
+
+## Görsel inceleme turu (v0.250)
+- [ ] Sunucular, Oyunlarım ve Araçlar → Fotoğraf'taki sekmeler öteki ekranlarla aynı (kayan altın zemin) mi?
+- [ ] Araçlar → Belge / Ses / Dönüştürücü boşken ortada büyük bir bırakma alanı görünüyor mu? Dosya sürükleyince simge kıpırdıyor mu?

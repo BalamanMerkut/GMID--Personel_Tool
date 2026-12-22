@@ -1,10 +1,10 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import Sekmeler from "../components/Sekmeler.svelte";
   // Fotoğraf: Düzenle (tek fotoğraf) ve Kolaj. Pencereye bırakılan dosyalar açık olan bölüme gider;
   // Ctrl+V ile panodaki resim düzenleyicide açılır; Kolaj'dayken seçili (ya da ilk boş) kutuya girer.
   import { onMount, tick } from "svelte";
   import { inTauri } from "../api";
-  import Icon from "../Icon.svelte";
   import Editor from "../components/photo/Editor.svelte";
   import Collage from "../components/photo/Collage.svelte";
   import Sticker from "../components/photo/Sticker.svelte";
@@ -81,11 +81,16 @@
 <svelte:window onpaste={paste} />
 
 <div class="photo">
-  <div class="tabs">
-    <button class:on={mode === "edit"} onclick={() => (mode = "edit")}><Icon name="edit" size={15} />Düzenle</button>
-    <button class:on={mode === "collage"} onclick={() => (mode = "collage")}><Icon name="grid" size={15} />Kolaj</button>
-    <button class:on={mode === "sticker"} onclick={() => (mode = "sticker")}><Icon name="sparkle" size={15} />Sticker</button>
-  </div>
+  <Sekmeler
+    sekmeler={[
+      { id: "edit" as const, ad: "Düzenle", simge: "edit" as const },
+      { id: "collage" as const, ad: "Kolaj", simge: "grid" as const },
+      { id: "sticker" as const, ad: "Sticker", simge: "sparkle" as const },
+    ]}
+    secili={mode}
+    sec={(m) => (mode = m)}
+    etiket="Fotoğraf aracı"
+  />
   <div class:hidden={mode !== "edit"}><Editor bind:this={editor} /></div>
   <div class:hidden={mode !== "collage"}><Collage bind:this={collage} onedit={openInEditor} /></div>
   <div class:hidden={mode !== "sticker"}><Sticker bind:this={sticker} /></div>
@@ -93,9 +98,5 @@
 
 <style>
   .photo { display: flex; flex-direction: column; gap: 12px; max-width: 1500px; margin: 0 auto; }
-  .tabs { display: inline-flex; align-self: flex-start; border: 1px solid var(--line-2); border-radius: 12px; overflow: hidden; }
-  .tabs button { display: flex; align-items: center; gap: 7px; padding: 8px 16px; border: 0; background: transparent; color: var(--muted); font-weight: 600; cursor: pointer; }
-  .tabs button + button { border-left: 1px solid var(--line-2); }
-  .tabs button.on { background: rgba(227, 194, 112, 0.14); color: var(--gold); }
   .hidden { display: none; }
 </style>

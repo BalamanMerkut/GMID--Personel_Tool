@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import Sekmeler from "../components/Sekmeler.svelte";
   // Kütüphanem: Steam ve Epic'ten içe aktarılan, elle eklenen oyunlar. Açık oyun 5 sn içinde yakalanır,
   // gerçek oynama süresi tutulur (Steam'in tuttuğu süre ayrıca görünür).
   import { onMount, untrack } from "svelte";
@@ -225,13 +226,7 @@
 
   <section class="panel">
     <div class="spread">
-      <div class="seg">
-        {#each SOURCES as [s, label] (s)}
-          {#if s === "all" || counts[s]}
-            <button aria-pressed={source === s} onclick={() => (source = s)}>{label} <span class="n">{counts[s]}</span></button>
-          {/if}
-        {/each}
-      </div>
+      <Sekmeler sekmeler={SOURCES.filter(([s]) => s === "all" || counts[s]).map(([id, ad]) => ({ id, ad, sayi: counts[id] }))} secili={source} sec={(s) => (source = s)} etiket="Mağaza" />
       <div class="row">
         <input class="search" type="search" placeholder="Oyun ara…" bind:value={search} />
         <select bind:value={sort} onchange={() => void setJson("library.sort", sort)} aria-label="Sırala">
@@ -422,7 +417,6 @@
   .sg { display: grid; grid-template-columns: minmax(160px, 260px) minmax(0, 1fr) auto auto; gap: 10px; align-items: center; }
   .sgname { background: var(--coal-2); border: 1px solid var(--line-2); border-radius: 9px; padding: 6px 10px; color: var(--text); font-weight: 600; }
   .sgpath { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .seg .n { color: var(--dim); margin-left: 3px; }
   .search { background: var(--coal-2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; width: 200px; color: var(--text); }
   select { background: var(--coal-2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; color: var(--text); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 14px; }

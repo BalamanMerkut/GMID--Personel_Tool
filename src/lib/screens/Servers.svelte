@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import Sekmeler from "../components/Sekmeler.svelte";
   import { onMount } from "svelte";
   import { api } from "../api";
   import Icon from "../Icon.svelte";
@@ -331,12 +332,17 @@
     </div>
   </div>
 
-  <div class="seg" role="group" aria-label="Süzgeç">
-    <button aria-pressed={filter === "all"} onclick={() => (filter = "all")}>Tümü <span class="n">{counts.all}</span></button>
-    <button aria-pressed={filter === "community"} onclick={() => (filter = "community")}>GMID <span class="n">{counts.community}</span></button>
-    <button aria-pressed={filter === "mine"} onclick={() => (filter = "mine")}>Benim eklediklerim <span class="n">{counts.mine}</span></button>
-    <button aria-pressed={filter === "online"} onclick={() => (filter = "online")}>Şu an açık <span class="n">{counts.online}</span></button>
-  </div>
+  <Sekmeler
+    sekmeler={[
+      { id: "all" as const, ad: "Tümü", sayi: counts.all },
+      { id: "community" as const, ad: "GMID", sayi: counts.community },
+      { id: "mine" as const, ad: "Benim eklediklerim", sayi: counts.mine },
+      { id: "online" as const, ad: "Şu an açık", sayi: counts.online },
+    ]}
+    secili={filter}
+    sec={(f) => (filter = f)}
+    etiket="Süzgeç"
+  />
 
   {#if syncError}
     <div class="warn"><Icon name="info" size={18} />Topluluk listesi güncellenemedi: {syncError}. Eldeki liste gösteriliyor.</div>
@@ -601,7 +607,6 @@
   .nokta { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
   .nokta.canli { background: var(--good); box-shadow: 0 0 0 4px rgba(92, 192, 138, 0.18); animation: nabiz 2s ease-in-out infinite; }
   @keyframes nabiz { 50% { box-shadow: 0 0 0 7px rgba(92, 192, 138, 0.04); } }
-  .seg .n { color: var(--dim); margin-left: 4px; font-variant-numeric: tabular-nums; }
   .warn { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(224, 106, 106, 0.4); background: rgba(224, 106, 106, 0.08); color: var(--text); font-size: 13px; }
   .spin { display: inline-grid; animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }

@@ -427,7 +427,8 @@
 
 <style>
   .profil { display: flex; flex-direction: column; gap: 16px; max-width: 1100px; margin: 0 auto; }
-  .bos { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 34px; text-align: center; }
+  .bos { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 40px 24px; text-align: center; }
+  section.bos:first-child { max-width: 620px; margin: 0 auto; width: 100%; }
   .ust { position: relative; overflow: hidden; border-radius: 20px; border: 1px solid var(--line-2); min-height: 210px; display: flex; align-items: flex-end; }
   .ust-arka { position: absolute; inset: -30px; background-image: linear-gradient(180deg, rgba(14, 15, 18, 0.35), rgba(14, 15, 18, 0.92)), var(--arka); background-color: #20232a; background-size: cover; background-position: center 30%; filter: blur(14px) saturate(1.2); }
   .ust-ic { position: relative; display: flex; align-items: flex-end; gap: 22px; width: 100%; padding: 26px 28px; }

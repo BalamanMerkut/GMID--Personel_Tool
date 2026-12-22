@@ -271,6 +271,11 @@
   }
   .drop.has { padding: 16px 20px; }
   .drop.over { border-color: var(--gold); background: rgba(227, 194, 112, 0.08); }
+  .drop:not(.has) { flex-direction: column; justify-content: center; text-align: center; min-height: 320px; padding: 44px 24px; background-image: radial-gradient(ellipse at 50% 35%, rgba(227, 194, 112, 0.08), transparent 65%); }
+  .drop:not(.has) .tx { flex: none; align-items: center; max-width: 580px; }
+  .drop:not(.has) .mark { width: 76px; height: 76px; border-radius: 22px; box-shadow: 0 0 0 8px rgba(227, 194, 112, 0.05), 0 0 40px rgba(227, 194, 112, 0.16); transition: transform 0.2s; }
+  .drop:not(.has).over .mark { transform: translateY(-4px) scale(1.06); }
+  .drop:not(.has) .title { font-size: 24px; }
   .mark { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; flex: none; color: var(--gold); background: rgba(227, 194, 112, 0.12); }
   .tx { flex: 1 1 300px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .title { font-family: var(--f-display); font-size: 20px; }
