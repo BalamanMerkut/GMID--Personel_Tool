@@ -354,3 +354,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 ## Sinema bandı (v0.255)
 - [ ] Film & Dizi'nin üstünde perdeli "SİNEMA ODASI" tabelası, sayılar ve "Şu an izliyorsun" görünüyor mu? "Bu akşam ne izlesek?" rastgele film seçiyor mu?
+
+## Plak ve saha (v0.256-0.257)
+- [ ] Medya → Müzikler: kapağın arkasında plak görünüyor mu? Şarkı çalarken dönüyor mu?
+- [ ] Futbol: üstteki başlık paneli yeşil saha gibi (orta çizgi, santra yuvarlağı) görünüyor mu?

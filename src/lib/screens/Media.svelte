@@ -346,9 +346,12 @@
           <div class="hshade"></div>
           {#if player.item}
             {@const it = player.item}
-            <button class="hcover" title="Oynatıcıyı aç" onclick={() => (player.open = true)}>
-              {#if thumbSrc(it.thumbnail)}<img src={thumbSrc(it.thumbnail)} alt="" />{:else}<Icon name="headphones" size={40} />{/if}
-            </button>
+            <div class="plakli" class:doner={player.playing}>
+              <span class="plak" aria-hidden="true"></span>
+              <button class="hcover" title="Oynatıcıyı aç" onclick={() => (player.open = true)}>
+                {#if thumbSrc(it.thumbnail)}<img src={thumbSrc(it.thumbnail)} alt="" />{:else}<Icon name="headphones" size={40} />{/if}
+              </button>
+            </div>
             <div class="htx">
               <span class="kicker">{#if player.playing}{@render eq(true)}Şimdi çalıyor{:else}Duraklatıldı{/if}</span>
               <h2 title={it.title}>{it.title}</h2>
@@ -365,12 +368,15 @@
               </div>
             </div>
           {:else}
-            <div class="hcover" class:mosaic={covers.length >= 4} aria-hidden="true">
-              {#each covers.length >= 4 ? covers.slice(0, 4) : covers.slice(0, 1) as t (t)}
-                <img src={t} alt="" />
-              {:else}
-                <Icon name="headphones" size={40} />
-              {/each}
+            <div class="plakli">
+              <span class="plak" aria-hidden="true"></span>
+              <div class="hcover" class:mosaic={covers.length >= 4} aria-hidden="true">
+                {#each covers.length >= 4 ? covers.slice(0, 4) : covers.slice(0, 1) as t (t)}
+                  <img src={t} alt="" />
+                {:else}
+                  <Icon name="headphones" size={40} />
+                {/each}
+              </div>
             </div>
             <div class="htx">
               <span class="kicker">Liste</span>
@@ -624,6 +630,18 @@
   .hshade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(14, 16, 19, 0.82), rgba(14, 16, 19, 0.45)); }
   .hcover { position: relative; flex: none; width: 152px; height: 152px; border-radius: 14px; overflow: hidden; border: 0; padding: 0; background: rgba(0, 0, 0, 0.35); color: var(--dim); display: grid; place-items: center; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5); }
   .hcover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* Kapağın arkasından taşan plak: çalarken biraz daha çıkar ve döner. */
+  .plakli { position: relative; flex: none; margin-right: 76px; z-index: 1; }
+  .plak { position: absolute; top: 8px; bottom: 8px; aspect-ratio: 1; left: 58px; border-radius: 50%; transition: left 0.6s cubic-bezier(0.2, 0.8, 0.25, 1);
+    background:
+      radial-gradient(circle, #15181e 0 3.5%, #e3c270 4% 17%, #a87c22 17.5% 18.5%, transparent 19%),
+      conic-gradient(from 20deg, transparent, rgba(255, 255, 255, 0.09) 8%, transparent 18%, transparent 50%, rgba(255, 255, 255, 0.07) 58%, transparent 68%),
+      repeating-radial-gradient(circle, #17181c 0 2px, #2a2c32 2px 3px);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 0 0 4px #121317, 0 10px 26px rgba(0, 0, 0, 0.55); }
+  .plakli:hover .plak { left: 70px; }
+  .plakli.doner .plak { left: 90px; animation: plak 2.6s linear infinite; }
+  @keyframes plak { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .plakli.doner .plak { animation: none; } }
   .mosaic { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
   .htx { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
   .kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
@@ -745,6 +763,8 @@
     .li { width: auto; padding: 6px 10px; border: 1px solid var(--line-2); border-radius: 999px; font-size: 12.5px; }
     .li.on { box-shadow: none; border-color: var(--gold); }
     .hcover { width: 112px; height: 112px; }
+    .plakli { margin-right: 40px; }
+    .plak { left: 42px; }
     .htx h2 { font-size: 21px; }
     .thead, .track { grid-template-columns: 26px 44px minmax(0, 1fr) 30px 48px auto; gap: 8px; }
   }
