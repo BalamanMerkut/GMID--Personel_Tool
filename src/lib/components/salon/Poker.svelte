@@ -221,7 +221,7 @@
     <div class="acts">
       <label class="ipucu-anahtar"><input type="checkbox" bind:checked={ipuclari} onchange={() => void setJson("poker.ipucu", ipuclari)} />İpuçları</label>
       <button class="btn ghost sm" onclick={() => (ogretici = true)}><Icon name="book" size={14} />Kurallar</button>
-      <button class="btn ghost sm" disabled={mesgul} onclick={kalk}><Icon name="back" size={14} />Kalk</button>
+      <button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Kalk</button>
     </div>
   </div>
 

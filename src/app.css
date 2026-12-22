@@ -55,7 +55,11 @@ button { cursor: pointer; }
   padding: 18px;
   min-width: 0;
 }
-[data-quality="high"] .panel { backdrop-filter: blur(8px); }
+/* Panellerin arkası bulanıklaştırılmaz: uzun sayfalarda her kaydırma karesinde yeniden hesaplanıyor ve kasıyordu.
+   Okunurluk için zemin biraz daha koyu. */
+[data-quality="high"] .panel { background: rgba(30, 33, 38, 0.84); }
+/* Uzun listelerdeki kartlar: ekranda değilken çizilmez (yeri korunur); üstüne gelince kalkan resmin gölgesi kesilmesin diye pay var. --boy: tahmini yükseklik. */
+.tembel { content-visibility: auto; overflow-clip-margin: 32px; contain-intrinsic-size: auto var(--boy, 300px); }
 .h2 {
   font-family: var(--f-display);
   font-weight: 700;

@@ -48,6 +48,8 @@ pub struct Entry {
     /// Bırakıştan yapıştırmaya kadar geçen süre (ms).
     pub ms: u64,
     pub tidied: bool,
+    /// Hangi model, hangi kartta: "En doğru · NVIDIA GeForce RTX 3060".
+    pub engine: String,
 }
 
 /// Sağ alttaki sözlük kartı: `added` ise kural kendiliğinden eklendi ("Geri al" birkaç saniye görünür),
@@ -95,6 +97,9 @@ pub struct Status {
     /// `Some(true)`: şu an ekran kartında çalışıyor.
     pub gpu_active: Option<bool>,
     pub gpu_error: Option<String>,
+    /// Şu an yüklü model ve (varsa) ekran kartının adı.
+    pub active_model: Option<String>,
+    pub gpu_name: Option<String>,
     pub llm_installed: bool,
     /// "idle" | "listening" | "transcribing" | "tidying"
     pub phase: &'static str,
@@ -371,6 +376,7 @@ impl Dictation {
         let s = settings(&db);
         let root = dir.root();
         let model = crate::transcript::whisper::find_model(&s.whisper.model);
+        let running = self.engine.running();
         let (phase, last_error) = self.phase.lock().unwrap_or_else(|e| e.into_inner()).clone();
         Status {
             supported: cfg!(windows),
@@ -386,6 +392,8 @@ impl Dictation {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .clone(),
+            active_model: running.as_ref().map(|r| r.model.clone()),
+            gpu_name: running.and_then(|r| r.card),
             llm_installed: engine::llm_ready(root),
             phase,
             last_error,
@@ -463,7 +471,8 @@ pub fn apply(app: &AppHandle) {
         let app3 = app.clone();
         std::thread::spawn(move || loop {
             std::thread::sleep(std::time::Duration::from_secs(60));
-            app3.state::<Dictation>().engine.stop_if_idle();
+            let gaming = !app3.state::<crate::games::Games>().running_ids().is_empty();
+            app3.state::<Dictation>().engine.stop_if_idle(gaming);
         });
     }
     #[cfg(not(windows))]
@@ -828,6 +837,11 @@ fn run(
     if raw.is_empty() {
         return Ok(None);
     }
+    let engine = d
+        .engine
+        .running()
+        .map(|r| format!("{} · {}", r.model, r.card.as_deref().unwrap_or("işlemci")))
+        .unwrap_or_default();
     // Sözlük: toparlamadan önce (yapay zekâ doğru sözcüğü görsün) ve sonra (geri bozduysa). Whisper net
     // duyduğu sözcükte duyduğunu yazar; sözlüğe yalnız bocaladığında danışılır.
     let conf = |w: &str| heard.confidence(w);
@@ -898,6 +912,7 @@ fn run(
             at: crate::util::now_ms(),
             ms: released.elapsed().as_millis() as u64,
             tidied,
+            engine,
         }));
     }
     let gen = d.generation.load(Ordering::SeqCst);
@@ -918,6 +933,7 @@ fn run(
         at: crate::util::now_ms(),
         ms: released.elapsed().as_millis() as u64,
         tidied,
+        engine,
     }))
 }
 

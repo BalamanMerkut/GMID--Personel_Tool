@@ -32,8 +32,15 @@ pub const MODELS: &[Model] = &[
         id: "large",
         file: "ggml-large-v3-q5_0.bin",
         label: "En doğru",
-        detail: "large-v3 · Türkçede en az hata; Ders Kaydı'nda kullanılır (sesle yazma hızlı kalsın diye Dengeli kuruluysa onunla çalışır); NVIDIA ekran kartıyla önerilir",
+        detail: "large-v3 · Türkçede az hata; NVIDIA ekran kartıyla önerilir (işlemcide bir cümle yarım dakikayı bulabilir)",
         size_mb: 1080,
+    },
+    Model {
+        id: "large-full",
+        file: "ggml-large-v3.bin",
+        label: "En doğru (tam boy)",
+        detail: "large-v3, sıkıştırılmamış · hiç kalite kaybı yok; en az 6 GB bellekli NVIDIA ekran kartı ister",
+        size_mb: 3100,
     },
     Model {
         id: "small",

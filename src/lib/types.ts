@@ -422,6 +422,8 @@ export interface DictationEntry {
   /** Bırakıştan yapıştırmaya kadar geçen süre (ms). */
   ms: number;
   tidied: boolean;
+  /** Hangi model, hangi kart. */
+  engine?: string;
 }
 
 export interface DictationStatus {
@@ -431,6 +433,9 @@ export interface DictationStatus {
   gpuInstalled: boolean;
   /** true: şu an ekran kartında çalışıyor; null: sunucu kapalı. */
   gpuActive: boolean | null;
+  /** Şu an yüklü model ve ekran kartının adı. */
+  activeModel?: string | null;
+  gpuName?: string | null;
   gpuError: string | null;
   llmInstalled: boolean;
   phase: "idle" | "listening" | "transcribing" | "tidying";

@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import { api, formatSize, inTauri } from "../api";
   import { on } from "../bus";
+  import SanalListe from "../components/SanalListe.svelte";
   import Switch from "../components/Switch.svelte";
   import { downloads, formatDuration, formatEta, formatSpeed, isActive, siteLabel } from "../downloads.svelte";
   import Icon from "../Icon.svelte";
@@ -48,6 +49,9 @@
   let probeError: string | null = $state(null);
   let playlist: PlaylistProbe | null = $state(null);
   let selected: string[] = $state([]);
+  const secilenler = $derived(new Set(selected));
+  /** İndirme sırasındaki satır arası (px). */
+  const SIRA_BOSLUK = 8;
   let plQuality = $state("1080");
   let plBusy = $state(false);
   const PL_QUALITIES: [string, string][] = [["1080", "1080p"], ["720", "720p"], ["480", "480p"], ["mp3", "MP3 (sadece ses)"]];
@@ -377,19 +381,21 @@
             <Icon name="download" size={18} />Seçilenleri indir ({selected.length})
           </button>
         </div>
-        <ol class="entries">
-          {#each playlist.entries as e, i (e.id)}
-            <li class:off={!selected.includes(e.id)}>
+        <div class="entries">
+          <SanalListe ogeler={playlist.entries} anahtar={(e) => e.id} satir={48} satirBosluk={2} rol="list">
+            {#snippet children(e: PlaylistProbe["entries"][number], i: number)}
+            <div class="ent" role="listitem" class:off={!secilenler.has(e.id)}>
               <label>
-                <input type="checkbox" checked={selected.includes(e.id)} onchange={() => toggleEntry(e.id)} />
+                <input type="checkbox" checked={secilenler.has(e.id)} onchange={() => toggleEntry(e.id)} />
                 <span class="idx tnum">{i + 1}</span>
                 <span class="ethumb">{#if thumbSrc(e.thumbnail)}<img src={thumbSrc(e.thumbnail)} alt="" loading="lazy" />{/if}</span>
                 <span class="etxt"><span class="et">{e.title}</span><span class="sub small">{e.uploader}</span></span>
                 <span class="sub small tnum">{formatDuration(e.duration)}</span>
               </label>
-            </li>
-          {/each}
-        </ol>
+            </div>
+            {/snippet}
+          </SanalListe>
+        </div>
       </div>
     {:else if !probing && !probeError}
       <p class="sub small hint">
@@ -440,9 +446,10 @@
               <button class="btn ghost sm hepsi" onclick={hepsiniDene}><Icon name="refresh" size={14} />Hatalıları tekrar dene ({hatalilar.length})</button>
             {/if}
           </h3>
-          {#each queue as d (d.id)}
-            <div class="job" class:bad={d.status === "error"}>
-              <div class="jthumb">{#if thumbSrc(d.thumbnail)}<img src={thumbSrc(d.thumbnail)} alt="" />{/if}</div>
+          <SanalListe ogeler={queue} anahtar={(d) => d.id} satir={82} satirBosluk={SIRA_BOSLUK} esik={40}>
+            {#snippet children(d: Download)}
+            <div class="job sira" class:bad={d.status === "error"}>
+              <div class="jthumb">{#if thumbSrc(d.thumbnail)}<img src={thumbSrc(d.thumbnail)} alt="" decoding="async" />{/if}</div>
               <div class="jbody">
                 <div class="spread nowrap">
                   <b class="jtitle" title={d.title}>{d.title}</b>
@@ -451,7 +458,7 @@
                 {#if d.status === "downloading" || d.status === "processing" || d.status === "paused"}
                   <div class="bar" class:paused={d.status === "paused"} class:proc={d.status === "processing"}><i style:width="{progressOf(d) * 100}%"></i></div>
                 {/if}
-                <span class="small tnum" class:err={d.status === "error"} class:sub={d.status !== "error"}>
+                <span class="small tnum durum" class:err={d.status === "error"} class:sub={d.status !== "error"} title={d.status === "error" ? (d.error ?? "") : undefined}>
                   {siteLabel(d.site)} · {statusText(d)}
                 </span>
               </div>
@@ -466,7 +473,8 @@
                 <button class="mini" title="İptal et" onclick={() => act(api.videos.cancel(d.id))}><Icon name="x" size={17} /></button>
               </div>
             </div>
-          {/each}
+            {/snippet}
+          </SanalListe>
         </section>
       {/if}
 
@@ -628,9 +636,9 @@
   .plhead { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
   .pltitle { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .entries { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow: auto; display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--line); border-radius: 12px; padding: 6px; }
-  .entries li label { display: grid; grid-template-columns: auto 28px 64px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
-  .entries li label:hover { background: rgba(255, 255, 255, 0.04); }
-  .entries li.off { opacity: 0.45; }
+  .entries .ent label { display: grid; grid-template-columns: auto 28px 64px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+  .entries .ent label:hover { background: rgba(255, 255, 255, 0.04); }
+  .entries .ent.off { opacity: 0.45; }
   .entries input { accent-color: var(--gold); width: 16px; height: 16px; }
   .idx { color: var(--dim); text-align: right; font-size: 12px; }
   .ethumb { aspect-ratio: 16 / 9; border-radius: 5px; overflow: hidden; background: var(--coal-2); }
@@ -653,6 +661,9 @@
   .main, .side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
   .panel { display: flex; flex-direction: column; gap: 10px; }
   .job { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); }
+  /* Sıradaki satırlar eş boyda (uzun listede yalnız görünenler çizilir); uzun hata iki satırda kesilir. */
+  .job.sira { height: 82px; }
+  .durum { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .job.bad { background: rgba(224, 106, 106, 0.06); }
   .jthumb { border-radius: 8px; }
   .jbody { display: flex; flex-direction: column; gap: 6px; min-width: 0; }

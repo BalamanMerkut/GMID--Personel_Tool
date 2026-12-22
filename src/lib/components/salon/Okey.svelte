@@ -287,7 +287,7 @@
         <button class="btn ghost sm" disabled={mesgul || !o.bos_var} onclick={() => hamle("bot_ekle")}>+ Bilgisayar</button>
         <button class="btn ghost sm" disabled={mesgul || !o.bot_var} onclick={() => hamle("bot_cikar")}>− Bilgisayar</button>
       {/if}
-      <button class="btn ghost sm" disabled={mesgul} onclick={kalk}><Icon name="back" size={14} />Masadan kalk</button>
+      <button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>
     </div>
   </div>
 
@@ -455,8 +455,8 @@
   .ust { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 
   .okey-masa {
-    position: relative; display: grid; grid-template-columns: 150px 1fr 150px; grid-template-rows: auto minmax(220px, 1fr) auto; gap: 12px;
-    padding: 18px; border-radius: 28px; min-height: 420px;
+    position: relative; display: grid; grid-template-columns: 150px 1fr 150px; grid-template-rows: auto minmax(110px, 1fr) auto; gap: 12px;
+    padding: 18px; border-radius: 28px; min-height: clamp(360px, calc(100vh - 372px), 680px);
     background: radial-gradient(ellipse at 50% 45%, #2a8656 0%, #1b6440 45%, #0f3d27 100%);
     border: 10px solid #5a3b1e;
     box-shadow: inset 0 0 0 2px rgba(227, 194, 112, 0.35), inset 0 0 70px rgba(0, 0, 0, 0.5), 0 0 0 2px #2b1c0e, 0 14px 34px rgba(0, 0, 0, 0.45);

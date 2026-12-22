@@ -11,6 +11,7 @@
   import { api, inTauri } from "../api";
   import { emitAll, on } from "../bus";
   import { downloadAsClip, formatDuration, siteLabel } from "../downloads.svelte";
+  import SanalListe from "./SanalListe.svelte";
   import Icon from "../Icon.svelte";
   import PlayIcon from "./PlayIcon.svelte";
   import ClipTrim from "./ClipTrim.svelte";
@@ -50,7 +51,7 @@
 
   let media: HTMLMediaElement | undefined = $state();
   let lines: HTMLDivElement | undefined = $state();
-  let queueEl: HTMLDivElement | undefined = $state();
+  let queueList: { kaydir: (i: number, ortala?: boolean) => void } | undefined = $state();
   let time = $state(0);
   let duration = $state(0);
   let playing = $state(false);
@@ -199,7 +200,7 @@
       .catch(() => {});
     whisper = await api.transcripts.whisperStatus().catch(() => null);
     void tick().then(() =>
-      queueEl?.querySelector<HTMLElement>(`[data-id="${item.id}"]`)?.scrollIntoView({ block: "nearest" }),
+      queueList?.kaydir(index, false),
     );
   }
 
@@ -842,14 +843,15 @@
           <b>{item.playlist ?? "Sıradakiler"}</b>
           <span class="sub small tnum">{index + 1} / {list.length}</span>
         </div>
-        <div class="qlist" bind:this={queueEl}>
-          {#each list as d, i (d.id)}
+        <div class="qlist">
+          <SanalListe bind:this={queueList} ogeler={list} anahtar={(d) => d.id} satir={66} satirBosluk={2}>
+            {#snippet children(d: Download, i: number)}
             <button class="qi" class:on={d.id === item.id} data-id={d.id} title={d.title} onclick={() => (d.id === item.id ? toggle() : onpick(d))}>
               <span class="qn tnum">
                 {#if d.id === item.id && playing}<span class="eq" aria-label="Çalıyor"><i></i><i></i><i></i></span>{:else}{i + 1}{/if}
               </span>
               <span class="qthumb">
-                {#if d.thumbnail}<img src={thumb(d)} alt="" loading="lazy" />{:else}<Icon name={d.audioOnly ? "headphones" : "film"} size={18} />{/if}
+                {#if d.thumbnail}<img src={thumb(d)} alt="" decoding="async" />{:else}<Icon name={d.audioOnly ? "headphones" : "film"} size={18} />{/if}
               </span>
               <span class="qtx">
                 <span class="qt">{d.title}</span>
@@ -857,7 +859,8 @@
               </span>
               <span class="sub small tnum">{formatDuration(d.duration ?? 0)}</span>
             </button>
-          {/each}
+            {/snippet}
+          </SanalListe>
         </div>
       </section>
     {/if}
@@ -1225,7 +1228,7 @@
   .qhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
   .qhead b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .qlist { overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
-  .qi { display: grid; grid-template-columns: 26px 44px minmax(0, 1fr) auto; align-items: center; gap: 10px; text-align: left; border: 0; background: transparent; padding: 6px 8px; border-radius: 10px; color: var(--text); }
+  .qi { display: grid; grid-template-columns: 26px 44px minmax(0, 1fr) auto; align-items: center; gap: 10px; text-align: left; border: 0; background: transparent; height: 66px; padding: 6px 8px; border-radius: 10px; color: var(--text); }
   .qi:hover { background: rgba(255, 255, 255, 0.05); }
   .qi.on { background: rgba(227, 194, 112, 0.1); box-shadow: inset 3px 0 0 var(--gold); }
   .qi.on .qt { color: var(--gold-glow); }

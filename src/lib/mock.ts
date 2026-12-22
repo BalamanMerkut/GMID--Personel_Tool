@@ -311,12 +311,12 @@ const userPlaylists: UserPlaylist[] = [];
 
 // ---- Sesle yazma ----
 const dictation: DictationStatus = {
-  supported: true, enabled: false, whisperReady: true, gpuInstalled: false, gpuActive: null, gpuError: null,
+  supported: true, enabled: false, whisperReady: true, gpuInstalled: true, gpuActive: true, gpuError: null, gpuName: "NVIDIA GeForce RTX 4060", activeModel: "En doğru",
   llmInstalled: false, phase: "idle", lastError: null,
   history: [
-    { text: "Yarın akşam 9'da Valorant turnuvası var, herkes Discord'da olsun.\n\nKazanan takıma Steam kartı veriyoruz.", raw: "yarın akşam dokuzda valorant turnuvası var herkes discordda olsun ee kazanan takıma steam kartı veriyoruz", at: now() - 120_000, ms: 1840, tidied: true },
-    { text: "Toplantı cuma günü saat 3'te.", raw: "toplantı perşembe yok yok cuma günü saat üçte", at: now() - 600_000, ms: 2210, tidied: true },
-    { text: "Akşam GMD sunucusunda buluşalım, videoyu da kiraladım.", raw: "akşam gmd sunucusunda buluşalım videoyu da kiraladım", at: now() - 900_000, ms: 1500, tidied: false },
+    { text: "Yarın akşam 9'da Valorant turnuvası var, herkes Discord'da olsun.\n\nKazanan takıma Steam kartı veriyoruz.", raw: "yarın akşam dokuzda valorant turnuvası var herkes discordda olsun ee kazanan takıma steam kartı veriyoruz", at: now() - 120_000, ms: 1840, tidied: true, engine: "En doğru · NVIDIA GeForce RTX 4060" },
+    { text: "Toplantı cuma günü saat 3'te.", raw: "toplantı perşembe yok yok cuma günü saat üçte", at: now() - 600_000, ms: 2210, tidied: true, engine: "En doğru · NVIDIA GeForce RTX 4060" },
+    { text: "Akşam GMD sunucusunda buluşalım, videoyu da kiraladım.", raw: "akşam gmd sunucusunda buluşalım videoyu da kiraladım", at: now() - 900_000, ms: 4500, tidied: false, engine: "En doğru · işlemci" },
   ],
 };
 let dictRules = [{ from: "GMI", to: "GMID", hits: 4 }];

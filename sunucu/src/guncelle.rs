@@ -1,5 +1,5 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-//! Kendini güncelleme. Açılıştan 1 dakika sonra ve 6 saatte bir GitHub'daki en son sürümün SHA-256 özetine
+//! Kendini güncelleme. Açılıştan birkaç saniye sonra ve 6 saatte bir GitHub'daki en son sürümün SHA-256 özetine
 //! bakar (`gmid-sunucu-<platform>.sha256`); kendi dosyasınınkinden farklıysa yeni .exe'yi yanına indirir,
 //! özetini doğrular, kendini `.old` yapar, yenisini yerine koyup aynı pencerede yeniden başlatır.
 //! Müzik çalarken beklenir. `GMID_OTO_GUNCELLE=0` ile kapanır.
@@ -55,8 +55,9 @@ pub fn artiklari_sil() {
 fn dene() -> Result<bool, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let ad = exe.file_name().and_then(|n| n.to_str()).unwrap_or("");
-    // Geliştirme derlemesi (cargo run) güncellenmesin.
+    // Geliştirme derlemesi (cargo run) ya da adı değiştirilmiş dosya güncellenmesin.
     if !ad.starts_with("gmid-sunucu-") {
+        eprintln!("[güncelleme] Dosya adı gmid-sunucu-… diye başlamadığı için güncellenmez ({ad})");
         return Ok(false);
     }
     let ajan: ureq::Agent = ureq::Agent::config_builder()
@@ -146,8 +147,10 @@ pub async fn dongu(mesgul: impl Fn() -> bool) {
     let ilk = std::env::var("GMID_GUNCELLEME_BEKLE")
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(60);
+        .unwrap_or(5);
     tokio::time::sleep(Duration::from_secs(ilk)).await;
+    // "Güncel" yalnız ilk bakışta yazılır; 6 saatte bir yinelenip pencereyi doldurmasın.
+    let mut soylendi = false;
     loop {
         if mesgul() {
             // Müzik bitince yeniden denenir.
@@ -156,7 +159,14 @@ pub async fn dongu(mesgul: impl Fn() -> bool) {
         }
         match tokio::task::spawn_blocking(dene).await {
             Ok(Ok(true)) => yeniden_baslat(),
-            Ok(Ok(false)) => {}
+            Ok(Ok(false)) => {
+                if !std::mem::replace(&mut soylendi, true) {
+                    eprintln!(
+                        "[güncelleme] Sürüm güncel ({}). 6 saatte bir kendiliğinden bakılır.",
+                        env!("CARGO_PKG_VERSION")
+                    );
+                }
+            }
             Ok(Err(e)) => eprintln!("[güncelleme] {e}"),
             Err(_) => {}
         }

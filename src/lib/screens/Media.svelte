@@ -21,6 +21,7 @@
   import { discordaCal, dm, durdur as dmDurdur, gec as dmGec, yenile as dmYenile } from "../discordMuzik.svelte";
   import { ago } from "../time";
   import { notify } from "../toast.svelte";
+  import SanalListe from "../components/SanalListe.svelte";
   import type { Clip, Download, UserPlaylist } from "../types";
 
   let { section, onnavigate }: { section: Section; onnavigate: (id: string) => void } = $props();
@@ -136,7 +137,13 @@
 
   const musicLists = $derived([...new Set(music.map((d) => d.playlist).filter((p): p is string => !!p))]);
   const videoLists = $derived([...new Set(videos.map((d) => d.playlist).filter((p): p is string => !!p))]);
-  const favSongs = $derived(music.filter((d) => stats.favs.includes(d.id)));
+  const listCounts = $derived.by(() => {
+    const n = new Map<string, number>();
+    for (const d of music) if (d.playlist) n.set(d.playlist, (n.get(d.playlist) ?? 0) + 1);
+    return n;
+  });
+  const favSet = $derived(new Set(stats.favs));
+  const favSongs = $derived(music.filter((d) => favSet.has(d.id)));
   const topSongs = $derived(
     music
       .filter((d) => plays(d) > 0)
@@ -157,7 +164,10 @@
     if (view === "favs") return favSongs;
     if (view === "recent") return [...music].sort(newest).slice(0, RECENT);
     if (view === "top") return topSongs;
-    if (currentList) return currentList.items.flatMap((id) => music.filter((d) => d.id === id));
+    if (currentList) {
+      const byId = new Map(music.map((d) => [d.id, d]));
+      return currentList.items.flatMap((id) => byId.get(id) ?? []);
+    }
     if (view.startsWith("dl:")) return music.filter((d) => d.playlist === view.slice(3));
     return music;
   });
@@ -293,7 +303,7 @@
 {/snippet}
 
 {#snippet fav(d: Download)}
-  {@const f = stats.favs.includes(d.id)}
+  {@const f = favSet.has(d.id)}
   <button class="fav" class:on={f} title={f ? "Favorilerden çıkar" : "Favorilere ekle"} aria-pressed={f} onclick={() => toggleFav(d.id)}>
     <Icon name="heart" size={16} />
   </button>
@@ -329,7 +339,7 @@
           <span class="glabel">İndirilen listeler</span>
           {#each musicLists as p (p)}
             <button class="li" class:on={view === `dl:${p}`} onclick={() => pickView(`dl:${p}`)}>
-              <Icon name="download" size={16} /><span class="lname">{p}</span><span class="n tnum">{music.filter((d) => d.playlist === p).length}</span>
+              <Icon name="download" size={16} /><span class="lname">{p}</span><span class="n tnum">{listCounts.get(p) ?? 0}</span>
             </button>
           {/each}
         {/if}
@@ -440,13 +450,15 @@
             {#if shown.length}
               <div class="thead sub small" aria-hidden="true"><span>#</span><span></span><span>Başlık</span><span></span><span class="r"><Icon name="clock" size={14} /></span><span></span></div>
             {/if}
-            {#each shown as d, i (d.id)}
+            {#if shown.length}
+            <SanalListe ogeler={shown} anahtar={(d) => d.id} satir={58} satirBosluk={2}>
+              {#snippet children(d: Download, i: number)}
               {@const on = isOn(d)}
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
               <div class="track" class:on role="listitem" use:dragOut={() => d.filePath} onclick={(e) => fromCard(e, () => clickSong(d))}>
                 <span class="tn tnum">{#if on}{@render eq(player.playing)}{:else}{i + 1}{/if}</span>
                 <button class="tthumb" title={on ? (player.playing ? "Duraklat" : "Oynat") : "Çal"} onclick={() => clickSong(d)}>
-                  {#if thumbOf(d)}<img src={thumbOf(d)} alt="" loading="lazy" onerror={() => thumbFailed(d)} />{:else}<Icon name="headphones" size={16} />{/if}
+                  {#if thumbOf(d)}<img src={thumbOf(d)} alt="" decoding="async" onerror={() => thumbFailed(d)} />{:else}<Icon name="headphones" size={16} />{/if}
                   <span class="tplay"><Icon name={on && player.playing ? "pause" : "play"} size={18} /></span>
                 </button>
                 <span class="ttx">
@@ -457,18 +469,22 @@
                 <span class="sub small tnum r">{formatDuration(d.duration ?? 0)}</span>
                 {@render songActions(d)}
               </div>
+              {/snippet}
+            </SanalListe>
             {:else}
               <p class="sub nothing">{@render emptyText()}</p>
-            {/each}
+            {/if}
           </div>
         {:else}
           <div class="covers">
-            {#each shown as d (d.id)}
+            {#if shown.length}
+            <SanalListe ogeler={shown} anahtar={(d) => d.id} satir={240} enAz={168} bosluk={14} satirBosluk={16}>
+              {#snippet children(d: Download)}
               {@const on = isOn(d)}
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
               <article class="cover" class:on use:dragOut={() => d.filePath} onclick={(e) => fromCard(e, () => clickSong(d))}>
                 <div class="cimg">
-                  {#if thumbOf(d)}<img src={thumbOf(d)} alt="" loading="lazy" onerror={() => thumbFailed(d)} />{:else}<span class="ph"><Icon name="headphones" size={30} /></span>{/if}
+                  {#if thumbOf(d)}<img src={thumbOf(d)} alt="" decoding="async" onerror={() => thumbFailed(d)} />{:else}<span class="ph"><Icon name="headphones" size={30} /></span>{/if}
                   {#if on}<span class="badge">{@render eq(player.playing)}</span>{/if}
                   <span class="cfav">{@render fav(d)}</span>
                   <button class="round" title={on && player.playing ? "Duraklat" : "Çal"} onclick={() => clickSong(d)}>
@@ -481,9 +497,11 @@
                   {@render songActions(d)}
                 </div>
               </article>
+              {/snippet}
+            </SanalListe>
             {:else}
               <p class="sub nothing">{@render emptyText()}</p>
-            {/each}
+            {/if}
           </div>
         {/if}
       </div>
@@ -517,7 +535,9 @@
       {/if}
 
       <div class="grid">
-        {#each shown as d (d.id)}
+        {#if shown.length}
+        <SanalListe ogeler={shown} anahtar={(d) => d.id} satir={250} enAz={290} bosluk={18} satirBosluk={22} esik={30}>
+          {#snippet children(d: Download)}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
           <article
             class="card"
@@ -530,7 +550,7 @@
           >
             <div class="cthumb">
               {#if thumbOf(d)}
-                <img src={thumbOf(d)} alt="" loading="lazy" onerror={() => thumbFailed(d)} />
+                <img src={thumbOf(d)} alt="" decoding="async" onerror={() => thumbFailed(d)} />
               {:else}
                 <span class="ph"><Icon name="film" size={34} /></span>
               {/if}
@@ -555,9 +575,11 @@
               </div>
             </div>
           </article>
+          {/snippet}
+        </SanalListe>
         {:else}
           <p class="sub nothing">{videos.length ? "Bu süzgeçte video yok." : "Henüz video yok. Video İndirici'de bir bağlantı yapıştırarak başla."}</p>
-        {/each}
+        {/if}
       </div>
     </section>
   {/if}
@@ -713,7 +735,6 @@
   .addmenu .new { color: var(--gold); border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; margin-top: 4px; }
 
   /* Kapak görünümü */
-  .covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 168px), 1fr)); gap: 16px 14px; }
   .cover { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px; border-radius: 14px; transition: background 0.12s; cursor: pointer; }
   .cover:hover { background: rgba(255, 255, 255, 0.045); }
   .cover > b { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -738,7 +759,6 @@
   .chipbtn { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line-2); background: var(--coal-2); border-radius: 999px; padding: 4px 10px; font-size: 12px; color: var(--text); }
   .chipbtn:hover { border-color: var(--gold-dim); }
   .chipbtn[aria-pressed="true"] { border-color: var(--gold); color: var(--gold-glow); background: rgba(227, 194, 112, 0.12); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 22px 18px; }
   .card { display: flex; flex-direction: column; gap: 10px; min-width: 0; cursor: pointer; }
   .cthumb { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: var(--coal-2); border: 1px solid var(--line); transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s; }
   .cthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -753,7 +773,7 @@
   .round { width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(227, 194, 112, 0.94); color: #1b1608; display: grid; place-items: center; }
   .round.big { width: 56px; height: 56px; }
   .cbody { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-  .ctitle { font-weight: 600; font-size: 14.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ctitle { font-weight: 600; font-size: 14.5px; line-height: 1.35; min-height: 2.7em; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .cbody .spread .sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   @media (max-width: 980px) {

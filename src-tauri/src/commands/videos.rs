@@ -116,9 +116,13 @@ pub async fn videos_download_playlist(
 }
 
 #[tauri::command]
-pub fn videos_list(app: AppHandle, db: State<'_, Db>) -> CmdResult<Vec<Download>> {
-    app.state::<Downloader>().prune_missing(&app);
-    downloader::list(&db).map_err(|e| e.to_string())
+pub async fn videos_list(app: AppHandle) -> CmdResult<Vec<Download>> {
+    // Yüzlerce dosyaya bakılıyor: pencerenin iş parçacığını tutmasın.
+    blocking(app, |app| {
+        app.state::<Downloader>().prune_missing(app);
+        downloader::list(&app.state::<Db>()).map_err(|e| e.to_string())
+    })
+    .await?
 }
 
 #[tauri::command]

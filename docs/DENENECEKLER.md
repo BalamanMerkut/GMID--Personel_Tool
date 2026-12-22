@@ -405,3 +405,13 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] `/istatistik` ve `/istatistik @kişi`: karne kartı ve aranızdaki skor geliyor mu?
 - [ ] Altın Salonu → İstatistik: bir el oynayınca sayılar değişiyor, rakibe tıklayınca karnesi açılıyor mu?
 - [ ] `/profil`: seviye, rozetler, saatler ve kapaklar doğru mu?
+
+## Tam ekran oyunlar, hız, sesle yazma (v0.268; uygulama + sunucu 0.52.0)
+- [ ] Altın Salonu → **Oyunlar**: yedi oyun kartı görünüyor mu? Slota basınca oyun bütün pencereyi kaplıyor mu, sol üstteki "Oyunlar" ve Esc menüye döndürüyor mu?
+- [ ] Slot: kol, ÇEVİR düğmesi ve boşluk tuşu çeviriyor mu; makaralar sırayla duruyor mu?
+- [ ] Yazı tura, blackjack (K / D / İ tuşları), poker, okey, rulet ve emlak da kendi tam ekranında açılıyor mu?
+- [ ] Dosya Gezgini'nden silinen çalma listesinin şarkıları Müzikler'den kalktı mı (uygulamaya dönünce)?
+- [ ] 900 şarkılık listede ve Futbol → Transferler'de aşağı inerken akıcı mı?
+- [ ] Kontrol Odası → Sesle yazma: "Hazırla"ya basınca "Şu an ekran kartında: (kartının adı) · (model)" yazıyor mu? İşlemci yazıyorsa altındaki sebep ne?
+- [ ] "Güncelle" ile NVIDIA parçasını yenile; dikteler hızlandı mı (her diktenin altında saniye yazar)?
+- [ ] Sunucu penceresi açılıştan birkaç saniye sonra "[güncelleme] Sürüm güncel (0.52.0)" yazıyor mu?

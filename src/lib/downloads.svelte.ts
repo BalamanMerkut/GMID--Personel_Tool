@@ -5,7 +5,13 @@ import { api } from "./api";
 import { on } from "./bus";
 import type { Clip, Download, Live } from "./types";
 
-export const downloads = $state({ list: [] as Download[], live: {} as Record<string, Live>, loaded: false });
+/** Listeler ham tutulur: yüzlerce kaydın her alanı ayrı ayrı izlenmez, bütün olarak değiştirilir. */
+class Downloads {
+  list = $state.raw<Download[]>([]);
+  live = $state.raw<Record<string, Live>>({});
+  loaded = $state(false);
+}
+export const downloads = new Downloads();
 
 const ACTIVE = new Set(["queued", "retrying", "downloading", "processing"]);
 
@@ -21,14 +27,41 @@ export function activeSummary(): { count: number; percent: number } {
   return { count: active.length, percent: Math.round((sum / active.length) * 100) };
 }
 
+/** Değişmeyen kayıtların nesnesi korunur; ekranda yalnız gerçekten değişen satır yeniden çizilir. */
+function merge(next: Download[]): Download[] {
+  const old = new Map(downloads.list.map((d) => [d.id, d]));
+  let same = next.length === downloads.list.length;
+  const out = next.map((d, i) => {
+    const o = old.get(d.id);
+    const keep = o && (Object.keys(d) as (keyof Download)[]).every((k) => o[k] === d[k]) ? o : d;
+    if (keep !== downloads.list[i]) same = false;
+    return keep;
+  });
+  return same ? downloads.list : out;
+}
+
+let running = false;
+let again = false;
+/** Art arda gelen değişiklikler (uzun bir liste inerken) tek tazelemede toplanır. */
 async function reload() {
+  if (running) {
+    again = true;
+    return;
+  }
+  running = true;
   try {
-    downloads.list = await api.videos.list();
+    downloads.list = merge(await api.videos.list());
     const live = await api.videos.live();
     downloads.live = Object.fromEntries(live.map((l) => [l.id, l]));
     downloads.loaded = true;
   } catch (e) {
     console.error(e);
+  } finally {
+    running = false;
+    if (again) {
+      again = false;
+      setTimeout(() => void reload(), 250);
+    }
   }
 }
 

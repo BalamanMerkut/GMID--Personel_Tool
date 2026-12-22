@@ -127,7 +127,7 @@
 {/snippet}
 
 <!-- Twitter düzeni: solda profil resmi, sağda ad · zaman, içerik, altta yorum ve beğeni. -->
-<article class="tw">
+<article class="tw tembel" style:--boy="220px">
   <button class="kim" onclick={() => profilGoster(o.kisi.id)} aria-label={o.kisi.ad}><Avatar kisi={o.kisi} boy={44} /></button>
   <div class="govde">
     <header>

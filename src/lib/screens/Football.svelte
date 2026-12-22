@@ -7,6 +7,7 @@
   import { onDestroy, onMount } from "svelte";
   import { fly } from "svelte/transition";
   import { api } from "../api";
+  import SanalListe from "../components/SanalListe.svelte";
   import Icon from "../Icon.svelte";
   import Switch from "../components/Switch.svelte";
   import { FRESH, peek, store } from "../footballCache";
@@ -659,17 +660,19 @@
                 <div class="trr trh">
                   <span>Tarih</span><span>Oyuncu</span>{#if league === "all"}<span class="trl">Lig</span>{/if}<span class="trt">Eski takımı</span><span class="tra"></span><span class="trt">Yeni takımı</span><span class="trk0">Bedel</span>
                 </div>
-                {#each list as t, i (t.playerId + t.date + i)}
+                <SanalListe ogeler={list} anahtar={(t, i) => t.playerId + t.date + i} satir={37}>
+                  {#snippet children(t: FootballTransfer & { league?: string })}
                   <div class="trr">
                     <span class="trd sub small tnum">{TRDAY.format(new Date(t.date))}</span>
                     <b class="trp" title={t.player}>{t.player}</b>
                     {#if league === "all"}<span class="trl sub small" title={leagueName(t.league ?? "")}>{leagueName(t.league ?? "")}</span>{/if}
-                    <span class="trt">{#if t.from.logo}<img src={t.from.logo} alt="" loading="lazy" />{/if}<span title={t.from.name}>{t.from.name || "—"}</span></span>
+                    <span class="trt">{#if t.from.logo}<img src={t.from.logo} alt="" decoding="async" />{/if}<span title={t.from.name}>{t.from.name || "—"}</span></span>
                     <span class="tra"><Icon name="arrow" size={14} /></span>
-                    <span class="trt">{#if t.to.logo}<img src={t.to.logo} alt="" loading="lazy" />{/if}<span title={t.to.name}>{t.to.name || "—"}</span></span>
+                    <span class="trt">{#if t.to.logo}<img src={t.to.logo} alt="" decoding="async" />{/if}<span title={t.to.name}>{t.to.name || "—"}</span></span>
                     <span class="trk {t.kind}">{kindTr(t)}</span>
                   </div>
-                {/each}
+                  {/snippet}
+                </SanalListe>
               </div>
             {:else}
               <p class="sub empty">Aramaya uyan transfer yok.</p>
@@ -1028,11 +1031,11 @@
   .trq:focus { outline: none; border-color: var(--gold-dim); }
   /* Tablo: başlık satırı, ince çizgiler ve sıra sıra açık/koyu zemin. */
   .trs { display: flex; flex-direction: column; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-  .trr { display: grid; grid-template-columns: 52px minmax(0, 1.2fr) minmax(0, 1fr) 18px minmax(0, 1fr) 132px; align-items: center; gap: 10px; padding: 7px 10px; border-top: 1px solid rgba(255, 255, 255, 0.05); }
+  .trr { display: grid; grid-template-columns: 52px minmax(0, 1.2fr) minmax(0, 1fr) 18px minmax(0, 1fr) 132px; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-top: 1px solid rgba(255, 255, 255, 0.05); }
   .trs.wl .trr { grid-template-columns: 52px minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(0, 1fr) 18px minmax(0, 1fr) 132px; }
-  .trr:nth-child(odd):not(.trh) { background: rgba(255, 255, 255, 0.025); }
+  .trr:nth-child(even):not(.trh) { background: rgba(255, 255, 255, 0.025); }
   .trr:not(.trh):hover { background: rgba(227, 194, 112, 0.06); }
-  .trh { border-top: 0; background: var(--coal-2); font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--dim); padding-top: 8px; padding-bottom: 8px; }
+  .trh { border-top: 0; background: var(--coal-2); font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--dim); height: 34px; }
   .trh .trt { color: var(--dim); font-size: 11.5px; }
   .trk0 { justify-self: end; }
   .trl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

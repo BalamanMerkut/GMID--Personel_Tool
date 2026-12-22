@@ -1,0 +1,130 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
+<script lang="ts" module>
+  export type OyunId = "slot" | "yazitura" | "blackjack" | "poker" | "okey" | "rulet" | "emlak";
+  export const OYUN_ADI: Record<OyunId, string> = {
+    slot: "Malikâne Slotu",
+    yazitura: "Yazı Tura",
+    blackjack: "Blackjack",
+    poker: "Poker",
+    okey: "Okey",
+    rulet: "Rulet",
+    emlak: "Malikâne Emlak",
+  };
+</script>
+
+<script lang="ts">
+  // Oyunların ana menüsü: her oyun kendi mekânının resmiyle bir kart. Karta basınca oyun tam ekran açılır.
+  import OyunSimge from "./OyunSimge.svelte";
+
+  let { sec }: { sec: (o: OyunId) => void } = $props();
+
+  const TEK: [OyunId, string][] = [
+    ["slot", "Üç aynı sembole 50 kata kadar"],
+    ["yazitura", "Bil, bahsini ikiye katla"],
+    ["blackjack", "Krupiyeye karşı 21"],
+  ];
+  const BIRLIKTE: [OyunId, string][] = [
+    ["poker", "Texas Hold'em · 2-6 kişi"],
+    ["okey", "4 kişi · bilgisayar eşli"],
+    ["rulet", "Ortak çark · 8 kişi"],
+    ["emlak", "Mülk oyunu · 2-6 kişi"],
+  ];
+</script>
+
+{#snippet kart([id, alt]: [OyunId, string])}
+  <button class="oyun {id}" onclick={() => sec(id)}>
+    <span class="resim" aria-hidden="true">
+      {#if id === "slot"}
+        <span class="mini-slot"><i>🔥</i><i>👑</i><i>🏰</i></span>
+      {:else if id === "yazitura"}
+        <span class="paralar"><b class="p2"><svg viewBox="0 0 240 120"><path d="M10 118V62h14V50h10v12h12V34h10V22h10v12h10v28h12V50h10v12h12V26l14-16 14 16v36h12V50h10v12h12V34h10V22h10v12h10v28h12V50h10v12h14v56Z" /></svg></b><b class="p1">1</b></span>
+      {:else if id === "blackjack"}
+        <span class="kagit k1"><i>A<br />♠</i><b>♠</b></span><span class="kagit k2 kir"><i>K<br />♥</i><b>♥</b></span>
+      {:else if id === "poker"}
+        <span class="kagit k0"><i>10<br />♠</i><b>♠</b></span><span class="kagit k1 kir"><i>J<br />♦</i><b>♦</b></span><span class="kagit k2"><i>Q<br />♣</i><b>♣</b></span>
+        <span class="fisler"><i></i><i></i><i></i></span>
+      {:else if id === "okey"}
+        <span class="taslar">{#each [["5", "#c0392b"], ["6", "#c0392b"], ["7", "#c0392b"], ["★", "#1f7a45"]] as [n, r] (n)}<i style:color={r}>{n}<u style:background={r}></u></i>{/each}</span><span class="istaka"></span>
+      {:else if id === "rulet"}
+        <span class="cark"><OyunSimge ad="rulet" boy={150} /></span>
+      {:else}
+        <span class="evler"><OyunSimge ad="emlak" boy={56} /><OyunSimge ad="emlak" boy={92} /><OyunSimge ad="emlak" boy={56} /></span><span class="yol">🎲</span>
+      {/if}
+    </span>
+    <span class="tx"><b>{OYUN_ADI[id]}</b><small>{alt}</small></span>
+    <span class="oyna">Oyna</span>
+  </button>
+{/snippet}
+
+<section>
+  <h3 class="baslik">Tek başına</h3>
+  <div class="kartlar uc">{#each TEK as t (t[0])}{@render kart(t)}{/each}</div>
+</section>
+<section>
+  <h3 class="baslik">Arkadaşlarla</h3>
+  <div class="kartlar">{#each BIRLIKTE as t (t[0])}{@render kart(t)}{/each}</div>
+</section>
+
+<style>
+  section + section { margin-top: 4px; }
+  .baslik { margin: 4px 2px 10px; font-family: var(--f-display); font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: var(--muted); }
+  .kartlar { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
+  .kartlar.uc { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .oyun { container-type: inline-size; position: relative; display: flex; flex-direction: column; padding: 0; border-radius: 22px; overflow: hidden; text-align: left; border: 1px solid var(--line-2); background: var(--z); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35); transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s; }
+  .oyun:hover, .oyun:focus-visible { transform: translateY(-5px); border-color: var(--gold); box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--gold); }
+  .resim { position: relative; height: 172px; display: grid; place-items: center; overflow: hidden; }
+  .uc .resim { height: 196px; }
+  .resim > :global(*) { transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.3, 1); }
+  .tx { flex: 1; display: flex; flex-direction: column; gap: 1px; padding: 12px 16px 15px; background: linear-gradient(180deg, transparent, rgba(8, 9, 11, 0.62) 40%); }
+  .tx b { font-family: var(--f-display); font-size: 18px; color: #fbf3de; }
+  .tx small { font-size: 12.5px; color: rgba(255, 255, 255, 0.72); }
+  .oyna { position: absolute; right: 12px; top: 12px; padding: 6px 15px; border-radius: 999px; font-weight: 800; font-size: 13px; color: #1b1608; background: var(--gold); opacity: 0; transform: translateX(8px); transition: opacity 0.16s, transform 0.16s; }
+  .oyun:hover .oyna, .oyun:focus-visible .oyna { opacity: 1; transform: none; }
+
+  .slot { --z: radial-gradient(ellipse at 50% 30%, #8d2a3b, #3a1119 75%); }
+  .yazitura { --z: radial-gradient(ellipse at 50% 70%, rgba(255, 160, 60, 0.35), transparent 60%), linear-gradient(180deg, #3a2210, #5c3716); }
+  .blackjack { --z: radial-gradient(ellipse at 50% 20%, #35905e, #14402a 75%); }
+  .poker { --z: radial-gradient(ellipse at 50% 20%, #26694a, #0f2f22 75%); }
+  .okey { --z: radial-gradient(ellipse at 50% 20%, #a06c35, #462a11 78%); }
+  .rulet { --z: radial-gradient(ellipse at 50% 30%, #6d1f2a, #22080d 78%); }
+  .emlak { --z: linear-gradient(180deg, #132a52, #2a4c80 70%, #27492f 71%, #1c3823); }
+
+  .mini-slot { display: flex; gap: 7px; padding: 14px 13px; border-radius: 16px; background: #2a0c13; border: 4px solid #d9b65e; box-shadow: 0 14px 26px rgba(0, 0, 0, 0.5); }
+  .mini-slot i { width: 54px; height: 76px; display: grid; place-items: center; border-radius: 8px; font-style: normal; font-size: 34px; background: linear-gradient(180deg, #9d9585, #fffdf6 30% 70%, #9d9585); }
+  .oyun:hover .mini-slot { transform: scale(1.07); }
+  .paralar { position: relative; width: 180px; height: 130px; }
+  .paralar b { position: absolute; width: 108px; height: 108px; border-radius: 50%; display: grid; place-items: center; font-family: var(--f-display); font-size: 48px; color: #4a3608; background: radial-gradient(circle at 35% 28%, #fff2c2, #e7bf5c 45%, #b8892a 80%, #8d651a); box-shadow: inset 0 0 0 5px rgba(120, 84, 20, 0.5), 0 12px 24px rgba(0, 0, 0, 0.5); transition: transform 0.3s; }
+  .paralar .p1 { left: 8px; top: 18px; transform: rotate(-12deg); }
+  .paralar .p2 { right: 0; top: 0; transform: rotate(14deg); }
+  .paralar svg { width: 66px; fill: rgba(74, 54, 8, 0.85); }
+  .oyun:hover .p1 { transform: translateY(-8px) rotate(-22deg); }
+  .oyun:hover .p2 { transform: translateY(6px) rotate(24deg); }
+  .kagit { position: absolute; width: 82px; height: 116px; border-radius: 10px; display: grid; place-items: center; color: #1d1f22; background: linear-gradient(160deg, #fffdf7, #efe9da); box-shadow: 0 10px 20px rgba(0, 0, 0, 0.45); }
+  .kagit i { position: absolute; left: 8px; top: 7px; font-style: normal; font-weight: 800; font-size: 15px; line-height: 1.05; text-align: center; }
+  .kagit b { font-size: 40px; font-weight: 400; }
+  .kir { color: #c0392b; }
+  .blackjack .k1 { transform: translateX(-30px) rotate(-9deg); }
+  .blackjack .k2 { transform: translateX(30px) rotate(8deg); }
+  .blackjack:hover .k1 { transform: translate(-46px, -4px) rotate(-14deg); }
+  .blackjack:hover .k2 { transform: translate(46px, -4px) rotate(13deg); }
+  .poker .kagit { transform-origin: 50% 130%; margin-top: -14px; }
+  .poker .k0 { transform: rotate(-18deg); }
+  .poker .k2 { transform: rotate(18deg); }
+  .poker:hover .k0 { transform: rotate(-25deg); }
+  .poker:hover .k2 { transform: rotate(25deg); }
+  .fisler { position: absolute; bottom: 8px; display: flex; }
+  .fisler i { width: 42px; height: 42px; margin: 0 -5px; border-radius: 50%; background: radial-gradient(circle, #b8322f 0 54%, transparent 55%), repeating-conic-gradient(#fff 0 12deg, #b8322f 12deg 36deg); box-shadow: 0 5px 10px rgba(0, 0, 0, 0.5); }
+  .fisler i:nth-child(2) { background: radial-gradient(circle, #2f5fa8 0 54%, transparent 55%), repeating-conic-gradient(#fff 0 12deg, #2f5fa8 12deg 36deg); transform: translateY(6px); }
+  .taslar { display: flex; gap: 5px; margin-top: 4px; z-index: 1; }
+  .taslar i { width: 44px; height: 64px; border-radius: 7px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-style: normal; font-family: var(--f-display); font-size: 23px; font-weight: 800; line-height: 1; background: linear-gradient(180deg, #fffaf0, #e9dfc4); box-shadow: 0 4px 0 #b9a77a, 0 10px 16px rgba(0, 0, 0, 0.45); }
+  .taslar u { width: 9px; height: 9px; border-radius: 50%; }
+  .okey:hover .taslar { transform: translateY(-8px); }
+  .istaka { position: absolute; left: 6%; right: 6%; bottom: 26px; height: 34px; border-radius: 8px; background: linear-gradient(180deg, #7a4a20, #4a2a10); box-shadow: 0 10px 18px rgba(0, 0, 0, 0.45); }
+  .cark { filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.55)); }
+  .rulet:hover .cark { transform: rotate(150deg); transition-duration: 1.1s; }
+  .evler { display: flex; align-items: flex-end; gap: 4px; margin-top: 14px; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.45)); }
+  .emlak:hover .evler { transform: translateY(-6px); }
+  /* Dar kartta resim küçülür, kenardan kesilmez. */
+  @container (max-width: 215px) { .resim > :global(*) { zoom: 0.76; } }
+  .yol { position: absolute; right: 16px; bottom: 6px; font-size: 26px; }
+</style>

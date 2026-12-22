@@ -4,6 +4,7 @@
   import { untrack } from "svelte";
   import { api } from "../api";
   import { formatDuration } from "../downloads.svelte";
+  import SanalListe from "./SanalListe.svelte";
   import Icon from "../Icon.svelte";
   import { notify } from "../toast.svelte";
   import type { Download, UserPlaylist } from "../types";
@@ -34,7 +35,9 @@
     const q = search.trim().toLocaleLowerCase("tr-TR");
     return songs.filter((d) => !q || `${d.title} ${d.uploader}`.toLocaleLowerCase("tr-TR").includes(q));
   });
-  const total = $derived(picked.reduce((s, id) => s + (songs.find((d) => d.id === id)?.duration ?? 0), 0));
+  const sureler = $derived(new Map(songs.map((d) => [d.id, d.duration ?? 0])));
+  const sira = $derived(new Map(picked.map((id, i) => [id, i])));
+  const total = $derived(picked.reduce((s, id) => s + (sureler.get(id) ?? 0), 0));
 
   function toggle(id: string) {
     picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id];
@@ -82,17 +85,21 @@
       <span class="sub small tnum">{picked.length} şarkı{total ? ` · ${formatDuration(total)}` : ""}</span>
     </div>
     <div class="songs">
-      {#each shown as d (d.id)}
-        {@const n = picked.indexOf(d.id)}
+      {#if shown.length}
+      <SanalListe ogeler={shown} anahtar={(d) => d.id} satir={52} satirBosluk={2}>
+        {#snippet children(d: Download)}
+        {@const n = sira.get(d.id) ?? -1}
         <button class="song" class:on={n >= 0} onclick={() => toggle(d.id)}>
           <span class="box">{#if n >= 0}<b class="tnum">{n + 1}</b>{/if}</span>
-          <span class="th">{#if thumb(d)}<img src={thumb(d)} alt="" loading="lazy" />{/if}</span>
+          <span class="th">{#if thumb(d)}<img src={thumb(d)} alt="" decoding="async" />{/if}</span>
           <span class="tx"><b>{d.title}</b><span class="sub small">{d.uploader}</span></span>
           <span class="sub small tnum">{formatDuration(d.duration ?? 0)}</span>
         </button>
+        {/snippet}
+      </SanalListe>
       {:else}
         <p class="sub small">{songs.length ? "Aramaya uyan şarkı yok." : "Önce birkaç şarkı indir (MP3)."}</p>
-      {/each}
+      {/if}
     </div>
     <div class="foot">
       <span class="sub small">İşaretleme sırası listedeki sıra olur.</span>

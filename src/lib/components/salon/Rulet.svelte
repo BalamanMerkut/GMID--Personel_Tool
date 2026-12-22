@@ -204,7 +204,7 @@
     </div>
     <div class="acts">
       <span class="sub small">Tur {o.tur} · masadaki bahsin <b class="altin-yazi">{sayi(o.benim_toplam)}</b></span>
-      <button class="btn ghost sm" disabled={mesgul} onclick={() => hamle("kalk")}><Icon name="back" size={14} />Masadan kalk</button>
+      <button class="btn ghost sm" disabled={mesgul} onclick={() => hamle("kalk")}>Masadan kalk</button>
     </div>
   </div>
 

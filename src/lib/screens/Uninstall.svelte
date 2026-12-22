@@ -231,7 +231,7 @@
       <ul class="plist">
         {#each shown as p (p.id)}
           {@const isOpen = openId === p.id}
-          <li class:open={isOpen}>
+          <li class="tembel" style:--boy="52px" class:open={isOpen}>
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
             <div class="prow" onclick={(e) => !(e.target as HTMLElement).closest("button") && (openId = isOpen ? null : p.id)} title="Ayrıntılar">
               {@render picon(p, 32)}

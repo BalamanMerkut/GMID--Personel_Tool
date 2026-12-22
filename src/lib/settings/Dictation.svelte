@@ -14,8 +14,6 @@
 
   let status: DictationStatus | null = $state(null);
   let whisper = $state<WhisperStatus | null>(null);
-  /** "En doğru" seçiliyken sesle yazma "Dengeli" ile çalışır (kuruluysa). */
-  const turboReady = $derived(!!whisper?.models.some((m) => m.id === "turbo" && m.installed));
   let busy: string | null = $state(null);
   let progress: ToolProgress | null = $state(null);
   let lang = $state(getJson<string>("dictation.lang", "tr"));
@@ -146,6 +144,8 @@
     try {
       whisper = await api.transcripts.installWhisper(id);
       status = await api.dictation.apply();
+      // Yeni model hemen yüklensin: ilk dikte beklemesin, hangi kartta çalıştığı da görünsün.
+      if (status.enabled && status.whisperReady) void warmUp();
     } catch (e) {
       notify(String(e), "info");
     } finally {
@@ -158,7 +158,7 @@
     busy = "warm";
     try {
       status = await api.dictation.warmUp();
-      notify(status.gpuActive ? "Hazır · ekran kartında çalışıyor" : "Hazır · işlemcide çalışıyor", "check");
+      notify(status.gpuActive ? `Hazır · ${status.gpuName ?? "ekran kartı"}${status.activeModel ? ` · ${status.activeModel}` : ""}` : "Hazır · işlemcide çalışıyor", "check");
     } catch (e) {
       notify(String(e), "info");
     } finally {
@@ -257,8 +257,8 @@
       <div>
         <b>Açılışta hazırla</b>
         <span class="sub small">
-          GMID açıldıktan biraz sonra model arka planda yüklenir; ilk dikte beklemez. 15 dakika kullanılmazsa ekran kartı
-          belleği oyunlar için boşaltılır (sonraki dikte birkaç saniye "Hazırlanıyor" gösterir).
+          GMID açıldıktan biraz sonra model arka planda yüklenir; ilk dikte beklemez. Oyun açıkken 15 dakika,
+          oyun yokken 2 saat kullanılmazsa ekran kartı belleği boşaltılır (sonraki dikte birkaç saniye "Hazırlanıyor" gösterir).
         </span>
       </div>
       <Switch label="Açılışta hazırla" checked={preload} onchange={(v) => ((preload = v), void setJson("dictation.preload", v))} />
@@ -274,7 +274,7 @@
     {#if whisper}
       {#each whisper.models as m (m.id)}
         <div class="line tool">
-          <div><b>{m.label}{#if whisper.selected === m.id && m.installed}{whisper.selected === "large" && turboReady ? " · Ders Kaydı'nda kullanılıyor" : " · kullanılıyor"}{:else if m.id === "turbo" && m.installed && whisper.selected === "large"} · sesle yazmada kullanılıyor{/if}</b><span class="sub small">{m.detail}</span></div>
+          <div><b>{m.label}{#if whisper.selected === m.id && m.installed} · kullanılıyor{/if}</b><span class="sub small">{m.detail}</span></div>
           {#if m.installed && whisper.program && whisper.selected === m.id}
             <span class="ok"><Icon name="check" size={15} />Hazır</span>
           {:else}
@@ -293,7 +293,9 @@
           {#if status.gpuError}
             <span class="err">Ekran kartında açılamadı, şimdilik işlemci kullanılıyor; yazı daha geç gelir ({status.gpuError}). 10 dakika sonra kendiliğinden yeniden denenir, hemen denemek için aşağıdaki “Hazırla”ya bas. Sürmüyorsa ekran kartı sürücüsünü güncellemek çözebilir.</span>
           {:else if status.gpuActive === true}
-            Şu an ekran kartında çalışıyor: kısa bir dikte 1 saniyenin altında yazılır.
+            <span class="ok"><Icon name="check" size={14} />Şu an ekran kartında: {status.gpuName ?? "NVIDIA"}{status.activeModel ? ` · ${status.activeModel} modeli` : ""}.</span>
+          {:else if status.gpuActive === false && gpu && status.gpuInstalled}
+            <span class="err">Şu an işlemcide çalışıyor{status.activeModel ? ` (${status.activeModel} modeli)` : ""}. Aşağıdaki "Hazırla"ya basınca ekran kartı yeniden denenir.</span>
           {:else if status.gpuInstalled}
             Kurulu. İlk dikteyle (ya da "Hazırla" ile) model ekran kartına yüklenir.
           {:else}
@@ -302,6 +304,9 @@
         </span>
       </div>
       {#if status.gpuInstalled}
+        <button class="btn ghost" disabled={busy !== null} title="NVIDIA parçasının en yeni sürümünü yeniden indirir (~650 MB)" onclick={() => install("gpu")}>
+          <Icon name="refresh" size={15} />{busy === "gpu" ? "İndiriliyor…" : "Güncelle"}
+        </button>
         <Switch label="Ekran kartını kullan" checked={gpu} onchange={(v) => ((gpu = v), void setOpt("dictation.gpu", v))} />
       {:else}
         <button class="btn" disabled={busy !== null} onclick={() => install("gpu")}><Icon name="download" size={17} />{busy === "gpu" ? "İndiriliyor…" : "Kur (~650 MB)"}</button>
@@ -332,7 +337,7 @@
       <button class="btn ghost" disabled={busy !== null || !status.whisperReady} onclick={warmUp}>
         <Icon name="bolt" size={17} />{busy === "warm" ? "Yükleniyor…" : "Hazırla (modeli şimdi yükle)"}
       </button>
-      <span class="sub small">15 dakika kullanılmazsa model bellekten çıkar (oyunda ekran kartı boş kalsın); sonraki dikte birkaç saniye geç başlar.</span>
+      <span class="sub small">Hangi model ve hangi ekran kartıyla çalıştığı yukarıda, her diktenin altında da yazar.</span>
     </div>
   </section>
 
@@ -460,7 +465,7 @@
               <p>{showRaw === i ? h.raw : h.text}</p>
             {/if}
             <span class="sub small tnum">
-              {ago(h.at)} · {(h.ms / 1000).toFixed(1)} sn{#if h.tidied}{" · toparlandı · "}<button class="link" onclick={() => (showRaw = showRaw === i ? null : i)}>{showRaw === i ? "toparlanmışı göster" : "hamını göster"}</button>{/if}
+              {ago(h.at)} · {(h.ms / 1000).toFixed(1)} sn{#if h.engine} · {h.engine}{/if}{#if h.tidied}{" · toparlandı · "}<button class="link" onclick={() => (showRaw = showRaw === i ? null : i)}>{showRaw === i ? "toparlanmışı göster" : "hamını göster"}</button>{/if}
             </span>
           </div>
           <button class="mini" title="Düzelt (sözlük öğrenir)" onclick={() => startEdit(h)}><Icon name="edit" size={16} /></button>

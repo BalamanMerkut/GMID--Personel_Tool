@@ -22,8 +22,10 @@ const LLAMA_RELEASES: &str = "https://api.github.com/repos/ggml-org/llama.cpp/re
 pub const LLM_FILE: &str = "google_gemma-3-4b-it-Q4_K_M.gguf";
 const LLM_URL: &str =
     "https://huggingface.co/bartowski/google_gemma-3-4b-it-GGUF/resolve/main/google_gemma-3-4b-it-Q4_K_M.gguf";
-/// Kullanılmayan sunucular bu süreden sonra kapanır (oyunda ekran kartı belleği boş kalsın).
-pub const IDLE_STOP: Duration = Duration::from_secs(15 * 60);
+/// Oyun açıkken kullanılmayan sunucular bu süreden sonra kapanır (ekran kartı belleği oyuna kalsın).
+pub const IDLE_STOP_GAME: Duration = Duration::from_secs(15 * 60);
+/// Oyun yokken model daha uzun hazır bekler: aradan sonraki dikte modeli yeniden yüklemeyi beklemesin.
+pub const IDLE_STOP: Duration = Duration::from_secs(2 * 60 * 60);
 
 fn exe(name: &str) -> String {
     if cfg!(windows) {
@@ -77,9 +79,18 @@ pub struct Engine {
     last_used: Mutex<Option<Instant>>,
     /// NVIDIA sürümü bu oturumda çalışmadıysa nedeni (işlemciye geçildi).
     pub gpu_failed: Mutex<Option<String>>,
+    /// Çalışan ana sunucu: model ve (ekran kartındaysa) kartın adı.
+    running: Mutex<Option<Running>>,
     /// Ne zaman başarısız oldu: bir süre sonra ekran kartı yeniden denenir (oyun ekran kartı belleğini
     /// doldurmuştu, sürücü güncellendi…); oturum boyunca işlemcide kalınmaz.
     gpu_failed_at: Mutex<Option<Instant>>,
+}
+
+/// Şu an yazıya döken model ve kart (ayarlar ekranında gösterilir).
+#[derive(Clone, Default, Debug)]
+pub struct Running {
+    pub model: String,
+    pub card: Option<String>,
 }
 
 /// Whisper sunucusunun ayarları.
@@ -118,6 +129,29 @@ fn wait_ready(child: &mut Child, url: &str, timeout: Duration) -> Result<(), Str
         std::thread::sleep(Duration::from_millis(250));
     }
     Err(SLOW.into())
+}
+
+/// Sunucunun günlüğü ekran kartını gerçekten kullandığını söylüyor mu? whisper.cpp kartı bulamazsa ya da
+/// açamazsa hata vermeden işlemciyle devam eder; NVIDIA sürümünün açılması tek başına yetmez.
+/// Dönen: `Ok(kart adı)` ya da neden kullanılamadığı. Günlükte iz yoksa (eski sürüm) kullanılıyor sayılır.
+fn gpu_from_log(log: &str) -> Result<Option<String>, String> {
+    if log.contains("failed to initialize CUDA") {
+        return Err("ekran kartı sürücüsü açılamadı; NVIDIA sürücüsünü güncelle".into());
+    }
+    if log.contains("no GPU found") {
+        return Err("uyumlu NVIDIA ekran kartı bulunamadı ya da sürücüsü eski".into());
+    }
+    // "  Device 0: NVIDIA GeForce RTX 3060, compute capability 8.6, …"
+    let card = log.lines().find_map(|l| {
+        let name = l
+            .trim()
+            .strip_prefix("Device 0:")?
+            .split(',')
+            .next()?
+            .trim();
+        (!name.is_empty()).then(|| name.to_string())
+    });
+    Ok(card)
 }
 
 /// `wait_ready`: program açık ama süresinde hazır olmadı (ilk açılışta virüs taraması, sürücü derlemesi…).
@@ -171,6 +205,11 @@ fn spawn_whisper(
         .arg(model)
         .args(["-l", lang, "-t", &threads, "--host", "127.0.0.1"])
         .args(["--port", &port.to_string()])
+        // Hızlı dikkat (flash attention): sonucu değiştirmez, ekran kartında belirgin hızlandırır; eski
+        // sürümlerde kapalı geliyordu.
+        .arg("-fa")
+        // Yeni kartlarda sürücünün derlediği çekirdekler önbellekte kalsın (her açılışta yeniden derlenmesin).
+        .env("CUDA_CACHE_MAXSIZE", "4294967296")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(log_file(
@@ -215,12 +254,13 @@ impl Engine {
     }
 
     /// Uzun süre kullanılmadıysa sunucuları kapatır (arka plan zamanlayıcısı çağırır).
-    pub fn stop_if_idle(&self) {
+    pub fn stop_if_idle(&self, gaming: bool) {
+        let limit = if gaming { IDLE_STOP_GAME } else { IDLE_STOP };
         let idle = self
             .last_used
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .is_some_and(|t| t.elapsed() > IDLE_STOP);
+            .is_some_and(|t| t.elapsed() > limit);
         if idle {
             self.shutdown();
         }
@@ -265,7 +305,9 @@ impl Engine {
                 Err(std::sync::TryLockError::WouldBlock) if patient => {
                     break self.whisper.lock().unwrap_or_else(|e| e.into_inner())
                 }
-                Err(std::sync::TryLockError::WouldBlock) if waited.elapsed() > SPARE_AFTER => {
+                Err(std::sync::TryLockError::WouldBlock)
+                    if waited.elapsed() > spare_after(&cfg.model) =>
+                {
                     crate::log!(
                         "Sesle yazma: ana sunucu hâlâ hazırlanıyor, işlemcideki yedek kullanılıyor"
                     );
@@ -309,11 +351,44 @@ impl Engine {
             // bunu beklemez, işlemciye geçer.
             let limit = Duration::from_secs(match (gpu, patient) {
                 (true, true) => 240,
-                (true, false) => 20,
+                (true, false) => 20.max(spare_after(&cfg.model).as_secs()),
                 (false, _) => 90,
             });
-            match spawn_whisper(root, &model, &cfg.lang, gpu, limit) {
-                Ok((child, port)) => {
+            let spawned = spawn_whisper(root, &model, &cfg.lang, gpu, limit).and_then(|(c, p)| {
+                if !gpu {
+                    return Ok((c, p, None));
+                }
+                let log = std::fs::read(tools::dir(root).join("whisper-sunucu.log"))
+                    .map(|b| String::from_utf8_lossy(&b).into_owned())
+                    .unwrap_or_default();
+                match gpu_from_log(&log) {
+                    Ok(card) => Ok((c, p, Some(card.unwrap_or_else(|| "NVIDIA".into())))),
+                    Err(e) => {
+                        crate::log!(
+                            "Sesle yazma: NVIDIA sürümü açıldı ama kart kullanılmıyor: {e}"
+                        );
+                        Server {
+                            child: c,
+                            port: p,
+                            key: String::new(),
+                            gpu: false,
+                        }
+                        .stop();
+                        Err(e)
+                    }
+                }
+            });
+            match spawned {
+                Ok((child, port, card)) => {
+                    crate::log!(
+                        "Sesle yazma: {} modeli {} üzerinde",
+                        whisper::find_model(&cfg.model).label,
+                        card.as_deref().unwrap_or("işlemci")
+                    );
+                    *self.running.lock().unwrap_or_else(|e| e.into_inner()) = Some(Running {
+                        model: whisper::find_model(&cfg.model).label.to_string(),
+                        card,
+                    });
                     if gpu && patient {
                         warm_whisper(port);
                     }
@@ -391,6 +466,15 @@ impl Engine {
         let mut guard = self.whisper.try_lock().ok()?;
         let s = guard.as_mut()?;
         s.alive().then_some(s.gpu)
+    }
+
+    /// Çalışan ana sunucunun modeli ve kartı (kapalıysa ya da o an yükleniyorsa `None`).
+    pub fn running(&self) -> Option<Running> {
+        self.running_on_gpu()?;
+        self.running
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Modeli önceden yükler (tuşa basılınca konuşma sürerken).
@@ -745,8 +829,11 @@ pub fn verbose_text(v: &serde_json::Value) -> String {
         .to_string()
 }
 
-/// Dikte, hazırlanmakta olan ana sunucuyu en çok bu kadar bekler; sonra işlemcideki yedekle yazar.
-const SPARE_AFTER: Duration = Duration::from_secs(12);
+/// Dikte, hazırlanmakta olan ana sunucuyu en çok bu kadar bekler; sonra işlemcideki yedekle yazar. Büyük
+/// modeller işlemcide dakikalar sürdüğü için onlarda ekran kartını beklemek hep daha hızlıdır.
+fn spare_after(model: &str) -> Duration {
+    Duration::from_secs(if model.starts_with("large") { 60 } else { 12 })
+}
 
 /// İşlemciye geçildikten bu kadar sonra ekran kartı yeniden denenir.
 const GPU_RETRY: Duration = Duration::from_secs(10 * 60);
@@ -967,6 +1054,18 @@ pub fn install_llm(app: &AppHandle, root: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ekran_karti_gunlukten_anlasilir() {
+        let ok = "whisper_init_with_params_no_state: use gpu    = 1\nggml_cuda_init: found 1 CUDA devices:\n  Device 0: NVIDIA GeForce RTX 3060, compute capability 8.6, VMM: yes\nwhisper_backend_init_gpu: using CUDA0 backend\n";
+        assert_eq!(
+            gpu_from_log(ok),
+            Ok(Some("NVIDIA GeForce RTX 3060".to_string()))
+        );
+        assert!(gpu_from_log("whisper_backend_init_gpu: no GPU found\n").is_err());
+        assert!(gpu_from_log("ggml_cuda_init: failed to initialize CUDA: no device\n").is_err());
+        assert_eq!(gpu_from_log(""), Ok(None));
+    }
 
     /// Sahte whisper-server ve llama-server (Python) ile sunucu başlatma, multipart gönderimi ve
     /// toparlama yanıtının okunması. Elle çalıştırılır: `cargo test fake_servers -- --ignored`

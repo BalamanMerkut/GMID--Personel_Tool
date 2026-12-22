@@ -238,7 +238,7 @@
         <button class="btn ghost sm" disabled={mesgul || !o.bos_var} onclick={() => hamle("bot_ekle")}>+ Bilgisayar</button>
         <button class="btn ghost sm" disabled={mesgul || !o.bot_var} onclick={() => hamle("bot_cikar")}>− Bilgisayar</button>
       {/if}
-      <button class="btn ghost sm" disabled={mesgul} onclick={kalk}><Icon name="back" size={14} />Masadan kalk</button>
+      <button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>
     </div>
   </div>
 
@@ -401,10 +401,10 @@
   .kucuk-seg { justify-content: center; flex-wrap: wrap; }
   .kucuk-seg button { padding: 4px 9px; font-size: 12px; }
   .ust { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-  .duzen { display: grid; grid-template-columns: minmax(0, 720px) minmax(240px, 1fr); gap: 16px; align-items: start; }
+  .duzen { display: grid; justify-content: center; grid-template-columns: minmax(0, clamp(460px, calc(100vh - 100px), 860px)) minmax(240px, 420px); gap: 16px; align-items: start; }
 
   .tahta {
-    position: relative; display: grid; grid-template-columns: 1.35fr repeat(6, 1fr) 1.35fr; grid-template-rows: 1.35fr repeat(6, 1fr) 1.35fr;
+    position: relative; display: grid; grid-template-columns: minmax(0, 1.35fr) repeat(6, minmax(0, 1fr)) minmax(0, 1.35fr); grid-template-rows: minmax(0, 1.35fr) repeat(6, minmax(0, 1fr)) minmax(0, 1.35fr);
     gap: 3px; aspect-ratio: 1; padding: 8px; border-radius: 22px; width: 100%;
     background: linear-gradient(135deg, #5a3b1e, #3d2510); box-shadow: inset 0 0 0 2px rgba(227, 194, 112, 0.35), 0 16px 36px rgba(0, 0, 0, 0.5);
   }

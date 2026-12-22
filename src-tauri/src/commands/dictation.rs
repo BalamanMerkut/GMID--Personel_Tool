@@ -54,9 +54,11 @@ pub async fn dictation_install(app: AppHandle, part: String) -> CmdResult<Status
                 whisper::install(app, &root, &model)?
             }
             "gpu" => {
+                // Çalışan sunucu kendi dosyasını kilitler: güncellerken önce kapanır.
+                let d = app.state::<Dictation>();
+                d.engine.shutdown();
                 whisper::install_cuda(app, &root)?;
                 // Yeni kurulan sürümü denesin.
-                let d = app.state::<Dictation>();
                 *d.engine
                     .gpu_failed
                     .lock()

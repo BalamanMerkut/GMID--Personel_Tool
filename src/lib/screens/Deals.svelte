@@ -257,7 +257,7 @@
 </div>
 
 {#snippet card(g: Giveaway, isFresh: boolean)}
-  <article class="card" class:fresh={isFresh} style:--c={tint(g)}>
+  <article class="card tembel" class:fresh={isFresh} style:--c={tint(g)}>
     <button class="img" onclick={() => open(g.url, g.store)} title="Mağazada aç (uygulaması yüklüyse uygulamada)">
       {#if g.image}<img src={g.image} alt="" loading="lazy" referrerpolicy="no-referrer" />{:else}<span class="ph">{g.title}</span>{/if}
       <span class="badge">{GIVERS[giverOf(g)]?.[0] ?? STORES[g.store] ?? g.store}</span>

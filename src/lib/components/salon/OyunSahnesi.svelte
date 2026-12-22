@@ -1,0 +1,76 @@
+<!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
+<script lang="ts">
+  // Oyun sahnesi: seçilen oyun bütün pencereyi kaplar, kendi mekânıyla (perdeli slot salonu, çuha masa, kahvehane…).
+  // Üstte yalnız sol üstte "geri" vardır; Esc de menüye döner.
+  import { onMount, type Snippet } from "svelte";
+  import Icon from "../../Icon.svelte";
+
+  let { ad, tema, kapat, children }: { ad: string; tema: string; kapat: () => void; children: Snippet } = $props();
+
+  /** Uygulamanın iskeletinin (yan menü, üst çubuk) dışına taşır; yoksa onların altında kalır. */
+  function disari(node: HTMLElement) {
+    (document.getElementById("app") ?? document.body).appendChild(node);
+    return { destroy: () => node.remove() };
+  }
+  let kutu: HTMLDivElement | undefined = $state();
+  onMount(() => kutu?.focus({ preventScroll: true }));
+  function tus(e: KeyboardEvent) {
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    // İçeride açık bir pencere (ör. poker öğretici) varsa Esc önce onundur.
+    if (kutu?.querySelector('[role="dialog"]')) return;
+    kapat();
+  }
+</script>
+
+<svelte:window onkeydown={tus} />
+
+<div class="sahne-tam t-{tema}" use:disari bind:this={kutu} tabindex="-1" role="region" aria-label={ad}>
+  <div class="zemin" aria-hidden="true">
+    {#if tema === "slot"}<i class="perde sol"></i><i class="perde sag"></i><i class="sacak"></i>{/if}
+    {#if tema === "yazitura"}<i class="ates"></i>{/if}
+    {#if tema === "okey" || tema === "blackjack" || tema === "poker"}<i class="lamba"></i>{/if}
+    {#if tema === "emlak"}
+      <svg viewBox="0 0 1200 240" preserveAspectRatio="xMidYMax slice"><path d="M0 240V170h60v-22h14v22h30v-60l26-34 26 34v60h70v-90h12v-16h12v16h16V74h12v16h16V74h12v16h12v90h90v-40h18v-14h14v14h20v-14h14v14h18v40h120V96l40-48 40 48v84h60v-30h14v-14h12v14h18v-14h12v14h14v30h90V84h12V68h12v16h16V68h12v16h16V68h12v16h12v86H1200V240Z" /></svg>
+    {/if}
+  </div>
+  <button class="geri" onclick={kapat} title="Oyunlara dön (Esc)"><Icon name="back" size={20} /><span>Oyunlar</span></button>
+  <div class="ic">{@render children()}</div>
+</div>
+
+<style>
+  .sahne-tam { position: fixed; inset: 0; z-index: 66; overflow: auto; outline: none; color: var(--text); background: var(--z, #101215); animation: ac 0.28s ease-out; }
+  @keyframes ac { from { opacity: 0; transform: scale(1.02); } }
+  .zemin { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+  .ic { position: relative; min-height: 100%; display: flex; flex-direction: column; justify-content: safe center; gap: 16px; width: min(1320px, 100%); margin: 0 auto; padding: 70px 28px 28px; }
+  /* Masa oyunlarının tanıtımı burada panel değil, mekânın tabelası gibi durur. */
+  .ic :global(.panel.giris) { flex-direction: column; justify-content: center; text-align: center; gap: 12px; padding: 0 0 6px; background: none; border: 0; box-shadow: none; }
+  .ic :global(.giris .tx) { flex: none; align-items: center; max-width: 720px; }
+  .ic :global(.giris .h2) { font-size: clamp(24px, 4vh, 36px); color: #ffeab0; text-shadow: 0 3px 16px rgba(0, 0, 0, 0.6); }
+  .ic :global(.giris .sub) { color: rgba(255, 255, 255, 0.75); }
+  .ic :global(.masa-kart) { background: rgba(12, 13, 16, 0.72); }
+  .ic :global(.panel) { background: rgba(14, 15, 18, 0.78); }
+  /* Masadayken bilgi satırı geri düğmesiyle aynı hizada: masaya daha çok yer kalır. */
+  .t-okey .ic:has(> :global(.ust)), .t-emlak .ic:has(> :global(.ust)) { justify-content: flex-start; padding-top: 16px; padding-bottom: 16px; gap: 12px; }
+  .t-okey .ic > :global(.ust), .t-emlak .ic > :global(.ust) { padding-left: 122px; min-height: 42px; }
+  .geri { position: fixed; left: 18px; top: 16px; z-index: 5; display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px 9px 11px; border-radius: 999px; font-weight: 700; color: #f6efd9; border: 1px solid rgba(227, 194, 112, 0.45); background: rgba(10, 11, 13, 0.72); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); transition: background 0.15s, transform 0.15s; }
+  .geri:hover { background: var(--gold); color: #1b1608; transform: translateX(-2px); }
+
+  .t-slot { --z: radial-gradient(ellipse 70% 60% at 50% 40%, #6a1f2c, #2c0d13 62%, #14060a); }
+  .perde { position: absolute; top: 0; bottom: 0; width: clamp(30px, 7.5vw, 160px); background: repeating-linear-gradient(90deg, #3d0f17 0, #7d2534 22px, #a23548 34px, #5a1822 52px); box-shadow: 0 0 60px rgba(0, 0, 0, 0.7); }
+  .perde.sol { left: 0; border-radius: 0 0 60% 0 / 0 0 18% 0; }
+  .perde.sag { right: 0; border-radius: 0 0 0 60% / 0 0 0 18%; }
+  .sacak { position: absolute; top: 0; left: 0; right: 0; height: 40px; background: repeating-linear-gradient(90deg, #6a1c28 0, #a23548 30px, #6a1c28 60px); border-bottom: 5px solid #c9a552; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6); }
+
+  .t-yazitura { --z: radial-gradient(ellipse 60% 45% at 50% 48%, rgba(255, 178, 84, 0.2), transparent 70%), repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.22) 0 2px, transparent 2px 190px), linear-gradient(180deg, #2b1a0e, #47290f 55%, #24140a); }
+  .ates { position: absolute; left: 50%; bottom: -34vh; width: 120vw; height: 70vh; margin-left: -60vw; background: radial-gradient(ellipse, rgba(255, 132, 40, 0.34), rgba(255, 90, 20, 0.12) 45%, transparent 68%); animation: titres 3.2s ease-in-out infinite alternate; }
+  @keyframes titres { 0% { opacity: 0.7; } 40% { opacity: 1; } 70% { opacity: 0.8; } 100% { opacity: 0.95; } }
+
+  .t-blackjack { --z: radial-gradient(ellipse 80% 70% at 50% 45%, #1c5a3a, #0f3021 60%, #071710); }
+  .t-poker { --z: radial-gradient(ellipse 80% 70% at 50% 40%, #1a4a35, #0e2a20 60%, #07140f); }
+  .t-okey { --z: radial-gradient(ellipse 70% 60% at 50% 38%, #6b4524, #38220f 60%, #1a0f07); }
+  .lamba { position: absolute; left: 50%; top: -12vh; width: 90vw; height: 80vh; margin-left: -45vw; background: radial-gradient(ellipse 50% 60% at 50% 0, rgba(255, 224, 150, 0.26), transparent 75%); }
+  .t-rulet { --z: radial-gradient(ellipse 75% 65% at 50% 35%, #4d1620, #260a10 62%, #100508); }
+  .t-emlak { --z: radial-gradient(1.5px 1.5px at 12% 18%, #fff, transparent), radial-gradient(1.5px 1.5px at 31% 9%, #ffe9b0, transparent), radial-gradient(1.5px 1.5px at 58% 14%, #fff, transparent), radial-gradient(1.5px 1.5px at 77% 7%, #fff, transparent), radial-gradient(1.5px 1.5px at 91% 20%, #ffe9b0, transparent), linear-gradient(180deg, #0a1730, #14284d 55%, #1c3157); }
+  .zemin svg { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 34vh; fill: rgba(6, 12, 26, 0.65); }
+  @media (max-width: 700px) { .ic { padding: 64px 14px 18px; } .geri span { display: none; } .geri { padding: 9px; } }
+</style>

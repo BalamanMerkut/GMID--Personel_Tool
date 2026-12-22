@@ -252,7 +252,7 @@
     {:else}
       <div class="grid">
         {#each shown as g (g.id)}
-          <button class="card" class:hid={g.hidden} class:on={!!g.runningSince} onclick={() => openDetail(g)} title={g.name}>
+          <button class="card tembel" class:hid={g.hidden} class:on={!!g.runningSince} onclick={() => openDetail(g)} title={g.name}>
             <div class="cv">
               {#if cover(g)}<img src={cover(g)} alt="" loading="lazy" />{:else}<span class="ph">{g.name}</span>{/if}
               {#if g.runningSince}<span class="badge"><span class="dot"></span>Oynuyor</span>{/if}

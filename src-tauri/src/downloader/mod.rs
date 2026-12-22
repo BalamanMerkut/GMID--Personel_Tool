@@ -107,7 +107,7 @@ fn from_row(r: &Row) -> rusqlite::Result<Download> {
 pub fn list(db: &Db) -> rusqlite::Result<Vec<Download>> {
     let conn = db.conn();
     let mut stmt = conn.prepare(&format!(
-        "SELECT {COLUMNS} FROM downloads ORDER BY COALESCE(finished_at, created_at) DESC LIMIT 1000"
+        "SELECT {COLUMNS} FROM downloads ORDER BY COALESCE(finished_at, created_at) DESC LIMIT 20000"
     ))?;
     let rows = stmt.query_map([], from_row)?;
     rows.collect()
@@ -346,6 +346,26 @@ fn out_dir(dir: &DataDir, site: &str, subdir: Option<&str>) -> PathBuf {
         Some(s) => base.join(ytdlp::safe_name(s, 80)),
         None => base,
     }
+}
+
+/// İndirilen dosya gerçekten silinmiş mi (yoksa yalnız şu an ulaşılamıyor mu)?
+/// - Klasörü duruyor, dosya yok: silinmiş.
+/// - Klasörü de yok: dosya uygulamanın Videolar klasöründeyse ve o klasöre ulaşılıyorsa (ya da o da silinmişse)
+///   çalma listesinin klasörü bütünüyle silinmiş demektir.
+/// - Başka yerdeki dosyada ya da ulaşılamayan (başka diske yönlendirilmiş, disk çıkarılmış) klasörde dokunulmaz.
+fn is_gone(file: &Path, base: &Path) -> bool {
+    // `try_exists`: izin/disk hatası "yok" sayılmaz.
+    if !matches!(file.try_exists(), Ok(false)) {
+        return false;
+    }
+    let base_ok = || {
+        base.is_dir()
+            || (base.parent().is_some_and(Path::is_dir)
+                && base
+                    .symlink_metadata()
+                    .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound))
+    };
+    file.parent().is_some_and(Path::is_dir) || (file.starts_with(base) && base_ok())
 }
 
 fn thumbs_dir(dir: &DataDir) -> PathBuf {
@@ -1128,37 +1148,46 @@ impl Downloader {
         emit_changed(app);
     }
 
-    /// Videolarım'dan kaldırır; `delete_file` ise dosyayı da siler.
-    /// Dosyası elle silinmiş (bilgisayardan) videolar listeden de kalkar. Klasörü de yoksa (çıkarılmış disk,
-    /// taşınmış klasör) dokunulmaz: disk takılınca video yine görünür.
+    /// Dosyası elle silinmiş (bilgisayardan) şarkı ve videolar listeden de kalkar; bütün klasörü silinen
+    /// çalma listesi de. Kurallar: `is_gone`.
     pub fn prune_missing(&self, app: &AppHandle) {
+        let base = videos_dir(&app.state::<DataDir>());
         let gone: Vec<String> = {
             let db = app.state::<Db>();
             let conn = db.conn();
-            let Ok(mut st) = conn
-                .prepare("SELECT id, file_path FROM downloads WHERE status = 'done' AND file_path IS NOT NULL")
-            else {
+            let Ok(mut st) = conn.prepare(
+                "SELECT id, file_path FROM downloads WHERE status = 'done' AND file_path IS NOT NULL",
+            ) else {
                 return;
             };
             st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
                 .map(|rows| {
                     rows.filter_map(Result::ok)
-                        .filter(|(_, f)| {
-                            let p = Path::new(f);
-                            !p.exists() && p.parent().is_some_and(|d| d.is_dir())
-                        })
+                        .filter(|(_, f)| is_gone(Path::new(f), &base))
                         .map(|(id, _)| id)
                         .collect()
                 })
                 .unwrap_or_default()
         };
-        for id in gone {
-            crate::log!("Dosyası silinmiş video listeden kaldırıldı ({id})");
-            let _ = self.remove(app, &id, false);
+        if gone.is_empty() {
+            return;
         }
+        crate::log!("Dosyası silinmiş {} kayıt listeden kaldırıldı", gone.len());
+        for id in gone {
+            let _ = self.drop_record(app, &id, false);
+        }
+        emit_changed(app);
     }
 
+    /// Videolarım'dan kaldırır; `delete_file` ise dosyayı da siler.
     pub fn remove(&self, app: &AppHandle, id: &str, delete_file: bool) -> Result<(), String> {
+        self.drop_record(app, id, delete_file)?;
+        emit_changed(app);
+        Ok(())
+    }
+
+    /// `remove`un haber vermeyen hali (yüzlerce kayıt birden kalkarken tek haber yeter).
+    fn drop_record(&self, app: &AppHandle, id: &str, delete_file: bool) -> Result<(), String> {
         let (db, dir) = (app.state::<Db>(), app.state::<DataDir>());
         let Some(d) = get(&db, id).map_err(|e| e.to_string())? else {
             return Ok(());
@@ -1210,7 +1239,6 @@ impl Downloader {
         db.conn()
             .execute("DELETE FROM downloads WHERE id = ?1", [id])
             .map_err(|e| e.to_string())?;
-        emit_changed(app);
         Ok(())
     }
 
@@ -1443,6 +1471,27 @@ fn wait_with_timeout(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn klasoru_silinen_liste_kalkar_cikarilan_disk_kalir() {
+        let kok = std::env::temp_dir().join(format!("gmid-silinen-{}", std::process::id()));
+        let base = kok.join("Videolar");
+        let liste = base.join("YouTube").join("Babam");
+        std::fs::create_dir_all(&liste).unwrap();
+        let sarki = liste.join("a.mp3");
+        std::fs::write(&sarki, "x").unwrap();
+        assert!(!is_gone(&sarki, &base));
+        std::fs::remove_file(&sarki).unwrap();
+        assert!(is_gone(&sarki, &base), "yalnız dosya silinmiş");
+        std::fs::remove_dir_all(base.join("YouTube")).unwrap();
+        assert!(is_gone(&sarki, &base), "klasör bütünüyle silinmiş");
+        std::fs::remove_dir_all(&base).unwrap();
+        assert!(is_gone(&sarki, &base), "Videolar da silinmiş");
+        // Başka yerdeki dosya (çıkarılmış disk) ve ulaşılamayan ana klasör: dokunulmaz.
+        assert!(!is_gone(Path::new("/olmayan-disk/Müzik/a.mp3"), &base));
+        std::fs::remove_dir_all(&kok).unwrap();
+        assert!(!is_gone(&sarki, &base));
+    }
 
     #[test]
     fn probe_is_cached_under_canonical_url_too() {

@@ -365,7 +365,7 @@
           <div class="grid">
             {#each open ? list : list.slice(0, PER_GROUP) as c (c.id)}
               <div
-                class="card"
+                class="card tembel"
                 role="button"
                 tabindex="0"
                 onmouseenter={() => enter(c)}

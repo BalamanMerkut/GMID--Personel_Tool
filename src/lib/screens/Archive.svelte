@@ -308,7 +308,7 @@
         <div class="grid">
           {#each shown as i (i.r.id)}
             {@const rec = recommendOf(i.r.recommend)}
-            <button class="card" class:picked={pick === i && !rolling} onclick={() => openDetail(i)} title={i.g.name}>
+            <button class="card tembel" class:picked={pick === i && !rolling} onclick={() => openDetail(i)} title={i.g.name}>
               <div class="cv">
                 {#if cover(i.g)}<img src={cover(i.g)} alt="" loading="lazy" />{:else}<span class="ph">{i.g.name}</span>{/if}
                 <span class={`score tone-${scoreTone(i.r.overall)}`}>{i.r.overall == null ? "İstiyorum" : fmtScore(i.r.overall)}</span>
