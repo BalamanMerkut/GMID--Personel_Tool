@@ -42,17 +42,27 @@
   @keyframes ac { from { opacity: 0; transform: scale(1.02); } }
   .zemin { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
   .ic { position: relative; min-height: 100%; display: flex; flex-direction: column; justify-content: safe center; gap: 16px; width: min(1320px, 100%); margin: 0 auto; padding: 70px 28px 28px; }
-  /* Masa oyunlarının tanıtımı burada panel değil, mekânın tabelası gibi durur. */
-  .ic :global(.panel.giris) { flex-direction: column; justify-content: center; text-align: center; gap: 12px; padding: 0 0 6px; background: none; border: 0; box-shadow: none; }
-  .ic :global(.giris .tx) { flex: none; align-items: center; max-width: 720px; }
-  .ic :global(.giris .h2) { font-size: clamp(24px, 4vh, 36px); color: #ffeab0; text-shadow: 0 3px 16px rgba(0, 0, 0, 0.6); }
-  .ic :global(.giris .sub) { color: rgba(255, 255, 255, 0.75); }
-  .ic :global(.masa-kart) { background: rgba(12, 13, 16, 0.72); }
   .ic :global(.panel) { background: rgba(14, 15, 18, 0.78); }
-  /* Masadayken bilgi satırı geri düğmesiyle aynı hizada: masaya daha çok yer kalır. */
   .t-emlak .ic { width: min(1760px, 100%); }
-  .t-okey .ic:has(> :global(.ust)), .t-poker .ic:has(> :global(.ust)), .t-emlak .ic:has(> :global(.ust)) { justify-content: flex-start; padding-top: 16px; padding-bottom: 16px; gap: 12px; }
-  .t-okey .ic > :global(.ust), .t-poker .ic > :global(.ust), .t-emlak .ic > :global(.ust) { padding-left: 122px; min-height: 42px; }
+  /* Bilgi satırı geri düğmesiyle aynı hizada: masaya daha çok yer kalır. */
+  .t-okey .ic, .t-poker .ic, .t-rulet .ic { width: min(1560px, 100%); }
+  .ic:has(:global(.ust)) { justify-content: flex-start; padding-top: 16px; padding-bottom: 16px; gap: 12px; }
+  .ic :global(.ust) { padding-left: 122px; min-height: 42px; }
+  /* Masa + yanındaki panel (yeni masa ayarları, açık masalar). Panel masanın üstüne hiç binmez. */
+  .ic :global(.masa-duzen) { display: grid; gap: 18px; align-items: start; }
+  .ic :global(.masa-ana) { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+  .ic :global(.yan-panel) { position: sticky; top: 16px; }
+  @media (min-width: 1100px) { .ic :global(.masa-duzen.yanli) { grid-template-columns: minmax(0, 1fr) 310px; } }
+  @media (max-width: 1099px) { .ic :global(.masa-duzen .yan-panel) { position: static; max-height: none; } }
+  /* Panelin içindeki masa ayarları (oyunlar kendi seçeneklerini koyar). */
+  .ic :global(.yan-panel .ayar) { display: flex; flex-direction: column; gap: 8px; }
+  .ic :global(.yan-panel .ayar.satir) { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+  .ic :global(.yan-panel .ayar-ad) { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.82); }
+  .ic :global(.yan-panel .secenekler) { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .ic :global(.yan-panel .secenekler button) { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 38px; padding: 5px 4px; border-radius: 11px; font-size: 13.5px; font-weight: 700; color: rgba(255, 255, 255, 0.8); border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.04); transition: border-color 0.15s, background 0.15s; }
+  .ic :global(.yan-panel .secenekler small) { font-size: 12px; font-weight: 500; opacity: 0.75; }
+  .ic :global(.yan-panel .secenekler button:hover) { border-color: var(--gold-dim); }
+  .ic :global(.yan-panel .secenekler button[aria-pressed="true"]) { color: #1b1608; border-color: var(--gold); background: linear-gradient(180deg, #f3dc9a, var(--gold)); }
   .geri { position: fixed; left: 18px; top: 16px; z-index: 5; display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px 9px 11px; border-radius: 999px; font-weight: 700; color: #f6efd9; border: 1px solid rgba(227, 194, 112, 0.45); background: rgba(10, 11, 13, 0.72); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); transition: background 0.15s, transform 0.15s; }
   .geri:hover { background: var(--gold); color: #1b1608; transform: translateX(-2px); }
 

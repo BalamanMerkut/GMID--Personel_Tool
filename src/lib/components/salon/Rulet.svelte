@@ -7,11 +7,9 @@
   import { onMount } from "svelte";
   import Icon from "../../Icon.svelte";
   import Avatar from "../social/Avatar.svelte";
-  import MasaKapisi from "./MasaKapisi.svelte";
-  import MasaLobisi, { type LobiKoltuk } from "./MasaLobisi.svelte";
-  import OyunSimge from "./OyunSimge.svelte";
-  import { kisa, type OdaOyunu } from "../../salon-oda";
-  import { OdaMasasi } from "../../salon-masa.svelte";
+  import MasaYani from "./MasaYani.svelte";
+  import { kisa, type LobiKoltuk, type OdaOyunu } from "../../salon-oda";
+  import { OdaMasasi, oturulur } from "../../salon-masa.svelte";
   import { notify } from "../../toast.svelte";
   import { ses, tikirti } from "../../oyunSes";
 
@@ -258,15 +256,10 @@
 
 {#if !m.yuklendi && !oda}
   <p class="sub yukleniyor">Masa hazırlanıyor…</p>
-{:else if m.lobide || !oda}
-  <section class="panel giris">
-    <div class="tx">
-      <h3 class="h2"><OyunSimge ad="rulet" boy={20} />Rulet</h3>
-      <span class="sub">Avrupa ruleti (tek sıfır). Aynı masadakiler birlikte bahis koyar, çark herkes için aynı anda döner.<Bilgi>Sayı 36 kat, düzine ve sütun 3 kat, renk / tek-çift / yarı 2 kat öder.</Bilgi></span>
-    </div>
-  </section>
-  <MasaLobisi odalar={m.odalar} baska={m.baska} {git} kalkti={() => m.liste()} kece="bordo" simge="rulet" {mesgul} yeniAlt="8 kişilik çark masası" yeni={m.yeni} katil={m.katil} izle={(id) => m.git(id)} geri={oda ? () => (m.lobide = false) : undefined} />
 {:else}
+<div class="masa-duzen" class:yanli={!m.oturuyor || m.listeAcik}>
+  <div class="masa-ana">
+{#if oda}
   {@const o = oda}
   {@const son = o.sonuc}
   <div class="ust">
@@ -278,11 +271,12 @@
     </div>
     {#if m.oturuyor}
       <div class="acts">
+        <button class="btn ghost sm" aria-pressed={m.listeAcik} onclick={() => (m.listeAcik = !m.listeAcik)}><Icon name="grid" size={14} />Masalar</button>
         <span class="sub small">Tur {o.tur} · masadaki bahsin <b class="altin-yazi">{sayi(o.benim_toplam)}</b></span>
         <button class="btn ghost sm" disabled={mesgul} onclick={() => m.hamle("kalk")}>Masadan kalk</button>
       </div>
     {:else}
-      <MasaKapisi {m} {git} aciklama="Fişini tabloya bırakman da yeter, masaya oturmuş olursun" />
+      <span class="sub">Fişini tabloya bırakman da yeter, masaya oturmuş olursun<Bilgi>Avrupa ruleti (tek sıfır). Sayı 36 kat, düzine ve sütun 3 kat, renk / tek-çift / yarı 2 kat öder. Çark masadaki herkes için aynı anda döner.</Bilgi></span>
     {/if}
   </div>
 
@@ -400,13 +394,21 @@
           <button class="btn ghost sm" disabled={mesgul || o.asama !== "bahis" || o.benim_toplam === 0} onclick={() => m.hamle("geri_al")}><Icon name="undo" size={14} />Geri al</button>
         </div>
       </div>
-<p class="ipucu" class:var={hedef}>
+      <p class="ipucu" class:var={hedef}>
         {#if hedef}{elde?.alan ? "Buraya taşı · " : ""}{alanAdi(hedef)}
         {:else if elde?.tasindi && elde.alan}Tablonun dışına bırakırsan fişin geri gelir
         {:else}Fişi sürükleyip bırak ya da seçip tıkla. İki sayının ortasına koyarsan ikisine birden oynar.{/if}
       </p>
     </section>
   </div>
+{:else}
+  <p class="sub yukleniyor">Masa açılamadı. Sunucuya ulaşılamıyor olabilir.</p>
+{/if}
+  </div>
+  {#if !m.oturuyor || m.listeAcik}
+    <MasaYani simge="rulet" kece="bordo" odalar={m.odalar} secili={m.odaId} oturuyor={m.oturuyor} {mesgul} oturulur={(o) => oturulur("rulet", o)} yeni={m.yeni} otur={m.katil} izle={(id) => m.git(id)} bosMasa={() => m.bosMasa()} kapat={() => (m.listeAcik = false)} baska={m.baska} {git} kalkti={() => m.liste()} />
+  {/if}
+</div>
 {/if}
 
 {#if elde?.tasindi}
@@ -414,9 +416,6 @@
 {/if}
 
 <style>
-  .giris { display: flex; align-items: center; gap: 14px; }
-  .giris .tx { display: flex; flex-direction: column; gap: 4px; }
-  .h2 { display: flex; align-items: center; gap: 8px; }
   .small { font-size: 12px; }
   .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .altin-yazi { color: var(--gold-glow); }
@@ -426,7 +425,7 @@
   .oyuncu.ben { box-shadow: 0 0 0 2px var(--gold); }
   .oyuncu.bos { border: 2px dashed #5c6168; box-shadow: none; background: transparent; color: #6b7077; padding: 0; }
 
-  .duzen { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 16px; align-items: start; }
+  .duzen { display: grid; grid-template-columns: clamp(220px, 27%, 340px) minmax(0, 1fr); gap: 16px; align-items: start; }
   .cark-alan {
     display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 18px; border-radius: 24px;
     background: radial-gradient(circle at 50% 30%, #4a1620, #2a0c12 70%); border: 1px solid #5a2430;

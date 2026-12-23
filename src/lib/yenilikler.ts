@@ -17,6 +17,15 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 308, tarih: "2026-12-23", baslik: "Masalar yan panelde, Okey'de taş sürükleme", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Poker, Okey, Rulet ve Emlak'ta açık masalar sağda hep görünür; + Masa aç ile kendi masanı kur, herkes görsün", git: "salon:poker" },
+      { yazi: "Okey'de taşı tutup sürükle: ıstakada diz, ortadan ya da soldan çek, köşeye at", git: "salon:okey" },
+      { yazi: "Pokerde masa büyüklüğü, getireceğin fiş ve ipuçları yandaki panelde seçilir, masanın üstü boş kalır", git: "salon:poker" },
+      { yazi: "Poker öğreticisi tek boyda açılıyor, yanlışlıkla kapanmıyor", git: "salon:poker" },
+    ],
+  },
+  {
     v: 307, tarih: "2026-12-23", baslik: "Discord'da yeni düzen, büyük duyuru afişleri, iki odada müzik", nerede: "discord",
     maddeler: [
       { yazi: "Kanal düzeni yenilendi: haberler ve yayıncılar üstte, yetkili ve destek ortada, sohbet ve oyun altta" },

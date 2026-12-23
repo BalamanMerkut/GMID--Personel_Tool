@@ -238,6 +238,9 @@ pub struct Masa {
     pub sonuc: Vec<Kazanan>,
     pub acik: bool,
     pub el_no: u32,
+    /// Masayı açan ipuçlarını kapattı: kimseye gönderilmez.
+    #[serde(default)]
+    pub ipucusuz: bool,
 }
 
 impl Masa {
@@ -261,6 +264,7 @@ impl Masa {
             sonuc: Vec::new(),
             acik: false,
             el_no: 0,
+            ipucusuz: false,
         }
     }
 
@@ -923,7 +927,8 @@ impl Masa {
             "siram": siram,
             "kalan_sure": if self.asama < 4 && !self.oyuncular[self.sira].bot { (self.sure - t).max(0) } else { 0 },
             "sonraki_el": if self.asama == 4 && self.el_no > 0 && self.hazir() >= 2 { (self.bitis + ARA_MS - t).max(0) } else { -1 },
-            "ipucu": ben.map(|i| self.ipucu(i, r)).unwrap_or(Value::Null),
+            "ipucu_acik": !self.ipucusuz,
+            "ipucu": ben.filter(|_| !self.ipucusuz).map(|i| self.ipucu(i, r)).unwrap_or(Value::Null),
         })
     }
 }

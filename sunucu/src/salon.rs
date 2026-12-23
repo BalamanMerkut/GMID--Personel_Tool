@@ -971,7 +971,7 @@ impl Db {
     }
 
     /// Masa aç ve otur.
-    pub fn masa_ac(&self, ben: &Kullanici, kucuk: i64, alis: i64) -> R<i64> {
+    pub fn masa_ac(&self, ben: &Kullanici, kucuk: i64, alis: i64, ipucu: bool) -> R<i64> {
         if !KORLER.contains(&kucuk) {
             return Err(Hata::Gecersiz("Geçersiz kör"));
         }
@@ -983,6 +983,7 @@ impl Db {
             return Err(Hata::Yetersiz);
         }
         let mut m = Masa::yeni(&ben.id, kucuk);
+        m.ipucusuz = !ipucu;
         m.otur(&ben.id, &ben.ad, ben.avatar.clone(), alis, simdi())
             .map_err(Hata::Gecersiz)?;
         self.0.execute(
@@ -1058,7 +1059,7 @@ impl Db {
                 self.masa_yaz(id, &m)?;
                 return Ok(None);
             }
-            "basla" | "bot_ekle" | "bot_cikar" => {
+            "basla" | "bot_ekle" | "bot_cikar" | "ipucu" => {
                 if koltuk.is_none() {
                     return Err(Hata::Gecersiz("Önce masaya otur"));
                 }
@@ -1068,6 +1069,12 @@ impl Db {
                 match eylem {
                     "bot_ekle" => m.bot_ekle(&mut rng).map_err(Hata::Gecersiz)?,
                     "bot_cikar" => m.bot_cikar().map_err(Hata::Gecersiz)?,
+                    "ipucu" => {
+                        if m.asama < 4 {
+                            return Err(Hata::Gecersiz("İpucu ayarı el bitince değişir"));
+                        }
+                        m.ipucusuz = miktar == 0;
+                    }
                     _ => {
                         if m.asama < 4 {
                             return Err(Hata::Gecersiz("El zaten sürüyor"));
@@ -1116,7 +1123,7 @@ impl Db {
                 v.push(json!({
                     "id": id, "sahip": sahip, "kucuk": m.kucuk, "buyuk": m.buyuk,
                     "oyuncular": m.oyuncular.iter().filter(|o| !o.ayrildi).map(|o| json!({ "ad": o.ad, "avatar": o.avatar, "bot": o.bot })).collect::<Vec<_>>(),
-                    "oynaniyor": m.asama < 4,
+                    "oynaniyor": m.asama < 4, "ipucu": !m.ipucusuz,
                 }));
             }
         }
@@ -1156,9 +1163,15 @@ pub async fn poker_liste(State(s): State<Arc<Sunucu>>, h: HeaderMap) -> Sonuc {
 pub struct MasaAcIstek {
     kucuk: i64,
     alis: i64,
+    #[serde(default = "acik")]
+    ipucu: bool,
 }
 
-/// POST /api/poker {kucuk, alis} → masa aç ve otur.
+fn acik() -> bool {
+    true
+}
+
+/// POST /api/poker {kucuk, alis, ipucu} → masa aç ve otur.
 pub async fn poker_ac(
     State(s): State<Arc<Sunucu>>,
     h: HeaderMap,
@@ -1166,7 +1179,9 @@ pub async fn poker_ac(
 ) -> Sonuc {
     let ben = oyuncu(&s, &h)?;
     let db = s.db();
-    let id = db.masa_ac(&ben, i.kucuk, i.alis).map_err(hata_cevir)?;
+    let id = db
+        .masa_ac(&ben, i.kucuk, i.alis, i.ipucu)
+        .map_err(hata_cevir)?;
     let m = db
         .masa(id)
         .map_err(hata_cevir)?
@@ -1195,7 +1210,7 @@ pub struct HamleIstek {
     miktar: i64,
 }
 
-/// POST /api/poker/{id} {eylem: otur|kalk|basla|bot_ekle|bot_cikar|cekil|gor|artir|hepsi, miktar}
+/// POST /api/poker/{id} {eylem: otur|kalk|basla|bot_ekle|bot_cikar|ipucu|cekil|gor|artir|hepsi, miktar}
 pub async fn poker_hamle(
     State(s): State<Arc<Sunucu>>,
     h: HeaderMap,
@@ -1727,10 +1742,16 @@ mod tests {
             ad: "Veli".into(),
             avatar: None,
         };
-        assert!(matches!(d.masa_ac(&ali, 7, 1000), Err(Hata::Gecersiz(_))));
-        let id = d.masa_ac(&ali, 5, 1000).unwrap();
+        assert!(matches!(
+            d.masa_ac(&ali, 7, 1000, true),
+            Err(Hata::Gecersiz(_))
+        ));
+        let id = d.masa_ac(&ali, 5, 1000, true).unwrap();
         assert_eq!(d.altin("u").unwrap(), 0);
-        assert!(matches!(d.masa_ac(&ali, 5, 500), Err(Hata::Gecersiz(_))));
+        assert!(matches!(
+            d.masa_ac(&ali, 5, 500, true),
+            Err(Hata::Gecersiz(_))
+        ));
         d.masa_hamle(id, &veli, "otur", 600).unwrap();
         assert_eq!(d.altin("v").unwrap(), 400);
         assert!(matches!(
@@ -1740,6 +1761,18 @@ mod tests {
         let m = d.masa_hamle(id, &ali, "basla", 0).unwrap().unwrap();
         assert_eq!(m.asama, 0);
         assert_eq!(d.masalar().unwrap().len(), 1);
+        // İpuçları: açıkken oturana gider; masa sahibi el arasında kapatınca kimseye gitmez, listede yazar.
+        let ipucu = |m: &Masa| m.gorunum(m.koltugu("v"), simdi(), &mut Rng::yeni());
+        assert!(ipucu(&m)["ipucu"].is_object());
+        assert!(matches!(
+            d.masa_hamle(id, &ali, "ipucu", 0),
+            Err(Hata::Gecersiz(_))
+        ));
+        let mut kapali = m;
+        kapali.ipucusuz = true;
+        assert!(ipucu(&kapali)["ipucu"].is_null());
+        assert_eq!(ipucu(&kapali)["ipucu_acik"], json!(false));
+        assert_eq!(d.masalar().unwrap()[0]["ipucu"], json!(true));
         // Veli hile yaptı: uzaklaştırılır, masadan kalkar, fişi döner (el sürdüğü için koyduğu kör gider).
         d.yasakla("v", "Hile", 7, "u", simdi(), 0, false).unwrap();
         assert!(d.yasak("v", simdi()).unwrap().is_some());

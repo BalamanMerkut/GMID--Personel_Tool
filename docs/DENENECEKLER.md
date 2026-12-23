@@ -668,3 +668,14 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] /yama dene oyun:Counter-Strike 2: yama notları madde madde mi?
 - [ ] Bot bir odada çalarken başka odadan /p yazınca hangi odada olduğunu söylüyor mu?
 - [ ] İstersen ikinci müzik botu: gmid-sunucu.env dosyasının sonundaki GMID_MUZIK2_TOKEN satırının üstünde anlatılıyor. Ekleyince iki odada aynı anda farklı şarkı çalıyor mu?
+
+## v0.308 · YENİDEN DENE · Oyun masaları (v0.308)
+
+- [ ] Poker → Nasıl oynanır: bütün adımlarda pencere aynı boyda mı, dışına tıklayınca açık kalıyor mu?
+- [ ] Poker: sağdaki Yeni masa paneli (masa büyüklüğü fişleri, getireceğin fiş, ipuçları) güzel ve anlaşılır mı? Masanın üstünü kapatan bir şey kaldı mı?
+- [ ] Poker: İpuçları kapalı masa aç. Masada "Bu masada ipuçları kapalı" yazıyor mu, öneri kutusu gelmiyor mu? (sunucu 0.72.0 gerekir)
+- [ ] Poker, Okey, Rulet, Emlak: Açık masalar listesi sağda hep görünüyor mu? Sen masa açınca arkadaşının listesinde çıkıyor mu?
+- [ ] Masadayken üstteki Masalar düğmesi listeyi açıp kapatıyor mu?
+- [ ] Okey: taşı tutup ıstakada iki taşın arasına bırak; araya giriyor mu?
+- [ ] Okey: ortadaki desteden ve solundaki taştan tutup ıstakana sürükle; taş bıraktığın yere geliyor mu?
+- [ ] Okey: taşı sağ alttaki köşeye sürükleyip atabiliyor musun? Bitirirken ortaya bırakmak çalışıyor mu?

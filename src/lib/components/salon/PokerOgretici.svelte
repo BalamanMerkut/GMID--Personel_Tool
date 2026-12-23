@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // Poker öğreticisi: hiç bilmeyen biri için adım adım Texas Hold'em.
+  // Poker öğreticisi: hiç bilmeyen biri için adım adım Texas Hold'em. Pencere bütün adımlarda aynı boydadır; uzun
+  // adımın yazısı içeride kayar. Dışına tıklamak kapatmaz (yalnız çarpı, son adımdaki Kapat ve Esc).
   import Icon from "../../Icon.svelte";
   import Kart from "./Kart.svelte";
 
@@ -24,23 +25,38 @@
   ];
 
   const ADIMLAR = ["Amaç", "Bir el nasıl geçer?", "Sıra sana gelince", "Hangi el kazanır?", "Ne zaman ne yapmalı?", "Hazırsın"];
+  const KISA = ["Amaç", "Bir el", "Hamleler", "Eller", "Taktik", "Başla"];
   let adim = $state(0);
+  let icerik = $state<HTMLDivElement>();
+  function git(n: number) {
+    adim = Math.min(ADIMLAR.length - 1, Math.max(0, n));
+    icerik?.scrollTo(0, 0);
+  }
+  function tus(e: KeyboardEvent) {
+    if (e.key === "Escape") kapat();
+    else if (e.key === "ArrowRight") git(adim + 1);
+    else if (e.key === "ArrowLeft") git(adim - 1);
+    else return;
+    e.preventDefault();
+  }
 </script>
 
-<div class="perde" role="presentation" onclick={(e) => e.target === e.currentTarget && kapat()}>
-  <div class="kutu panel" role="dialog" aria-label="Poker nasıl oynanır">
+<svelte:window onkeydowncapture={tus} />
+
+<div class="perde">
+  <div class="kutu panel" role="dialog" aria-modal="true" aria-label="Poker nasıl oynanır">
     <header>
       <b class="baslik"><Icon name="book" size={18} />Poker nasıl oynanır?</b>
       <button class="x" aria-label="Kapat" onclick={kapat}><Icon name="x" size={16} /></button>
     </header>
     <nav class="noktalar">
       {#each ADIMLAR as a, i (a)}
-        <button class:aktif={i === adim} class:gecti={i < adim} onclick={() => (adim = i)} title={a}>{i + 1}</button>
+        <button class:aktif={i === adim} class:gecti={i < adim} onclick={() => git(i)} title={a}><b>{i + 1}</b><span>{KISA[i]}</span></button>
       {/each}
     </nav>
     <h3 class="h2">{ADIMLAR[adim]}</h3>
 
-    <div class="icerik">
+    <div class="icerik" bind:this={icerik}>
       {#if adim === 0}
         <p>Texas Hold'em pokerde herkese <b>2 kapalı kart</b> dağıtılır, ortaya da sırayla <b>5 açık kart</b> gelir. Ortadaki kartlar herkesindir.</p>
         <div class="ornek">
@@ -102,9 +118,9 @@
     </div>
 
     <footer>
-      <button class="btn ghost" disabled={adim === 0} onclick={() => adim--}><Icon name="chevl" size={15} />Geri</button>
+      <button class="btn ghost" disabled={adim === 0} onclick={() => git(adim - 1)}><Icon name="chevl" size={15} />Geri</button>
       {#if adim < ADIMLAR.length - 1}
-        <button class="btn" onclick={() => adim++}>İleri<Icon name="chevr" size={15} /></button>
+        <button class="btn" onclick={() => git(adim + 1)}>İleri<Icon name="chevr" size={15} /></button>
       {:else}
         <button class="btn ghost" onclick={kapat}>Kapat</button>
       {/if}
@@ -114,15 +130,19 @@
 
 <style>
   .perde { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: grid; place-items: center; z-index: 50; padding: 16px; }
-  .kutu { width: min(760px, 100%); max-height: calc(100vh - 32px); overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+  .perde .kutu.panel { background: #15171b; }
+  .kutu { width: min(820px, 100%); height: min(700px, calc(100vh - 32px)); overflow: hidden; display: flex; flex-direction: column; gap: 14px; }
   header, footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .baslik { display: flex; align-items: center; gap: 8px; font-size: 17px; color: var(--gold-glow); }
   .x { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 4px; }
-  .noktalar { display: flex; gap: 6px; }
-  .noktalar button { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line-2); background: transparent; color: var(--muted); cursor: pointer; font-weight: 700; }
+  .noktalar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .noktalar button { display: flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 6px; border-radius: 10px; border: 1px solid var(--line-2); background: transparent; color: var(--muted); font-size: 13px; }
+  .noktalar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .noktalar button.gecti { border-color: var(--gold-dim); color: var(--gold); }
   .noktalar button.aktif { background: var(--gold); color: #1d1f22; border-color: var(--gold); }
-  .icerik { display: flex; flex-direction: column; gap: 10px; line-height: 1.55; }
+  .icerik { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; display: flex; flex-direction: column; gap: 12px; line-height: 1.55; }
+  .icerik > :global(*) { flex: none; }
+  .icerik > .btn { align-self: flex-start; }
   .icerik p, .icerik ul, .icerik ol { margin: 0; }
   .not { color: var(--muted); font-size: 13px; padding: 8px 12px; border-left: 3px solid var(--gold-dim); background: rgba(227, 194, 112, 0.05); border-radius: 0 8px 8px 0; }
   .ornek { display: flex; gap: 24px; flex-wrap: wrap; padding: 12px; border-radius: 14px; background: radial-gradient(ellipse at center, rgba(40, 110, 70, 0.35), rgba(20, 50, 35, 0.35)); }
@@ -144,5 +164,6 @@
   .ipuclari { display: flex; flex-direction: column; gap: 8px; padding-left: 20px; }
   @media (max-width: 600px) {
     .el-satir { flex-wrap: wrap; }
+    .noktalar span { display: none; }
   }
 </style>

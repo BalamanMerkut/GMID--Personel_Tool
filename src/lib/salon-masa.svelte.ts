@@ -1,9 +1,8 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-// Rulet, Okey ve Emlak'ın ortak masa akışı. Oyuna girince lobi değil doğrudan bir masa açılır: oturduğun masa,
+// Rulet, Okey ve Emlak'ın ortak masa akışı. Oyuna girince doğrudan bir masa açılır: oturduğun masa,
 // yoksa oturulabilir açık bir masa (izleyerek), o da yoksa boş masanın kendisi. Oturup oturmamaya masada karar
 // verilir; boş masaya oturunca gerçek oda açılır. Masa açıkken saniyede bir yenilenir.
-import type { LobiOda } from "./components/salon/MasaLobisi.svelte";
-import { odaAc, odaGetir, odaHamle, odaListe, type OdaCevap, type OdaOyunu } from "./salon-oda";
+import { odaAc, odaGetir, odaHamle, odaListe, type LobiOda, type OdaCevap, type OdaOyunu } from "./salon-oda";
 import { notify } from "./toast.svelte";
 
 /** Şu an oturulabilir mi: boş koltuk var ve (rulet dışında) oyun sürmüyor. Okeyde bilgisayarın yerine de oturulur. */
@@ -27,10 +26,10 @@ export class OdaMasasi<T extends object> {
   oda = $state.raw<T | null>(null);
   sahip = $state(false);
   mesgul = $state(false);
-  /** İlk liste geldi (öncesinde ekranda lobi yanıp sönmesin). */
+  /** İlk liste geldi. */
   yuklendi = $state(false);
-  /** Kişi "Masalar" listesine bakıyor. */
-  lobide = $state(false);
+  /** Otururken açılan "Masalar" listesi (otururken gizlidir, ayaktayken hep görünür). */
+  listeAcik = $state(false);
   zaman = $state(Date.now());
   alindi = $state(Date.now());
   /** Başka oyunun masasında oturuyorsa o masa (burada oturmadan önce kalkması gerekir). */
@@ -52,7 +51,7 @@ export class OdaMasasi<T extends object> {
     const t = setInterval(() => (this.zaman = Date.now()), saat);
     const y = setInterval(() => {
       if (this.mesgul) return;
-      const listeyeBak = this.odaId === null || this.lobide || (!this.#oturuyor && this.#sayac++ % 5 === 4);
+      const listeyeBak = this.odaId === null || ((this.listeAcik || !this.#oturuyor) && this.#sayac++ % 3 === 2);
       if (this.odaId !== null) void this.getir();
       if (listeyeBak) void this.liste();
     }, 1000);
@@ -82,10 +81,7 @@ export class OdaMasasi<T extends object> {
       this.odalar = v.odalar;
       this.s.altin(v.altin);
       this.baska = v.benim && v.benim_oyun && v.benim_oyun !== this.oyun ? { id: v.benim, oyun: v.benim_oyun } : null;
-      if (v.benim && v.benim_oyun === this.oyun) {
-        this.lobide = false;
-        if (this.odaId !== v.benim) return void (await this.git(v.benim));
-      }
+      if (v.benim && v.benim_oyun === this.oyun && this.odaId !== v.benim) return void (await this.git(v.benim));
       if (this.odaId !== null) return;
       const m = this.#sec ? v.odalar.find((o) => oturulur(this.oyun, o)) : undefined;
       this.#sec = false;
@@ -105,7 +101,6 @@ export class OdaMasasi<T extends object> {
   async git(id: number) {
     this.odaId = id;
     this.oda = null;
-    this.lobide = false;
     await this.getir();
   }
 
@@ -113,7 +108,6 @@ export class OdaMasasi<T extends object> {
   bosMasa() {
     this.odaId = null;
     this.oda = null;
-    this.lobide = false;
     this.#sec = false;
     void this.liste();
   }
@@ -164,14 +158,23 @@ export class OdaMasasi<T extends object> {
     } finally {
       this.mesgul = false;
     }
-    this.lobide = false;
     this.#yaz(v);
     return true;
   }
 
+  /** Oturunca liste kapanır: masaya yer açılsın. */
+  async #oturma(f: () => Promise<OdaCevap<T>>): Promise<boolean> {
+    const oldu = await this.#yap(f);
+    if (oldu) {
+      this.listeAcik = false;
+      void this.liste();
+    }
+    return oldu;
+  }
+
   /** Yeni oda açar ve ilk koltuğa oturur. */
-  yeni = () => this.#yap(() => odaAc<T>(this.oyun, this.s.ayar?.() ?? {}));
-  katil = (id: number, yer: number | null) => this.#yap(() => odaHamle<T>(id, "otur", yer === null ? {} : { yer }));
+  yeni = () => this.#oturma(() => odaAc<T>(this.oyun, this.s.ayar?.() ?? {}));
+  katil = (id: number, yer: number | null = null) => this.#oturma(() => odaHamle<T>(id, "otur", yer === null ? {} : { yer }));
   /** Bakılan masaya oturur; boş masaysa odayı açar. */
   otur = (yer: number | null = null) => (this.odaId === null ? this.yeni() : this.katil(this.odaId, yer));
   hamle = async (eylem: string, ek: Record<string, unknown> = {}) => {

@@ -8,12 +8,11 @@
   import Icon from "../../Icon.svelte";
   import Avatar from "../social/Avatar.svelte";
   import EmlakResim from "./EmlakResim.svelte";
-  import MasaKapisi from "./MasaKapisi.svelte";
-  import MasaLobisi, { type LobiKoltuk } from "./MasaLobisi.svelte";
+  import MasaYani from "./MasaYani.svelte";
   import OyunSimge from "./OyunSimge.svelte";
   import kahyaResmi from "../../../../assets/marka/gmid-bot-kahya.svg";
-  import type { OdaOyunu } from "../../salon-oda";
-  import { OdaMasasi } from "../../salon-masa.svelte";
+  import type { LobiKoltuk, OdaOyunu } from "../../salon-oda";
+  import { OdaMasasi, oturulur } from "../../salon-masa.svelte";
   import { ses } from "../../oyunSes";
 
   let { altin = $bindable(0), git }: { altin: number; git: (oyun: OdaOyunu) => void } = $props();
@@ -181,24 +180,20 @@
 {/snippet}
 
 {#snippet ayarlar()}
-  <div class="seg kucuk-seg">
-    {#each GIRISLER as g (g)}<button aria-pressed={giris === g} onclick={() => (giris = g)}>{g === 0 ? "Altınsız" : sayi(g)}</button>{/each}
+  <div class="ayar">
+    <span class="ayar-ad">Masaya giriş<Bilgi>Kazanan bütün girişleri alır. Vergiler Şömine Başı'ndaki kumbarada birikir; oraya gelen hepsini alır.</Bilgi></span>
+    <div class="secenekler">{#each GIRISLER as g (g)}<button aria-pressed={giris === g} onclick={() => (giris = g)}>{g === 0 ? "Altınsız" : sayi(g)}</button>{/each}</div>
   </div>
-  <div class="seg kucuk-seg">
-    {#each TURLAR as t (t)}<button aria-pressed={turSiniri === t} onclick={() => (turSiniri = t)}>{t} tur{t === 15 ? " · kısa" : t === 40 ? " · uzun" : ""}</button>{/each}
+  <div class="ayar">
+    <span class="ayar-ad">Oyun uzunluğu<Bilgi>Tur sınırı dolunca en zengin kazanır.</Bilgi></span>
+    <div class="secenekler uc">{#each TURLAR as t (t)}<button aria-pressed={turSiniri === t} onclick={() => (turSiniri = t)}>{t} tur<small>{t === 15 ? "kısa" : t === 40 ? "uzun" : "orta"}</small></button>{/each}</div>
   </div>
 {/snippet}
 
 {#if !m.yuklendi && !oda}
   <p class="sub yukleniyor">Masa hazırlanıyor…</p>
-{:else if m.lobide || !oda}
-  <section class="panel giris">
-    <div class="tx">
-      <h3 class="h2"><OyunSimge ad="emlak" boy={20} />Malikâne Emlak</h3>
-      <span class="sub">2-6 kişilik mülk oyunu, kendi tahtamız ve kurallarımızla. Semtleri topla, grubu tamamlayınca köşk dik, kirayı topla.<Bilgi>Vergiler Şömine Başı'ndaki kumbarada birikir; oraya gelen hepsini alır. Tur sınırı dolunca en zengin kazanır.</Bilgi></span>
-    </div>
-  </section>
-  <MasaLobisi odalar={m.odalar} baska={m.baska} {git} kalkti={() => m.liste()} kece="lacivert" simge="emlak" {mesgul} yeniYazi="Emlak masası aç" yeniAlt="Giriş ve oyun uzunluğu" yeni={m.yeni} katil={m.katil} izle={(id) => m.git(id)} geri={oda ? () => (m.lobide = false) : undefined} {ayarlar} />
+{:else if !oda}
+  <p class="sub yukleniyor">Masa açılamadı. Sunucuya ulaşılamıyor olabilir.</p>
 {:else}
   {@const o = oda}
   <div class="ust">
@@ -208,8 +203,10 @@
         <button class="btn ghost sm" disabled={mesgul || !o.bos_var} onclick={() => hamle("bot_ekle")}>+ Bilgisayar</button>
         <button class="btn ghost sm" disabled={mesgul || !o.bot_var} onclick={() => hamle("bot_cikar")}>− Bilgisayar</button>
       {/if}
-      {#if ben !== null}<button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>
-      {:else if o.asama !== "bekliyor"}<MasaKapisi {m} {git} />{/if}
+      {#if ben !== null}
+        <button class="btn ghost sm" aria-pressed={m.listeAcik} onclick={() => (m.listeAcik = !m.listeAcik)}><Icon name="grid" size={14} />Masalar</button>
+        <button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>
+      {/if}
     </div>
   </div>
 
@@ -285,22 +282,19 @@
           {#if o.asama === "oyun"}<div class="zarlar">{@render zarYuzu(zarGorsel[0])}{@render zarYuzu(zarGorsel[1])}</div>{/if}
 
           {#if o.asama === "bekliyor"}
-            {#if ben === null}
-              <MasaKapisi {m} {git} kart {ayarlar} aciklama="Semtleri topla, köşk dik, kirayı topla. Tur sınırı dolunca en zengin kazanır." />
-            {:else}
-              <div class="eylem">
+            <div class="eylem">
                 <div class="koltuklar">
-                  {#each o.oyuncular as x, i (i)}<span class="yer-k" class:dolu={x.koltuk} style:--renk={RENK[i]} title={x.koltuk?.ad ?? "Boş koltuk"}>{#if x.koltuk}{@render yuz(x.koltuk, i, 38)}{:else}<Icon name="plus" size={14} />{/if}</span>{/each}
+                  {#each o.oyuncular as x, i (i)}<button class="yer-k" class:dolu={x.koltuk} disabled={!!x.koltuk || ben !== null || mesgul} onclick={() => m.otur(i)} style:--renk={RENK[i]} title={x.koltuk?.ad ?? (ben === null ? "Bu koltuğa otur" : "Boş koltuk")}>{#if x.koltuk}{@render yuz(x.koltuk, i, 38)}{:else}<Icon name="plus" size={14} />{/if}</button>{/each}
                 </div>
-                {#if sahip}
+                {#if ben === null}<span class="sub">Semtleri topla, köşk dik, kirayı topla. Boş bir koltuğa bas ya da sağdan masa seç.</span>
+                {:else if sahip}
                   <span class="sub">En az 2 oyuncu gerekir; boş yerlere bilgisayar ekleyebilirsin.</span>
                   <div class="acts">
                     {#if o.bos_var}<button class="btn ghost" disabled={mesgul} onclick={() => hamle("bot_ekle")}><Icon name="plus" size={15} />Bilgisayar ekle</button>{/if}
                     <button class="btn buyuk" disabled={mesgul || o.oyuncular.filter((x) => x.koltuk).length < 2} onclick={() => hamle("basla")}><Icon name="play" size={16} />Oyunu başlat</button>
                   </div>
                 {:else}<span class="sub">Masayı açan kişinin başlatması bekleniyor</span>{/if}
-              </div>
-            {/if}
+            </div>
           {:else if o.asama === "bitti"}
             <div class="eylem bitis">
               <span class="tac">👑</span>
@@ -343,6 +337,10 @@
     </section>
 
     <aside class="yan">
+      {#if !m.oturuyor || m.listeAcik}
+    <MasaYani simge="emlak" kece="lacivert" odalar={m.odalar} secili={m.odaId} oturuyor={m.oturuyor} {mesgul} oturulur={(o) => oturulur("emlak", o)} yeni={m.yeni} otur={m.katil} izle={(id) => m.git(id)} bosMasa={() => m.bosMasa()} kapat={() => (m.listeAcik = false)} baska={m.baska} {git} kalkti={() => m.liste()} {ayarlar} />
+  {/if}
+      {#if ben !== null || o.asama !== "bekliyor"}
       <section class="panel oyuncular">
         {#each o.oyuncular as x, i (i)}
           {#if x.koltuk && (x.oyunda || o.asama !== "oyun")}
@@ -363,6 +361,7 @@
           {/if}
         {/each}
       </section>
+      {/if}
       {#if o.olaylar.length > 3}
         <section class="panel olaylar">{#each o.olaylar.slice(3) as y, i (i)}<span>{y}</span>{/each}</section>
       {/if}
@@ -409,12 +408,7 @@
 
 <style>
   .yukleniyor { align-self: center; }
-  .giris { display: flex; align-items: center; gap: 14px; }
-  .giris .tx { display: flex; flex-direction: column; gap: 4px; }
-  .h2 { display: flex; align-items: center; gap: 8px; }
   .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: center; }
-  .kucuk-seg { justify-content: center; flex-wrap: wrap; }
-  .kucuk-seg button { padding: 4px 9px; font-size: 12px; }
   .ust { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .duzen { --boy: clamp(560px, calc(100vh - 92px), 1040px); display: grid; justify-content: center; grid-template-columns: minmax(0, calc(var(--boy) * 1.42)) minmax(250px, 320px); gap: 16px; align-items: start; }
 
