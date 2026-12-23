@@ -4,6 +4,7 @@
 //!
 //! Sunucuda yalnız 127.0.0.1'den dinler; dışarıya Caddy (https) açar. Kurulum: `kurulum/kur.sh`.
 
+mod acilis;
 mod api;
 mod ayar;
 mod basarim;
@@ -103,6 +104,7 @@ pub fn uygulama(s: Arc<Sunucu>) -> Router {
         .route("/saglik", get(api::saglik))
         .route("/api/davet", post(tunel::davet))
         .route("/api/tunel", get(tunel::durum).post(tunel::ayarla))
+        .route("/api/acilis", get(acilis::durum).post(acilis::ayarla))
         .route("/api/giris", post(api::giris))
         .route("/api/ben", get(api::ben))
         .route("/api/cikis", post(api::cikis))
@@ -275,7 +277,7 @@ async fn main() {
             env!("CARGO_PKG_VERSION")
         );
     }
-    tokio::spawn(guncelle::dongu(bot::muzik_caliyor));
+    let guncelleme = tokio::spawn(guncelle::dongu(bot::muzik_caliyor));
     #[cfg(windows)]
     if let Err(e) = ayar::yerel_dosyayi_yukle() {
         eprintln!("{e}");
@@ -303,6 +305,24 @@ async fn main() {
         secimler: sec::Secimler::default(),
         tunel: tunel::Tunel::default(),
     });
+    // Kapı bottan önce alınır: yanlışlıkla ikinci kez açılan kopya bota bağlanıp komutlara ikinci cevabı vermesin.
+    let mut deneme = 0;
+    let dinleyici = loop {
+        match tokio::net::TcpListener::bind(adres).await {
+            Ok(l) => break l,
+            // Güncellemeden sonra eski sürüm kapıyı birkaç saniye geç bırakabilir.
+            Err(_) if yenilendi && deneme < 15 => {
+                deneme += 1;
+                tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+            }
+            Err(e) => {
+                eprintln!("{adres} dinlenemedi: {e} (sunucu zaten açık olabilir)");
+                // Beklerken kendini güncelleyip yeniden açılmasın.
+                guncelleme.abort();
+                cik(1);
+            }
+        }
+    };
     if !bot::baslat(s.clone()) {
         eprintln!("Discord botu kapalı (GMID_BOT_TOKEN boş)");
     }
@@ -363,27 +383,13 @@ async fn main() {
             }
         }
     });
-    let mut deneme = 0;
-    let dinleyici = loop {
-        match tokio::net::TcpListener::bind(adres).await {
-            Ok(l) => break l,
-            // Güncellemeden sonra eski sürüm kapıyı birkaç saniye geç bırakabilir.
-            Err(_) if yenilendi && deneme < 15 => {
-                deneme += 1;
-                tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-            }
-            Err(e) => {
-                eprintln!("{adres} dinlenemedi: {e} (sunucu zaten açık olabilir)");
-                cik(1);
-            }
-        }
-    };
     eprintln!(
         "GMID sunucusu {} çalışıyor ({adres})",
         env!("CARGO_PKG_VERSION")
     );
     // Kapı alındıktan sonra: ikinci kez açılan kopya çalışan bağlantıya dokunmasın.
     tunel::calis(s.clone());
+    tokio::task::spawn_blocking(acilis::tazele);
     oda::sakla(s.clone());
     let s9 = s.clone();
     if let Err(e) = axum::serve(dinleyici, uygulama(s))

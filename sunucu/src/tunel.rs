@@ -483,7 +483,7 @@ fn hata_bekle(s: &Sunucu, e: &str) {
 
 // ---------------------------------------------------------------- HTTP
 
-fn yonetici(s: &Sunucu, h: &HeaderMap) -> Result<(), (StatusCode, Json<Value>)> {
+pub fn yonetici(s: &Sunucu, h: &HeaderMap) -> Result<(), (StatusCode, Json<Value>)> {
     let k = kim(s, h)?;
     if s.yonetici_mi(&k.id) {
         Ok(())
@@ -503,7 +503,7 @@ pub async fn durum(State(s): State<Arc<Sunucu>>, h: HeaderMap) -> Sonuc {
 
 #[derive(Deserialize)]
 pub struct AcIstek {
-    acik: bool,
+    pub acik: bool,
 }
 
 /// POST /api/tunel {acik} (yönetici)

@@ -609,3 +609,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Ekran hızı doğru yazıyor mu (kaç Hz)?
 - [ ] Xbox arka plan kaydı uyarısı çıkarsa Kapat'a bas: uyarı gidiyor mu?
 - [ ] Yanlış ya da saçma görünen bir satır var mı?
+
+## v0.300 · Sunucu Windows'la açılsın (v0.300)
+
+- [ ] Ayarlar → Hesap ve paylaşım → Sunucu Windows'la birlikte açılsın'ı aç (sunucu 0.69 gelince görünür).
+- [ ] Bilgisayarı yeniden başlat: sunucu görev çubuğunda küçük pencerede açıldı mı, bot çevrim içi mi?
+- [ ] Altınların ve ayarların yerinde mi?

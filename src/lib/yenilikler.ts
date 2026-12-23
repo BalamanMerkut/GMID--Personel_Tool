@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 300, tarih: "2026-12-23", baslik: "Sunucu Windows'la birlikte açılsın", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Bilgisayarı yeniden başlatınca GMID sunucusu ve Discord botu kendiliğinden geri gelebilir; bir kez açman yeter (yalnız yönetici).", git: "settings/topluluk" },
+      { yazi: "Sunucu yanlışlıkla iki kez açılırsa ikincisi bota bağlanmadan kapanır; komutlar iki kez cevaplanmaz." },
+    ],
+  },
+  {
     v: 299, tarih: "2026-12-23", baslik: "Bilgisayarın oyuna hazır mı?", nerede: "uygulama",
     maddeler: [
       { yazi: "Oyun Modu'nda yeni kontrol: ekran hızı, ekran kablosu, Xbox arka plan kaydı, güç planı, RAM, sıcaklık ve disk gibi oyunu yavaşlatan şeylere bakar.", git: "gamemode" },
