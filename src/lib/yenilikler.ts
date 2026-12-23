@@ -17,6 +17,15 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 318, tarih: "2026-12-23", baslik: "Dönüştürücü zor dosyaları da çevirir", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Telefon, kamera ve altyazılı videolar MKV'ye sorunsuz çevrilir.", git: "convert" },
+      { yazi: "Dik videolar küçültülünce artık minicik kalmaz.", git: "convert" },
+      { yazi: "Şarkı çevrilince albüm kapağı kaybolmaz.", git: "convert" },
+      { yazi: "5.1 sesli filmler WebM ve Opus'a çevrilir; saydam resimler JPG'de beyaz zeminli olur.", git: "convert" },
+    ],
+  },
+  {
     v: 317, tarih: "2026-12-23", baslik: "Eklenti videoyu unutmaz", nerede: "uygulama",
     maddeler: [
       { yazi: "Film bir süre duraklatılınca eklenti artık \"video bulunamadı\" demez.", git: "videos" },

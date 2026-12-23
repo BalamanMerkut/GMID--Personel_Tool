@@ -724,3 +724,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.317 · Eklenti
 
 - [ ] Bir film sitesinde filmi 1-2 dakika duraklat, sonra "GMID ile indir"e bas: kaliteler çıkmalı.
+
+## v0.318 · Dönüştürücü
+
+- [ ] Telefonla dik çektiğin bir videoyu 720p MP4'e çevir: ölçüsü 720x1280 olmalı.

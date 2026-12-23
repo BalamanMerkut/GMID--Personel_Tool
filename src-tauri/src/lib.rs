@@ -8,6 +8,8 @@ mod chime;
 mod clips;
 mod commands;
 mod convert;
+#[cfg(test)]
+mod convert_deneme;
 mod davet;
 mod db;
 mod deals;

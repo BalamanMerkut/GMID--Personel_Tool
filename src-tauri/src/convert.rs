@@ -31,6 +31,15 @@ pub struct Probe {
     pub height: u32,
     pub vcodec: String,
     pub acodec: String,
+    /// Şarkının kapak resmi var (JPEG ya da PNG).
+    #[serde(skip)]
+    kapak: bool,
+    /// Resmin saydam yerleri olabilir.
+    #[serde(skip)]
+    saydam: bool,
+    /// Altyazılar düz yazı mı (resim olarak duranlar başka biçime çevrilemez).
+    #[serde(skip)]
+    yazi_altyazi: bool,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -96,11 +105,20 @@ pub fn parse_probe(path: &Path, stderr: &str) -> Probe {
             }
         } else if line.starts_with("Stream #") {
             if let Some(i) = line.find(": Video: ") {
-                if line.contains("(attached pic)") || video {
+                let rest = &line[i + 9..];
+                if line.contains("(attached pic)") {
+                    p.kapak |= rest.starts_with("mjpeg") || rest.starts_with("png");
+                    continue;
+                }
+                if video {
                     continue;
                 }
                 video = true;
-                let rest = &line[i + 9..];
+                p.saydam = [
+                    "rgba", "bgra", "argb", "abgr", "yuva", "gbrap", "ya8", "ya16", "pal8",
+                ]
+                .iter()
+                .any(|k| rest.contains(k));
                 p.vcodec = rest.split([' ', ',']).next().unwrap_or("").to_string();
                 // "…, 1920x1080 [SAR …" ya da "…, 1920x1080, …"
                 for tok in rest.split([',', ' ']) {
@@ -114,6 +132,12 @@ pub fn parse_probe(path: &Path, stderr: &str) -> Probe {
                         }
                     }
                 }
+            } else if let Some(i) = line.find(": Subtitle: ") {
+                let ad = line[i + 12..].split([' ', ',']).next().unwrap_or("");
+                p.yazi_altyazi |= matches!(
+                    ad,
+                    "mov_text" | "subrip" | "ass" | "ssa" | "webvtt" | "text"
+                );
             } else if let Some(i) = line.find(": Audio: ") {
                 if audio {
                     continue;
@@ -194,8 +218,9 @@ pub fn build_args(
     a.extend(["-progress".into(), "pipe:1".into(), "-nostats".into()]);
     a.extend(["-i".into(), input.to_string_lossy().into_owned()]);
     let mut fast = false;
-    let resize = item.height > 0 && probe.height > item.height;
-    let scale = |h: u32| format!("scale=-2:{h}");
+    // "720p" kısa kenardır: dik çekilmiş telefon videosu (üstelik dosyada yan yazar) avuç içi kadar kalmasın.
+    let resize = item.height > 0 && probe.height.min(probe.width) > item.height;
+    let scale = |h: u32| format!("scale='if(gt(iw,ih),-2,{h})':'if(gt(iw,ih),{h},-2)'");
     let v = probe.vcodec.as_str();
     let ac = probe.acodec.as_str();
 
@@ -251,6 +276,16 @@ pub fn build_args(
                 return Err(format!("Görsel {t} biçimine çevrilemez."));
             }
             a.extend(["-frames:v".into(), "1".into()]);
+            // JPG saydamlık tutmaz: saydam yerler beyaz olsun (yoksa altta kalan rastgele renk görünür).
+            if t == "jpg" && probe.saydam && probe.width > 0 && probe.height > 0 {
+                a.extend([
+                    "-filter_complex".into(),
+                    format!(
+                        "color=white:s={}x{},format=rgba[z];[0:v]format=rgba[r];[z][r]overlay=shortest=1:format=rgb",
+                        probe.width, probe.height
+                    ),
+                ]);
+            }
             match t {
                 "jpg" => a.extend(["-q:v".into(), pick(["2", "4", "8"])]),
                 "webp" => a.extend([
@@ -270,8 +305,27 @@ pub fn build_args(
             if probe.acodec.is_empty() {
                 return Err("Bu dosyada ses yok.".into());
             }
-            a.extend(["-map".into(), "0:a:0".into(), "-vn".into()]);
+            a.extend(["-map".into(), "0:a:0".into()]);
+            // Albüm kapağı, tutabilen biçimlere taşınır.
+            if probe.kapak && matches!(t, "mp3" | "m4a" | "flac") {
+                a.extend(
+                    [
+                        "-map",
+                        "0:v:0",
+                        "-c:v",
+                        "copy",
+                        "-disposition:v",
+                        "attached_pic",
+                    ]
+                    .map(String::from),
+                );
+            } else {
+                a.push("-vn".into());
+            }
             fast = audio_args(&mut a);
+            if t == "opus" && !fast {
+                a.extend(OPUS_KANAL.map(String::from));
+            }
         }
         "video" if t == "gif" => {
             let h = if item.height > 0 {
@@ -306,12 +360,22 @@ pub fn build_args(
                 };
             if copy_ok {
                 fast = true;
-                if t == "mkv" {
-                    a.extend(["-map".into(), "0".into()]);
-                } else {
-                    a.extend(["-map".into(), "0:v:0".into(), "-map".into(), "0:a?".into()]);
+                a.extend(["-map".into(), "0:v:0".into(), "-map".into(), "0:a?".into()]);
+                // MKV altyazıyı da taşır; MP4'ün altyazı biçimini tanımadığı için yazıya çevrilir.
+                let kapsayici = ext_of(input);
+                let mp4_ailesi = matches!(kapsayici.as_str(), "mp4" | "m4v" | "mov" | "3gp");
+                let altyazi = t == "mkv" && (!mp4_ailesi || probe.yazi_altyazi);
+                if altyazi {
+                    a.extend(["-map".into(), "0:s?".into()]);
                 }
                 a.extend(["-c".into(), "copy".into()]);
+                if altyazi && mp4_ailesi {
+                    a.extend(["-c:s".into(), "srt".into()]);
+                }
+                // iPhone ve QuickTime, H.265'i yalnız bu etiketle açar.
+                if t != "mkv" && v == "hevc" {
+                    a.extend(["-tag:v".into(), "hvc1".into()]);
+                }
                 if t == "mp4" || t == "mov" {
                     a.extend(["-movflags".into(), "+faststart".into()]);
                 }
@@ -348,7 +412,8 @@ pub fn build_args(
                             "libopus".into(),
                             "-b:a".into(),
                             pick(["160k", "128k", "96k"]),
-                        ]),
+                        ])
+                        .chain(OPUS_KANAL.map(String::from)),
                     ),
                     "avi" => a.extend([
                         "-c:v".into(),
@@ -387,6 +452,12 @@ pub fn build_args(
     a.push(output.to_string_lossy().into_owned());
     Ok((a, fast))
 }
+
+/// Opus, filmlerdeki "5.1(side)" ses düzenini kabul etmez; en yakın bildiği düzene çevrilir.
+const OPUS_KANAL: [&str; 2] = [
+    "-af",
+    "aformat=channel_layouts=7.1|5.1|quad|3.0|stereo|mono",
+];
 
 fn pick_u(q: usize, v: [u32; 3]) -> u32 {
     v[q]
@@ -685,7 +756,10 @@ mod tests {
         small.height = 720;
         let (a, fast) = build_args(Path::new("a.mp4"), Path::new("b.mp4"), &v, &small).unwrap();
         assert!(
-            !fast && a.contains(&"scale=-2:720".to_string()) && a.contains(&"libx264".to_string())
+            !fast
+                && a.iter()
+                    .any(|x| x.starts_with("scale=") && x.contains("-2,720"))
+                && a.contains(&"libx264".to_string())
         );
         let (a, fast) =
             build_args(Path::new("a.mp4"), Path::new("a.m4a"), &v, &item("m4a")).unwrap();
