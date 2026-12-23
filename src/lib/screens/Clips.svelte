@@ -11,6 +11,7 @@
   import { on } from "../bus";
   import ClipTrim from "../components/ClipTrim.svelte";
   import Icon from "../Icon.svelte";
+  import { sagMenuAc, type Isler } from "../sagMenu.svelte";
   import HoverPreview from "../components/HoverPreview.svelte";
   import type { IconName } from "../icons";
   import { ago } from "../time";
@@ -103,8 +104,6 @@
   let armedDelete = $state(false);
   /** Kırp ve hazırla penceresi. */
   let trim: Clip | null = $state(null);
-  /** Kartta "Sil?" onayı bekleyen klip. */
-  let armed: string | null = $state(null);
   /** Kapaklar: ffmpeg yoksa arka planda iniyor ("ffmpeg") ya da inemedi ("failed"). */
   let thumbs = $state<"" | "ffmpeg" | "failed">("");
   /** Dosyası açılamayan kapaklar (simge gösterilir). */
@@ -282,15 +281,29 @@
     }
   }
 
-  /** Karttan silme: ilk tık "Sil?" sorar (3 sn), ikinci tık Geri Dönüşüm Kutusu'na gönderir. */
-  async function removeQuick(c: Clip) {
-    if (armed !== c.id) {
-      armed = c.id;
-      setTimeout(() => armed === c.id && (armed = null), 3000);
-      return;
-    }
-    armed = null;
-    if (await act(api.clips.remove(c.id), "Geri Dönüşüm Kutusu'na gönderildi")) await load();
+  /** Kartın sağ tık (ve ⋯) menüsü: kartta yalnız en çok kullanılan iki düğme durur, gerisi burada. */
+  function isler(c: Clip): Isler {
+    const mesgul = c.id in fitting;
+    const video = c.kind === "clip";
+    return [
+      { ad: "Aç", simge: "play", yap: () => openView(c) },
+      { ad: "Windows'un oynatıcısında aç", simge: "monitor", yap: () => void act(api.clips.open(c.id)) },
+      null,
+      video && { ad: "Discord'a sığdır (10 MB)", simge: "discord", kapali: mesgul, yap: () => void fit(c) },
+      video && { ad: "Kırp, boyut seç…", simge: "cut", kapali: mesgul, yap: () => void (trim = c) },
+      video && { ad: "Akış'ta paylaş…", simge: "send", kapali: mesgul, yap: () => paylas(c) },
+      video && { ad: "Sıkıştır (kopya, kalite aynı)", simge: "shrink", kapali: mesgul, yap: () => void compress(c) },
+      video && null,
+      !video && { ad: "Düzenle", simge: "edit", yap: () => sendShot(c, "edit") },
+      !video && { ad: "Sticker yap", simge: "sparkle", yap: () => sendShot(c, "sticker") },
+      video && { ad: "Sticker yap", simge: "sparkle", yap: () => clipTo(c, "sticker") },
+      video && { ad: "Dönüştür: MP3, GIF…", simge: "convert", yap: () => clipTo(c, "convert") },
+      video && { ad: "Sesi düzenle", simge: "wave", yap: () => void editAudio(c, c.path, c.name) },
+      null,
+      { ad: c.favorite ? "Favoriden çıkar" : "Favori yap", simge: "star", yap: () => void act(api.clips.setFavorite(c.id, !c.favorite)) },
+      { ad: "Klasörde göster", simge: "folder", yap: () => void act(api.clips.reveal(c.id)) },
+      { ad: "Sil", simge: "trash", onay: "Geri Dönüşüm Kutusu'na gitsin mi?", yap: () => void act(api.clips.remove(c.id), "Geri Dönüşüm Kutusu'na gönderildi").then((ok) => (ok ? load() : undefined)) },
+    ];
   }
 
   function step(d: number) {
@@ -371,10 +384,11 @@
                 onmouseenter={() => enter(c)}
                 onmouseleave={leave}
                 use:dragOut={() => c.path}
+                oncontextmenu={(e) => sagMenuAc(e, isler(c))}
                 onclick={() => openView(c)}
                 ondblclick={() => act(api.clips.open(c.id))}
                 onkeydown={(e) => e.key === "Enter" && openView(c)}
-                title={`${label(c)} · çift tıkla aç · sürükleyip Discord'a ya da bir klasöre bırakabilirsin`}
+                title={`${label(c)} · sağ tıkla: yapılabilecekler · sürükleyip Discord'a bırakabilirsin`}
               >
                 <div class="th">
                   {#if c.thumb && !broken[c.id]}<img src={src(c.thumb)} alt="" loading="lazy" onerror={() => (broken = { ...broken, [c.id]: true })} />{:else if c.kind === "shot" && !broken[c.id]}<img src={src(c.path)} alt="" loading="lazy" onerror={() => (broken = { ...broken, [c.id]: true })} />{:else if c.kind === "clip" && !broken[c.id]}<!-- Kapak henüz yoksa (klip yeni yazıldı) videonun bir karesi gösterilir. --><video class="still" src={`${src(c.path)}#t=1`} preload="metadata" muted playsinline onerror={() => (broken = { ...broken, [c.id]: true })}></video>{:else}<span class="noth"><Icon name="play" size={22} /></span>{/if}
@@ -387,8 +401,6 @@
                   {#if c.kind === "clip"}
                     <span class="dcs">
                       <button class="dc" onclick={(e) => (e.stopPropagation(), fit(c))} title="Tek tık: bloklanmadan en net haliyle 10 MB'a sığdırılır, panoya kopyalanır (Discord'da Ctrl+V)">Discord'a sığdır</button>
-                      <button class="dc more" onclick={(e) => (e.stopPropagation(), (trim = c))} title="Seçenekler: boyut, kırpma, önizleme"><Icon name="gear" size={13} /></button>
-                      <button class="sos" onclick={(e) => (e.stopPropagation(), paylas(c))} title="GMID Sosyal akışında paylaş: kırp, ad ve açıklama yaz (7 gün sonra silinir, beğeniler profilinde kalır)"><Icon name="send" size={13} />Sosyal</button>
                     </span>
                   {/if}
                   {#if c.id in fitting}
@@ -398,14 +410,7 @@
                 <b class="nm">{label(c)}</b>
                 <div class="crow">
                   <span class="sub small tnum">{ago(c.createdAt, now)} · {mb(c.size)}</span>
-                  <span class="cacts">
-                    {#if c.kind === "clip"}<button class="mini" title="Sıkıştır: görüntü ve ses bozulmadan dosyayı küçültür (ör. 3 GB → birkaç yüz MB). Kopya klibin yanına kaydedilir, orijinal silinmez." onclick={(e) => (e.stopPropagation(), compress(c))}><Icon name="shrink" size={16} /></button>{/if}
-                    {#if c.kind === "shot"}<button class="mini" title="Fotoğraf düzenleyicide aç" onclick={(e) => (e.stopPropagation(), sendShot(c, "edit"))}><Icon name="edit" size={16} /></button>{/if}
-                    <button class="mini" title="Klasörde göster" onclick={(e) => (e.stopPropagation(), act(api.clips.reveal(c.id)))}><Icon name="folder" size={16} /></button>
-                    <button class="mini" class:armed={armed === c.id} title="Sil (Geri Dönüşüm Kutusu'na)" onclick={(e) => (e.stopPropagation(), removeQuick(c))}>
-                      <Icon name="trash" size={16} />{#if armed === c.id}<span>Sil?</span>{/if}
-                    </button>
-                  </span>
+                  <button class="mini uc" aria-label="Yapılabilecekler" title="Yapılabilecekler (sağ tık da olur)" onclick={(e) => sagMenuAc(e, isler(c))}><Icon name="more" size={18} /></button>
                 </div>
               </div>
             {/each}
@@ -560,22 +565,17 @@
   .fav.on { color: var(--gold-glow); opacity: 1; }
   .dcs { position: absolute; left: 6px; bottom: 6px; display: flex; gap: 2px; opacity: 0; transition: opacity 0.12s; }
   .dc { border: 0; border-radius: 7px; padding: 4px 9px; font-size: 12px; font-weight: 700; background: #5865f2; color: #fff; }
-  .dc:first-child { border-radius: 7px 2px 2px 7px; }
-  .dc.more { border-radius: 2px 7px 7px 2px; padding: 4px 7px; display: grid; place-items: center; }
   .dc:hover { background: #4752c4; }
-  .sos { margin-left: 4px; display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: 7px; padding: 4px 9px; font-size: 12px; font-weight: 700; background: var(--gold); color: #1b1608; }
-  .sos:hover { background: var(--gold-glow); }
   .card:hover .fav, .card:hover .dcs, .card:focus-within .dcs { opacity: 1; }
   .card:hover .dur, .card:focus-within .dur { opacity: 0; }
   .fit { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; background: rgba(8, 10, 12, 0.72); font-size: 13px; font-weight: 700; }
   .pb { width: 70%; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
   .pb span { display: block; height: 100%; background: #5865f2; transition: width 0.3s; }
   .crow { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-  .cacts { display: flex; opacity: 0.5; transition: opacity 0.15s; }
-  .card:hover .cacts, .cacts:has(.armed) { opacity: 1; }
+  .uc { opacity: 0; padding: 2px 5px; transition: opacity 0.12s; }
+  .card:hover .uc, .card:focus-within .uc { opacity: 1; }
   .mini { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; color: var(--muted); padding: 4px 6px; border-radius: 7px; font-size: 12px; font-weight: 700; }
   .mini:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
-  .mini.armed { color: var(--bad); background: rgba(224, 106, 106, 0.12); }
   .nm { font-weight: 600; font-size: 13.5px; margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .link { border: 0; background: none; padding: 0; color: var(--teal); font-weight: 600; align-self: flex-start; }
   .link:hover { color: var(--neon); }

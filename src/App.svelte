@@ -59,6 +59,7 @@
   import Deals from "./lib/screens/Deals.svelte";
   import WrappedScreen from "./lib/screens/Wrapped.svelte";
   import SearchPalette from "./lib/components/SearchPalette.svelte";
+  import SagMenu from "./lib/components/SagMenu.svelte";
   import Welcome from "./lib/components/Welcome.svelte";
   import DictationToggle from "./lib/components/DictationToggle.svelte";
   import { maybeShowWelcome, welcome } from "./lib/welcome.svelte";
@@ -355,7 +356,8 @@
     />
   {/if}
 
-  {#if welcome.open && !showSplash && !sosyal.davet}
+  <SagMenu />
+{#if welcome.open && !showSplash && !sosyal.davet}
     <Welcome onnavigate={navigate} />
   {/if}
 

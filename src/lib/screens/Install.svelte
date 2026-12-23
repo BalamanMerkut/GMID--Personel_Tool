@@ -7,6 +7,7 @@
   import { on } from "../bus";
   import Switch from "../components/Switch.svelte";
   import Icon from "../Icon.svelte";
+  import { sagMenuAc, type Isler } from "../sagMenu.svelte";
   import { notify } from "../toast.svelte";
   import type { InstallHit, InstallItem, InstallRun, InstallStep, KitProgress, KitResult } from "../types";
 
@@ -197,6 +198,16 @@
     kitProgress?.stage === "backup" ? `GMID yedekleniyor · %${kitPercent}` : kitProgress?.stage === "setup" ? "Kurulum dosyası kopyalanıyor…" : "Hazırlanıyor…",
   );
   const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
+  /** Katalog kısa gelsin: her türden ilk üçü, gerisi istenince. */
+  const ILK = 3;
+  let acikTurler = $state<string[]>([]);
+  const acikTur = (c: string) => !!category || !!query.trim() || acikTurler.includes(c);
+  const siraIsleri = (item: (typeof list)[number], i: number): Isler => [
+    { ad: "Yukarı al", simge: "up", kapali: i === 0, yap: () => move(i, -1) },
+    { ad: "Aşağı al", simge: "shrinkdown", kapali: i === list.length - 1, yap: () => move(i, 1) },
+    null,
+    { ad: "Listeden çıkar", simge: "x", yap: () => toggle(item) },
+  ];
 </script>
 
 <div class="inst">
@@ -259,7 +270,7 @@
         <div class="group">
           <h4>{g.cat}</h4>
           <div class="tiles">
-            {#each g.items as item (item.id)}
+            {#each acikTur(g.cat) ? g.items : g.items.slice(0, ILK) as item (item.id)}
               <button class="tile" class:sel={inList(item)} onclick={() => toggle(item)} title={item.note ?? item.id}>
                 <span class="av" style:--h={hue(item.name)}>{initials(item.name)}</span>
                 <span class="tx">
@@ -272,6 +283,9 @@
               </button>
             {/each}
           </div>
+          {#if g.items.length > ILK && !category && !query.trim()}
+            <button class="tumu" onclick={() => (acikTurler = acikTurler.includes(g.cat) ? acikTurler.filter((x) => x !== g.cat) : [...acikTurler, g.cat])}>{acikTurler.includes(g.cat) ? "Daha az" : `${g.items.length - ILK} program daha`}</button>
+          {/if}
         </div>
       {:else}
         {#if !searched}<p class="sub">Katalogda “{query}” yok. <b>Tüm depoda ara</b> ile Microsoft'un paket deposuna bak.</p>{/if}
@@ -295,7 +309,7 @@
       <ol class="items">
         {#each list as item, i (item.id)}
           {@const st = stepOf(item)}
-          <li class:failed={st?.state === "failed"}>
+          <li class:failed={st?.state === "failed"} oncontextmenu={(e) => !run.running && sagMenuAc(e, siraIsleri(item, i))}>
             <span class="av sm" style:--h={hue(item.name)}>{initials(item.name)}</span>
             <span class="tx">
               <b>{item.name}</b>
@@ -313,11 +327,7 @@
               {/if}
             </span>
             {#if !run.running}
-              <span class="acts">
-                <button title="Yukarı" disabled={i === 0} onclick={() => move(i, -1)}><Icon name="arrow" size={13} /></button>
-                <button title="Aşağı" class="down" disabled={i === list.length - 1} onclick={() => move(i, 1)}><Icon name="arrow" size={13} /></button>
-                <button title="Listeden çıkar" onclick={() => toggle(item)}><Icon name="x" size={13} /></button>
-              </span>
+              <button class="uc" aria-label="{item.name}: taşı ya da çıkar" title="Taşı ya da çıkar (sağ tık da olur)" onclick={(e) => sagMenuAc(e, siraIsleri(item, i))}><Icon name="more" size={18} /></button>
             {/if}
           </li>
         {:else}
@@ -438,6 +448,10 @@
   .tx b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tx .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line-2); color: var(--muted); }
+  .tile:not(.sel) .mark { opacity: 0; }
+  .tile:hover .mark, .tile:focus-visible .mark { opacity: 1; }
+  .tumu { align-self: flex-start; border: 0; background: none; padding: 2px 0; color: var(--teal); font: inherit; font-size: 13px; font-weight: 600; }
+  .tumu:hover { color: var(--neon); }
   .tile.sel .mark { background: var(--gold); border-color: var(--gold); color: #1b1608; }
   .ok { color: var(--good); font-weight: 600; }
   .items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; min-height: 0; }
@@ -445,13 +459,9 @@
   .items li.failed { background: rgba(224, 106, 106, 0.08); }
   .items li.failed .tx .sub { white-space: normal; }
   .items li.empty { justify-content: center; padding: 18px; background: none; }
-  .acts { display: flex; gap: 2px; opacity: 0.55; }
-  .items li:hover .acts { opacity: 1; }
-  .acts button { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--muted); }
-  .acts button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); color: var(--text); }
-  .acts button:disabled { opacity: 0.3; }
-  .acts button:first-child :global(svg) { transform: rotate(-90deg); }
-  .acts button.down :global(svg) { transform: rotate(90deg); }
+  .uc { display: grid; place-items: center; padding: 3px 5px; border: 0; border-radius: 7px; background: none; color: var(--muted); opacity: 0; }
+  .items li:hover .uc, .uc:focus-visible { opacity: 1; }
+  .uc:hover { color: var(--text); background: rgba(255, 255, 255, 0.07); }
   .st { font-weight: 600; }
   .st.running { color: var(--gold-glow); }
   .st.done, .st.already { color: var(--good); }

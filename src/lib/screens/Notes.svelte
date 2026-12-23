@@ -6,6 +6,7 @@
   import { on } from "../bus";
   import NoteEditor from "../components/NoteEditor.svelte";
   import Icon from "../Icon.svelte";
+  import { sagMenuAc, type Isler } from "../sagMenu.svelte";
   import { printHtml } from "../print";
   import { colorOf, fontOf, NOTE_COLORS, NOTE_FONTS } from "../notestyle";
   import { ago } from "../time";
@@ -233,6 +234,26 @@
     }
   }
 
+  /** Açık notun ⋯ menüsü. */
+  const isler = (): Isler =>
+    current
+      ? [
+          { ad: current.pinned ? "Sabitlemeyi kaldır" : "Üste sabitle", simge: "pin", yap: () => edit({ pinned: !current!.pinned }) },
+          { ad: "Masaüstüne yapıştır", simge: "sticky", yap: () => void sticky() },
+          { ad: "Yazıyı kopyala", simge: "copy", yap: () => void copyText() },
+          { ad: "Yazdır", simge: "printer", yap: () => void printNote() },
+          null,
+          { ad: "Renk ve yazı tipi", simge: "palette", yap: () => void setTimeout(() => (styleMenu = true)) },
+          { ad: "Çöp kutusuna at", simge: "trash", yap: () => void moveToTrash() },
+        ]
+      : [];
+  /** Listedeki nota sağ tık: önce o not açılır, menü onun için çalışır. */
+  function sagTik(e: MouseEvent, id: string) {
+    e.preventDefault();
+    const { clientX, clientY } = e;
+    void (current?.id === id ? Promise.resolve() : open(id)).then(() => sagMenuAc(new MouseEvent("contextmenu", { clientX, clientY }), isler()));
+  }
+
   // ---- açık notun özeti ----
   const summary = $derived(current ? list.find((n) => n.id === current!.id) : undefined);
   const lecture = $derived(!!current?.body.trimStart().startsWith("*Ders kaydı ·"));
@@ -300,7 +321,7 @@
               </div>
             </div>
           {:else}
-            <button class="item tembel" aria-pressed={current?.id === n.id} onclick={() => open(n.id)} style:--c={colorOf(n.color).swatch} style:--boy="96px">
+            <button class="item tembel" aria-pressed={current?.id === n.id} onclick={() => open(n.id)} oncontextmenu={(e) => sagTik(e, n.id)} style:--c={colorOf(n.color).swatch} style:--boy="96px">
               <span class="txt">
                 <b>
                   {#if n.kind === "lecture"}<Icon name="mic" size={13} />{:else if n.pinned}<Icon name="pin" size={13} />{/if}
@@ -339,9 +360,7 @@
       <div class="head">
         <input id="note-title" class="title" placeholder="Başlık" value={current.title} oninput={(e) => edit({ title: e.currentTarget.value })} />
         <div class="acts">
-          <button class="act" title={current.pinned ? "Sabitlemeyi kaldır" : "Üste sabitle"} aria-pressed={current.pinned} onclick={() => edit({ pinned: !current!.pinned })}>
-            <Icon name="pin" size={17} />
-          </button>
+          {#if current.pinned}<button class="act" title="Sabitlemeyi kaldır" aria-pressed="true" onclick={() => edit({ pinned: false })}><Icon name="pin" size={17} /></button>{/if}
           <div class="stylewrap">
             <button class="act" title="Renk ve yazı tipi" aria-expanded={styleMenu} onclick={() => (styleMenu = !styleMenu)}>
               <span class="cdot" style:background={colorOf(current.color).swatch}></span>
@@ -363,17 +382,12 @@
               </div>
             {/if}
           </div>
-          <button class="act" title="Yazıyı kopyala" onclick={copyText}><Icon name="copy" size={17} /></button>
-          <button class="act" title="Yazdır (yalnız notun yazısı, beyaz kâğıda)" onclick={printNote}><Icon name="printer" size={17} /></button>
-          <button class="act" title="Masaüstüne yapıştır (her zaman üstte)" onclick={sticky}><Icon name="sticky" size={17} /></button>
-          <button class="act danger" title="Çöp kutusuna at" onclick={moveToTrash}><Icon name="trash" size={17} /></button>
+          <button class="act" title="Yapılabilecekler: sabitle, masaüstüne yapıştır, yazdır, sil" aria-label="Yapılabilecekler" onclick={(e) => sagMenuAc(e, isler())}><Icon name="more" size={19} /></button>
         </div>
       </div>
       <div class="info">
         {#if lecture}<span class="tag lec"><Icon name="mic" size={12} />Ders kaydı</span>{/if}
-        <span>{fmtDate(current.createdAt)}</span>
-        <span>·</span>
-        <span>{words} sözcük</span>
+        <span title="{fmtDate(current.createdAt)} tarihinde yazıldı">{words} sözcük</span>
         {#if fontOf(current.font).id !== "inter"}<span>·</span><span>{fontOf(current.font).label}</span>{/if}
         <span class="state" class:ok={saveState === "saved"}>
           {#if saveState === "saving"}Kaydediliyor…{:else if saveState === "saved"}<Icon name="check" size={12} />Kaydedildi{:else}{summary ? `Düzenlendi ${ago(summary.updatedAt)}` : ""}{/if}
@@ -475,7 +489,6 @@
   .act { border: 0; background: transparent; color: var(--muted); padding: 7px; border-radius: 8px; display: grid; place-items: center; }
   .act:hover { color: var(--text); background: rgba(255, 255, 255, 0.07); }
   .act[aria-pressed="true"] { color: var(--gold); }
-  .act.danger:hover { color: var(--bad); }
   .cdot { width: 17px; height: 17px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35); }
   .stylewrap { position: relative; }
   .menu.right { left: auto; right: 0; width: 250px; gap: 8px; padding: 12px; }

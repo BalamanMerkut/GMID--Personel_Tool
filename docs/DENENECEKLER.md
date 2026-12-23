@@ -491,3 +491,10 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Ayarlar'da aradığını 7 başlıktan bulabiliyor musun? "Gelişmiş" satırları açılıyor mu?
 - [ ] "?" işaretine basınca açıklama çıkıyor, yazılar rahat okunuyor mu?
 - [ ] 31 Aralık–1 Ocak: Altın Salonu'nda yılbaşı hediyesi alınıyor mu? Gece yarısı akışta ve Discord'da kutlama çıktı mı?
+
+## v0.283 · İlk açılış, sağ tık menüsü
+
+- [ ] Ayarlar → Bilgisayar ve yedek → Güncelleme ve hakkında → Menünü baştan kur: seçince menü doğru diziliyor mu, "yer gizli" yazısından geri getirebiliyor musun?
+- [ ] Bir klibe sağ tıkla: Discord'a sığdır, kırp, paylaş, sil çalışıyor mu?
+- [ ] Notta bir sözcüğü seç: üstünde kalın/başlık araçları çıkıyor mu? "Ekle"den liste ve resim ekleniyor mu?
+- [ ] Format'ta listedeki programa sağ tıkla: yukarı/aşağı al, çıkar.

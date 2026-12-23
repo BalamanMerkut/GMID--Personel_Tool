@@ -1,231 +1,125 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // İlk açılış rehberi: beş kısa adım. Her adım işe yarar bir şey yaptırır (Discord'a katıl, FPS iznini ver,
-  // Windows ile başlat); hepsi atlanabilir, sonra Kontrol Odası'ndan da yapılır.
-  import { onMount } from "svelte";
+  // İlk açılış: tur yok, tek soru. "Ne için kullanacaksın?" Seçilenler menüde üstte durur, kalanlar gizlenir
+  // (arama hepsini bulur). Ayarlar → Hakkında'dan "Menünü baştan kur" ile yeniden açılır.
+  import { onMount, untrack } from "svelte";
   import gmidLogo from "../../assets/gmid-logo.webp";
   import { api, inTauri } from "../api";
-  import { community, joinDiscord } from "../community.svelte";
   import Icon from "../Icon.svelte";
-  import type { IconName } from "../icons";
-  import type { ClipRoot, FpsStatus, HotkeyStatus } from "../types";
+  import { eskiMenu, menu, menuKur } from "../menu.svelte";
+  import { NAV } from "../nav";
+  import { getJson } from "../settings.svelte";
   import { finishWelcome } from "../welcome.svelte";
+  import OdaResmi from "./giris/OdaResmi.svelte";
   import Switch from "./Switch.svelte";
 
   let { onnavigate }: { onnavigate: (route: string) => void } = $props();
 
-  const STEPS = ["Hoş geldin", "Kısayollar", "Oyun içi", "Klipler", "Son dokunuş"];
-  let step = $state(0);
-
-  let keys = $state<HotkeyStatus[]>([]);
-  let fps = $state<FpsStatus | null>(null);
-  let fpsBusy = $state(false);
-  let roots = $state<ClipRoot[]>([]);
-  let autostart = $state(false);
-  let autostartReady = $state(false);
-
-  const SHOWN: [string, string][] = [
-    ["panel.toggle", "Oyunun üstünde GMID paneli"],
-    ["app.show", "GMID Tool'u öne getir"],
-    ["note.quick", "Hızlı not"],
-    ["mic.toggleMute", "Mikrofonu kapat / aç"],
-    ["audio.cycleOutput", "Kulaklık ↔ hoparlör"],
-    ["videos.clipboard", "Kopyaladığın bağlantıyı indir"],
+  const SECIM: [string, string, string, string[]][] = [
+    ["oyun", "Oyun", "Kütüphanen, sunucular, fırsatlar, klipler", ["games", "clips"]],
+    ["arkadas", "Arkadaşlar", "Akış, sohbet, birlikte oynanan masalar", ["friends", "masa"]],
+    ["medya", "Müzik ve video", "Şarkılar, filmler, video indirme", ["media"]],
+    ["futbol", "Futbol", "Canlı skor, goller, puan durumu", ["football"]],
+    ["ders", "Ders ve notlar", "Notlar, hatırlatıcı, sayaç, ders kaydı", ["agenda"]],
+    ["dosya", "Dosya ve bilgisayar", "PDF, fotoğraf, dönüştürme, oyun modu", ["tools"]],
   ];
-  const shortcuts = $derived([
-    ["Ctrl+K", "Her şeyde ara (uygulama içinde)"] as [string, string],
-    ...SHOWN.flatMap(([id, label]) => {
-      const k = keys.find((h) => h.id === id);
-      return k?.accel ? [[k.accel, label] as [string, string]] : [];
-    }),
-  ]);
-  const panelKey = $derived(keys.find((h) => h.id === "panel.toggle")?.accel || "Ctrl+Shift+G");
-  const fpsOk = $derived(fps?.state === "ready" || fps?.state === "running");
+  /** Yeniden açıldıysa şimdiki menü seçili gelir. */
+  const ilk = untrack(() => (getJson("ui.welcomed", false) ? SECIM.filter(([, , , g]) => g.some((x) => !menu.gizli.includes(x))).map((s) => s[0]) : []));
+  let secili = $state<string[]>(ilk);
+  const acik = $derived(NAV.filter((g) => g.id === "home" || SECIM.some(([id, , , gs]) => secili.includes(id) && gs.includes(g.id))));
 
+  let baslat = $state(false);
+  let baslatHazir = $state(false);
   onMount(() => {
-    void api.hotkeys.list().then((k) => (keys = k)).catch(() => {});
-    void api.fps.status().then((s) => (fps = s)).catch(() => {});
-    void api.clips.roots().then((r) => (roots = r.filter((x) => x.exists))).catch(() => {});
-    void api.autostart.isEnabled().then((on) => {
-      autostart = on;
-      autostartReady = inTauri;
-    }).catch(() => {});
+    void api.autostart.isEnabled().then((on) => ((baslat = on), (baslatHazir = inTauri))).catch(() => {});
   });
-
-  async function setupFps() {
-    fpsBusy = true;
-    try {
-      fps = await api.fps.setup();
-    } catch (e) {
-      fps = { state: "error", relogin: false, message: String(e) };
-    } finally {
-      fpsBusy = false;
-    }
-  }
-
-  async function toggleAutostart(on: boolean) {
+  async function baslatDegis(on: boolean) {
     try {
       await api.autostart.set(on);
-      autostart = on;
+      baslat = on;
     } catch {
-      /* Kontrol Odası'ndan yeniden denenir */
+      /* Ayarlar → Genel'den yeniden denenir */
     }
   }
 
-  function go(route: string) {
+  const sec = (id: string) => (secili = secili.includes(id) ? secili.filter((x) => x !== id) : [...secili, id]);
+  function bitir(hepsi: boolean) {
+    if (menu.eski) eskiMenu(false);
+    if (hepsi) menuKur([], []);
+    else menuKur(acik.map((g) => g.id), NAV.filter((g) => !acik.includes(g)).map((g) => g.id));
     finishWelcome();
-    onnavigate(route);
+    onnavigate("home");
   }
-
-  function onkey(e: KeyboardEvent) {
+  function tus(e: KeyboardEvent) {
     if (e.key === "Escape") finishWelcome();
-    else if (e.key === "ArrowRight" && step < STEPS.length - 1) step++;
-    else if (e.key === "ArrowLeft" && step > 0) step--;
   }
-
-  const ROOMS: [IconName, string, string][] = [
-    ["server", "Oyunlar ve Klipler", "Kütüphanen, GMID sunucuları, fırsatlar, kliplerin."],
-    ["film", "Müzik, Video, Arkadaşlar", "Şarkılar, filmler, video indirme, Akış ve Altın Salonu."],
-    ["note", "Ajanda ve Araçlar", "Notlar, hatırlatıcılar, sayaç, dosya işleri."],
-  ];
 </script>
 
-<svelte:window onkeydown={onkey} />
+<svelte:window onkeydown={tus} />
 
-<div class="back" role="presentation">
-  <div class="card" role="dialog" aria-label="GMID Tool'a hoş geldin" aria-modal="true">
-    <div class="dots" aria-hidden="true">
-      {#each STEPS as s, i (s)}<button class:on={i === step} class:done={i < step} onclick={() => (step = i)} tabindex="-1" title={s}></button>{/each}
-    </div>
-
-    <div class="body">
-      {#if step === 0}
-        <img class="logo" src={gmidLogo} alt="" />
-        <h2>GMID Tool'a hoş geldin</h2>
-        <p class="lead">Game Mansion In Discord'un alet çantası. Bir dakikada en işe yarar yerleri gösterelim.</p>
-        <div class="rooms">
-          {#each ROOMS as [icon, name, text] (name)}
-            <div class="room"><span class="ic"><Icon name={icon} size={18} /></span><div><b>{name}</b><span>{text}</span></div></div>
-          {/each}
-        </div>
-        {#if community.discord}
-          <button class="btn dc" onclick={joinDiscord}><Icon name="discord" size={17} />GMID Discord'a katıl</button>
-        {/if}
-      {:else if step === 1}
-        <span class="badge"><Icon name="keyboard" size={20} /></span>
-        <h2>Kısayollar her yerde çalışır</h2>
-        <p class="lead">Oyundayken bile. Hepsi Ayarlar → Kısayollar'dan değiştirilebilir.</p>
-        <ul class="keys">
-          {#each shortcuts as [accel, label] (label)}
-            <li><span>{label}</span><span class="kb">{#each accel.split("+") as k, i (i)}{#if i}<i>+</i>{/if}<kbd>{k}</kbd>{/each}</span></li>
-          {/each}
-        </ul>
-        <button class="link" onclick={() => go("settings/kisayollar")}>Kısayolları değiştir →</button>
-      {:else if step === 2}
-        <span class="badge"><Icon name="monitor" size={20} /></span>
-        <h2>Oyunun üstünde GMID paneli</h2>
-        <p class="lead">Oyundayken <kbd>{panelKey}</kbd> bas: Steam'deki Shift+Tab gibi panel açılır. FPS, sıcaklık, uygulama sesleri, sunucular ve notlar orada.</p>
-        <div class="tip"><Icon name="info" size={16} /><span>En iyi <b>kenarlıksız pencere</b> (borderless) modunda çalışır: fare serbest kalır, oyun arkada görünür. Tam ekran oyunlarda panel sadece bakmalık açılır.</span></div>
-        <div class="row">
-          <div>
-            <b>FPS ölçümü</b>
-            <span class="sub">
-              {#if !fps}Bakılıyor…
-              {:else if fpsOk}Hazır: panelde FPS görünür.
-              {:else if fps.relogin}İzin verildi. Windows oturumunu bir kez kapatıp açınca FPS görünür.
-              {:else if fps.state === "error"}{fps.message ?? "Kurulamadı"}. Oyun Modu'ndan yeniden dene.
-              {:else}Bir kez Windows izni ister (Intel PresentMon, oyuna dokunmaz).{/if}
-            </span>
-          </div>
-          {#if fps && !fpsOk && !fps.relogin}
-            <button class="btn sm" disabled={fpsBusy} onclick={setupFps}><Icon name="bolt" size={14} />{fpsBusy ? "Kuruluyor…" : "FPS ölçümünü aç"}</button>
-          {:else if fpsOk || fps?.relogin}
-            <span class="ok"><Icon name="check" size={16} /></span>
-          {/if}
-        </div>
-      {:else if step === 3}
-        <span class="badge"><Icon name="clip" size={20} /></span>
-        <h2>Klipler kendiliğinden bulunur</h2>
-        <p class="lead">NVIDIA, Xbox Game Bar, AMD, OBS ve Steam kayıtların oyuna göre dizilir. Discord'a göndermek için tek tık: boyuta sığacak şekilde küçültür, istersen kırpar.</p>
-        {#if roots.length}
-          <ul class="roots">
-            {#each roots as r (r.path)}<li><Icon name="folder" size={15} /><span><b>{r.label}</b><small>{r.path}</small></span></li>{/each}
-          </ul>
-        {:else}
-          <p class="sub">Henüz kayıt klasörü bulunamadı. Kliplerini başka yere kaydediyorsan klasörü ekle.</p>
-        {/if}
-        <button class="link" onclick={() => go("settings/oyunlar")}>Klasör ekle ya da çıkar →</button>
-      {:else}
-        <span class="badge"><Icon name="sparkle" size={20} /></span>
-        <h2>Son dokunuş</h2>
-        <p class="lead">Kısayolların, hatırlatıcıların ve sunucu bildirimlerin uygulama açıkken çalışır. Kapatınca sağ alttaki tepside bekler.</p>
-        <div class="row">
-          <div><b>Windows açılınca başlat</b><span class="sub">Tepside sessizce açılır, pencere çıkmaz.</span></div>
-          <Switch label="Windows açılınca başlat" checked={autostart} disabled={!autostartReady} onchange={toggleAutostart} />
-        </div>
-        <div class="tip"><Icon name="search" size={16} /><span>Bir şey mi arıyorsun? <kbd>Ctrl</kbd>+<kbd>K</kbd> notları, oyunları, filmleri, klipleri ve ayarları tek yerden arar.</span></div>
-        <div class="tip"><Icon name="flag" size={16} /><span>Bir şey bozuksa Kontrol Odası → Hakkında → <b>Sorun bildir</b>.</span></div>
-      {/if}
-    </div>
-
-    <div class="foot">
-      <button class="link skip" onclick={finishWelcome}>{step === STEPS.length - 1 ? "" : "Geç"}</button>
-      <span class="count tnum">{step + 1} / {STEPS.length}</span>
-      <div class="nav">
-        {#if step > 0}<button class="btn ghost" onclick={() => step--}>Geri</button>{/if}
-        {#if step < STEPS.length - 1}
-          <button class="btn" onclick={() => step++}>İleri<Icon name="arrow" size={15} /></button>
-        {:else}
-          <button class="btn" onclick={finishWelcome}><Icon name="check" size={15} />Başla</button>
-        {/if}
+<div class="arka" role="presentation">
+  <div class="kart" role="dialog" aria-labelledby="ilk-baslik" aria-modal="true">
+    <header>
+      <img src={gmidLogo} alt="" />
+      <div>
+        <h2 id="ilk-baslik">Ne için kullanacaksın?</h2>
+        <p>İstediğin kadar seç; menün ona göre kurulsun.</p>
       </div>
+    </header>
+    <div class="orta">
+      <div class="secimler">
+        {#each SECIM as [id, ad, ne] (id)}
+          <button class="oda" aria-pressed={secili.includes(id)} onclick={() => sec(id)}>
+            <span class="resim"><OdaResmi oda={id} /><i class="tik"><Icon name="check" size={16} /></i></span>
+            <span class="yazi"><b>{ad}</b><span>{ne}</span></span>
+          </button>
+        {/each}
+      </div>
+      <aside aria-label="Menün böyle olacak">
+        <span class="ust">Menün</span>
+        {#each acik as g (g.id)}<div class="satir"><Icon name={g.icon} size={17} />{g.label}</div>{/each}
+        {#if !secili.length}<p>Seçtikçe buraya eklenir.</p>{:else if acik.length < NAV.length}<p>Kalanlar gizli durur; <kbd>Ctrl</kbd>+<kbd>K</kbd> hepsini bulur.</p>{/if}
+      </aside>
     </div>
+    <footer>
+      {#if baslatHazir}<label class="acilis"><Switch label="Windows açılınca başlat" checked={baslat} onchange={baslatDegis} /><span>Windows açılınca sessizce başlasın</span></label>{/if}
+      <div class="dugmeler">
+        <button class="btn ghost" onclick={() => bitir(true)}>Hepsi görünsün</button>
+        <button class="btn" disabled={!secili.length} onclick={() => bitir(false)}><Icon name="check" size={16} />Başla</button>
+      </div>
+    </footer>
   </div>
 </div>
 
 <style>
-  .back { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(4px); animation: fade 0.3s ease; }
-  .card { width: min(560px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; border-radius: 18px; background: var(--night-2); border: 1px solid var(--line-2); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6); overflow: hidden; }
-  .dots { display: flex; gap: 6px; padding: 16px 24px 0; }
-  .dots button { flex: 1; height: 4px; padding: 0; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.08); transition: background 0.3s; }
-  .dots button.done { background: var(--gold-dim); }
-  .dots button.on { background: var(--gold); }
-  .body { padding: 22px 28px 8px; overflow-y: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-height: 340px; }
-  h2 { margin: 0; font-family: var(--f-display); font-size: 22px; }
-  .lead { margin: 0; color: var(--muted); line-height: 1.55; }
-  .sub { font-size: 12.5px; color: var(--muted); }
-  .logo { width: 64px; height: 64px; border-radius: 16px; }
-  .badge { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: rgba(227, 194, 112, 0.12); color: var(--gold); }
-  .rooms { display: flex; flex-direction: column; gap: 8px; width: 100%; }
-  .room { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--coal-2); border: 1px solid var(--line); }
-  .room > div { display: flex; flex-direction: column; gap: 2px; }
-  .room span:not(.ic) { font-size: 12.5px; color: var(--muted); }
-  .ic { display: grid; place-items: center; color: var(--gold); flex: none; }
-  .dc { background: #5865f2; border-color: #5865f2; color: #fff; }
-  .dc:hover { background: #4752c4; }
-  .keys { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; }
-  .keys li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 2px; border-bottom: 1px solid var(--line); font-size: 13.5px; }
-  .keys li:last-child { border-bottom: 0; }
-  .kb { display: inline-flex; align-items: center; gap: 3px; flex: none; }
-  .kb i { font-style: normal; color: var(--dim); font-size: 12px; }
-  kbd { font: 600 12px var(--f-body); padding: 2px 7px; border-radius: 6px; border: 1px solid var(--line-2); border-bottom-width: 2px; background: var(--coal-2); color: var(--text); white-space: nowrap; }
-  .tip { display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 10px 12px; border-radius: 12px; background: rgba(53, 160, 162, 0.08); border: 1px solid rgba(53, 160, 162, 0.3); font-size: 13px; line-height: 1.5; color: var(--muted); }
-  .tip :global(svg) { color: var(--neon); flex: none; margin-top: 2px; }
-  .tip b { color: var(--text); }
-  .row { display: flex; justify-content: space-between; align-items: center; gap: 14px; width: 100%; padding: 12px; border-radius: 12px; background: var(--coal-2); border: 1px solid var(--line); }
-  .row > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  .ok { color: var(--neon); display: grid; place-items: center; }
-  .roots { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 6px; }
-  .roots li { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--coal-2); border: 1px solid var(--line); color: var(--gold); }
-  .roots span { display: flex; flex-direction: column; min-width: 0; color: var(--text); font-size: 13px; }
-  .roots small { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .link { border: 0; background: none; padding: 0; color: var(--gold); font-weight: 600; font-size: 13px; }
-  .link:hover { text-decoration: underline; }
-  .foot { display: flex; align-items: center; gap: 12px; padding: 14px 24px 18px; border-top: 1px solid var(--line); }
-  .skip { color: var(--dim); font-weight: 500; min-width: 30px; text-align: left; }
-  .count { font-size: 12px; color: var(--dim); }
-  .nav { margin-left: auto; display: flex; gap: 8px; }
-  .nav .btn { display: inline-flex; align-items: center; gap: 6px; }
-  @keyframes fade { from { opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .back { animation: none; } }
+  .arka { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(5, 7, 11, 0.72); backdrop-filter: blur(5px); animation: gel 0.25s ease; }
+  .kart { width: min(980px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; border-radius: 20px; background: var(--night-2); border: 1px solid var(--line-2); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6); overflow: hidden; }
+  header { display: flex; align-items: center; gap: 16px; padding: 24px 28px 18px; }
+  header img { width: 56px; height: 56px; border-radius: 50%; }
+  h2 { margin: 0; font: 700 24px var(--f-display); }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+  .orta { display: grid; grid-template-columns: 1fr 210px; gap: 18px; padding: 0 28px 20px; overflow-y: auto; min-height: 0; }
+  .secimler { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-content: start; }
+  .oda { display: flex; flex-direction: column; padding: 0; border: 1px solid var(--line-2); border-radius: 14px; background: var(--coal-2); color: var(--text); text-align: left; overflow: hidden; transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s; }
+  .oda:hover { transform: translateY(-2px); border-color: var(--gold-dim); }
+  .oda[aria-pressed="true"] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 8px 24px rgba(227, 194, 112, 0.14); }
+  .resim { position: relative; display: block; height: 104px; filter: saturate(0.7) brightness(0.8); transition: filter 0.2s; }
+  .oda:hover .resim, .oda[aria-pressed="true"] .resim { filter: none; }
+  .tik { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--gold); color: #241b06; scale: 0; transition: scale 0.18s cubic-bezier(0.3, 1.6, 0.6, 1); }
+  .oda[aria-pressed="true"] .tik { scale: 1; }
+  .yazi { display: flex; flex-direction: column; gap: 3px; padding: 11px 13px 13px; }
+  .yazi b { font-size: 15.5px; }
+  .yazi span { font-size: 13px; line-height: 1.4; color: var(--muted); }
+  aside { display: flex; flex-direction: column; gap: 3px; padding: 14px 10px; border-radius: 14px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.22); }
+  .ust { padding: 0 8px 6px; font-size: 13px; color: var(--dim); }
+  .satir { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 9px; font-size: 14px; animation: gel 0.2s ease; }
+  .satir:first-of-type { background: rgba(227, 194, 112, 0.12); color: var(--gold); }
+  aside p { margin: 8px 8px 0; font-size: 13px; line-height: 1.5; color: var(--dim); }
+  kbd { font: 600 12px var(--f-body); padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line-2); background: var(--coal-2); color: var(--text); }
+  footer { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 28px 18px; border-top: 1px solid var(--line); }
+  .acilis { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
+  .dugmeler { margin-left: auto; display: flex; gap: 10px; }
+  @keyframes gel { from { opacity: 0; } }
+  @media (max-width: 860px) { .orta { grid-template-columns: 1fr; } aside { display: none; } .secimler { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (prefers-reduced-motion: reduce) { .arka, .satir { animation: none; } .oda, .tik, .resim { transition: none; } }
 </style>

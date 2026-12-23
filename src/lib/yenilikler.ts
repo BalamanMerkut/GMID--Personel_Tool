@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 283, tarih: "2026-12-23", baslik: "Daha az düğme, sağ tık menüsü", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Klipler, Notlar ve Format sadeleşti: bir klibe, nota ya da programa sağ tıkla, yapılabilecekler çıksın.", git: "clips" },
+      { yazi: "Notta yazıyı seçince biçim araçları üstünde beliriyor; liste, başlık ve resim “Ekle”de.", git: "notes" },
+      { yazi: "Menünü baştan kur: ne için kullandığını seç, menü ona göre dizilsin.", git: "tanitim" },
+    ],
+  },
+  {
     v: 282, tarih: "2026-12-23", baslik: "Malikânede yılbaşı", nerede: "uygulama",
     maddeler: [
       { yazi: "Giriş'te kar ve ışıklar, şöminede çoraplar. 31 Aralık'ta sürpriz bir hediye var.", git: "home" },

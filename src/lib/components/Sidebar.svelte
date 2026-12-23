@@ -206,7 +206,7 @@
   {:else}
     <nav bind:this={navEl}>
       {#each gorunenMenu(current) as g (g.id)}{@render giris(g, false)}{/each}
-      <button class="kucuk duz" onclick={duzenle} title="Menüyü düzenle: sırala, gizle"><Icon name="edit" size={14} /><span>Menüyü düzenle</span></button>
+      <button class="kucuk duz" onclick={duzenle} class:kalici={menu.gizli.length > 0} title="Menüyü düzenle: sırala, gizle, geri getir"><Icon name={menu.gizli.length ? "eyeoff" : "edit"} size={14} /><span>{menu.gizli.length ? `${menu.gizli.length} yer gizli · düzenle` : "Menüyü düzenle"}</span></button>
     </nav>
   {/if}
   <div class="alt">
@@ -339,7 +339,7 @@
   .sabit { padding: 0 10px 6px; display: flex; flex-direction: column; gap: 2px; }
   .kucuk { font-size: 12.5px; color: var(--dim); padding: 6px 10px; gap: 8px; justify-content: flex-start; }
   .duz { margin-top: 4px; opacity: 0; transition: opacity 0.15s; }
-  .side:hover .duz, .duz:focus-visible { opacity: 1; }
+  .side:hover .duz, .duz:focus-visible, .duz.kalici { opacity: 1; }
   .mini .kucuk { display: none; }
   .duzen p { margin: 4px 8px 8px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
   .ds { display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 4px 0 2px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); color: var(--text); font-weight: 500; transition: border-color 0.15s, background 0.15s; }

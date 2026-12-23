@@ -1,5 +1,5 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-// İlk açılış rehberi: bir kez kendiliğinden açılır (`ui.welcomed`), Hakkında'dan yeniden açılabilir.
+// İlk açılış seçimi ("Ne için kullanacaksın?"): bir kez kendiliğinden açılır (`ui.welcomed`), Ayarlar'dan yeniden açılabilir.
 import { getJson, setJson } from "./settings.svelte";
 
 const KEY = "ui.welcomed";

@@ -14,6 +14,7 @@
   import { onMount } from "svelte";
   import { api, inTauri } from "../api";
   import Icon from "../Icon.svelte";
+  import { sagMenuAc, type Isler } from "../sagMenu.svelte";
   import { notify } from "../toast.svelte";
   import type { IconName } from "../icons";
   import { fontOf } from "../notestyle";
@@ -105,6 +106,7 @@
   let editor: Editor | undefined = $state();
   let tick = $state(0); // araç çubuğu durumlarını güncellemek için
   let loadedKey = "";
+  let sonMd = "";
 
   onMount(() => {
     let gone = false;
@@ -149,10 +151,17 @@
       content: value,
       contentType: "markdown",
       autofocus: autofocus ? "end" : false,
-      onUpdate: ({ editor }) => onchange(editor.getMarkdown()),
+      // Tıklamak ya da seçmek (sona boş satır eklenmesi) düzenleme sayılmaz; notun tarihi değişmesin.
+      onUpdate: ({ editor }) => {
+        const md = editor.getMarkdown().trimEnd();
+        if (md === sonMd) return;
+        sonMd = md;
+        onchange(editor.getMarkdown());
+      },
       onTransaction: () => tick++,
     });
     loadedKey = docKey;
+    sonMd = editor.getMarkdown().trimEnd();
   }
 
   // Başka bir nota geçildiyse içeriği değiştir (kaydetme olayı tetiklemeden).
@@ -162,6 +171,7 @@
     if (!editor || key === loadedKey) return;
     loadedKey = key;
     editor.commands.setContent(md, { contentType: "markdown", emitUpdate: false });
+    sonMd = editor.getMarkdown().trimEnd();
   });
 
   /**
@@ -172,77 +182,96 @@
     if (!editor || editor.isFocused) return false;
     if (editor.getMarkdown() !== md) {
       editor.commands.setContent(md, { contentType: "markdown", emitUpdate: false });
+    sonMd = editor.getMarkdown().trimEnd();
     }
     return true;
   }
 
   type Tool = { icon: IconName; label: string; run: () => void; active?: () => boolean };
   const chain = () => editor!.chain().focus();
-  /** Gruplar: başlık · yazı · liste · blok · resim. Sağda geri al / yinele. */
-  const groups: Tool[][] = [
-    [
-      { icon: "h1", label: "Büyük başlık", run: () => chain().toggleHeading({ level: 1 }).run(), active: () => !!editor?.isActive("heading", { level: 1 }) },
-      { icon: "h2", label: "Alt başlık", run: () => chain().toggleHeading({ level: 2 }).run(), active: () => !!editor?.isActive("heading", { level: 2 }) },
-    ],
-    [
-      { icon: "bold", label: "Kalın (Ctrl+B)", run: () => chain().toggleBold().run(), active: () => !!editor?.isActive("bold") },
-      { icon: "italic", label: "İtalik (Ctrl+I)", run: () => chain().toggleItalic().run(), active: () => !!editor?.isActive("italic") },
-      { icon: "strike", label: "Üstü çizili", run: () => chain().toggleStrike().run(), active: () => !!editor?.isActive("strike") },
-    ],
-    [
-      { icon: "list", label: "Madde listesi", run: () => chain().toggleBulletList().run(), active: () => !!editor?.isActive("bulletList") },
-      { icon: "olist", label: "Numaralı liste", run: () => chain().toggleOrderedList().run(), active: () => !!editor?.isActive("orderedList") },
-      { icon: "checklist", label: "Yapılacaklar", run: () => chain().toggleTaskList().run(), active: () => !!editor?.isActive("taskList") },
-    ],
-    [
-      { icon: "quote", label: "Alıntı / önemli not", run: () => chain().toggleBlockquote().run(), active: () => !!editor?.isActive("blockquote") },
-      { icon: "code", label: "Kod", run: () => chain().toggleCodeBlock().run(), active: () => !!editor?.isActive("codeBlock") },
-      { icon: "divider", label: "Ayırıcı çizgi", run: () => chain().setHorizontalRule().run() },
-    ],
+  /** Yazı seçilince üstünde çıkan araçlar. */
+  const secimde: Tool[] = [
+    { icon: "bold", label: "Kalın (Ctrl+B)", run: () => chain().toggleBold().run(), active: () => !!editor?.isActive("bold") },
+    { icon: "italic", label: "İtalik (Ctrl+I)", run: () => chain().toggleItalic().run(), active: () => !!editor?.isActive("italic") },
+    { icon: "strike", label: "Üstü çizili", run: () => chain().toggleStrike().run(), active: () => !!editor?.isActive("strike") },
+    { icon: "h1", label: "Büyük başlık", run: () => chain().toggleHeading({ level: 1 }).run(), active: () => !!editor?.isActive("heading", { level: 1 }) },
+    { icon: "h2", label: "Alt başlık", run: () => chain().toggleHeading({ level: 2 }).run(), active: () => !!editor?.isActive("heading", { level: 2 }) },
+    { icon: "list", label: "Madde listesi", run: () => chain().toggleBulletList().run(), active: () => !!editor?.isActive("bulletList") },
+    { icon: "checklist", label: "Yapılacaklar", run: () => chain().toggleTaskList().run(), active: () => !!editor?.isActive("taskList") },
+    { icon: "quote", label: "Alıntı / önemli not", run: () => chain().toggleBlockquote().run(), active: () => !!editor?.isActive("blockquote") },
   ];
+  /** "Ekle" menüsü: imlecin olduğu satıra. */
+  const ekle = (): Isler => {
+    const i = (ad: string, simge: IconName, yap: () => void, tur?: string, ek?: object) => ({ ad, simge, yap, secili: !!tur && !!editor?.isActive(tur, ek) });
+    return [
+      i("Yapılacaklar", "checklist", () => chain().toggleTaskList().run(), "taskList"),
+      i("Madde listesi", "list", () => chain().toggleBulletList().run(), "bulletList"),
+      i("Numaralı liste", "olist", () => chain().toggleOrderedList().run(), "orderedList"),
+      null,
+      i("Büyük başlık", "h1", () => chain().toggleHeading({ level: 1 }).run(), "heading", { level: 1 }),
+      i("Alt başlık", "h2", () => chain().toggleHeading({ level: 2 }).run(), "heading", { level: 2 }),
+      i("Alıntı / önemli not", "quote", () => chain().toggleBlockquote().run(), "blockquote"),
+      i("Kod", "code", () => chain().toggleCodeBlock().run(), "codeBlock"),
+      i("Ayırıcı çizgi", "divider", () => chain().setHorizontalRule().run()),
+      null,
+      i("Resim seç…", "image", () => void pickImage()),
+    ];
+  };
   const history: Tool[] = [
     { icon: "undo", label: "Geri al (Ctrl+Z)", run: () => chain().undo().run() },
     { icon: "redo", label: "Yinele (Ctrl+Y)", run: () => chain().redo().run() },
   ];
+
+  /** Seçimin üstündeki kutunun yeri; seçim yoksa `null`. Fare basılıyken çıkmaz (seçerken göz önünü kapatmasın). */
+  let basili = $state(false);
+  let kaydi = $state(0);
+  const balon = $derived.by(() => {
+    void tick;
+    void kaydi;
+    if (!toolbar || !editor || basili || !editor.isFocused) return null;
+    const { from, to, empty } = editor.state.selection;
+    if (empty || !editor.state.doc.textBetween(from, to, " ").trim()) return null;
+    const a = editor.view.coordsAtPos(from);
+    const b = editor.view.coordsAtPos(to);
+    const k = host.getBoundingClientRect();
+    if (a.top > k.bottom || b.bottom < k.top) return null;
+    const x = Math.max(k.left, Math.min((a.top === b.top ? (a.left + b.left) / 2 : a.left) - 140, k.right - 290));
+    return { x, y: a.top - 48 < 60 ? b.bottom + 8 : a.top - 48 };
+  });
 </script>
 
+<svelte:window onpointerup={() => (basili = false)} onresize={() => kaydi++} />
+
 {#if toolbar}
-  <div class="toolbar" role="toolbar" aria-label="Biçimlendirme">
-    {#each groups as g, gi (gi)}
-      <div class="grp">
-        {#each g as t (t.icon)}
-          <button title={t.label} aria-label={t.label} aria-pressed={tick >= 0 && !!t.active?.()} onmousedown={(e) => e.preventDefault()} onclick={t.run}>
-            <Icon name={t.icon} size={17} />
-          </button>
-        {/each}
-      </div>
-    {/each}
-    <div class="grp">
-      <button class="img-btn" title="Resim ekle (ekran görüntüsünü Ctrl+V ile de yapıştırabilirsin)" aria-label="Resim ekle" onmousedown={(e) => e.preventDefault()} onclick={pickImage}>
-        <Icon name="image" size={17} /><span>Resim</span>
+  <div class="toolbar" role="toolbar" aria-label="Nota ekle">
+    <button class="ekle" title="Liste, başlık, resim… (resmi Ctrl+V ile de yapıştırabilirsin)" onmousedown={(e) => e.preventDefault()} onclick={(e) => sagMenuAc(e, ekle())}><Icon name="plus" size={16} />Ekle</button>
+    <span class="ipucu">Biçim için yazıyı seç</span>
+    {#each history as t (t.icon)}
+      <button title={t.label} aria-label={t.label} disabled={tick >= 0 && !(t.icon === "undo" ? editor?.can().undo() : editor?.can().redo())} onmousedown={(e) => e.preventDefault()} onclick={t.run}>
+        <Icon name={t.icon} size={17} />
       </button>
-    </div>
-    <div class="grp end">
-      {#each history as t (t.icon)}
-        <button title={t.label} aria-label={t.label} disabled={tick >= 0 && !(t.icon === "undo" ? editor?.can().undo() : editor?.can().redo())} onmousedown={(e) => e.preventDefault()} onclick={t.run}>
-          <Icon name={t.icon} size={17} />
-        </button>
-      {/each}
-    </div>
+    {/each}
   </div>
 {/if}
-<div class="editor" class:hand={font === "hand"} style:font-family={fontOf(font).family} bind:this={host}></div>
+{#if balon}
+  <div class="balon" role="toolbar" aria-label="Biçim" style:left="{balon.x}px" style:top="{balon.y}px">
+    {#each secimde as t (t.icon)}
+      <button title={t.label} aria-label={t.label} aria-pressed={tick >= 0 && !!t.active?.()} onmousedown={(e) => e.preventDefault()} onclick={t.run}><Icon name={t.icon} size={17} /></button>
+    {/each}
+  </div>
+{/if}
+<div class="editor" class:hand={font === "hand"} style:font-family={fontOf(font).family} bind:this={host} onpointerdown={() => (basili = true)} onscroll={() => kaydi++} role="presentation"></div>
 
 <style>
-  .toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 6px; margin-bottom: 12px; border-radius: 12px; background: rgba(0, 0, 0, 0.22); border: 1px solid rgba(255, 255, 255, 0.06); }
-  .grp { display: flex; gap: 1px; padding-right: 6px; border-right: 1px solid rgba(255, 255, 255, 0.08); }
-  .grp:last-child, .grp.end { border-right: 0; padding-right: 0; }
-  .grp.end { margin-left: auto; }
-  .toolbar button { border: 0; background: transparent; color: var(--muted); padding: 6px 7px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 12.5px; font-weight: 600; }
-  .toolbar button:hover:not(:disabled) { color: var(--text); background: rgba(255, 255, 255, 0.07); }
-  .toolbar button[aria-pressed="true"] { color: var(--gold-glow); background: rgba(227, 194, 112, 0.16); }
-  .toolbar button:disabled { opacity: 0.35; cursor: default; }
-  .img-btn span { padding-right: 2px; }
+  .toolbar { display: flex; gap: 2px; align-items: center; margin: 0 0 8px -8px; }
+  .toolbar button, .balon button { border: 0; background: transparent; color: var(--muted); padding: 6px 8px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 600; }
+  .toolbar button:hover:not(:disabled), .balon button:hover { color: var(--text); background: rgba(255, 255, 255, 0.08); }
+  .toolbar button:disabled { opacity: 0.3; cursor: default; }
+  .ipucu { margin-right: auto; padding-left: 4px; font-size: 12.5px; color: var(--dim); }
+  .balon { position: fixed; z-index: 30; display: flex; gap: 1px; padding: 5px; border-radius: 12px; background: #20242b; border: 1px solid var(--line-2); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5); animation: ac 0.12s ease; }
+  .balon button[aria-pressed="true"] { color: var(--gold-glow); background: rgba(227, 194, 112, 0.16); }
+  @keyframes ac { from { opacity: 0; translate: 0 5px; } }
+  @media (prefers-reduced-motion: reduce) { .balon { animation: none; } }
   .editor { flex: 1; min-height: 0; overflow: auto; font-size: 15px; line-height: 1.6; color: #e6e1d4; }
   .editor.hand { font-size: 21px; line-height: 1.4; }
   .editor :global(.tiptap) { outline: none; min-height: 100%; padding-bottom: 24px; }
