@@ -14,6 +14,8 @@ export type Handoff = {
   name?: string;
   /** Video için başlangıç saniyesi (Sticker). */
   start?: number;
+  /** Videonun içindeki tek bir ses izi (Ses düzenleyici). */
+  iz?: number;
 };
 
 let pending: Handoff | null = null;

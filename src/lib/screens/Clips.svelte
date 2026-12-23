@@ -57,7 +57,6 @@
   let vid: HTMLVideoElement | undefined = $state();
   $effect(() => {
     void view?.id;
-    tracks = null;
   });
   let grabbing = $state(false);
 
@@ -82,19 +81,23 @@
       grabbing = false;
     }
   }
-  let tracks = $state<[string, string][] | null>(null);
-  /** Klibin sesini Ses düzenleyicide açar; yanında ayrı ses dosyaları (Discord, Mikrofon…) varsa önce seçtirir. */
-  async function editAudio(c: Clip, path?: string, label?: string) {
-    if (path) {
-      tracks = null;
-      handOff({ to: "audio", path, name: label });
-      onnavigate("ses");
+  /** "Hangi ses?" penceresi: klibin ayrı sesleri (Discord, Mikrofon…). */
+  let sesSec = $state<{ c: Clip; izler: { ad: string; yol: string; iz: number | null }[] } | null>(null);
+  function sesiAc(c: Clip, yol = c.path, ad = c.name, iz?: number) {
+    sesSec = null;
+    handOff({ to: "audio", path: yol, name: ad, iz });
+    onnavigate("ses");
+  }
+  /** Klibin sesini Ses düzenleyicide açar; sesler ayrı kaydedildiyse önce hangisi olduğu seçilir. */
+  async function editAudio(c: Clip) {
+    vid?.pause();
+    const izler = await api.ses.tracks(c.path).catch(() => []);
+    if (izler.length) {
+      sesSec = { c, izler };
       return;
     }
-    vid?.pause();
-    const t = await api.ses.tracks(c.path).catch(() => [] as [string, string][]);
-    if (!t.length) return editAudio(c, c.path, label ?? c.name);
-    tracks = t;
+    notify("Bu klipte sesler tek parça kaydedilmiş; tamamı açılıyor", "info");
+    sesiAc(c);
   }
   function clipTo(c: Clip, to: "sticker" | "convert") {
     handOff({ to, path: c.path, start: to === "sticker" ? (vid?.currentTime ?? 0) : undefined });
@@ -298,7 +301,7 @@
       !video && { ad: "Sticker yap", simge: "sparkle", yap: () => sendShot(c, "sticker") },
       video && { ad: "Sticker yap", simge: "sparkle", yap: () => clipTo(c, "sticker") },
       video && { ad: "Dönüştür: MP3, GIF…", simge: "convert", yap: () => clipTo(c, "convert") },
-      video && { ad: "Sesi düzenle", simge: "wave", yap: () => void editAudio(c, c.path, c.name) },
+      video && { ad: "Sesi düzenle", simge: "wave", yap: () => void editAudio(c) },
       null,
       { ad: c.favorite ? "Favoriden çıkar" : "Favori yap", simge: "star", yap: () => void act(api.clips.setFavorite(c.id, !c.favorite)) },
       { ad: "Klasörde göster", simge: "folder", yap: () => void act(api.clips.reveal(c.id)) },
@@ -314,6 +317,10 @@
   }
 
   function onkey(e: KeyboardEvent) {
+    if (sesSec) {
+      if (e.key === "Escape") sesSec = null;
+      return;
+    }
     if (!view || (e.target as HTMLElement)?.tagName === "INPUT") return;
     if (e.key === "Escape") view = null;
     else if (e.key === "ArrowRight") step(1);
@@ -485,15 +492,7 @@
             <button class="ib" disabled={grabbing} onclick={() => editFrame(c)} title="Videonun şu an durduğu kareyi Fotoğraf düzenleyicide açar"><Icon name="camera" size={17} /><span>{grabbing ? "Kare alınıyor…" : "Bu kareyi düzenle"}</span></button>
             <button class="ib" onclick={() => clipTo(c, "sticker")} title="Videonun durduğu yerden başlayarak hareketli sticker yap"><Icon name="sparkle" size={17} /><span>Sticker yap</span></button>
             <button class="ib" onclick={() => clipTo(c, "convert")} title="Dönüştürücü'de aç: MP3'e, GIF'e ya da başka biçime çevir"><Icon name="convert" size={17} /><span>Dönüştür</span></button>
-            <span class="trk">
-              <button class="ib" onclick={() => (tracks ? (tracks = null) : editAudio(c))} title="Ses düzenleyicide aç: kes, kırp, sesi aç/kıs, efektler"><Icon name="wave" size={17} /><span>Sesi düzenle</span></button>
-              {#if tracks}
-                <span class="trkmenu" role="menu">
-                  <button role="menuitem" onclick={() => editAudio(c, c.path, c.name)}>Tüm ses (klipteki gibi)</button>
-                  {#each tracks as [n, p] (p)}<button role="menuitem" onclick={() => editAudio(c, p, `${c.name} - ${n}`)}>Yalnız {n}</button>{/each}
-                </span>
-              {/if}
-            </span>
+            <button class="ib" onclick={() => editAudio(c)} title="Ses düzenleyicide aç: kes, kırp, sesi aç/kıs, efektler"><Icon name="wave" size={17} /><span>Sesi düzenle</span></button>
           {/if}
           <i class="sep"></i>
           <button class="ib" onclick={() => act(api.clips.open(c.id))} title="Windows'un oynatıcısında aç"><Icon name="play" size={17} /><span>Oynatıcıda aç</span></button>
@@ -504,6 +503,24 @@
           </button>
         </div>
       </div>
+    </div>
+  </div>
+{/if}
+
+{#if sesSec}
+  {@const { c, izler } = sesSec}
+  <div class="sesort" role="presentation" onclick={(e) => e.target === e.currentTarget && (sesSec = null)}>
+    <div class="sesdlg panel" role="dialog" aria-label="Hangi sesi düzenleyelim?">
+      <h3 class="h2"><Icon name="wave" />Hangi sesi düzenleyelim?</h3>
+      <button class="iz" onclick={() => sesiAc(c)}><Icon name="headphones" size={20} /><b>Tüm ses</b><span class="sub small">Klipte duyduğun gibi</span></button>
+      {#each izler as t (t.ad + t.iz)}
+        <button class="iz" onclick={() => sesiAc(c, t.yol, `${c.name} - ${t.ad}`, t.iz ?? undefined)}>
+          <Icon name={t.ad === "Discord" ? "discord" : t.ad === "Mikrofon" ? "mic" : t.ad === "Masaüstü" ? "monitor" : "wave"} size={20} />
+          <b>{t.iz === null ? `Yalnız ${t.ad}` : t.ad}</b>
+          <span class="sub small">{t.ad === "Discord" ? "Arkadaşlarının sesi" : t.ad === "Mikrofon" ? "Senin sesin" : t.ad === "Masaüstü" ? "Oyun, müzik, tarayıcı" : ""}</span>
+        </button>
+      {/each}
+      <button class="btn ghost" onclick={() => (sesSec = null)}>Vazgeç</button>
     </div>
   </div>
 {/if}
@@ -613,8 +630,11 @@
   @media (max-width: 700px) {
     .grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
   }
-  .trk { position: relative; display: inline-flex; }
-  .trkmenu { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 5; display: flex; flex-direction: column; min-width: 210px; padding: 6px; border-radius: 12px; background: var(--panel, #1b1f27); border: 1px solid var(--line-2); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); }
-  .trkmenu button { text-align: left; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); cursor: pointer; font-size: 13px; }
-  .trkmenu button:hover { background: rgba(227, 194, 112, 0.12); }
+  .sesort { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(8, 9, 12, 0.72); padding: 20px; }
+  .sesdlg { width: min(420px, 100%); gap: 8px; background: var(--night-2); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
+  .sesdlg .btn { align-self: center; }
+  .sesdlg h3 { margin: 0 0 6px; }
+  .iz { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 12px; padding: 13px 14px; text-align: left; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, 0.03); color: var(--text); cursor: pointer; }
+  .iz :global(svg) { color: var(--gold); }
+  .iz:hover { border-color: var(--gold-dim); background: rgba(227, 194, 112, 0.09); }
 </style>

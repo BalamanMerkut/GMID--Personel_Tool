@@ -17,6 +17,19 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 306, tarih: "2026-12-23", baslik: "Oyuncu aramada düğmeli koltuklar ve düzelen hatalar", nerede: "discord",
+    maddeler: [
+      { yazi: "#oyuncu-ara kanalında kalıcı panel: oyunu seç, iki soruyu yanıtla, ilanın açılsın" },
+      { yazi: "İlan kartında her boş yer artık bir düğme; basan doğrudan odana gelir" },
+      { yazi: "Kadro dolunca ilan size sorulur; biri çıkarsa arama sürer, unutulan ilan kendiliğinden kapanır" },
+      { yazi: "Kendi odan varken Oda Kur'a girince oda silinmiyor, sesten düşmüyorsun" },
+      { yazi: "Bot odaları kayıt kanalını doldurmuyor; Spotify şarkı adı üç ayrı yoldan okunuyor" },
+      { yazi: "Klipte Sesi düzenle: Tüm ses, Yalnız Discord ya da Yalnız Mikrofon seçilir", git: "clips" },
+      { yazi: "Sayaçta dakika ve saniye boş gelir, 5 saniye yazmak kolay", git: "timer" },
+      { yazi: "YouTube canlı altyazısı kopunca kaldığı yerden sürer, dil değişince baştan başlamaz", git: "settings/downloader" },
+    ],
+  },
+  {
     v: 305, tarih: "2026-12-23", baslik: "Kimliği doğrudan yazıcıdan al", nerede: "uygulama",
     maddeler: [
       { yazi: "Tarayıcıdan al: kimliği cama koy, ön ve arka yüzü sırayla tara; sayfaya kendisi yerleşir.", git: "photo:sayfa" },

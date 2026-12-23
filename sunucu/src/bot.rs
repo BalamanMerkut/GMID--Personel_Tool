@@ -108,6 +108,10 @@ struct Durum {
     uygulama: String,
     /// Oyuncu arama ilanları: ilan (komutun etkileşim kimliği) → ilan.
     ilanlar: HashMap<String, lfg::Ilan>,
+    /// Kişi → son ilanının zamanı (dakikada bir ilan).
+    son_ilan: HashMap<String, i64>,
+    /// Oyuncu arama panelinin altında biriken mesaj sayısı (kanal → sayı).
+    panel_alti: HashMap<String, u32>,
     /// Sunucu rolleri (destek talebinde yetkilileri bulmak için).
     roller: HashMap<String, destek::Rol>,
     /// Sunucu → (ad, simge adresi): kayıt kartlarının başlığı.
@@ -294,6 +298,18 @@ enum Is {
     },
     IlanGuncelle {
         id: String,
+    },
+    /// Kadro doldu / süre doldu: sahibine ses odasının sohbetinden sorulur.
+    IlanSor {
+        id: String,
+    },
+    /// Kapanan ilanın kartı silinir.
+    IlanSil {
+        id: String,
+    },
+    /// Oyuncu arama paneli kanalın en altında dursun.
+    LfgPaneli {
+        sunucu: String,
     },
     /// Bot yeniden başlamadan önce açık kalan ilan kartı: düğmeleri kaldırılır.
     EskiIlan {
@@ -697,6 +713,14 @@ impl Durum {
             }
             "GUILD_AUDIT_LOG_ENTRY_CREATE" => {
                 let g = d["guild_id"].as_str().unwrap_or("");
+                // Botun kendi açtığı odalardaki işleri (izin, ad, sınır) kayda düşmez.
+                if d["user_id"].as_str() == Some(self.kendi_id.as_str())
+                    && d["target_id"]
+                        .as_str()
+                        .is_some_and(|t| self.odalar.contains_key(t))
+                {
+                    return isler;
+                }
                 if let (Some(kanal), Some(govde)) =
                     (self.kayit_kanali(g), kayit::mesaj(d, &self.kendi_id))
                 {
@@ -742,6 +766,7 @@ impl Durum {
                 }
             }
             "MESSAGE_CREATE" => {
+                isler.extend(self.lfg_mesaj(d));
                 if let Some((id, m)) = kayit::mesaj_oku(d) {
                     self.mesajlar.insert(id.clone(), m);
                     self.mesaj_sirasi.push_back(id);
@@ -815,7 +840,7 @@ impl Durum {
             "CHANNEL_DELETE" => {
                 if let Some(id) = d["id"].as_str() {
                     self.kanallar.remove(id);
-                    isler.extend(self.lfg_kanal_silindi(id));
+                    isler.extend(self.lfg_kanal_silindi(id, crate::db::simdi()));
                     if self.odalar.contains_key(id) {
                         isler.push(Is::Unut {
                             kanal: id.to_string(),
@@ -838,7 +863,7 @@ impl Durum {
                 }
                 let bot =
                     d["member"]["user"]["bot"].as_bool().unwrap_or(false) || u == self.kendi_id;
-                isler.extend(self.lfg_ses(g, u, yeni, bot));
+                isler.extend(self.lfg_ses(g, u, yeni, bot, crate::db::simdi()));
                 if !bot {
                     if let (Some(kanal), Some(govde)) = (
                         self.kayit_kanali(g),
@@ -847,14 +872,18 @@ impl Durum {
                         isler.push(Is::Yaz { kanal, govde });
                     }
                 }
+                let mut donulen = None;
                 if let Some(c) = yeni {
                     if !bot && self.kanallar.get(c).is_some_and(kur_kanali_mi) {
                         match self.sahibin_odasi(g, u) {
-                            Some(oda) => isler.push(Is::Tasi {
-                                sunucu: g.to_string(),
-                                kullanici: u.to_string(),
-                                kanal: oda,
-                            }),
+                            Some(oda) => {
+                                donulen = Some(oda.clone());
+                                isler.push(Is::Tasi {
+                                    sunucu: g.to_string(),
+                                    kullanici: u.to_string(),
+                                    kanal: oda,
+                                });
+                            }
                             None => isler.push(Is::OdaAc {
                                 sunucu: g.to_string(),
                                 kullanici: u.to_string(),
@@ -865,7 +894,12 @@ impl Durum {
                     }
                 }
                 if let Some(e) = eski {
-                    if self.odalar.contains_key(&e) && self.bos_mu(&e) {
+                    // Sahibi "Oda Kur"dan bu odaya geri alınıyor: şimdi silinirse kişi sesten düşer. Taşınamazsa
+                    // `Is::Tasi` siler.
+                    if self.odalar.contains_key(&e)
+                        && self.bos_mu(&e)
+                        && donulen.as_ref() != Some(&e)
+                    {
                         isler.push(Is::Sil { kanal: e });
                     }
                 }
@@ -1326,6 +1360,7 @@ impl Bot {
             Is::OtoKurulum { sunucu } => {
                 self.oto_kurulum(&sunucu);
                 self.oto_duzen(&sunucu);
+                self.lfg_paneli(&sunucu, false);
             }
             Is::Toparla(d) => self.toparla_dugmesi(&d),
             Is::Kurallar(d) => self.kural_kaydet(&d),
@@ -1392,6 +1427,7 @@ impl Bot {
                             i.mesaj = Some(m.to_string());
                         }
                         eprintln!("[bot] Oyuncu ilanı: {} · {}", i.sahip_ad, i.oyun);
+                        self.lfg_paneli(&i.sunucu, true);
                     }
                     Err(e) => {
                         eprintln!("[bot] İlan kartı gönderilemedi: {e} (botun o kanala yazma izni var mı?)");
@@ -1409,27 +1445,12 @@ impl Bot {
                         eprintln!("[bot] İlan kartı güncellenemedi: {e}");
                     }
                 }
-                if i.kapandi {
-                    self.durum().ilanlar.remove(&id);
-                    let _ = self
-                        .s
-                        .db()
-                        .0
-                        .execute("DELETE FROM bot_ilanlar WHERE id = ?1", [&id]);
-                }
             }
+            Is::IlanSor { id } => self.ilan_sor(&id),
+            Is::IlanSil { id } => self.ilan_sil(&id),
+            Is::LfgPaneli { sunucu } => self.lfg_paneli(&sunucu, true),
             Is::EskiIlan { kanal, mesaj } => {
-                let govde = json!({ "content": "Bu ilan kapandı.", "components": [] });
-                let _ = self.rest.iste(
-                    "PATCH",
-                    &format!("/channels/{kanal}/messages/{mesaj}"),
-                    Some(&govde),
-                );
-                let _ = self
-                    .s
-                    .db()
-                    .0
-                    .execute("DELETE FROM bot_ilanlar WHERE mesaj = ?1", [&mesaj]);
+                self.kart_sil(&kanal, &mesaj);
             }
             Is::Yaz { kanal, govde } => {
                 if let Err(e) =
@@ -1490,6 +1511,10 @@ impl Bot {
             } => {
                 if let Err(e) = self.tasi(&sunucu, &kullanici, &kanal) {
                     eprintln!("[bot] Kişi odasına taşınamadı: {e}");
+                    // Bot odası boş kaldıysa kapanır (içinde biri varsa `sil` dokunmaz).
+                    if self.durum().odalar.contains_key(&kanal) {
+                        self.sil(&kanal);
+                    }
                 }
             }
             Is::OdaAc {
@@ -1723,7 +1748,7 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
     {
         let db = s.db();
         let _ = db.0.execute_batch(
-            &(oda::TABLO.to_string() + duello_oda::TABLO + anket::TABLO + futbol::TAKIM_TABLOSU + "CREATE TABLE IF NOT EXISTS bot_odalar (
+            &(oda::TABLO.to_string() + lfg::TABLO + duello_oda::TABLO + anket::TABLO + futbol::TAKIM_TABLOSU + "CREATE TABLE IF NOT EXISTS bot_odalar (
                kanal TEXT PRIMARY KEY, sunucu TEXT NOT NULL, sahip TEXT NOT NULL, acilis INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS bot_ilanlar (
                id TEXT PRIMARY KEY, kanal TEXT NOT NULL, mesaj TEXT NOT NULL);
@@ -1846,10 +1871,10 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
         b4.yilbasi_kutla();
         b4.odul_duyur();
     });
-    // Süresi dolan oyuncu ilanları dakikada bir kapatılır.
+    // Oyuncu ilanlarının süresi (soru, kapanış, kartın silinmesi).
     let (b2, k2) = (bot.clone(), kuyruk.clone());
     tokio::spawn(async move {
-        let mut t = tokio::time::interval(Duration::from_secs(60));
+        let mut t = tokio::time::interval(Duration::from_secs(20));
         loop {
             t.tick().await;
             for is in b2.durum().lfg_suresi_dolan(crate::db::simdi()) {
@@ -2034,6 +2059,53 @@ mod tests {
         let mut bot = ses("b2", Some("kur"));
         bot["member"]["user"]["bot"] = json!(true);
         assert!(d.isle("VOICE_STATE_UPDATE", &bot).is_empty());
+    }
+
+    #[test]
+    fn kendi_odasi_varken_oda_kura_girince_oda_silinmez() {
+        let mut d = Durum {
+            kendi_id: "bot".into(),
+            ..Durum::default()
+        };
+        d.isle(
+            "GUILD_CREATE",
+            &json!({ "id": "g", "channels": [
+                { "id": "kur", "name": "➕ Oda Kur", "type": 2 },
+                { "id": "oda", "name": "Ali'nin odası", "type": 2 },
+                { "id": "log", "name": "denetim-kaydı", "type": 0 } ],
+                "voice_states": [{ "user_id": "ali", "channel_id": "oda" }] }),
+        );
+        d.odalar.insert(
+            "oda".into(),
+            Oda {
+                sunucu: "g".into(),
+                sahip: "ali".into(),
+            },
+        );
+        let gec = |c: Value| json!({ "guild_id": "g", "user_id": "ali", "channel_id": c, "member": { "user": {} } });
+        let isler = d.isle("VOICE_STATE_UPDATE", &gec(json!("kur")));
+        assert!(isler.contains(&Is::Tasi {
+            sunucu: "g".into(),
+            kullanici: "ali".into(),
+            kanal: "oda".into()
+        }));
+        assert!(!isler.iter().any(|i| matches!(i, Is::Sil { .. })));
+        d.isle("VOICE_STATE_UPDATE", &gec(json!("oda")));
+        let isler = d.isle("VOICE_STATE_UPDATE", &gec(json!(null)));
+        assert!(isler.contains(&Is::Sil {
+            kanal: "oda".into()
+        }));
+        // Botun açıp sildiği ses odası kayda düşmez; açtığı yazı kanalı ve başkasının sildiği oda düşer.
+        let kayit = |yapan: &str, kod: u64, tur: u64| {
+            json!({ "guild_id": "g", "id": "1", "user_id": yapan, "action_type": kod, "target_id": "z",
+                "changes": [{ "key": "name", "old_value": "x" }, { "key": "type", "old_value": tur }] })
+        };
+        let yazildi =
+            |d: &mut Durum, v: Value| !d.isle("GUILD_AUDIT_LOG_ENTRY_CREATE", &v).is_empty();
+        assert!(!yazildi(&mut d, kayit("bot", 12, 2)));
+        assert!(!yazildi(&mut d, kayit("bot", 26, 2)));
+        assert!(yazildi(&mut d, kayit("bot", 12, 0)));
+        assert!(yazildi(&mut d, kayit("ali", 12, 2)));
     }
 
     #[test]

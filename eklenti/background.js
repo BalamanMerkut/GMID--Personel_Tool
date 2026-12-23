@@ -307,6 +307,12 @@ const trCache = new Map();
 async function translate(texts, to) {
   const out = texts.map((t) => trCache.get(`${to}|${t}`));
   const todo = texts.map((t, i) => (out[i] === undefined && t.trim() ? i : -1)).filter((i) => i >= 0);
+  /** Tek satırın çevirisi (birden çok satır karışırsa). */
+  const single = async (t) => {
+    const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${to}&dt=t&q=${encodeURIComponent(t)}`);
+    if (!r.ok) throw new Error(`Çeviri yapılamadı (${r.status})`);
+    return ((await r.json())[0] || []).map((x) => x[0] || "").join("");
+  };
   for (let k = 0; k < todo.length; ) {
     const batch = [];
     let len = 0;
@@ -330,8 +336,14 @@ async function translate(texts, to) {
       const list = parts.length === 1 && !Array.isArray(j[0]) && typeof j[0] !== "string" ? [j] : j;
       lines = list.map((x) => (Array.isArray(x) ? x[0] : typeof x === "string" ? x : (x && x.sentences ? x.sentences.map((y) => y.trans || "").join("") : "")));
     }
+    // Google bazen iki satırı birleştirir: satırlar kaymasın diye o öbek tek tek çevrilir.
+    if (lines.length !== parts.length) {
+      lines = [];
+      for (const t of parts) lines.push(await single(t));
+    }
     batch.forEach((i, n) => {
       const v = (lines[n] ?? "").trim();
+      if (!v) return; // boş yanıt saklanmaz, yeniden istenebilir
       out[i] = v;
       if (trCache.size > 5000) trCache.clear();
       trCache.set(`${to}|${texts[i]}`, v);

@@ -108,42 +108,117 @@ fn indir_ytdlp() -> Result<PathBuf, String> {
     Ok(hedef)
 }
 
-/// Sayfa başlığından "şarkı sanatçı" (Spotify).
-pub fn spotify_basligi(html: &str) -> Option<String> {
-    let bas = html.find("<title>")? + 7;
-    let son = bas + html[bas..].find("</title>")?;
-    let t = html[bas..son]
-        .replace("&amp;", "&")
-        .replace("&#x27;", "'")
+/// HTML'de kaçırılmış harfler.
+fn html_coz(s: &str) -> String {
+    s.replace("&#x27;", "'")
         .replace("&#39;", "'")
-        .replace("&quot;", "\"");
-    let t = t.trim().trim_end_matches("| Spotify").trim();
-    let t = [
-        " - song and lyrics by ",
-        " - song by ",
-        " - şarkı ve sözleri: ",
-        " - şarkı: ",
-    ]
-    .iter()
-    .fold(t.to_string(), |a, ayrac| a.replace(ayrac, " "));
-    (!t.is_empty() && t != "Spotify").then_some(t)
+        .replace("&quot;", "\"")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&amp;", "&")
+}
+
+/// Sayfadaki `<meta property="og:…" content="…">` değeri (özelliklerin sırası fark etmez).
+fn og(html: &str, ad: &str) -> Option<String> {
+    let anahtar = format!("\"og:{ad}\"");
+    let i = html.find(&anahtar)?;
+    let bas = html[..i].rfind("<meta")?;
+    let son = i + html[i..].find('>')?;
+    let etiket = &html[bas..son];
+    let c = etiket.find("content=\"")? + 9;
+    let deger = html_coz(&etiket[c..c + etiket[c..].find('"')?]);
+    (!deger.trim().is_empty()).then(|| deger.trim().to_string())
+}
+
+/// Bağlantıdaki ya da sayfadaki şarkı kimliği (22 harf/rakam).
+fn spotify_kimligi(s: &str) -> Option<String> {
+    ["/track/", "spotify:track:"].iter().find_map(|a| {
+        s.match_indices(a).find_map(|(i, _)| {
+            let k: String = s[i + a.len()..]
+                .chars()
+                .take_while(char::is_ascii_alphanumeric)
+                .collect();
+            (k.len() == 22).then_some(k)
+        })
+    })
+}
+
+/// Gömülü çalar sayfasındaki veriden "sanatçı şarkı".
+fn spotify_gomulu(html: &str) -> Option<String> {
+    let i = html.find("__NEXT_DATA__")?;
+    let bas = i + html[i..].find('>')? + 1;
+    let son = bas + html[bas..].find("</script>")?;
+    let v: serde_json::Value = serde_json::from_str(&html[bas..son]).ok()?;
+    let e = &v["props"]["pageProps"]["state"]["data"]["entity"];
+    let ad = e["name"].as_str().or(e["title"].as_str())?.trim();
+    if ad.is_empty() {
+        return None;
+    }
+    let sanatci: Vec<&str> = e["artists"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|a| a["name"].as_str())
+        .collect();
+    Some(format!("{} {ad}", sanatci.join(" ")).trim().to_string())
+}
+
+/// Şarkı sayfasının paylaşım bilgisinden "sanatçı şarkı" (açıklama: "Sanatçı · Albüm · Song · 2020").
+fn spotify_paylasim(html: &str) -> Option<String> {
+    let ad = og(html, "title").filter(|t| !t.starts_with("Spotify"))?;
+    let sanatci = og(html, "description")
+        .filter(|d| d.contains('·'))
+        .and_then(|d| d.split('·').next().map(|s| s.trim().to_string()))
+        .unwrap_or_default();
+    Some(format!("{sanatci} {ad}").trim().to_string())
 }
 
 fn spotify_adi(url: &str) -> Result<String, String> {
-    if !url.contains("/track/") && !url.contains("spotify.link/") {
+    if ["/playlist/", "/album/", "/artist/", "/episode/", "/show/"]
+        .iter()
+        .any(|x| url.contains(x))
+    {
         return Err("Spotify'dan şimdilik yalnız tek şarkı bağlantısı çalabiliyorum (liste ya da albüm değil), efendim.".into());
     }
-    let sayfa = ureq::get(url)
-        .header(
-            "User-Agent",
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
-        )
-        .call()
-        .map_err(|e| format!("Spotify sayfası açılamadı: {e}"))?
-        .into_body()
-        .read_to_string()
-        .map_err(|e| format!("Spotify sayfası okunamadı: {e}"))?;
-    spotify_basligi(&sayfa).ok_or_else(|| "Spotify şarkısının adı okunamadı.".into())
+    // Tarayıcı gibi görünen isteğe Spotify boş bir uygulama sayfası yollar; önizleme botlarına bilgileri verir.
+    let al = |adres: &str| -> Result<String, String> {
+        ureq::get(adres)
+            .header(
+                "User-Agent",
+                "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)",
+            )
+            .config()
+            .timeout_global(Some(std::time::Duration::from_secs(8)))
+            .build()
+            .call()
+            .map_err(|e| e.to_string())?
+            .into_body()
+            .read_to_string()
+            .map_err(|e| e.to_string())
+    };
+    let mut hatalar = Vec::new();
+    let mut dene = |adres: &str| al(adres).map_err(|e| hatalar.push(e)).ok();
+    // Kısa bağlantı (spotify.link) şarkı sayfasına götürür.
+    let kimlik = match spotify_kimligi(url) {
+        Some(k) => k,
+        None => dene(url)
+            .and_then(|s| spotify_kimligi(&s))
+            .ok_or("Bu Spotify bağlantısında bir şarkı bulamadım, efendim.")?,
+    };
+    let sayfa = format!("https://open.spotify.com/track/{kimlik}");
+    let bulunan = dene(&format!("https://open.spotify.com/embed/track/{kimlik}"))
+        .and_then(|s| spotify_gomulu(&s))
+        .or_else(|| dene(&sayfa).and_then(|s| spotify_paylasim(&s)))
+        .or_else(|| {
+            // Son çare: yalnız şarkı adını veren resmî önizleme adresi.
+            let v = dene(&format!("https://open.spotify.com/oembed?url={sayfa}"))?;
+            let v: serde_json::Value = serde_json::from_str(&v).ok()?;
+            v["title"].as_str().map(String::from)
+        });
+    bulunan.ok_or_else(|| {
+        eprintln!("[bot] Spotify adı okunamadı ({kimlik}): {hatalar:?}");
+        "Spotify bu şarkının adını vermedi, efendim. `/p` ardından şarkının adını yazarsanız çalarım.".into()
+    })
 }
 
 /// Sorguyu çözer, sesi `klasor`e indirir.
@@ -270,10 +345,24 @@ mod tests {
     }
 
     #[test]
-    fn spotify_basligi_okunur() {
-        let h = "<html><head><title>Kuzu Kuzu - song and lyrics by Tarkan | Spotify</title>";
-        assert_eq!(spotify_basligi(h).as_deref(), Some("Kuzu Kuzu Tarkan"));
-        assert_eq!(spotify_basligi("<title>Spotify</title>"), None);
-        assert_eq!(spotify_basligi("yok"), None);
+    fn spotify_adi_uc_yoldan_okunur() {
+        let k = "4Q6TWuCGjt9qdZfXQyDOqd";
+        for u in [
+            format!("https://open.spotify.com/track/{k}?si=c9fa"),
+            format!("https://open.spotify.com/intl-tr/track/{k}"),
+            format!("<a href=\"x\">spotify:track:{k}</a>"),
+        ] {
+            assert_eq!(spotify_kimligi(&u).as_deref(), Some(k));
+        }
+        assert_eq!(spotify_kimligi("https://spotify.link/abc"), None);
+        let g = r#"<script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"state":{"data":{"entity":{"name":"Kuzu Kuzu","artists":[{"name":"Tarkan"}]}}}}}}</script>"#;
+        assert_eq!(spotify_gomulu(g).as_deref(), Some("Tarkan Kuzu Kuzu"));
+        assert_eq!(spotify_gomulu("<html></html>"), None);
+        let p = r#"<meta property="og:title" content="Don&#x27;t Stop"/><meta content="Queen · Album · Song · 1978" property="og:description"/>"#;
+        assert_eq!(spotify_paylasim(p).as_deref(), Some("Queen Don't Stop"));
+        assert_eq!(
+            spotify_paylasim(r#"<meta property="og:title" content="Spotify – Web Player">"#),
+            None
+        );
     }
 }

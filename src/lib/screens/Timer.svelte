@@ -14,8 +14,10 @@
   let offset = 0;
   let now = $state(Date.now());
   let label = $state("");
-  let minutes = $state(5);
-  let seconds = $state(0);
+  /** Boş gelir: yazılan rakam hazır sayının yanına eklenmesin. */
+  let minutes = $state<number | null>(null);
+  let seconds = $state<number | null>(null);
+  const sure = $derived((Math.max(0, minutes || 0) * 60 + Math.max(0, seconds || 0)) * 1000);
 
   const PRESETS = [1, 5, 10, 15, 25, 45, 60];
 
@@ -58,6 +60,7 @@
     try {
       apply(await api.timers.add(name, ms));
       label = "";
+      minutes = seconds = null;
       notify(`Geri sayım başladı · ${clock(ms)}`, "timer");
     } catch (e) {
       notify(String(e), "info");
@@ -66,7 +69,7 @@
 
   function addCustom(e: SubmitEvent) {
     e.preventDefault();
-    void add((Math.max(0, minutes) * 60 + Math.max(0, seconds)) * 1000);
+    if (sure) void add(sure);
   }
 </script>
 
@@ -117,9 +120,9 @@
     </div>
     <form class="custom" onsubmit={addCustom}>
       <input id="cd-label" type="text" maxlength="40" placeholder="Ad (ör. Fırın)" bind:value={label} />
-      <label class="num"><input id="cd-min" type="number" min="0" max="1440" bind:value={minutes} aria-label="Dakika" /><span>dk</span></label>
-      <label class="num"><input id="cd-sec" type="number" min="0" max="59" bind:value={seconds} aria-label="Saniye" /><span>sn</span></label>
-      <button class="btn" type="submit"><Icon name="play" />Başlat</button>
+      <label class="num"><input id="cd-min" type="number" min="0" max="1440" placeholder="0" bind:value={minutes} aria-label="Dakika" /><span>dk</span></label>
+      <label class="num"><input id="cd-sec" type="number" min="0" max="3599" placeholder="0" bind:value={seconds} aria-label="Saniye" /><span>sn</span></label>
+      <button class="btn" type="submit" disabled={!sure}><Icon name="play" />Başlat</button>
     </form>
 
     <div class="cds">

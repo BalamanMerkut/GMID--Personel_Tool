@@ -331,87 +331,148 @@
     if (v && !p.classList.contains("ad-showing")) lastAt = v.currentTime;
     return lastAt;
   };
-  function stopLive() {
-    if (live && live.id) send({ type: "cc-stop", id: live.id }).catch(() => {});
-    if (live) live.dead = true;
+  /** `sakla`: aynı videoda yeniden başlanacak; GMID'e "dur" denmez (dur ile başla yarışıp birbirini kesiyordu). */
+  function stopLive(sakla = false) {
+    if (!live) return;
+    if (live.id && !sakla) send({ type: "cc-stop", id: live.id }).catch(() => {});
+    live.dead = true;
+    parked = live;
     live = null;
   }
+  /** En son durdurulan altyazı: aynı videoda yeniden açılınca yazılmış satırlar kaybolmaz. */
+  let parked = null;
   /** GMID'den gelen hata kısa süre şeritte görünür (neden altyazı yok, anlaşılsın). */
   let note = "";
   let noteUntil = 0;
-  function tellUser(t) {
+  function tellUser(t, ms = 8000) {
     note = t;
-    noteUntil = Date.now() + 8000;
+    noteUntil = Date.now() + ms;
     shown = null;
     loop();
+  }
+  const ytVideo = () => document.querySelector("#movie_player video");
+  /** Sekme arkada ve video duruyor: sorulmaz, GMID boşuna çalışmaz. Öne gelince kaldığı yerden sürer. */
+  const asleep = () => document.hidden && (ytVideo()?.paused ?? true);
+
+  /** Bu sayfada yapılmış çeviriler ("dil|yazı" → çeviri): yeniden başlayınca ya da dil geri alınınca hazır. */
+  const mem = new Map();
+  /** Satırın görünen hâli: çevirisi varsa o (üstünde aslı), yoksa çevrilene kadar aslı. */
+  function dress(L, c) {
+    const tr = L.same ? undefined : mem.get(`${TO}|${c.k}`);
+    c.t = tr || c.k;
+    c.o = tr ? c.k : "";
+  }
+  function redraw(L) {
+    L.view = readable(L.cues);
+    shown = null;
+    loop();
+  }
+  /** Çevrilmemiş satırları izlenen yerden başlayarak çevirir. Çeviri sitesi yanıt vermezse aralık açıp sürdürür. */
+  async function translateLoop(L) {
+    let wait = 3000;
+    while (live === L && !L.dead) {
+      const to = TO;
+      const ms = ytTime() * 1000;
+      const todo = L.same ? [] : L.cues.filter((c) => !mem.has(`${to}|${c.k}`));
+      if (!todo.length || asleep()) {
+        await sleep(400);
+        continue;
+      }
+      // Önce izlenen satır ve sonrası, en son geride kalanlar.
+      todo.sort((a, b) => (a.e < ms) - (b.e < ms) || a.s - b.s);
+      const keys = [...new Set(todo.map((c) => c.k))].slice(0, 20);
+      try {
+        const tr = await ask(keys);
+        if (mem.size > 8000) mem.clear();
+        keys.forEach((k, i) => mem.set(`${to}|${k}`, tr[i] || k));
+        wait = 3000;
+        if (live !== L) return;
+        L.cues.forEach((c) => dress(L, c));
+        redraw(L);
+      } catch (e) {
+        if (gone(e && e.message)) return;
+        await sleep(wait);
+        wait = Math.min(wait * 2, 30000);
+      }
+    }
   }
   async function startLive(v, attempt = 0) {
     if (!on || !userOn || (live && live.v === v && !live.dead) || (cuesFor === v && cuesManual)) return;
     // Aynı videoda yeniden başlatılıyorsa eldeki satırlar korunur (yazı bir anda kaybolmasın).
-    const old = live && live.v === v ? live : null;
-    stopLive();
-    const L = { v, id: null, since: 0, cues: old ? old.cues : [], view: old ? old.view : [], covered: old ? old.covered : [], prev: old ? old.covered : [], dead: false, same: old ? old.same : false };
+    stopLive(live?.v === v);
+    const old = parked && parked.v === v ? parked : null;
+    const L = { v, id: null, since: 0, cues: old ? old.cues : [], view: old ? old.view : [], covered: old ? old.covered : [], prev: old ? old.covered : [], dead: false, lang: old ? old.lang : "", same: old ? old.same : false };
     live = L;
+    parked = null;
     document.documentElement.classList.add("gmid-cc"); // YouTube'un kendi altyazısı görünmesin
-    // Geçici aksaklıkta (GMID meşgul, eklenti arka planı uyandı…) vazgeçilmez: birkaç kez yeniden denenir.
+    // Geçici aksaklıkta (GMID meşgul, eklenti arka planı uyandı…) vazgeçilmez: aralık açılarak yeniden denenir.
     const retry = (why, again = attempt) => {
       L.dead = true;
       attempt = again;
       // Eklenti güncellendi/yenilendi: bu sekmedeki eski kod artık eklentiyle konuşamaz; yalnız sayfa yenilenince düzelir.
       if (gone(why)) return tellUser("GMID eklentisi güncellendi: altyazı için sayfayı yenile (F5)");
-      if (attempt === 1 || attempt === 4) tellUser(`GMID altyazı: ${why}`);
-      if (attempt < 6 && live === L) setTimeout(() => live === L && startLive(v, attempt + 1), 2500 * (attempt + 1));
-      else if (attempt >= 6) {
-        // Vazgeçildi: neden altyazı gelmediği şeritte bir süre kalır.
-        tellUser(`GMID altyazı: ${why}`);
-        noteUntil = Date.now() + 20000;
-      }
+      // İlk aksaklık sessizce geçer; sürüyorsa nedeni söylenir.
+      if (why && attempt >= 1) tellUser(`GMID altyazı: ${why}`, attempt >= 6 ? 20000 : 6000);
+      if (attempt < 6) setTimeout(() => live === L && startLive(v, attempt + 1), 1500 * (attempt + 1));
     };
     try {
-      const video = document.querySelector("#movie_player video");
+      const video = ytVideo();
       const title = (document.title || "").replace(/^\(\d+\)\s*/, "").replace(/\s*-\s*YouTube\s*$/, "");
-      const duration = video && isFinite(video.duration) ? video.duration : 0;
+      const duration = video && isFinite(video.duration) && !document.querySelector("#movie_player.ad-showing") ? video.duration : 0;
       L.id = (await send({ type: "cc-start", url: `https://www.youtube.com/watch?v=${v}`, at: ytTime(), title, duration })).id;
     } catch (e) {
       const m = String(e && e.message);
       return retry(m === "APP_CLOSED" ? "GMID Tool kapalı" : m === "NOT_PAIRED" ? "eklenti GMID ile eşleşmemiş" : m);
     }
+    // Beklerken kapatıldıysa boşuna çalışmasın.
+    if (live !== L) return void (live?.v === v || send({ type: "cc-stop", id: L.id }).catch(() => {}));
+    void translateLoop(L);
     let fails = 0;
     while (live === L && !L.dead) {
+      if (asleep()) {
+        await sleep(1000);
+        continue;
+      }
       let wait = 1000;
       try {
         const r = await send({ type: "cc-poll", id: L.id, at: ytTime(), since: L.since });
+        if (live !== L) return;
         fails = 0;
-        // Oturum durmuş (sekme uzun süre arkadaydı, bilgisayar uyudu…): sessizce yeniden başlatılır, deneme sayılmaz.
-        if (r.status === "gone") return retry("yeniden başlatılıyor", L.since > 0 ? -1 : attempt);
+        if (r.status === "gone") {
+          // Oturum durmuş (bilgisayar uyudu) ya da GMID başka bir sekmenin altyazısına geçmiş. Bu sekme arkadaysa
+          // öne gelene kadar beklenir (iki sekme birbirini kesip durmasın), sonra kaldığı yerden sürer.
+          while (document.hidden && live === L) await sleep(700);
+          if (live === L) retry("", 0);
+          return;
+        }
         if (r.status === "error") return retry(r.error || "bilinmeyen hata");
         if (r.status === "loading") {
           wait = 600;
           // İlk yazı gelene kadar çalıştığı görünsün.
           note = "GMID altyazıyı hazırlıyor…";
           noteUntil = Date.now() + 1500;
+        } else attempt = 0;
+        if (r.lang && r.lang !== L.lang) {
+          L.lang = r.lang;
+          L.same = r.lang.startsWith(TO);
         }
-        if (r.lang && r.lang.startsWith(TO)) L.same = true;
         if (r.segs && r.segs.length) {
           L.since += r.segs.length;
-          const texts = r.segs.map((x) => x.t);
-          let tr = texts;
-          if (!L.same) tr = await ask(texts).catch(() => texts);
-          // Yeniden başlayan oturum aynı yerleri yeniden yazabilir: yalnız yeni aralığın içinde başlayan eski satırlar
-          // atılır. (Önceki parçanın yeni parçaya taşan son satırı kalır; eskiden o da siliniyor, parça aralarında
-          // yazı kayboluyordu.)
-          const lo = r.segs[0].s - 300;
-          const hi = r.segs[r.segs.length - 1].e;
-          L.cues = L.cues.filter((c) => c.s < lo || c.s >= hi);
-          r.segs.forEach((x, i) => L.cues.push({ s: x.s, e: x.e, t: tr[i] || x.t, o: L.same ? "" : x.t }));
+          for (const x of r.segs) {
+            // Önceki oturumdan kalan, aynı yere yazılmış satırın yerine yenisi geçer.
+            L.cues = L.cues.filter((c) => (c.id === L.id ? c.s !== x.s || c.k !== x.t : c.s < x.s - 300 || c.s >= x.e));
+            const c = { s: x.s, e: x.e, k: x.t, id: L.id };
+            dress(L, c);
+            L.cues.push(c);
+          }
           L.cues.sort((a, b) => a.s - b.s);
-          L.view = readable(L.cues);
-          shown = null;
+          redraw(L);
         }
         L.covered = L.prev.concat(r.covered || []);
         loop();
       } catch (e) {
-        if (++fails >= 5) return retry(String(e && e.message));
+        if (live !== L) return;
+        if (++fails >= 5) return retry(String(e && e.message) === "APP_CLOSED" ? "GMID Tool kapalı" : String(e && e.message));
       }
       await sleep(wait);
     }
@@ -429,7 +490,8 @@
     const p = document.getElementById("movie_player");
     const video = p && p.querySelector("video.html5-main-video, video");
     const v = new URLSearchParams(location.search).get("v") || "";
-    const L = live && live.v === v && !live.dead ? live : null;
+    // Yeniden bağlanırken de eldeki satırlar görünür.
+    const L = live && live.v === v ? live : null;
     if (!p || !video || !on || !userOn || (cuesFor !== v && !L && Date.now() >= noteUntil) || hiddenFor === v || p.classList.contains("ad-showing")) return show(""), false;
     const h = bar();
     if (h.parentNode !== p) p.appendChild(h);
@@ -537,9 +599,13 @@
     // CC düğmesinin durumu izlenir; basılıysa (ya da altyazısız videoda tıklandıysa) sistem çalışır.
     const ccBtn = () => document.querySelector("#movie_player .ytp-subtitles-button");
     const pressed = () => ccBtn()?.getAttribute("aria-pressed") === "true";
-    const syncCC = () => {
+    let offTicks = 0;
+    const syncCC = (tik = false) => {
       const want = on && (pressed() || manualOn);
-      if (want === userOn) return;
+      if (want === userOn) return void (offTicks = 0);
+      // Reklam ve video geçişinde düğme bir an kapalı görünür: tıklanmadıysa kısa süre beklenir.
+      if (tik && !want && ++offTicks < 4) return;
+      offTicks = 0;
       userOn = want;
       ccOn(userOn);
       if (userOn) kick();
@@ -550,7 +616,7 @@
       }
       loop();
     };
-    setInterval(syncCC, 700);
+    setInterval(() => syncCC(true), 700);
     const flip = () => {
       const before = pressed();
       setTimeout(() => {
@@ -569,6 +635,7 @@
     document.addEventListener("yt-navigate-finish", () => {
       manualOn = false;
       hiddenFor = null;
+      parked = null;
       if (live && live.v !== new URLSearchParams(location.search).get("v")) stopLive();
       kick();
       loop();
@@ -593,10 +660,14 @@
     shown = null;
     if (window === top || YT) ccOn(on && (userOn || !YT));
     if (YT && lastSub && on) fromYouTube(lastSub.url, lastSub.text).catch(() => {});
-    if (live) {
-      stopLive();
-      kick();
+    // GMID'in sesten yazdığı aynı kalır; yalnız satırların çevirisi yenilenir.
+    for (const L of [live, parked]) {
+      if (!L) continue;
+      L.same = !!L.lang && L.lang.startsWith(TO);
+      L.cues.forEach((c) => dress(L, c));
+      L.view = readable(L.cues);
     }
+    if (!live) kick();
     loop();
   }
   function applyStyle(v) {

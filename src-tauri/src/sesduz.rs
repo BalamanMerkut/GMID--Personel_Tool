@@ -29,12 +29,16 @@ fn last_err(o: &std::process::Output) -> String {
 }
 
 /// Herhangi bir ses/video dosyasını 16 bit WAV olarak açar (en çok iki kanal, 48 kHz, ilk 20 dk).
-pub fn load(ff: &Path, input: &Path) -> Result<Vec<u8>, String> {
+/// `iz`: dosyanın kaçıncı ses izi (yoksa ffmpeg seçer).
+pub fn load(ff: &Path, input: &Path, iz: Option<u32>) -> Result<Vec<u8>, String> {
     let mut cmd = Command::new(ff);
     cmd.args(["-hide_banner", "-nostdin", "-loglevel", "error", "-i"])
         .arg(input)
-        .args(["-vn", "-t", &MAX_SECS.to_string()])
-        .args(["-ac", "2", "-ar", &RATE.to_string()])
+        .args(["-vn", "-t", &MAX_SECS.to_string()]);
+    if let Some(n) = iz {
+        cmd.args(["-map", &format!("0:a:{n}")]);
+    }
+    cmd.args(["-ac", "2", "-ar", &RATE.to_string()])
         .args(["-c:a", "pcm_s16le", "-f", "wav", "-"]);
     let o = run(&mut cmd)?;
     if o.stdout.len() <= 44 + 4 {
@@ -179,9 +183,60 @@ pub fn side_tracks(clip: &Path) -> Vec<(String, String)> {
     v
 }
 
+/// Videonun içindeki ayrı ses izleri: [(ad, sıra)]. NVIDIA, OBS ve eski GMID klipleri sesleri böyle tutabilir.
+/// Tek iz varsa boş döner.
+pub fn inner_tracks(ff: &Path, clip: &Path) -> Vec<(String, u32)> {
+    let mut cmd = Command::new(ff);
+    cmd.args(["-hide_banner", "-nostdin", "-i"]).arg(clip);
+    // Çıkış verilmediği için ffmpeg hata koduyla biter; bilgi stderr'dedir.
+    match run(&mut cmd) {
+        Ok(o) => inner_names(&String::from_utf8_lossy(&o.stderr)),
+        Err(_) => vec![],
+    }
+}
+
+fn inner_names(info: &str) -> Vec<(String, u32)> {
+    let mut v: Vec<(String, u32)> = vec![];
+    let mut sesde = false;
+    for l in info.lines().map(str::trim) {
+        if l.starts_with("Stream #") {
+            sesde = l.contains(": Audio:");
+            if sesde {
+                let n = v.len() as u32;
+                v.push((format!("{}. ses izi", n + 1), n));
+            }
+        } else if sesde {
+            // Kaydedicinin verdiği ad ("title : Mikrofon"); "SoundHandler" gibi genel adlar sayılmaz.
+            let ad = l
+                .split_once(':')
+                .filter(|(k, _)| k.trim() == "title")
+                .map(|(_, a)| a.trim());
+            if let (Some(a), Some(son)) = (ad.filter(|a| !a.is_empty()), v.last_mut()) {
+                son.0 = a.to_string();
+            }
+        }
+    }
+    if v.len() < 2 {
+        v.clear();
+    }
+    v
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inner_track_names() {
+        let v = inner_names(
+            "  Stream #0:0[0x1](und): Video: h264\n    Metadata:\n      title : Ekran\n  Stream #0:1: Audio: aac\n    Metadata:\n      handler_name : SoundHandler\n  Stream #0:2: Audio: aac\n    Metadata:\n      title           : Mikrofon\n",
+        );
+        assert_eq!(
+            v,
+            [("1. ses izi".to_string(), 0), ("Mikrofon".to_string(), 1)]
+        );
+        assert!(inner_names("  Stream #0:1: Audio: aac").is_empty());
+    }
 
     #[test]
     fn filters() {
@@ -219,7 +274,7 @@ mod tests {
             .unwrap()
             .success();
         assert!(ok);
-        let wav = load(ff, &src).unwrap();
+        let wav = load(ff, &src, None).unwrap();
         let secs = |w: &[u8]| (w.len() - 44) as f64 / (RATE as f64 * 4.0);
         assert!((secs(&wav) - 3.0).abs() < 0.1, "{}", secs(&wav));
         let up = fx(ff, &wav, 5.0, 1.0).unwrap();

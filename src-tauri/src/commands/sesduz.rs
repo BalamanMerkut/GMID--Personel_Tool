@@ -23,12 +23,12 @@ fn header(request: &Request<'_>, k: &str) -> CmdResult<String> {
         .ok_or_else(|| format!("{k} yok"))
 }
 
-/// Dosyayı WAV olarak açar (videonun sesi de olur).
+/// Dosyayı WAV olarak açar (videonun sesi de olur). `iz`: videonun içindeki tek bir ses izi.
 #[tauri::command]
-pub async fn ses_load(app: AppHandle, path: String) -> CmdResult<Response> {
+pub async fn ses_load(app: AppHandle, path: String, iz: Option<u32>) -> CmdResult<Response> {
     let ff = crate::karaoke::ffmpeg_path(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
-        sesduz::load(&ff, std::path::Path::new(&path)).map(Response::new)
+        sesduz::load(&ff, std::path::Path::new(&path), iz).map(Response::new)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -65,8 +65,34 @@ pub async fn ses_save(app: AppHandle, request: Request<'_>) -> CmdResult<()> {
     .map_err(|e| e.to_string())?
 }
 
-/// Klibin yanındaki ayrı ses dosyaları: [(ad, yol)].
+/// Klibin ayrı sesleri: önce yanındaki ses dosyaları (GMID klibi), yoksa videonun içindeki izler.
+#[derive(serde::Serialize)]
+pub struct SesIzi {
+    ad: String,
+    yol: String,
+    iz: Option<u32>,
+}
+
 #[tauri::command]
-pub fn ses_tracks(path: String) -> Vec<(String, String)> {
-    sesduz::side_tracks(std::path::Path::new(&path))
+pub async fn ses_tracks(app: AppHandle, path: String) -> CmdResult<Vec<SesIzi>> {
+    let yan: Vec<SesIzi> = sesduz::side_tracks(std::path::Path::new(&path))
+        .into_iter()
+        .map(|(ad, yol)| SesIzi { ad, yol, iz: None })
+        .collect();
+    if !yan.is_empty() {
+        return Ok(yan);
+    }
+    let ff = crate::karaoke::ffmpeg_path(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        sesduz::inner_tracks(&ff, std::path::Path::new(&path))
+            .into_iter()
+            .map(|(ad, iz)| SesIzi {
+                ad,
+                yol: path.clone(),
+                iz: Some(iz),
+            })
+            .collect()
+    })
+    .await
+    .map_err(|e| e.to_string())
 }

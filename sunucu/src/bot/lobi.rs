@@ -1,6 +1,6 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! LFG lobi resmi: üstte oyun adı ve doluluk, altında koltuklar. Dolu koltukta kişinin profil resmi ve adı
-//! (ilan sahibi altın çerçeve ve altın ad), boş koltukta gri zemin üstünde **+** ve "Boş". İlan kapanınca
+//! (ilan sahibi altın çerçeve ve altın ad), boş koltukta gri zemin üstünde koltuk numarası ve "Boş". İlan kapanınca
 //! resim soluklaşır. Profil resimleri ve adlar Discord'dan alınır, bellekte tutulur.
 
 use super::cizim::{self, Yazi, ALTIN, BEYAZ, SOLUK};
@@ -20,7 +20,7 @@ const YARICAP: f32 = 22.0;
 
 const BOS_ZEMIN: Rgba<u8> = Rgba([0x26, 0x28, 0x2D, 255]);
 const BOS_CERCEVE: Rgba<u8> = Rgba([0x48, 0x4B, 0x53, 255]);
-const ARTI: Rgba<u8> = Rgba([0x80, 0x84, 0x8E, 255]);
+const NUMARA: Rgba<u8> = Rgba([0x80, 0x84, 0x8E, 255]);
 
 /// Kimlik → (ad, profil resmi).
 type Kisiler = HashMap<String, (String, Option<RgbaImage>)>;
@@ -48,25 +48,6 @@ pub struct Kisi {
     pub id: String,
     pub ad: String,
     pub resim: Option<RgbaImage>,
-}
-
-fn arti(t: &mut RgbaImage, ox: u32, oy: u32) {
-    let (uz, kal) = (KARE as f32 * 0.34, 9.0f32);
-    let m = KARE as f32 / 2.0;
-    for y in 0..KARE {
-        for x in 0..KARE {
-            let (dx, dy) = ((x as f32 + 0.5 - m).abs(), (y as f32 + 0.5 - m).abs());
-            let cubuk = |a: f32, b: f32| {
-                let ux = (a - (uz / 2.0 - kal / 2.0)).max(0.0);
-                (kal / 2.0 - (ux * ux + b * b).sqrt() + 0.5).clamp(0.0, 1.0)
-            };
-            let a = cubuk(dx, dy).max(cubuk(dy, dx));
-            if a > 0.0 {
-                let p = t.get_pixel_mut(ox + x, oy + y);
-                *p = cizim::karistir(*p, ARTI, a);
-            }
-        }
-    }
 }
 
 /// Lobi resmi (PNG). İlk koltuk ilan sahibi; `None` boş koltuk.
@@ -190,7 +171,16 @@ pub fn ciz(oyun: &str, durum: &str, koltuklar: &[Option<Kisi>], kapali: bool) ->
                     YARICAP - 2.0,
                     BOS_ZEMIN,
                 );
-                arti(&mut t, ox, oy);
+                // Karttaki "3. yer" düğmesiyle aynı numara; resmin kendisi basılmaz.
+                cizim::yaz_orta(
+                    &mut t,
+                    &(i + 1).to_string(),
+                    orta,
+                    (oy + KARE / 2 + 16) as f32,
+                    Yazi::Kalin,
+                    44.0,
+                    NUMARA,
+                );
                 cizim::yaz_orta(&mut t, "Boş", orta, ad_taban, Yazi::Yari, 16.0, SOLUK);
             }
         }

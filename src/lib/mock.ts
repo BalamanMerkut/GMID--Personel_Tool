@@ -1029,7 +1029,7 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
       return out;
     }
     case "ses_tracks":
-      return [["Discord", "C:\\Klipler\\ACE\\Discord.m4a"], ["Mikrofon", "C:\\Klipler\\ACE\\Mikrofon.m4a"]];
+      return ["Discord", "Masaüstü", "Mikrofon"].map((ad) => ({ ad, yol: `C:\\Klipler\\ACE\\${ad}.m4a`, iz: null }));
     case "video_still": {
       const cv = document.createElement("canvas");
       cv.width = 960;

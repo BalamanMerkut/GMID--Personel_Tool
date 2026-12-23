@@ -66,12 +66,12 @@
   }
 
   // ---- Açma ----
-  async function openPath(p: string, label?: string) {
+  async function openPath(p: string, label?: string, iz?: number) {
     stop();
     busy = "Ses açılıyor…";
     try {
       const probe = inTauri ? (await api.convert.probe([p]).catch(() => []))[0] : null;
-      const wav = await api.ses.load(p);
+      const wav = await api.ses.load(p, iz);
       const b = E.fromWav(wav);
       setBuf(b, true);
       srcPath = p;
@@ -559,7 +559,7 @@
 
   onMount(() => {
     const h = takeHandoff("audio");
-    if (h?.path) void openPath(h.path, h.name);
+    if (h?.path) void openPath(h.path, h.name, h.iz);
     let off: (() => void) | undefined;
     let dead = false;
     if (inTauri) {

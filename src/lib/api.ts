@@ -654,8 +654,9 @@ export const api = {
 
   /** Ses düzenleyici: dosyayı WAV olarak aç, perde/hız uygula, kaydet. */
   ses: {
-    load: (path: string) => call<ArrayBuffer>("ses_load", { path }),
-    tracks: (path: string) => call<[string, string][]>("ses_tracks", { path }),
+    load: (path: string, iz?: number) => call<ArrayBuffer>("ses_load", { path, iz: iz ?? null }),
+    /** Klibin ayrı sesleri (Discord, Mikrofon…); yoksa boş. */
+    tracks: (path: string) => call<{ ad: string; yol: string; iz: number | null }[]>("ses_tracks", { path }),
     fx: async (wav: ArrayBuffer, semitones: number, tempo: number): Promise<ArrayBuffer> => {
       if (!inTauri) return wav;
       const { invoke } = await import("@tauri-apps/api/core");

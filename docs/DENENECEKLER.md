@@ -645,3 +645,16 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Kimliği işaretli köşeye koy, ön yüzü, sonra arka yüzü tara: ikisi de yan yana ve düz geliyor mu?
 - [ ] Yazdır: yazılar net mi?
 - [ ] Bulamazsa ya da hata verirse çıkan cümlenin ekran görüntüsünü at.
+
+## v0.306 · YENİDEN DENE · Düzeltilen hatalar (v0.306)
+
+- [ ] Kendi ses odan varken ➕ Oda Kur'a gir: aynı odana dönüyor musun, oda silinmeden kalıyor mu?
+- [ ] Bot odası boşalıp silinince kayıt kanalına kart düşmemeli. Sen bir kanal silince düşmeli.
+- [ ] #oyuncu-ara'nın en altında panel var mı? Oyunu seç, soruları yanıtla: ilan kartı düşüyor mu, panel yine en altta mı?
+- [ ] İlan kartında yeşil “2. yer” gibi bir düğmeye başka biri basınca (herhangi bir ses kanalındayken) odana geliyor mu?
+- [ ] Kadro dolunca kart sarıya dönüp soruyor mu? Biri çıkınca yeniden arıyor mu? “Kadro tamam, kapat” ile kapanıyor mu?
+- [ ] /p ardından Spotify şarkı bağlantısı yapıştır: şarkı çalıyor mu?
+- [ ] Klipler → klibe sağ tık → Sesi düzenle: Tüm ses, Yalnız Discord, Yalnız Mikrofon çıkıyor mu? (GMID ile kaydedilmiş klipte)
+- [ ] Ajanda → Sayaç: dakika ve saniye boş mu? Saniyeye 5 yazıp başlat.
+- [ ] YouTube'da altyazısı olmayan yabancı videoda CC'yi aç, 10 dakika izle: yazı kesilmeden sürüyor mu? (Önce chrome://extensions sayfasında eklentiyi yenile, sürüm 1.13.0 olmalı)
+- [ ] Canlı altyazı açıkken eklentiden çeviri dilini değiştir: birkaç saniyede yeni dilde mi?

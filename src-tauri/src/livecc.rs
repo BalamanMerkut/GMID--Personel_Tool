@@ -3,7 +3,9 @@
 //! boruya akıtır, FFmpeg çözer, oynatma yerinden başlayarak parça parça Whisper'a (sesle yazmanın
 //! ayarlarıyla) verilir; noktalamalı, zamanlı satırlar çıkar. Eklenti satırları çevirip videonun altında gösterir.
 //! İlk parça kısa (ilk yazı çabuk gelsin), ikincisi 15, sonrakiler 30 sn; oynatmanın en çok 90 sn ilerisine gidilir.
-//! Sarınca yeni yerden devam edilir. Eklenti 45 sn sormazsa iş biter; sonra sorarsa "gone" alır ve yeniden başlatır.
+//! Sarınca yeni yerden devam edilir. Eklenti 45 sn sormazsa iş biter; sonra sorarsa "gone" alır ve yeniden başlatır:
+//! aynı videoda yazılmış satırlar korunur, kaldığı yerden sürer. Ses akışı yarıda koparsa kendiliğinden yeniden
+//! bağlanılır; Whisper o an başka işteyse (dikte, sesli komut) parça yeniden denenir.
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -18,6 +20,8 @@ const SECOND_MS: u64 = 15_000;
 const CHUNK_MS: u64 = 30_000;
 const AHEAD_MS: u64 = 90_000;
 const IDLE: Duration = Duration::from_secs(45);
+/// Kopan ses akışı ve yazılamayan parça için peş peşe en çok bu kadar deneme.
+const TRIES: u32 = 5;
 
 #[derive(Serialize, Clone)]
 struct Seg {
@@ -76,6 +80,15 @@ impl LiveCc {
             }
             s.stop.store(true, Ordering::SeqCst);
         }
+        // Aynı video yeniden başlıyorsa (sekme uyudu, bağlantı koptu…) yazılmış yerler korunur.
+        let old = cur
+            .as_ref()
+            .filter(|s| s.url == url)
+            .map(|s| {
+                let st = s.state.lock().unwrap_or_else(|e| e.into_inner());
+                (st.segs.clone(), st.covered.clone(), st.lang.clone())
+            })
+            .unwrap_or_default();
         let s = Arc::new(Session {
             id: crate::util::new_id(),
             url: url.to_string(),
@@ -87,8 +100,11 @@ impl LiveCc {
             seen: Mutex::new(Instant::now()),
             stop: AtomicBool::new(false),
             state: Mutex::new(State {
-                status: "loading",
-                ..Default::default()
+                status: if old.1.is_empty() { "loading" } else { "ready" },
+                segs: old.0,
+                covered: old.1,
+                lang: old.2,
+                error: None,
             }),
         });
         *cur = Some(s.clone());
@@ -129,8 +145,6 @@ impl LiveCc {
     }
 }
 
-/// Sıradaki parçanın başı. Henüz hiçbir şey yazılmadıysa altyazının açıldığı yer (ses hazırlanırken video
-/// birkaç saniye ilerlemiş olabilir; baş atlanmasın), izleyici oradan çok uzağa sarmadıysa.
 /// Whisper'ın duyduğu dil adı ("german") → eklentinin baktığı kısa kod ("de"); video çeviri diliyle
 /// aynı dildeyse eklenti şerit göstermez. Zaten kısa kodsa olduğu gibi kalır.
 fn lang_code(name: &str) -> String {
@@ -161,6 +175,25 @@ fn lang_code(name: &str) -> String {
     code.to_string()
 }
 
+/// Ses akışı videonun sonuna varmadan mı bitti? (Süre bilinmiyorsa yalnız hiç ses gelmediyse.)
+fn cut_short(done: bool, avail_ms: u64, duration_ms: Option<u64>) -> bool {
+    done && avail_ms + 5_000 < duration_ms.unwrap_or(6_000)
+}
+
+/// Durdurulmadıysa bekler; durdurulduysa `false`.
+fn nap(s: &Session, d: Duration) -> bool {
+    let end = Instant::now() + d;
+    while Instant::now() < end {
+        if s.stop.load(Ordering::SeqCst) {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    true
+}
+
+/// Sıradaki parçanın başı. Henüz hiçbir şey yazılmadıysa altyazının açıldığı yer (ses hazırlanırken video
+/// birkaç saniye ilerlemiş olabilir; baş atlanmasın), izleyici oradan çok uzağa sarmadıysa.
 fn pick_from(covered: &[(u64, u64)], want: u64, origin: u64) -> u64 {
     if covered.is_empty() && want.saturating_sub(origin) < 20_000 {
         return origin.min(want);
@@ -534,7 +567,7 @@ fn run(app: &AppHandle, s: &Session) {
         .then(|| crate::downloader::tools::dir(&root).join(format!("cerez-cc-{}.txt", s.id)))
         .filter(|p| std::fs::write(p, &s.cookies).is_ok());
     let src = fetch(&root, &s.url, s.duration_ms, jar.as_deref());
-    let src = match src {
+    let mut src = match src {
         Ok(v) => v,
         Err(e) => {
             if let Some(p) = &jar {
@@ -543,9 +576,18 @@ fn run(app: &AppHandle, s: &Session) {
             return fail(e);
         }
     };
-    let _jar = JarGuard(jar);
+    let jar = JarGuard(jar);
     let mut last_avail = (0u64, Instant::now());
-    let mut lang = String::from("auto");
+    let mut lang = {
+        let st = s.state.lock().unwrap_or_else(|e| e.into_inner());
+        if st.lang.is_empty() {
+            String::from("auto")
+        } else {
+            st.lang.clone()
+        }
+    };
+    // Akışın yeniden bağlanma ve parçanın yeniden yazılma sayısı; parça yazılınca sıfırlanır.
+    let (mut reconnects, mut failures) = (0, 0);
     let mut first = true;
     let mut prev_len = 0;
     while !s.stop.load(Ordering::SeqCst) {
@@ -554,6 +596,30 @@ fn run(app: &AppHandle, s: &Session) {
         }
         let want = s.want.load(Ordering::SeqCst);
         let (avail, done) = src.available();
+        if cut_short(done, avail, src.duration_ms) && reconnects < TRIES {
+            let why = src.error();
+            let final_word = friendly(&why) != why;
+            // Yaş sınırı, gizli video: yeniden denemek değiştirmez.
+            if avail >= 1_000 || !final_word {
+                reconnects += 1;
+                crate::log!(
+                    "Anlık çeviri: ses {} sn'de kesildi, yeniden bağlanılıyor ({reconnects}): {why}",
+                    avail / 1000
+                );
+                if !nap(s, Duration::from_secs(2 * u64::from(reconnects))) {
+                    break;
+                }
+                match fetch(&root, &s.url, s.duration_ms, jar.0.as_deref()) {
+                    Ok(v) => src = v,
+                    Err(e) => return fail(e),
+                }
+                last_avail = (0, Instant::now());
+                continue;
+            }
+        }
+        if avail >= 1_000 && cut_short(done, avail, src.duration_ms) && want + 5_000 > avail {
+            return fail("Videonun sesi yarıda kesildi".into());
+        }
         if done && avail < 1_000 {
             return fail(friendly(&src.error()));
         }
@@ -623,8 +689,19 @@ fn run(app: &AppHandle, s: &Session) {
                     "Sesle yazma (Whisper) kurulu değil: GMID → Ayarlar → Ses ve mikrofon → Sesle yazma".into(),
                 )
             }
-            Err(e) => return fail(e),
+            Err(e) => {
+                failures += 1;
+                crate::log!("Anlık çeviri: parça yazılamadı ({failures}): {e}");
+                if failures >= TRIES {
+                    return fail(e);
+                }
+                if !nap(s, Duration::from_secs(2)) {
+                    break;
+                }
+                continue;
+            }
         };
+        (reconnects, failures) = (0, 0);
         if first {
             crate::log!(
                 "Anlık çeviri: ilk parça {:.1} sn'de yazıldı (dil: {heard_lang})",
@@ -677,6 +754,14 @@ mod tests {
         assert_eq!(lang_code("German"), "de");
         assert_eq!(lang_code("en"), "en");
         assert_eq!(lang_code("klingon"), "klingon");
+    }
+
+    #[test]
+    fn dropped_stream_is_noticed() {
+        assert!(cut_short(true, 60_000, Some(600_000)));
+        assert!(!cut_short(true, 597_000, Some(600_000)));
+        assert!(!cut_short(false, 60_000, Some(600_000)));
+        assert!(cut_short(true, 0, None) && !cut_short(true, 30_000, None));
     }
 
     #[test]

@@ -220,6 +220,15 @@ pub fn mesaj(d: &Value, kendi_id: &str) -> Option<Value> {
     let kod = d["action_type"].as_u64()?;
     let (baslik, renk, hedef) = tur(kod);
     let degisen = d["changes"].as_array().cloned().unwrap_or_default();
+    // Botun açıp sildiği ses odaları ve kişiyi odasına alması kaydı doldurmasın.
+    let ses_odasi = || {
+        degisen
+            .iter()
+            .any(|c| c["key"] == "type" && (c["new_value"] == 2 || c["old_value"] == 2))
+    };
+    if kendisi && (kod == 26 || (matches!(kod, 10 | 12) && ses_odasi())) {
+        return None;
+    }
     let eski_ad = degisen
         .iter()
         .find(|c| c["key"] == "name")
