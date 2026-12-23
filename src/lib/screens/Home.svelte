@@ -11,6 +11,7 @@
   import { downloads, isActive } from "../downloads.svelte";
   import { requestFocus } from "../focus.svelte";
   import Icon from "../Icon.svelte";
+  import { hikayeYili } from "../ozetKart";
   import type { IconName } from "../icons";
   import { play } from "../player.svelte";
   import { effectiveQuality, getJson, settings } from "../settings.svelte";
@@ -105,9 +106,11 @@
   });
 
   // --- Yeni ---
+  const hikayeYil = $derived(hikayeYili(new Date(simdi)));
   const yeni = $derived.by((): Satir[] => {
     const l: Satir[] = [];
     if (hediyeGunu() && sus) l.push({ id: "hediye", simge: "gift", ad: `Yılbaşı hediyen: ${yeniYil().toLocaleString("tr-TR")} altın`, alt: "Altın Salonu'ndan bugün al", vurgu: true, yap: () => onnavigate("salon") });
+    if (hikayeYil) l.push({ id: "hikaye", simge: "castle", ad: `${hikayeYil} nasıl geçti?`, alt: "Yılın hikâyen hazır", vurgu: true, yap: () => onnavigate("wrapped") });
     for (const g of (firsat?.free ?? []).filter((g) => g.store !== "mobile").slice(0, 2)) l.push({ id: `f${g.id}`, simge: "gift", ad: g.title, resim: g.image, alt: `Şu an ücretsiz · ${g.platforms}`, yap: () => onnavigate("deals") });
     const biten = downloads.list.filter((d) => d.status === "done" && d.finishedAt && simdi - d.finishedAt < 86_400_000);
     if (biten.length) l.push({ id: "biten", simge: "download", ad: biten.length === 1 ? biten[0].title : `${biten.length} indirme bitti`, alt: "Bugün indi", yap: () => (biten.length === 1 ? play(biten[0], biten) : onnavigate("media")) });

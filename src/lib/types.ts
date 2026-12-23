@@ -895,6 +895,17 @@ export interface Wrapped {
   downloads: number;
   notes: number;
   badges: { id: string; title: string; desc: string }[];
+  /** Oynama süreleri (sn): dönem bir aydan uzunsa ay ay, değilse gün gün. */
+  slices: number[];
+  /** En çok oynanan gün: [an, saniye] */
+  busiestDay: [number, number] | null;
+  streak: number;
+  /** Dönemin ilk oturumu: [oyun, an] */
+  first: [string, number] | null;
+  /** Bir önceki aynı uzunluktaki dönem (sn). */
+  prevSeconds: number;
+  posters: { name: string; poster: string; overall: number | null }[];
+  moments: { title: string | null; game: string | null; thumb: string; at: number }[];
 }
 
 /** Genel arama sonucu. */

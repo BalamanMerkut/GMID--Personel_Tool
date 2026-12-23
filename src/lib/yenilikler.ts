@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 293, tarih: "2026-12-23", baslik: "2026 nasıl geçti?", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Yılın hikâyesi: malikânenin kapısı açılır, oyun odası, takvim duvarı, saat kulesi, sinema, albüm ve kupa odasını gezersin. Sonunda paylaşılacak kartın var.", git: "wrapped" },
+      { yazi: "Aynı hikâye her ay için de açılır: üstten ayı seç.", git: "wrapped" },
+      { yazi: "Oyun algılama daha hafif: açık programları her seferinde baştan sorgulamaz." },
+    ],
+  },
+  {
     v: 292, tarih: "2026-12-23", baslik: "Oyun açılınca ekran kartı belleği boşalır", nerede: "uygulama",
     maddeler: [
       { yazi: "Oyun açıldıktan yarım dakika kadar sonra sesle yazma modeli ekran kartı belleğinden atılır, oyun kapanınca kendiliğinden geri yüklenir. Oyunda ilk dikte bu yüzden biraz geç başlar.", git: "settings/dikte" },

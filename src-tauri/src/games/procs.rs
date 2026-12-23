@@ -11,6 +11,12 @@ pub struct Proc {
     pub path: String,
 }
 
+/// Bilinen süreçlerin yolları (numara → ad, yol). Oyun algılama 5 saniyede bir sorar: her seferinde yüzlerce süreci
+/// açıp yolunu okumak yerine yalnız yeni açılanlar okunur.
+#[cfg(windows)]
+static YOLLAR: std::sync::Mutex<Option<std::collections::HashMap<u32, (String, String)>>> =
+    std::sync::Mutex::new(None);
+
 #[cfg(windows)]
 pub fn list() -> Vec<Proc> {
     use windows::Win32::Foundation::CloseHandle;
@@ -23,6 +29,8 @@ pub fn list() -> Vec<Proc> {
         PROCESS_QUERY_LIMITED_INFORMATION,
     };
     let mut out = Vec::new();
+    let mut kayit = YOLLAR.lock().unwrap_or_else(|e| e.into_inner());
+    let eski = kayit.take().unwrap_or_default();
     unsafe {
         let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
             return out;
@@ -40,8 +48,12 @@ pub fn list() -> Vec<Proc> {
                 .unwrap_or(e.szExeFile.len());
             let name = String::from_utf16_lossy(&e.szExeFile[..len]).to_lowercase();
             let pid = e.th32ProcessID;
-            let mut path = String::new();
-            if pid > 4 {
+            let bilinen = eski
+                .get(&pid)
+                .filter(|(ad, yol)| *ad == name && !yol.is_empty())
+                .map(|(_, yol)| yol.clone());
+            let mut path = bilinen.unwrap_or_default();
+            if pid > 4 && path.is_empty() {
                 if let Ok(h) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) {
                     let mut buf = [0u16; 1024];
                     let mut size = buf.len() as u32;
@@ -63,6 +75,11 @@ pub fn list() -> Vec<Proc> {
         }
         let _ = CloseHandle(snap);
     }
+    *kayit = Some(
+        out.iter()
+            .map(|p| (p.pid, (p.name.clone(), p.path.clone())))
+            .collect(),
+    );
     out
 }
 

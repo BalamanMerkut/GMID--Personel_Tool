@@ -1745,6 +1745,10 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
           { id: "marathon", title: "Maratoncu", desc: "VALORANT ile 5 saatlik tek oturum" },
           { id: "explorer", title: "Kâşif", desc: "9 farklı oyun" },
         ],
+        slices: Number(a.to) - Number(a.from) > 40 * 86_400_000 ? [4, 6, 3, 5, 8, 12, 14, 11, 6, 5, 7, 6].map(h) : Array.from({ length: 31 }, (_, i) => h((i * 7) % 6)),
+        busiestDay: [new Date(2026, 6, 18, 20).getTime(), h(9)], streak: 12, first: ["Hades II", new Date(2026, 0, 2, 21).getTime()], prevSeconds: h(64),
+        posters: [["Dark", 9.1, "#33485a"], ["Oppenheimer", 8.8, "#a2542a"], ["Arcane", 8.7, "#6a3f7a"], ["Dune", 8.4, "#b98a4a"], ["Interstellar", 8.2, "#22354e"], ["The Bear", 7.9, "#3b5a44"]].map(([name, overall, renk]) => ({ name, overall, poster: poster(renk as string, String(name).toUpperCase()) })),
+        moments: [["Son saniye ace", "VALORANT", "#c94a4a"], ["1v4 clutch", "Counter-Strike 2", "#c9a35a"], [null, "Hades II", "#5a2a6a"], ["Ejderha düştü", "Minecraft", "#3f7a4a"], [null, "VALORANT", "#7a3a4a"]].map(([title, game, renk], i) => ({ title, game, thumb: thumb(renk as string, "#121417", String(game).toUpperCase()), at: now() - (i + 1) * 20 * 86_400_000 })),
       };
     }
     case "wrapped_save":

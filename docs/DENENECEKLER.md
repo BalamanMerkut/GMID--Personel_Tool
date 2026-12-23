@@ -560,3 +560,10 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Oyunu aç, bir dakika bekle: Görev Yöneticisi'nde whisper-server görünmemeli. Oyunu kapatınca yarım dakika içinde geri gelmeli.
 - [ ] Oyundayken sesle yazmayı kullan: ilk seferde biraz bekletip sonra normal hızda çalışmalı.
 - [ ] Oyundayken kendi sesli komutlarını dene: çalışıyor mu, hiç duymadığı oluyor mu?
+
+## v0.293 · Yılın hikâyesi (v0.293)
+
+- [ ] Giriş Salonu → Yeni → "2026 nasıl geçti?" → Hikâyeyi aç: kapı açılıyor mu, odalar kendi verinle doğru mu?
+- [ ] Üstten bir ay seçip o ayın hikâyesini aç.
+- [ ] Son sayfada Kartı kopyala → Discord'da Ctrl+V.
+- [ ] Oyun açılıp kapanınca süre eskisi gibi sayılıyor mu?
