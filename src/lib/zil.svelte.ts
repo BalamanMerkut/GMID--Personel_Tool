@@ -108,7 +108,7 @@ export function zilSatirlari(git: (ekran: string) => void): ZilSatiri[] {
   for (const b of sosyal.bildirimler) {
     if (b.geldi <= alt) continue;
     const [yazi, simge] = bildirimYazisi(b.tur, b.kisi.ad, { ...b });
-    l.push({ id: `b:${b.tur}:${b.kisi.id}:${b.geldi}`, t: b.geldi, simge, kisi: b.kisi, yazi, alt: ["yorum", "anma"].includes(b.tur) && b.metin ? `“${b.metin}”` : undefined, yap: b.tur === "kabul" ? () => profilGoster(b.kisi.id) : b.tur === "rapor-cozuldu" ? undefined : ["haftanin-klibi", "sampiyon"].includes(b.tur) ? () => profilGoster(null) : () => git(EKRAN[b.tur] ?? "feed") });
+    l.push({ id: `b:${b.tur}:${b.kisi.id}:${b.geldi}`, t: b.geldi, simge, kisi: b.kisi, yazi, alt: ["yorum", "anma"].includes(b.tur) && b.metin ? `“${b.metin}”` : undefined, yap: b.tur === "kabul" ? () => profilGoster(b.kisi.id) : b.tur === "rapor-cozuldu" ? undefined : ["haftanin-klibi", "sampiyon", "odul"].includes(b.tur) ? () => profilGoster(null) : () => git(EKRAN[b.tur] ?? "feed") });
   }
 
   const biten = downloads.list.filter((d) => d.status === "done" && d.finishedAt && d.finishedAt > alt && !zil.kayit.silinen.includes(`indi:${d.id}`)).sort((a, b) => b.finishedAt! - a.finishedAt!);

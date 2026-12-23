@@ -575,3 +575,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Oyunda Ctrl+Alt+K ile klip al: görüntü akıcı mı, doğru ekran mı?
 - [ ] Oyun içi panel (Ctrl+Shift+G) akıcı açılıyor mu?
 - [ ] Oyunu kapatınca hemen klip al: son anlar duruyor mu?
+
+## v0.295 · Malikâne Ödülleri (v0.295)
+
+- [ ] Discord'da /ödüller yaz: sahne kartı geliyor mu, önde olanlar doğru mu?
+- [ ] 31 Aralık akşamı 20:00'den sonra sohbet kanalına ödül kartı düştü mü?
+- [ ] Kazandıysan profilinde altın kupa rozeti var mı?

@@ -39,6 +39,7 @@ mod lobi;
 mod malikane;
 mod muzik;
 mod oda;
+mod odul;
 mod oyun_durum;
 mod profil;
 mod puan;
@@ -209,6 +210,7 @@ enum Is {
     Blackjack(Value),
     /// `/profil [kişi]` (etkileşimin tamamı).
     Profil(Value),
+    Oduller(Value),
     /// `/istatistik [kişi]` (etkileşimin tamamı).
     Istatistik(Value),
     /// `/malikane` ya da kartındaki "Topla" (etkileşimin tamamı).
@@ -516,6 +518,9 @@ impl Durum {
             }
             "INTERACTION_CREATE" if d["type"] == 2 && d["data"]["name"] == "profil" => {
                 isler.push(Is::Profil(d.clone()));
+            }
+            "INTERACTION_CREATE" if d["type"] == 2 && d["data"]["name"] == "ödüller" => {
+                isler.push(Is::Oduller(d.clone()));
             }
             "INTERACTION_CREATE" if giris::form_mu(d) => {
                 isler.push(Is::Kurallar(d.clone()));
@@ -1017,6 +1022,8 @@ struct Bot {
     rt: tokio::runtime::Handle,
 }
 
+pub use odul::kart as odul_karti;
+
 /// Şu an bir sunucuda müzik çalıyor mu (güncelleme o sırada beklesin).
 pub fn muzik_caliyor() -> bool {
     BOT.get().is_some_and(|b| b.muzik.calisiyor())
@@ -1034,6 +1041,7 @@ fn tum_komutlar() -> Vec<Value> {
         blackjack::komut(),
         profil::komut(),
         istatistik::komut(),
+        odul::komut(),
         duello::komut(),
         anket::komut(),
         futbol::komut(),
@@ -1241,6 +1249,7 @@ impl Bot {
             Is::Davet(d) => self.davet(&d),
             Is::Blackjack(d) => self.blackjack(&d),
             Is::Profil(d) => self.profil(&d),
+            Is::Oduller(d) => self.oduller(&d),
             Is::Istatistik(d) => self.istatistik(&d),
             Is::Duello(d) => self.duello(&d),
             Is::KarsilamaRol(d) => self.karsilama_rol(&d),
@@ -1835,6 +1844,7 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
         std::thread::sleep(Duration::from_secs(60));
         b4.anket_suresi_dolan();
         b4.yilbasi_kutla();
+        b4.odul_duyur();
     });
     // Süresi dolan oyuncu ilanları dakikada bir kapatılır.
     let (b2, k2) = (bot.clone(), kuyruk.clone());

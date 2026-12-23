@@ -40,6 +40,13 @@
     yazar: ["edit", "#c7a8ff"],
     "haftanin-klibi": ["clip", "#ff9f5a"],
     sampiyon: ["trophy", "#ffd36e"],
+    "yilin-klibi": ["trophy", "#e3c270"],
+    "yilin-duellocusu": ["trophy", "#e3c270"],
+    "yilin-elestirmeni": ["trophy", "#e3c270"],
+    "yilin-ev-sahibi": ["trophy", "#e3c270"],
+    "yilin-kupa-avcisi": ["trophy", "#e3c270"],
+    "yilin-sampiyonu": ["trophy", "#e3c270"],
+    "yilin-gozdesi": ["trophy", "#e3c270"],
   };
 
   let veri = $state<Yanit | null>(null);

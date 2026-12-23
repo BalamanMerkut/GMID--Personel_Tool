@@ -308,6 +308,19 @@ fn kapaksiz(t: &mut RgbaImage, ad: &str, orta: f32, en: f32) {
     }
 }
 
+/// Resim adresi: internet adresi ya da uygulamadan yüklenen "/resim/…".
+pub(super) fn resim_yukle(s: &crate::Sunucu, adres: &str) -> Option<RgbaImage> {
+    match adres.strip_prefix("/resim/") {
+        Some(ad) => {
+            let b = crate::sosyal_api::resim_oku(s, ad)?;
+            Some(image::load_from_memory(&b).ok()?.to_rgba8())
+        }
+        None => adres
+            .starts_with("https://")
+            .then(|| cizim::resim_indir(adres))?,
+    }
+}
+
 impl Bot {
     /// Kart bilgisi ve arka plan adresi; kişi uygulamaya hiç girmemişse `None`.
     fn kunye(&self, kim: &str, ad: &str) -> Option<(Kunye, Option<String>)> {
@@ -345,19 +358,6 @@ impl Bot {
             vitrin: v,
         };
         Some((k, arka))
-    }
-
-    /// Kapak adresi: internet adresi ya da uygulamadan yüklenen "/resim/…".
-    fn kapak_yukle(&self, adres: &str) -> Option<RgbaImage> {
-        match adres.strip_prefix("/resim/") {
-            Some(ad) => {
-                let b = crate::sosyal_api::resim_oku(&self.s, ad)?;
-                Some(image::load_from_memory(&b).ok()?.to_rgba8())
-            }
-            None => adres
-                .starts_with("https://")
-                .then(|| cizim::resim_indir(adres))?,
-        }
     }
 
     pub(super) fn profil(&self, d: &Value) {
@@ -402,12 +402,12 @@ impl Bot {
                     let l: Vec<_> = k
                         .vitrin
                         .iter()
-                        .map(|v| s.spawn(|| self.kapak_yukle(v.adres.as_deref()?)))
+                        .map(|v| s.spawn(|| resim_yukle(&self.s, v.adres.as_deref()?)))
                         .collect();
                     l.into_iter().map(|h| h.join().ok().flatten()).collect()
                 });
                 let avatar = kayit::avatar(u).and_then(|a| cizim::resim_indir(&a));
-                let arka = arka.and_then(|a| self.kapak_yukle(&a));
+                let arka = arka.and_then(|a| resim_yukle(&self.s, &a));
                 let png = ciz(&k, avatar.as_ref(), arka.as_ref(), &kapaklar);
                 let renk = u32::from_be_bytes([0, k.renk[0], k.renk[1], k.renk[2]]);
                 let g = json!({

@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 295, tarih: "2026-12-23", baslik: "Malikâne Ödülleri", nerede: "discord",
+    maddeler: [
+      { yazi: "31 Aralık 20:00'de yılın enleri açıklanır: yılın oyunu, yapımı, klibi, düellocusu, eleştirmeni ve daha fazlası." },
+      { yazi: "/ödüller: şimdilik kimin önde olduğunu gösterir." },
+      { yazi: "Kazananların profiline kalıcı rozet eklenir, zillerine haber düşer.", git: "profile" },
+    ],
+  },
+  {
     v: 294, tarih: "2026-12-23", baslik: "Oyun önce gelir", nerede: "uygulama",
     maddeler: [
       { yazi: "Oyun açılınca klip kaydı hafifler: tek ekran, en çok 1080p ve 75 kare. 144/240 kare ya da tüm ekranlar seçiliyse oyunda bunlar geçerli olmaz.", git: "settings/klip" },

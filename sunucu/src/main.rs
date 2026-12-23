@@ -21,6 +21,7 @@ mod istatistik;
 mod klip;
 mod malikane;
 mod oda;
+mod odul;
 mod okey;
 mod oyna;
 mod poker;
@@ -329,6 +330,7 @@ async fn main() {
                 // Haftanın klibi ve haftalık özet (pazartesi 12:00).
                 hafta::kontrol(&s8);
                 yilbasi::kontrol(&s8);
+                odul::kontrol(&s8);
             })
             .await;
         }

@@ -389,6 +389,8 @@ export function bildirimYazisi(tur: string, ad: string, v: Record<string, unknow
       return [`Tebrikler, şampiyonsun${v.metin ? `: ${v.metin}` : ""}! Profiline rozet eklendi`, "star"];
     case "haftanin-klibi":
       return [`Klibin haftanın klibi seçildi${v.metin ? `: ${v.metin}` : ""} · profiline rozet eklendi`, "star"];
+    case "odul":
+      return [`Malikâne Ödülü senin${v.metin ? `: ${v.metin}` : ""}! Profiline rozet eklendi`, "star"];
     case "varim":
       return [`${ad} "Varım" dedi${v.metin ? `: ${v.metin}` : ""}`, "users"];
     case "sunucu":

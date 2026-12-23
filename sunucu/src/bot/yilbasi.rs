@@ -42,26 +42,28 @@ fn kart(yil: i64) -> Value {
 }
 
 impl Bot {
+    /// Her sunucunun genel sohbeti: (sunucu, kanal).
+    pub(super) fn sohbet_kanallari(&self) -> Vec<(String, String)> {
+        let d = self.durum();
+        let mut en: HashMap<&str, (u8, &str)> = HashMap::new();
+        for (id, k) in &d.kanallar {
+            if let Some(p) = puan(&k.ad, k.tur) {
+                let e = en.entry(k.sunucu.as_str()).or_insert((p, id));
+                if (p, id.as_str()) < *e {
+                    *e = (p, id);
+                }
+            }
+        }
+        en.into_iter()
+            .map(|(s, (_, k))| (s.to_string(), k.to_string()))
+            .collect()
+    }
+
     pub(super) fn yilbasi_kutla(&self) {
         let Some(yil) = crate::yilbasi::kutlama_yili(simdi()) else {
             return;
         };
-        let kanallar: Vec<(String, String)> = {
-            let d = self.durum();
-            let mut en: HashMap<&str, (u8, &str)> = HashMap::new();
-            for (id, k) in &d.kanallar {
-                if let Some(p) = puan(&k.ad, k.tur) {
-                    let e = en.entry(k.sunucu.as_str()).or_insert((p, id));
-                    if (p, id.as_str()) < *e {
-                        *e = (p, id);
-                    }
-                }
-            }
-            en.into_iter()
-                .map(|(s, (_, k))| (s.to_string(), k.to_string()))
-                .collect()
-        };
-        for (sunucu, kanal) in kanallar {
+        for (sunucu, kanal) in self.sohbet_kanallari() {
             let anahtar = format!("yilbasi:{yil}:{sunucu}");
             if self.s.db().ayar_oku(&anahtar).is_some() {
                 continue;

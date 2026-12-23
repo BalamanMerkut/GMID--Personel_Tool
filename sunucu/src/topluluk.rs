@@ -323,7 +323,10 @@ impl Db {
                 let (ad, aciklama) = match rz.as_str() {
                     "haftanin-klibi" => ("Haftanın Klibi", "Haftanın en çok beğenilen klibi"),
                     "sampiyon" => ("Şampiyon", "Topluluk turnuvası kazandı"),
-                    _ => crate::basarim::rozet_adi(&rz).unwrap_or(("Rozet", "")),
+                    _ => match crate::odul::rozet_adi(&rz) {
+                        Some(ad) => (ad, "Malikâne Ödülü"),
+                        None => crate::basarim::rozet_adi(&rz).unwrap_or(("Rozet", "")),
+                    },
                 };
                 let mut r = rozet(&rz, ad, notu.map_or(aciklama.to_string(), |n| format!("{aciklama}: {n}")));
                 r.zaman = Some(zaman);
