@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import { kalan as kalanSure } from "../time";
   import KapiGiris from "../components/KapiGiris.svelte";
   import Sekmeler from "../components/Sekmeler.svelte";
   // Altın Salonu (Faz 12): altın (gerçek para değil), saatlik/günlük/haftalık ödül, yazı tura, slot, blackjack.
@@ -64,12 +65,6 @@
   });
 
   const altin = (n: number) => n.toLocaleString("tr-TR");
-  const kalanYazi = (ms: number) => {
-    const dk = Math.ceil(ms / 60000);
-    if (dk >= 1440) return `${Math.floor(dk / 1440)} g ${Math.floor((dk % 1440) / 60)} sa`;
-    if (dk >= 60) return `${Math.floor(dk / 60)} sa ${dk % 60} dk`;
-    return `${dk} dk`;
-  };
   const zamanYazi = (t: number) => new Date(t).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   async function yukle() {
     if (!sosyal.anahtar) return;
@@ -80,8 +75,6 @@
       hata = "";
     } catch (e) {
       hata = String((e as Error).message ?? e);
-      // Uzaklaştırıldıysa özür cezası ekranı (varsa) hemen açılsın.
-      if (hata.includes("uzaklaştırıldın")) window.dispatchEvent(new Event("gmid-ozur-kontrol"));
     }
   }
 
@@ -144,7 +137,7 @@
           <button class="odul" class:hazir={k === 0} disabled={k > 0 || mesgul} onclick={() => odulAl(od)} title={od.ad === "gunluk" ? "Her gün üst üste alınca büyür (7. günde 1.100)" : ""}>
             <span>{ODUL_ADI[od.ad]}</span>
             <b>+{altin(od.miktar)}</b>
-            <small>{k === 0 ? "Al" : kalanYazi(k)}</small>
+            <small>{k === 0 ? "Al" : kalanSure(k)}</small>
           </button>
         {/each}
       </div>

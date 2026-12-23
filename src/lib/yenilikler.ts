@@ -17,6 +17,16 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 314, tarih: "2026-12-23", baslik: "Oyun masaları ve Akış", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Rulette kasandaki altın fişlerin yanında yazar; Geri al yalnız son koyduğunu alır.", git: "salon" },
+      { yazi: "Arkadaşın masa açınca sen bakarken o masa kendiliğinden gelir.", git: "salon" },
+      { yazi: "Slot kolunu sonuna kadar çekmen gerekmez, dörtte üçü yeter.", git: "salon" },
+      { yazi: "Akış'ta Paylaş düğmesi artık kutudan taşmaz; Birlikte oyna kısayolları ayrı satırda.", git: "feed" },
+      { yazi: "Malikânem manzarası geniş pencerede de tam görünür.", git: "salon" },
+    ],
+  },
+  {
     v: 313, tarih: "2026-12-23", baslik: "Ekranlarda ince ayar", nerede: "uygulama",
     maddeler: [
       { yazi: "Kliplerin karışık dosya adı yerine \"Klip · 11 Eki 20:10\" yazar.", git: "clips" },

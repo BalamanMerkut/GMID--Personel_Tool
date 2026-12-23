@@ -10,7 +10,9 @@
 //! - Tek kişi kalınca ya da tur sınırı dolunca biter; en zengin (para + mülk + köşk) kazanır. Masa girişi (altın)
 //!   el başında alınır, kazanan hepsini alır.
 
+use crate::bot::bakiye::binlik;
 use crate::db::Kullanici;
+use crate::ekler::{bulunma, yonelme};
 use crate::istatistik::Bitis;
 use crate::salon::zar;
 use crate::salon_oda::{koltugu, koltuk_json, Koltuk, Odeme, Oyun, Sonucu};
@@ -483,7 +485,12 @@ impl Masa {
                 Some(s) if s != i && !self.oyuncular[s].iflas => {
                     let kira = self.kira(k);
                     let sad = self.ad(s);
-                    self.olay(format!("{ad}, {} için {sad}'e {kira} kira ödedi", x.ad));
+                    self.olay(format!(
+                        "{ad}, {} için {} {} kira ödedi",
+                        x.ad,
+                        yonelme(&sad),
+                        binlik(kira)
+                    ));
                     self.ode(i, Some(s), kira);
                 }
                 _ => {}
@@ -661,7 +668,7 @@ impl Masa {
         } else {
             format!("{}. köşk", self.seviye[k])
         };
-        self.olay(format!("🏰 {ad} {}'a {ne} dikti ({b})", TAHTA[k].ad));
+        self.olay(format!("🏰 {ad} {} {ne} dikti ({b})", yonelme(TAHTA[k].ad)));
         Ok(())
     }
 
@@ -715,7 +722,7 @@ impl Masa {
         if let Some(i) = k {
             let ad = self.ad(i);
             let s = self.servet(i);
-            self.olay(format!("👑 {neden}: {ad} kazandı (servet {s})"));
+            self.olay(format!("👑 {neden}: {ad} kazandı (servet {})", binlik(s)));
         }
     }
 
@@ -780,7 +787,7 @@ impl Masa {
         self.yeniden = false;
         self.bitis = self.sure(x);
         let ad = self.ad(self.sira);
-        self.olay(format!("Oyun başladı; ilk zar {ad}'de"));
+        self.olay(format!("Oyun başladı; ilk zar {}", bulunma(&ad)));
         Ok(odeme)
     }
 

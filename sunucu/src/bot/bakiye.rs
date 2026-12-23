@@ -17,10 +17,17 @@ pub fn komut() -> Value {
 
 fn sure(ms: i64) -> String {
     let dk = (ms + 59_999) / 60_000;
+    // Sıfır olan parça yazılmaz: "1 saat", "7 gün".
     if dk >= 1440 {
-        format!("{} g {} sa", dk / 1440, dk % 1440 / 60)
+        match dk % 1440 / 60 {
+            0 => format!("{} gün", dk / 1440),
+            sa => format!("{} gün {sa} sa", dk / 1440),
+        }
     } else if dk >= 60 {
-        format!("{} sa {} dk", dk / 60, dk % 60)
+        match dk % 60 {
+            0 => format!("{} saat", dk / 60),
+            d => format!("{} sa {d} dk", dk / 60),
+        }
     } else {
         format!("{dk} dk")
     }
@@ -131,6 +138,6 @@ mod tests {
         let d = e["description"].as_str().unwrap();
         assert!(d.contains("**3.** sırada"));
         assert!(d.contains("✅ **Saatlik** · 50 altın hazır"));
-        assert!(d.contains("⏳ **Günlük** · 1 sa 0 dk sonra"));
+        assert!(d.contains("⏳ **Günlük** · 1 saat sonra"));
     }
 }

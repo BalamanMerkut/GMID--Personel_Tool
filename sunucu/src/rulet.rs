@@ -53,6 +53,9 @@ pub struct Masa {
     pub kazananlar: Vec<(String, i64)>,
     /// Kişinin bir önceki turdaki bahisleri ("Tekrarla" için).
     pub onceki: BTreeMap<String, Vec<(String, i64)>>,
+    /// Bu turda kişinin adımları (bir adımda konan alan ve fişler): "Geri al" sondan bir adım siler.
+    #[serde(default)]
+    pub adimlar: BTreeMap<String, Vec<Vec<(String, i64)>>>,
     pub tur: u64,
 }
 
@@ -139,6 +142,7 @@ impl Masa {
             gecmis: Vec::new(),
             kazananlar: Vec::new(),
             onceki: BTreeMap::new(),
+            adimlar: BTreeMap::new(),
             tur: 1,
         })
     }
@@ -169,8 +173,39 @@ impl Masa {
         }
     }
 
+    /// Son adımı geri alır (bir fiş, bir "×2" ya da bir "Tekrarla").
+    fn adim_geri(&mut self, kim: &str) -> Vec<Odeme> {
+        let Some(adim) = self.adimlar.get_mut(kim).and_then(Vec::pop) else {
+            // Adımı bilinmeyen (sunucu güncellenirken masada duran) fişler topluca döner.
+            return self.geri_al(kim);
+        };
+        let mut toplam = 0;
+        for (alan, m) in adim {
+            if let Some(b) = self
+                .bahisler
+                .iter_mut()
+                .find(|b| b.kullanici == kim && b.alan == alan)
+            {
+                let m = m.min(b.miktar);
+                b.miktar -= m;
+                toplam += m;
+            }
+        }
+        self.bahisler.retain(|b| b.miktar > 0);
+        if self.bahisler.is_empty() {
+            self.bitis = 0;
+        }
+        if toplam > 0 {
+            vec![Odeme::yeni(kim, toplam, "Rulet bahsi geri alındı")]
+        } else {
+            vec![]
+        }
+    }
+
+    /// Kişinin masadaki bütün fişlerini geri alır (masadan kalkınca).
     fn geri_al(&mut self, kim: &str) -> Vec<Odeme> {
         let toplam = self.benim_toplam(kim);
+        self.adimlar.remove(kim);
         self.bahisler.retain(|b| b.kullanici != kim);
         if self.bahisler.is_empty() {
             self.bitis = 0;
@@ -219,6 +254,7 @@ impl Masa {
                     self.kazananlar.sort_by_key(|x| std::cmp::Reverse(x.1));
                     self.onceki = onceki;
                     self.bahisler.clear();
+                    self.adimlar.clear();
                     self.gecmis.push(n);
                     if self.gecmis.len() > 60 {
                         self.gecmis.remove(0);
@@ -328,9 +364,13 @@ impl Oyun for Masa {
                     return Err("Yeterli altının yok");
                 }
                 self.koy(kim, alan, miktar, t);
+                self.adimlar
+                    .entry(kim.to_string())
+                    .or_default()
+                    .push(vec![(alan.to_string(), miktar)]);
                 Ok(vec![Odeme::yeni(kim, -miktar, "Rulet bahsi")])
             }
-            "geri_al" => Ok(self.geri_al(kim)),
+            "geri_al" => Ok(self.adim_geri(kim)),
             // Masadaki fişini sürükleyen: başka alana taşır, masanın dışına bırakırsa geri alır.
             "tasi" => {
                 let alan = e["alan"].as_str().unwrap_or("");
@@ -344,6 +384,19 @@ impl Oyun for Masa {
                     .position(|b| b.kullanici == kim && b.alan == alan)
                     .ok_or("Bu alanda fişin yok")?;
                 let miktar = self.bahisler.remove(i).miktar;
+                // Adımlar da fişle birlikte taşınır; masadan alınan fişin adımı kalmaz.
+                if let Some(a) = self.adimlar.get_mut(kim) {
+                    for adim in a.iter_mut() {
+                        match yeni {
+                            Some(y) => adim
+                                .iter_mut()
+                                .filter(|x| x.0 == alan)
+                                .for_each(|x| x.0 = y.to_string()),
+                            None => adim.retain(|x| x.0 != alan),
+                        }
+                    }
+                    a.retain(|adim| !adim.is_empty());
+                }
                 if let Some(y) = yeni {
                     self.koy(kim, y, miktar, t);
                     return Ok(vec![]);
@@ -377,9 +430,10 @@ impl Oyun for Masa {
                 if toplam > bakiye {
                     return Err("Yeterli altının yok");
                 }
-                for (alan, m) in liste {
-                    self.koy(kim, &alan, m, t);
+                for (alan, m) in &liste {
+                    self.koy(kim, alan, *m, t);
                 }
+                self.adimlar.entry(kim.to_string()).or_default().push(liste);
                 Ok(vec![Odeme::yeni(kim, -toplam, "Rulet bahsi")])
             }
             _ => Err("Bilinmeyen hamle"),
@@ -600,5 +654,26 @@ mod testler {
         // Bahis aşamasında kalkan geri alır.
         assert_eq!(m.kalk("a", 41_000)[0].miktar, 100);
         assert_eq!(m.sahip, "b");
+    }
+
+    #[test]
+    fn geri_al_adim_adim() {
+        let mut m = Masa::yeni("a", &json!({}), 0).unwrap();
+        m.otur(&kisi("a"), None, 1000, 0).unwrap();
+        let mut h = |e: Value| m.hamle("a", &e, 10_000, 1_000).unwrap();
+        let koy = |alan: &str| json!({"eylem":"bahis","alan":alan,"miktar":100});
+        let geri = |n| vec![Odeme::yeni("a", n, "Rulet bahsi geri alındı")];
+        h(koy("s:7"));
+        h(koy("s:7"));
+        h(json!({"eylem":"ikiye"}));
+        assert_eq!(h(json!({"eylem":"geri_al"})), geri(200));
+        assert_eq!(h(json!({"eylem":"geri_al"})), geri(100));
+        // Taşınan fiş yeni yerinden geri alınır; masadan çekilen fiş ikinci kez ödenmez.
+        h(koy("siyah"));
+        h(json!({"eylem":"tasi","alan":"siyah","yeni":"tek"}));
+        assert_eq!(h(json!({"eylem":"tasi","alan":"tek"})), geri(100));
+        assert_eq!(h(json!({"eylem":"geri_al"})), geri(100));
+        assert!(h(json!({"eylem":"geri_al"})).is_empty());
+        assert_eq!((m.bahisler.len(), m.bitis), (0, 0));
     }
 }

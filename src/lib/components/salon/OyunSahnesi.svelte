@@ -38,7 +38,7 @@
 </div>
 
 <style>
-  .sahne-tam { position: fixed; inset: 0; z-index: 66; overflow: auto; outline: none; color: var(--text); background: var(--z, #101215); animation: ac 0.28s ease-out; }
+  .sahne-tam { position: fixed; inset: 0; z-index: 66; overflow: auto; outline: none; user-select: none; color: var(--text); background: var(--z, #101215); animation: ac 0.28s ease-out; }
   @keyframes ac { from { opacity: 0; transform: scale(1.02); } }
   .zemin { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
   .ic { position: relative; min-height: 100%; display: flex; flex-direction: column; justify-content: safe center; gap: 16px; width: min(1320px, 100%); margin: 0 auto; padding: 70px 28px 28px; }

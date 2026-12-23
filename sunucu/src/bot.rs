@@ -20,7 +20,7 @@
 mod afis;
 mod anket;
 pub mod api;
-mod bakiye;
+pub(crate) mod bakiye;
 mod blackjack;
 mod calar;
 mod cizim;

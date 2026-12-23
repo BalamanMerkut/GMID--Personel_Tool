@@ -273,6 +273,18 @@
     }
   });
 
+  // Düğmeye basmadan kendin yukarı çıktıysan yeniler yine gelir, düğme asılı kalmaz.
+  $effect(() => {
+    if (!yeniVar) return;
+    const bak = () => {
+      if (asagida()) return;
+      yeniVar = false;
+      void yukle();
+    };
+    window.addEventListener("scroll", bak, true);
+    return () => window.removeEventListener("scroll", bak, true);
+  });
+
   // Akış değişince (biri paylaştı, beğendi, yanıtladı) ilk sayfa sessizce yenilenir.
   let surum = sosyal.akisSurum;
   $effect(() => {
@@ -388,12 +400,17 @@
         <div class="yaz-alt">
           <button type="button" class="btn ghost sm" onclick={() => dosyaSec?.click()} disabled={gonderiliyor}><Icon name="image" size={15} />Resim</button>
           <button type="button" class="btn ghost sm" class:acik-plan={anketAcik} onclick={() => (anketAcik = !anketAcik)} disabled={gonderiliyor}><Icon name="checklist" size={15} />Anket</button>
-          <button type="button" class="btn ghost sm" class:acik-plan={planAcik && planHemen} onclick={() => ((planAcik = !(planAcik && planHemen)), (planHemen = true))}><Icon name="users" size={15} />Oyuncu ara</button>
-          <button type="button" class="btn ghost sm" class:acik-plan={planAcik && !planHemen} onclick={() => ((planAcik = !(planAcik && !planHemen)), (planHemen = false))}><Icon name="bell" size={15} />Oyun gecesi</button>
-          <button type="button" class="btn ghost sm" onclick={() => secAc("oyun")}><Icon name="library" size={15} />Ne oynasak?</button>
           <input bind:this={dosyaSec} type="file" accept="image/*" hidden onchange={resimSecildi} />
           <span class="bosluk"></span>
           <button class="btn paylas" disabled={!gonderilebilir} title="Ctrl+Enter"><Icon name="send" size={15} />{gonderiliyor ? "Paylaşılıyor…" : "Paylaş"}</button>
+        </div>
+        <!-- Yazıyla ilgisi olmayan işler ayrı satırda: arkadaşları oyuna toplamak. -->
+        <div class="yaz-bir">
+          <span class="yaz-bir-ad">Birlikte oyna</span>
+          <button type="button" class="btn ghost sm" class:acik-plan={planAcik && planHemen} onclick={() => ((planAcik = !(planAcik && planHemen)), (planHemen = true))}><Icon name="users" size={15} />Oyuncu ara</button>
+          <button type="button" class="btn ghost sm" class:acik-plan={planAcik && !planHemen} onclick={() => ((planAcik = !(planAcik && !planHemen)), (planHemen = false))}><Icon name="bell" size={15} />Oyun gecesi</button>
+          <button type="button" class="btn ghost sm" onclick={() => secAc("oyun")}><Icon name="library" size={15} />Ne oynasak?</button>
+
         </div>
       </form>
 
@@ -568,7 +585,7 @@
   .logo-ust { flex: none; width: 56px; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
   .logo-ust img { width: 32px; height: 32px; border-radius: 50%; box-shadow: 0 0 12px rgba(227, 194, 112, 0.25); transition: transform 0.15s; }
   .logo-ust:hover img { transform: scale(1.08); }
-  .yeni-yer { position: sticky; top: 40px; z-index: 3; height: 0; display: flex; justify-content: center; overflow: visible; }
+  .yeni-yer { position: sticky; top: 40px; z-index: 3; height: 0; display: flex; justify-content: center; align-items: flex-start; overflow: visible; }
   .yeni-dugme { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 999px; border: 0; background: var(--gold); color: #1b1608; font: inherit; font-weight: 800; font-size: 13.5px; cursor: pointer; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); animation: yeni-gel 0.25s ease-out; }
   .yeni-dugme :global(svg) { transform: rotate(-90deg); }
   @keyframes yeni-gel { from { transform: translateY(-8px); opacity: 0; } }
@@ -604,6 +621,8 @@
   .cip :global(svg) { color: var(--gold); }
   .yaz-alt { display: flex; align-items: center; gap: 10px; }
   .bosluk { flex: 1; }
+  .yaz-bir { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .yaz-bir-ad { margin-right: auto; font-size: 12.5px; color: var(--muted); }
   .alan-yer { position: relative; }
   .sayac { position: absolute; right: 10px; bottom: 8px; font-size: 12px; color: var(--dim); pointer-events: none; padding: 1px 6px; border-radius: 999px; background: rgba(20, 22, 26, 0.85); }
   .sayac.az { color: var(--gold-glow); }

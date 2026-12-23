@@ -40,7 +40,7 @@
     return sonuc.makara.filter((x) => x === sonuc!.makara[i]).length > 1;
   };
 
-  // ---- Kol: topuzdan tutulur, elle aşağı iner; dibe varınca makine döner, bırakınca yay geri çeker.
+  // ---- Kol: topuzdan tutulur, elle aşağı iner; dibe yaklaşınca (dörtte üçü) makine döner, bırakınca yay geri çeker.
   /** Çubuğun boyu ve topuzun inebildiği en alt nokta (px). */
   const CUBUK = 118;
   const DIP = 196;
@@ -88,7 +88,7 @@
     const dis = Math.floor(kolY / 16);
     if (dis !== sonDis) ses("tik");
     sonDis = dis;
-    if (!dibe && kolY >= DIP * 0.94) {
+    if (!dibe && kolY >= DIP * 0.75) {
       dibe = true;
       kolIpucu = false;
       ses("dur");

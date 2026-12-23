@@ -2,6 +2,7 @@
 <script lang="ts">
   // Malikânem: küçük idle oyun. Odalar sen yokken de altın üretir, depoda birikir; topla, geliştir.
   // Hesap sunucuda; burada gece manzarasında büyüyen malikâne, canlı dolan depo ve oda kartları var.
+  import { kalan } from "../../time";
   import { onMount } from "svelte";
   import Icon from "../../Icon.svelte";
   import Avatar from "../social/Avatar.svelte";
@@ -48,10 +49,6 @@
   const dolu = $derived(!!d && gecen >= d.depo_ms && d.saatlik > 0);
   const kalanDolum = $derived(d ? Math.max(0, d.depo_ms - gecen) : 0);
   const toplamSeviye = $derived(d ? d.odalar.reduce((a, o) => a + o.seviye, 0) : 0);
-  const sureYazi = (ms: number) => {
-    const dk = Math.ceil(ms / 60000);
-    return dk >= 60 ? `${Math.floor(dk / 60)} sa ${dk % 60} dk` : `${dk} dk`;
-  };
 
   function al(v: Durum) {
     d = v;
@@ -95,7 +92,7 @@
   });
 
   // Gökyüzünde sabit yıldızlar (her açılışta aynı yerde).
-  const YILDIZ = Array.from({ length: 34 }, (_, i) => ({ x: (i * 173) % 600, y: 8 + ((i * 97) % 110), r: i % 5 === 0 ? 1.6 : 0.9, g: (i % 7) * 0.4 }));
+  const YILDIZ = Array.from({ length: 80 }, (_, i) => ({ x: 600 - ((i * 773 + ((i * i * 37) % 211)) % 1500), y: 8 + ((i * 59 + ((i * i * 13) % 47)) % 110), r: i % 5 === 0 ? 1.6 : 0.9, g: (i % 7) * 0.4 }));
 </script>
 
 {#if hata && !d}
@@ -107,17 +104,15 @@
   {@const kutup = sev("kutuphane")}
   <div class="malikane">
     <section class="manzara">
-      <svg viewBox="0 0 600 230" preserveAspectRatio="xMaxYMax slice" aria-label={`Malikânen: ${toplamSeviye} seviye`}>
+      <svg viewBox="0 0 600 230" preserveAspectRatio="xMaxYMax meet" aria-label={`Malikânen: ${toplamSeviye} seviye`}>
         <defs>
-          <linearGradient id="mk-gok" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1326" /><stop offset="1" stop-color="#1e2b4a" /></linearGradient>
           <linearGradient id="mk-tas" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4f5c" /><stop offset="1" stop-color="#2c3039" /></linearGradient>
           <radialGradient id="mk-isik"><stop offset="0" stop-color="#ffcf7a" stop-opacity=".55" /><stop offset="1" stop-color="#ffcf7a" stop-opacity="0" /></radialGradient>
         </defs>
-        <rect width="600" height="230" fill="url(#mk-gok)" />
         {#each [0, 1, 2] as k (k)}<g class="yildiz" style:animation-delay="{-k}s">{#each YILDIZ as y, i (i)}{#if i % 3 === k}<circle cx={y.x} cy={y.y} r={y.r} />{/if}{/each}</g>{/each}
         <circle cx="70" cy="64" r="16" fill="#f6edd0" /><circle cx="76" cy="58" r="14" fill="#101a33" opacity=".92" />
-        <path d="M0 230V196Q150 168 300 178T600 190V230Z" fill="#14241c" />
-        <path d="M0 230V206Q170 190 320 198T600 206V230Z" fill="#0f1c15" />
+        <path d="M-1600 230V196H0Q150 168 300 178T600 190V230Z" fill="#14241c" />
+        <path d="M-1600 230V206H0Q170 190 320 198T600 206V230Z" fill="#0f1c15" />
         <g class="yapi">
         <ellipse cx="300" cy="185" rx="190" ry="40" fill="url(#mk-isik)" opacity={Math.min(1, 0.25 + toplamSeviye * 0.04)} />
 
@@ -180,7 +175,7 @@
           <span class="dolum" style:width={`${depo ? (biriken / depo) * 100 : 0}%`}></span>
           <span class="depo-yazi tnum">{fmt(biriken)} / {fmt(depo)}</span>
         </div>
-        <span class="sub small">{dolu ? "Depo dolu! Toplamazsan üretim durur." : `Depo ${sureYazi(kalanDolum)} sonra dolar`}</span>
+        <span class="sub small">{dolu ? "Depo dolu! Toplamazsan üretim durur." : `Depo ${kalan(kalanDolum)} sonra dolar`}</span>
         <div class="topla-sar">
           <button class="btn topla" disabled={mesgul || biriken < 1} onclick={() => eylem("topla")}><Icon name="coin" size={17} />Topla{biriken ? ` +${fmt(biriken)}` : ""}</button>
           {#each paralar as p, i (p)}<span class="ucan" style:--i={i} aria-hidden="true"></span>{/each}
@@ -235,14 +230,14 @@
   .malikane { display: flex; flex-direction: column; gap: 14px; }
   .err { color: var(--bad); }
   .iskelet { height: 260px; border-radius: 18px; background: linear-gradient(90deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.03)); }
-  .manzara { position: relative; overflow: hidden; border-radius: 18px; border: 1px solid rgba(227, 194, 112, 0.3); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4); min-height: 260px; display: flex; }
-  .manzara svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .manzara { position: relative; overflow: hidden; border-radius: 18px; border: 1px solid rgba(227, 194, 112, 0.3); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4); min-height: 300px; display: flex; background: linear-gradient(180deg, #0b1326, #1e2b4a); }
+  .manzara svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   .manzara .yapi { transform: translateX(var(--kay, 78px)); }
   @media (max-width: 760px) { .manzara { --kay: 40px; } }
   .yildiz { fill: #fff; animation: parla 3s steps(6) infinite; }
   @keyframes parla { 50% { opacity: 0.3; } }
   .pencere { filter: drop-shadow(0 0 4px #ffb84a); }
-  .duman { fill: rgba(200, 205, 215, 0.35); animation: duman 3.3s ease-out infinite; }
+  .duman { fill: rgba(200, 205, 215, 0.35); animation: duman 3.3s ease-out infinite; transform-box: fill-box; transform-origin: center; }
   @keyframes duman { from { transform: translate(0, 0) scale(0.6); opacity: 0.8; } to { transform: translate(14px, -46px) scale(2.2); opacity: 0; } }
   .bayrak { animation: bayrak 1.6s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: left center; }
   @keyframes bayrak { to { transform: scaleX(0.75) skewY(4deg); } }

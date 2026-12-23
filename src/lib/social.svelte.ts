@@ -357,6 +357,8 @@ export async function istek<T>(yontem: string, yol: string, govde?: unknown): Pr
     // Açıklamasız 404/405: sunucu bu özelliği tanımıyor (eski sürüm).
     if (!h && (r.status === 404 || r.status === 405))
       throw new Error("Bu özellik için GMID sunucusunun güncellenmesi gerekiyor (yöneticiye haber ver)");
+    // Altın Salonu'ndan uzaklaştırılan kişi bir hamle deneyince özür cezası ekranı (varsa) beklemeden açılsın.
+    if (r.status === 403 && h?.includes("uzaklaştırıldın")) window.dispatchEvent(new Event("gmid-ozur-kontrol"));
     throw new Error(h ?? `Sunucu ${r.status} döndü`);
   }
   return v as T;

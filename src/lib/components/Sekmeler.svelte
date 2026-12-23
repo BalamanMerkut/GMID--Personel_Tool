@@ -70,7 +70,7 @@
   button:hover:not(:disabled) { color: var(--text); }
   button:disabled { opacity: 0.4; cursor: default; }
   button:focus-visible { outline: 2px solid var(--gold-dim); outline-offset: 1px; }
-  button.on { color: #1b1608; }
+  button.on, button.on:hover:not(:disabled) { color: #1b1608; }
   .n { padding: 0 6px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(255, 255, 255, 0.07); color: var(--dim); transition: background 0.2s, color 0.2s; }
   button.on .n { background: rgba(27, 22, 8, 0.16); color: #1b1608; }
   .ind { position: absolute; left: 0; top: 0; border-radius: 10px; background: linear-gradient(180deg, var(--gold-glow), var(--gold)); box-shadow: 0 4px 14px rgba(227, 194, 112, 0.25); transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), height 0.28s; pointer-events: none; }

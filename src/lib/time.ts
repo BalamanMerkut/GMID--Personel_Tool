@@ -23,6 +23,15 @@ export function span(ms: number): string {
   return `${Math.round(h / 24)} gün`;
 }
 
+/** Kalan süre: "3 dk", "4 saat", "2 sa 15 dk", "7 gün", "1 gün 5 sa" (sıfır olan parça yazılmaz). */
+export function kalan(ms: number): string {
+  const dk = Math.ceil(ms / 60000);
+  if (dk < 60) return `${dk} dk`;
+  if (dk < 1440) return dk % 60 ? `${Math.floor(dk / 60)} sa ${dk % 60} dk` : `${dk / 60} saat`;
+  const sa = Math.floor((dk % 1440) / 60);
+  return `${Math.floor(dk / 1440)} gün${sa ? ` ${sa} sa` : ""}`;
+}
+
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
 /** "Bugün 20:30", "Yarın 09:00", "Pzt 14 Eki 09:00" */

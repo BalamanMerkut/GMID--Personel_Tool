@@ -83,8 +83,8 @@ export class OdaMasasi<T extends object> {
       this.baska = v.benim && v.benim_oyun && v.benim_oyun !== this.oyun ? { id: v.benim, oyun: v.benim_oyun } : null;
       if (v.benim && v.benim_oyun === this.oyun && this.odaId !== v.benim) return void (await this.git(v.benim));
       if (this.odaId !== null) return;
+      // Boş masanın başındayken arkadaşı masa açarsa o masa gelir (kendi masasını kurmak isteyene dokunulmaz).
       const m = this.#sec ? v.odalar.find((o) => oturulur(this.oyun, o)) : undefined;
-      this.#sec = false;
       if (m) await this.git(m.id);
       else {
         this.oda = v.bos ?? null;

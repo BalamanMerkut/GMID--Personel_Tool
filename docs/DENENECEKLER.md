@@ -708,3 +708,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 - [ ] Klipler: ad vermediğin klipler "Klip · gün saat" diye okunuyor mu?
 - [ ] Çizim Tahtası: pencereyi küçültünce Kopyala düğmesi görünür kalıyor mu?
+
+## v0.314 · Oyun masaları ve Akış
+
+- [ ] Rulet'te iki fiş koyup Geri al'a bas: yalnız sonuncusu dönmeli.

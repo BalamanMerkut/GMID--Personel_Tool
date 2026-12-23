@@ -186,7 +186,11 @@
     isleniyor = true;
     try {
       // Oturmadan fiş koyan masaya oturmuş olur.
-      if (!m.oturuyor && !(await m.otur())) return;
+      if (!m.oturuyor) {
+        if (!(await m.otur())) return;
+        // Yandaki liste kapanıp tablo büyümesin: sıradaki fiş yanlış sayıya düşerdi.
+        m.listeAcik = true;
+      }
       while (sirada.length) {
         const [a, n] = sirada.shift()!;
         if (!(await m.hamle("bahis", { alan: a, miktar: n }))) return;
@@ -388,10 +392,11 @@
             <button class="fis f{f}" class:secili={fis === f} disabled={f > altin} role="radio" aria-checked={fis === f} onpointerdown={(e) => tut(e, f)} onclick={() => (fis = f)} title="{sayi(f)} altınlık fiş: tabloya sürükle">{kisa(f)}</button>
           {/each}
         </div>
+        <span class="kasa" title="Kasandaki altın"><Icon name="coin" size={16} /><b class="tnum">{sayi(altin)}</b></span>
         <div class="acts">
           <button class="btn ghost sm" disabled={mesgul || o.asama !== "bahis" || !o.onceki_var} onclick={() => m.hamle("tekrarla")} title="Önceki turdaki bahislerini yeniden koy"><Icon name="replay" size={14} />Tekrarla</button>
           <button class="btn ghost sm" disabled={mesgul || o.asama !== "bahis" || o.benim_toplam === 0 || o.benim_toplam > altin} onclick={() => m.hamle("ikiye")} title="Masadaki bütün fişlerini ikiye katla">×2</button>
-          <button class="btn ghost sm" disabled={mesgul || o.asama !== "bahis" || o.benim_toplam === 0} onclick={() => m.hamle("geri_al")}><Icon name="undo" size={14} />Geri al</button>
+          <button class="btn ghost sm" disabled={mesgul || o.asama !== "bahis" || o.benim_toplam === 0} onclick={() => m.hamle("geri_al")} title="Son koyduğunu geri al. Tek bir fişi almak için onu tablonun dışına sürükle"><Icon name="undo" size={14} />Geri al</button>
         </div>
       </div>
       <p class="ipucu" class:var={hedef}>
@@ -419,6 +424,7 @@
   .small { font-size: 12px; }
   .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .altin-yazi { color: var(--gold-glow); }
+  .kasa { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; padding: 6px 12px; border-radius: 999px; background: rgba(0, 0, 0, 0.32); color: var(--gold-glow); font-family: var(--f-display); font-size: 15px; }
   .ust { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .oyuncular { display: flex; gap: 6px; align-items: center; }
   .oyuncu { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; box-shadow: 0 0 0 2px var(--line-2); }

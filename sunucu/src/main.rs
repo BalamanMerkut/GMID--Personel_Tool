@@ -14,6 +14,7 @@ mod db;
 mod dinle;
 mod discord;
 mod durum;
+mod ekler;
 mod emlak;
 mod gece;
 mod guncelle;

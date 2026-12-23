@@ -5,6 +5,7 @@
 //!
 //! Kart: 0..52; değer = kart % 13 (0 = As), takım = kart / 13 (♠ ♥ ♦ ♣).
 
+use crate::bot::bakiye::binlik;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -293,7 +294,8 @@ impl Masa {
             }
             o.yigin = alis;
             o.gorulme = t;
-            self.olaylar.push(format!("{ad} yeniden {alis} fiş aldı."));
+            self.olaylar
+                .push(format!("{ad} yeniden {} fiş aldı.", binlik(alis)));
             return Ok(());
         }
         if self.oyuncular.iter().filter(|o| !o.ayrildi).count() >= KOLTUK {
@@ -307,7 +309,7 @@ impl Masa {
         o.cekildi = self.asama < 4;
         self.oyuncular.push(o);
         self.olaylar
-            .push(format!("{ad} masaya oturdu ({alis} fiş)."));
+            .push(format!("{ad} masaya oturdu ({} fiş).", binlik(alis)));
         Ok(())
     }
 
@@ -479,12 +481,16 @@ impl Masa {
         };
         let (k, b) = (self.kucuk, self.buyuk);
         self.odet(kb, k);
-        self.oyuncular[kb].son = Some(format!("Küçük kör {k}"));
+        self.oyuncular[kb].son = Some(format!("Küçük kör {}", binlik(k)));
         self.odet(bb, b);
-        self.oyuncular[bb].son = Some(format!("Büyük kör {b}"));
+        self.oyuncular[bb].son = Some(format!("Büyük kör {}", binlik(b)));
         self.olay(format!(
-            "{}. el: {} küçük kör ({k}), {} büyük kör ({b}) koydu.",
-            self.el_no, self.oyuncular[kb].ad, self.oyuncular[bb].ad
+            "{}. el: {} küçük kör ({}), {} büyük kör ({}) koydu.",
+            self.el_no,
+            self.oyuncular[kb].ad,
+            binlik(k),
+            self.oyuncular[bb].ad,
+            binlik(b)
         ));
         self.en_yuksek = b;
         self.son_artis = b;
@@ -592,9 +598,9 @@ impl Masa {
             "gor" => {
                 let m = self.odet(i, odenecek);
                 if self.oyuncular[i].hepsi {
-                    format!("Hepsini koydu ({m})")
+                    format!("Hepsini koydu ({})", binlik(m))
                 } else {
-                    format!("Gördü {m}")
+                    format!("Gördü {}", binlik(m))
                 }
             }
             "artir" => {
@@ -607,11 +613,11 @@ impl Masa {
                 }
                 artir(self, hedef);
                 if self.oyuncular[i].hepsi {
-                    format!("Hepsini koydu ({hedef})")
+                    format!("Hepsini koydu ({})", binlik(hedef))
                 } else if odenecek == 0 && self.asama > 0 && bu_tur == 0 {
-                    format!("Bahis {hedef}")
+                    format!("Bahis {}", binlik(hedef))
                 } else {
-                    format!("Artırdı → {hedef}")
+                    format!("Artırdı → {}", binlik(hedef))
                 }
             }
             "hepsi" => {
@@ -620,7 +626,7 @@ impl Masa {
                 } else {
                     self.odet(i, odenecek);
                 }
-                format!("Hepsini koydu ({maks})")
+                format!("Hepsini koydu ({})", binlik(maks))
             }
             _ => return Err("Geçersiz hamle"),
         };
@@ -702,7 +708,7 @@ impl Masa {
         if let Some(i) = self.oyuncular.iter().position(|o| !o.cekildi) {
             self.oyuncular[i].yigin += pot;
             let ad = self.oyuncular[i].ad.clone();
-            self.olay(format!("Herkes çekildi: {ad} {pot} kazandı."));
+            self.olay(format!("Herkes çekildi: {ad} {} kazandı.", binlik(pot)));
             self.sonuc = vec![Kazanan {
                 ad,
                 miktar: pot,
@@ -780,7 +786,8 @@ impl Masa {
                 let el = puan[i].map(|p| el_adi(p).to_string());
                 let ad = self.oyuncular[i].ad.clone();
                 self.olay(format!(
-                    "{ad} {k} kazandı{}",
+                    "{ad} {} kazandı{}",
+                    binlik(k),
                     el.as_ref().map(|e| format!(" ({e})")).unwrap_or_default()
                 ));
                 self.sonuc.push(Kazanan { ad, miktar: k, el });
