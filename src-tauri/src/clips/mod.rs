@@ -1,5 +1,5 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-//! Kliplerim: NVIDIA, Xbox Game Bar, AMD, OBS, Steam ve Medal'ın kaydettiği klip ve ekran görüntüleri.
+//! Klipler: NVIDIA, Xbox Game Bar, AMD, OBS, Steam ve Medal'ın kaydettiği klip ve ekran görüntüleri.
 //! Dosyalar **taşınmaz**, yerinde kalır; GMID onları bulur, oyuna göre gruplar ve gösterir.
 //!
 //! - **İzleme:** 15 sn'de bir kayıt klasörlerine bakılır; yeni dosya, boyutu iki tur sabit kalınca (yazılması
@@ -164,7 +164,7 @@ pub fn list(db: &Db) -> Result<Vec<Clip>, String> {
     Ok(rows)
 }
 
-/// Video İndirici'nin videoları da kırpılıp Discord'a hazırlanabilir: kimlikleri "dl:<indirme kimliği>".
+/// İndirici'nin videoları da kırpılıp Discord'a hazırlanabilir: kimlikleri "dl:<indirme kimliği>".
 pub const DL_PREFIX: &str = "dl:";
 
 /// Klip ya da (kimlik "dl:" ile başlıyorsa) indirilen video.
@@ -404,7 +404,7 @@ impl Clips {
         added
     }
 
-    /// Küçük resmi olmayanlar için ffmpeg (tur başına en çok 12). ffmpeg yoksa (Video İndirici'nin araçları hiç
+    /// Küçük resmi olmayanlar için ffmpeg (tur başına en çok 12). ffmpeg yoksa (İndirici'nin araçları hiç
     /// kurulmadıysa) arka planda yalnızca ffmpeg indirilir, bitince kapaklar çıkarılır. Çıkarılamayanlar yeni
     /// kliplerde (son 1 saat) 2 dk, eskilerde 6 saat sonra yeniden denenir; yazılması süren dosyalar (son 20 sn'de
     /// değişmiş) sonraki tura kalır.
@@ -511,7 +511,7 @@ impl Clips {
         self.fit(app, id, opts, true)
     }
 
-    /// Sosyal'de paylaşmak için kopya: her yerde oynayan H.264 MP4, en çok 50 MB; panoya konmaz.
+    /// Akış'ta paylaşmak için kopya: her yerde oynayan H.264 MP4, en çok 50 MB; panoya konmaz.
     /// Klip zaten küçük olsa da yeniden kodlanır (HEVC/MKV kayıtlar uygulamanın oynatıcısında açılmayabilir).
     /// `start`/`end`: paylaşım penceresinde seçilen bölüm. Dönen: kopya ve (çıkarılabildiyse) kopyadan bir kapak
     /// karesi (kırpılmış klipte kapak seçilen bölümden olsun).
@@ -582,8 +582,8 @@ impl Clips {
         }
         let result = (|| {
             let dir = app.state::<DataDir>();
-            let ff = ffmpeg(dir.root())
-                .ok_or("Önce Video İndirici'de araçları kur (ffmpeg gerekiyor)")?;
+            let ff =
+                ffmpeg(dir.root()).ok_or("Önce İndirici'de araçları kur (ffmpeg gerekiyor)")?;
             let (pdur, psize, pfps) = media::probe(&ff, &src);
             let duration = clip
                 .duration
@@ -690,7 +690,7 @@ impl Clips {
         }
         let result = (|| {
             let ff = ffmpeg(app.state::<DataDir>().root())
-                .ok_or("Önce Video İndirici'de araçları kur (ffmpeg gerekiyor)")?;
+                .ok_or("Önce İndirici'de araçları kur (ffmpeg gerekiyor)")?;
             let before = std::fs::metadata(&src).map(|m| m.len()).unwrap_or(0);
             let duration = clip
                 .duration
@@ -1055,7 +1055,7 @@ pub fn choices(
     out
 }
 
-/// Sosyal'de paylaşılan klibin en büyük boyutu (MB); sunucu 60 MB'a kadar kabul eder.
+/// Akış'ta paylaşılan klibin en büyük boyutu (MB); sunucu 60 MB'a kadar kabul eder.
 pub const SHARE_MB: u32 = 50;
 
 fn default_limit() -> Option<u32> {

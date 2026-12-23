@@ -12,7 +12,7 @@ use tauri_plugin_opener::OpenerExt;
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "GMID Tool'u aç", true, None::<&str>)?;
-    let settings = MenuItem::with_id(app, "settings", "Kontrol Odası", true, None::<&str>)?;
+    let settings = MenuItem::with_id(app, "settings", "Ayarlar", true, None::<&str>)?;
     let folder = MenuItem::with_id(app, "folder", "Veri klasörünü aç", true, None::<&str>)?;
     let note = MenuItem::with_id(app, "note", "Hızlı not", true, None::<&str>)?;
     let mute = MenuItem::with_id(app, "mute", "Mikrofonu sessize al / aç", true, None::<&str>)?;

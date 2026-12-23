@@ -1,7 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   import Sekmeler from "../components/Sekmeler.svelte";
-  // Medya Oynatıcı: iki ayrı bölüm. Müzik (solda listeler, üstte "Şimdi çalan", şarkılar liste ya da kapak
+  // Müzik: iki ayrı bölüm. Müzik (solda listeler, üstte "Şimdi çalan", şarkılar liste ya da kapak
   // görünümünde) ve Videolar (büyük kapaklı kartlar). Çalma, ekran değişse de sürer (alttaki mini oynatıcı).
   import { onMount, untrack } from "svelte";
   import { api, formatSize, inTauri } from "../api";
@@ -578,19 +578,19 @@
           {/snippet}
         </SanalListe>
         {:else}
-          <p class="sub nothing">{videos.length ? "Bu süzgeçte video yok." : "Henüz video yok. Video İndirici'de bir bağlantı yapıştırarak başla."}</p>
+          <p class="sub nothing">{videos.length ? "Bu süzgeçte video yok." : "Henüz video yok. İndirici'de bir bağlantı yapıştırarak başla."}</p>
         {/if}
       </div>
     </section>
   {/if}
   {#if !library.length}
-    <button class="btn ghost" onclick={() => onnavigate("videos")}><Icon name="download" size={17} />Video İndirici'ye git</button>
+    <button class="btn ghost" onclick={() => onnavigate("videos")}><Icon name="download" size={17} />İndirici'ye git</button>
   {/if}
 </div>
 
 {#snippet emptyText()}
   {#if !music.length}
-    Henüz şarkı yok. Video İndirici'de "MP3" ya da bir çalma listesi indir.
+    Henüz şarkı yok. İndirici'de "MP3" ya da bir çalma listesi indir.
   {:else if search.trim()}
     Aramaya uyan şarkı yok.
   {:else if view === "favs"}

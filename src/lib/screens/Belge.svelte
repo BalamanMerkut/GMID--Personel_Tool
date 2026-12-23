@@ -9,6 +9,7 @@
   import { on } from "../bus";
   import Neler from "../components/Neler.svelte";
   import Icon from "../Icon.svelte";
+  import { takeHandoff } from "../handoff";
   import { notify } from "../toast.svelte";
   import type { IconName } from "../icons";
   import type { DocItem, DocJob, DocProbe, DocStatus } from "../types";
@@ -136,7 +137,7 @@
     return p.targets[0] ?? "";
   }
 
-  async function add(paths: string[]) {
+  async function add(paths: string[], hedef?: string) {
     const fresh = paths.filter((p) => !rows.some((r) => r.path === p));
     if (!fresh.length) return;
     reading = true;
@@ -144,7 +145,7 @@
       const probes = await api.belge.probe(fresh);
       const ok = probes.filter((p) => p.targets.length);
       const bad = fresh.length - ok.length;
-      rows = [...rows, ...ok.map((p) => ({ ...p, target: defaultTarget(p) }))];
+      rows = [...rows, ...ok.map((p) => ({ ...p, target: hedef && p.targets.includes(hedef) ? hedef : defaultTarget(p) }))];
       if (bad) notify(`${bad} dosya desteklenmiyor (PDF, Word, Excel, PowerPoint, CSV, Markdown, HTML ya da resim olmalı).`, "info");
     } catch (e) {
       notify(String(e), "info");
@@ -262,6 +263,8 @@
   }
 
   onMount(() => {
+    const h = takeHandoff("belge");
+    if (h?.path) void add(h.paths ?? [h.path], h.target);
     refreshStatus();
     void api.belge.list().then((l) => (jobs = l));
     const offs: (() => void)[] = [];

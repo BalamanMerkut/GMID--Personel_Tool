@@ -476,3 +476,10 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Rulette fişi sayıya, iki sayının ortasına ve dört sayının köşesine sürükleyebiliyor musun? Masadaki fişi dışarı sürükleyince altının geri geliyor mu?
 - [ ] Blackjack'te önerilen hamle parlıyor mu? "Hamle öner" kapatılınca kalkıyor mu?
 - [ ] Malikâne Emlak'ta kareler ve ortadaki kart kendi ekranında net okunuyor mu?
+
+## Uygulama sadeleşti (v0.281)
+- [ ] Güncellemeden sonra Giriş Salonu'nda "Uygulama sadeleşti" kartı bir kez çıkıyor mu?
+- [ ] Menüde "Menüyü düzenle" (fareyi menüye getirince altta): sürükleyip sıralama ve gizleme oluyor mu?
+- [ ] Ayarlar → Görünüm → "Eski uzun menü" açılınca eski menü geliyor mu?
+- [ ] Ctrl+K'ye "15 dk sayaç", "çay demle 20 dk sonra hatırlat", "okey" yaz: doğru iş çıkıyor mu?
+- [ ] Araçlar → Dosya'ya bir video, bir fotoğraf, bir PDF bırak: doğru işler çıkıyor, seçince dosya araçta açılıyor mu?

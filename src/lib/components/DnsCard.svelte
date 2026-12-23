@@ -1,6 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // DNS seçici (Kontrol Odası → İnternet & DNS): hazır DNS'ler, hız ölçümü, tek tıkla uygula / otomatiğe dön.
+  // DNS seçici (Ayarlar → İnternet & DNS): hazır DNS'ler, hız ölçümü, tek tıkla uygula / otomatiğe dön.
   import { onMount } from "svelte";
   import { api } from "../api";
   import Icon from "../Icon.svelte";

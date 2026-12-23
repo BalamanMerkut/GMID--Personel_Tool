@@ -4,10 +4,17 @@
   import { api, type AppInfo } from "./lib/api";
   import Background from "./lib/components/Background.svelte";
   import Sidebar from "./lib/components/Sidebar.svelte";
-  import AgendaTabs from "./lib/components/AgendaTabs.svelte";
+  import SayfaSekmeleri from "./lib/components/SayfaSekmeleri.svelte";
+  import Sekmeler from "./lib/components/Sekmeler.svelte";
+  import YenilikKarti from "./lib/components/YenilikKarti.svelte";
+  import Yenilikler from "./lib/screens/Yenilikler.svelte";
+  import Dosya from "./lib/screens/Dosya.svelte";
   import Splash from "./lib/components/Splash.svelte";
   import Toast from "./lib/components/Toast.svelte";
-  import { findScreen, groupOf, NAV_ORDER, roomOf, SCREENS } from "./lib/nav";
+  import { findScreen, groupOf, NAV_ORDER, roomOf, SCREENS, tabOf } from "./lib/nav";
+  import { menu, menuYukle } from "./lib/menu.svelte";
+  import { requestFocus } from "./lib/focus.svelte";
+  import { yenilikYukle } from "./lib/yenilik.svelte";
   import { fly } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
   import { isMini, side } from "./lib/sidebar.svelte";
@@ -60,7 +67,7 @@
   import Icon from "./lib/Icon.svelte";
   import Settings from "./lib/screens/Settings.svelte";
   import Timer from "./lib/screens/Timer.svelte";
-  import { effectiveQuality, loadSettings, settings } from "./lib/settings.svelte";
+  import { effectiveQuality, getJson, loadSettings, settings } from "./lib/settings.svelte";
 
   let route = $state("home");
   let ready = $state(false);
@@ -80,9 +87,12 @@
 
   const quality = $derived(effectiveQuality(settings.quality));
   const screen = $derived(findScreen(route) ?? SCREENS[0]);
-  /** Ekranın yan menüdeki girişi (birden çok ekranlıysa başlıkta girişin adı da yazar). */
-  const group = $derived(groupOf(route));
-  const tabLabel = $derived(group?.tabs.find((t) => t.id === route)?.label ?? screen.label);
+  /** Ekranın yan menüdeki girişi; birkaç bölümlüyse sekmeleri sayfanın üstünde durur (eski menüde yan menüde). */
+  const group = $derived(groupOf(route, menu.eski));
+  const parcalar = $derived(menu.eski ? [] : (tabOf(route, group)?.parts ?? []));
+  const baslik = $derived(!menu.eski && group ? group.label : screen.label);
+  /** Son gidilen yerler (aramada en üstte). */
+  let son = $state<string[]>([]);
   /** Sayfa geçişinin yönü: menüde aşağıdaki ekrana geçince içerik alttan, yukarıdakine geçince üstten gelir. */
   let dir = $state(1);
   // Yan menü daralınca oynatıcı gibi her şey yeni genişliğe uyar.
@@ -112,12 +122,24 @@
       if (!sosyal.davet) notify("Bu davet bağlantısı geçersiz", "info");
       return;
     }
-    // Ses & Mikrofon Kontrol Odası'na taşındı; eski bağlantılar oraya gider.
+    // Ses & Mikrofon Ayarlar'a taşındı; eski bağlantılar oraya gider.
     if (target === "audio") target = "settings/ses";
-    const [id, sub] = target.split("/");
+    if (target === "ara") {
+      searchOpen = true;
+      return;
+    }
+    if (target === "tanitim") {
+      welcome.open = true;
+      return;
+    }
+    // "salon:rulet", "photo:sticker": ekranın içindeki yer.
+    const [ekran, ic] = target.split(":");
+    if (ic) requestFocus(ekran, ic);
+    const [id, sub] = ekran.split("/");
     const next = findScreen(id) ? id : "home";
     dir = NAV_ORDER.indexOf(next) >= NAV_ORDER.indexOf(route) ? 1 : -1;
     route = next;
+    if (next !== "home") son = [next, ...son.filter((x) => x !== next)].slice(0, 5);
     // Açık oynatıcı menüden başka ekrana geçince küçülür (çalmaya devam eder).
     if (player.item && player.open) player.open = false;
     if (route === "settings" && sub) settingsTab = sub;
@@ -153,6 +175,8 @@
       } catch (e) {
         console.error("Ayarlar okunamadı", e);
       }
+      menuYukle();
+      yenilikYukle(!getJson("ui.welcomed", false));
       const splash = await api.takeSplash().catch(() => false);
       showSplash = splash && settings.splash;
       revealed = !showSplash;
@@ -197,31 +221,40 @@
   <div class="app" class:pre={!revealed} class:withmini={player.item && !player.open} data-quality={quality}>
     <Sidebar current={route} version={info?.version ?? ""} onnavigate={navigate} />
     <div class="content">
-      <header class="topbar" class:withtabs={group?.id === "agenda"}>
+      <header class="ust">
+        <div class="topbar">
         <div class="titles">
-          <span class="crumb">{group && group.tabs.length > 1 ? group.label : (roomOf(route) ?? "GMID Tool")}</span>
-          <h1>{tabLabel}</h1>
+          {#if menu.eski}<span class="crumb">{group && group.tabs.length > 1 ? group.label : (roomOf(route) ?? "GMID Tool")}</span>{/if}
+          <h1>{baslik}</h1>
         </div>
-        {#if group?.id === "agenda"}<AgendaTabs tabs={group.tabs} current={route} onnavigate={navigate} />{/if}
         <button class="find" onclick={() => (searchOpen = true)} title="Her şeyde ara (Ctrl+K)">
           <Icon name="search" size={15} /><span>Ara</span><kbd>Ctrl K</kbd>
         </button>
         <DictationToggle onnavigate={navigate} />
         {#if dl.count}
-          <button class="dlind" onclick={() => navigate("videos")} title="Video İndirici · {dl.count} indiriliyor · %{dl.percent}">
+          <button class="dlind" onclick={() => navigate("videos")} title="İndirici · {dl.count} indiriliyor · %{dl.percent}">
             <Icon name="download" size={17} />
             <span class="tnum">{dl.count} indiriliyor · %{dl.percent}</span>
             <span class="ibar"><i style:width="{dl.percent}%"></i></span>
           </button>
         {/if}
+        </div>
+        {#if group && !menu.eski}<SayfaSekmeleri {group} current={route} onnavigate={navigate} />{/if}
       </header>
       <main bind:this={main}>
         {#key route}
+        {#if parcalar.length > 1}
+          <div class="parca"><Sekmeler sekmeler={parcalar.map((p) => ({ id: p.id, ad: p.label, simge: p.icon }))} secili={route} sec={navigate} boy="kucuk" etiket="Bölümler" /></div>
+        {/if}
         <div class="pg" in:fly={{ y: 14 * dir, duration: 260, easing: cubicOut }}>
         {#if route === "home"}
           <Home {info} onnavigate={navigate} />
         {:else if route === "settings"}
           <Settings {info} {refreshInfo} onreplay={replaySplash} onnavigate={navigate} bind:tab={settingsTab} />
+        {:else if route === "yenilikler"}
+          <Yenilikler onnavigate={navigate} />
+        {:else if route === "dosya"}
+          <Dosya onnavigate={navigate} />
         {:else if route === "soundpad"}
           <Soundpad onnavigate={navigate} />
         {:else if route === "follow"}
@@ -298,7 +331,7 @@
     </div>
   </div>
 
-  <SearchPalette bind:open={searchOpen} onnavigate={navigate} />
+  <SearchPalette bind:open={searchOpen} onnavigate={navigate} {son} />
 
   <!-- Steam'deki gibi: arkadaş listesi ve sohbet her ekranda sağ altta. -->
   <FriendsDock />
@@ -324,6 +357,8 @@
     <Welcome onnavigate={navigate} />
   {/if}
 
+  {#if revealed && route === "home" && !welcome.open && !sosyal.davet}<YenilikKarti onnavigate={navigate} />{/if}
+
   {#if showSplash}
     <Splash onleave={() => (revealed = true)} ondone={() => (showSplash = false)} />
   {/if}
@@ -344,11 +379,10 @@
   .app.pre { opacity: 0; transform: scale(0.99); }
   .app.withmini main { padding-bottom: calc(var(--mini-h, 140px) + 24px); scroll-padding-bottom: var(--mini-h, 140px); }
   .content { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; }
-  .topbar {
-    display: flex; justify-content: space-between; align-items: center; gap: 16px;
-    padding: 14px 28px; border-bottom: 1px solid var(--line);
-    background: rgba(18, 20, 23, 0.55);
-  }
+  .ust { border-bottom: 1px solid var(--line); background: rgba(18, 20, 23, 0.55); min-width: 0; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 28px; }
+  .topbar:not(:last-child) { padding-bottom: 6px; }
+  .parca { display: flex; justify-content: center; margin-bottom: 18px; }
   .titles { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: none; }
   .find {
     display: inline-flex; align-items: center; gap: 8px; margin-left: auto; flex: none;
@@ -374,15 +408,6 @@
   @media (max-width: 1100px) {
     main { padding: 20px; }
     .topbar { padding: 12px 20px; }
-  }
-  /* Sekmeli başlıkta ya da dar pencerede sağdaki düğmeler sıkışır: yalnız simge (adları üzerine gelince). */
-  @media (max-width: 1440px) {
-    .topbar.withtabs .find span, .topbar.withtabs .find kbd, .topbar.withtabs :global(.dt span), .topbar.withtabs .ibar { display: none; }
-    .topbar.withtabs .find { padding: 7px 9px; }
-  }
-  @media (max-width: 1240px) {
-    .topbar.withtabs .dlind span { display: none; }
-    .topbar.withtabs .dlind { padding: 6px 9px; }
   }
   @media (max-width: 1000px) {
     .find span, .find kbd, .ibar { display: none; }

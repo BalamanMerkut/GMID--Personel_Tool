@@ -12,7 +12,7 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 pub struct Action {
     pub id: &'static str,
-    /// Ayarlar ekranındaki başlık: "Ses", "Mikrofon", "Uygulama", "Video İndirici"
+    /// Ayarlar ekranındaki başlık: "Ses", "Mikrofon", "Uygulama", "İndirici"
     pub group: &'static str,
     pub label: &'static str,
     pub default: &'static str,
@@ -82,7 +82,7 @@ pub const ACTIONS: &[Action] = &[
     Action {
         id: "replay.save",
         group: "Oyun",
-        label: "Klip kaydet (son birkaç dakika; Kliplerim'den açılır)",
+        label: "Klip kaydet (son birkaç dakika; Klipler'den açılır)",
         default: "Ctrl+Alt+K",
     },
     Action {
@@ -99,7 +99,7 @@ pub const ACTIONS: &[Action] = &[
     },
     Action {
         id: "videos.clipboard",
-        group: "Video İndirici",
+        group: "İndirici",
         label: "Panodaki bağlantıyı indir (önerilen kalite)",
         default: "Ctrl+Alt+D",
     },
@@ -290,16 +290,10 @@ fn download_clipboard(app: &AppHandle) {
     ) {
         Ok(d) => show_osd(app, "download", format!("Sıraya eklendi: {}", d.title)),
         Err(e) if e == "PLAYLIST" => {
-            show_osd(
-                app,
-                "download",
-                "Bu bir çalma listesi; Video İndirici'de seç",
-            );
+            show_osd(app, "download", "Bu bir çalma listesi; İndirici'de seç");
             crate::window::show_main_at(app, "videos".into());
         }
-        Err(e) if e == "TOOLS_MISSING" => {
-            show_osd(app, "info", "Önce Video İndirici'de araçları kur")
-        }
+        Err(e) if e == "TOOLS_MISSING" => show_osd(app, "info", "Önce İndirici'de araçları kur"),
         Err(e) => show_osd(app, "info", e),
     }
 }

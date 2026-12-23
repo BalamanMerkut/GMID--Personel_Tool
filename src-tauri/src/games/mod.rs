@@ -51,9 +51,9 @@ pub struct Game {
     pub description: Option<String>,
     pub genres: Vec<String>,
     pub categories: Vec<String>,
-    /// Türkçe etiketler (Roguelike, Co-op, Açık dünya…): Oyun Arşivi süzgeci.
+    /// Türkçe etiketler (Roguelike, Co-op, Açık dünya…): Puanlarım süzgeci.
     pub tags: Vec<String>,
-    /// Kütüphanede mi (yoksa yalnızca Oyun Arşivi'nde: puanlanmış ama kurulu değil).
+    /// Kütüphanede mi (yoksa yalnızca Puanlarım'da: puanlanmış ama kurulu değil).
     pub in_library: bool,
     pub platform_minutes: i64,
     pub platform_last_played: Option<i64>,
@@ -558,7 +558,7 @@ impl Games {
         .map(|_| ())
     }
 
-    /// Oyun Arşivi'ne kütüphanede olmayan bir oyun ekler (konsolda oynanan, silinmiş, istek listesi…).
+    /// Puanlarım'a kütüphanede olmayan bir oyun ekler (konsolda oynanan, silinmiş, istek listesi…).
     /// Steam'de bulunduysa onun kimliğiyle (bilgi ve kapak gelir); yoksa yalnızca adıyla.
     pub fn add_archive(
         &self,
@@ -625,7 +625,7 @@ impl Games {
     }
 
     /// Kütüphaneden kaldırır (oturumları da). Oyunun kendisine dokunulmaz. Puanlanmışsa
-    /// Oyun Arşivi'nde kalır (puanı ve süreleri durur), yalnızca algılanmaz olur.
+    /// Puanlarım'da kalır (puanı ve süreleri durur), yalnızca algılanmaz olur.
     pub fn remove(&self, app: &AppHandle, id: &str) -> Result<(), String> {
         if let Some(r) = self
             .running
@@ -1057,7 +1057,7 @@ impl Games {
         .unwrap_or_default()
     }
 
-    /// Kütüphanem'de gösterilen, henüz cevaplanmamış öneriler.
+    /// Kütüphane'de gösterilen, henüz cevaplanmamış öneriler.
     pub fn suggestions(&self, db: &Db) -> Vec<Suggestion> {
         Self::suggestion_rows(db, None)
     }

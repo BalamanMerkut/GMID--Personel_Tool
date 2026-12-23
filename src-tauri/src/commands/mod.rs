@@ -477,7 +477,7 @@ pub async fn social_stream(app: AppHandle, url: String) -> CmdResult<String> {
         ]);
         let out = cmd
             .output()
-            .map_err(|_| "yt-dlp bulunamadı; Video İndirici'den araçları kur".to_string())?;
+            .map_err(|_| "yt-dlp bulunamadı; İndirici'den araçları kur".to_string())?;
         let text = String::from_utf8_lossy(&out.stdout);
         text.lines()
             .map(str::trim)
@@ -651,7 +651,7 @@ async fn birlikte_indir(
             .stderr(std::process::Stdio::piped());
         let mut cocuk = cmd
             .spawn()
-            .map_err(|_| "yt-dlp bulunamadı; Video İndirici'den araçları kur".to_string())?;
+            .map_err(|_| "yt-dlp bulunamadı; İndirici'den araçları kur".to_string())?;
         // Hata çıktısı ayrı okunur (boru dolup yt-dlp takılmasın).
         let mut hata_borusu = cocuk.stderr.take();
         let hata_okuyucu = std::thread::spawn(move || {
@@ -727,7 +727,7 @@ pub async fn social_resolve(app: AppHandle, query: String) -> CmdResult<StreamIn
         ]);
         let out = cmd
             .output()
-            .map_err(|_| "yt-dlp bulunamadı; Video İndirici'den araçları kur".to_string())?;
+            .map_err(|_| "yt-dlp bulunamadı; İndirici'den araçları kur".to_string())?;
         let text = String::from_utf8_lossy(&out.stdout);
         let line = text
             .lines()

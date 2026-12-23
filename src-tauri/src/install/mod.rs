@@ -1,5 +1,5 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-//! Format Sonrası Kurulum: hazır katalog, kendi listen, winget ile sırayla sessiz kurulum ve
+//! Format: hazır katalog, kendi listen, winget ile sırayla sessiz kurulum ve
 //! formattan sonra GMID kurulu değilken de çalışan "Format Kiti" (bkz. `kit`).
 //!
 //! winget Windows 10/11'de yerleşik, Microsoft'un resmî paket yöneticisi. Katalogdaki kimlikler
@@ -647,7 +647,7 @@ impl Installer {
                 s.stopping = false;
                 s.finished = Some(now_ms());
             });
-            crate::overlay::show_osd(&app, "install", "Format Sonrası Kurulum bitti");
+            crate::overlay::show_osd(&app, "install", "Format: kurulumlar bitti");
         });
         Ok(self.state())
     }

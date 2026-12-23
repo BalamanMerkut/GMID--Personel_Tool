@@ -1,5 +1,5 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-//! Film & Dizi Arşivi'nin film/dizi bilgileri. Anahtar gerektirmeyen kaynaklar:
+//! Film & Dizi'nin film/dizi bilgileri. Anahtar gerektirmeyen kaynaklar:
 //! - **Arama:** İngilizce Wikipedia (kısa açıklaması "film" / "series" olan sayfalar, afiş önizlemesiyle).
 //! - **Bilgiler:** Wikidata — Türkçe ad, yıl, süre, sezon/bölüm sayısı, yönetmen, oyuncular, türler.
 //! - **Özet:** Türkçe Vikipedi (yoksa İngilizce).

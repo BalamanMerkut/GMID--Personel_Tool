@@ -118,14 +118,14 @@ pub fn run() {
             let dir = paths::DataDir::resolve(handle)?;
             dir.ensure()?;
             log::init(dir.root().join("gmid.log"));
-            // Kontrol Odası'ndan seçilen yedek, veritabanı açılmadan yerine konur.
+            // Ayarlar'dan seçilen yedek, veritabanı açılmadan yerine konur.
             match restore::apply_pending(dir.root()) {
                 Ok(true) => log!("Bekleyen yedek yerine kondu"),
                 Ok(false) => {}
                 Err(e) => log!("Yedek geri yüklenemedi: {e}"),
             }
             let db = db::Db::open(&dir.db()).map_err(|e| format!("Veritabanı açılamadı: {e}"))?;
-            // Yedekten açıldıysa (Format Kiti ya da Kontrol Odası) yollar bu bilgisayara çevrilir.
+            // Yedekten açıldıysa (Format Kiti ya da Ayarlar) yollar bu bilgisayara çevrilir.
             if let Ok(home) = app.path().home_dir() {
                 restore::finish(&db, dir.root(), &home);
             }

@@ -245,11 +245,11 @@ export const sosyal = $state({
   turnuvalar: {} as Record<number, Turnuva>,
   /** Yönetici: herkesin paylaşımını/yorumunu silebilir, şikâyetleri görür. */
   yonetici: false,
-  /** Sosyal'de seçili konu: "#etiket" ya da gündemdeki oyun/film adı (boşsa tüm akış). */
+  /** Akış'ta seçili konu: "#etiket" ya da gündemdeki oyun/film adı (boşsa tüm akış). */
   konu: null as string | null,
 });
 
-/** Bir #etikete ya da gündemdeki konuya tıklanınca: Sosyal'de yalnız onunla ilgili paylaşımlar. */
+/** Bir #etikete ya da gündemdeki konuya tıklanınca: Akış'ta yalnız onunla ilgili paylaşımlar. */
 export function konuGoster(k: string | null) {
   sosyal.konu = k;
   nav.go("feed");
@@ -349,9 +349,9 @@ function bildirimYazisi(tur: string, ad: string, v: Record<string, unknown>): [s
     case "begeni":
       return [`${ad} paylaşımını beğendi`, "heart"];
     case "sikayet":
-      return [`${ad} bir paylaşımı şikâyet etti${v.metin ? `: ${v.metin}` : ""} · Sosyal'de bak`, "flag"];
+      return [`${ad} bir paylaşımı şikâyet etti${v.metin ? `: ${v.metin}` : ""} · Akış'ta bak`, "flag"];
     case "rapor":
-      return [`${ad} sorun bildirdi${v.metin ? `: ${v.metin}` : ""} · Kontrol Odası → Topluluk'ta bak`, "flag"];
+      return [`${ad} sorun bildirdi${v.metin ? `: ${v.metin}` : ""} · Ayarlar → Topluluk'ta bak`, "flag"];
     case "rapor-cozuldu":
       return [`Bildirdiğin sorun çözüldü olarak işaretlendi · ${ad}`, "star"];
     case "anma":
@@ -359,9 +359,9 @@ function bildirimYazisi(tur: string, ad: string, v: Record<string, unknown>): [s
     case "davet":
       return [`${ad} seni oyun gecesine çağırıyor${v.metin ? `: ${v.metin}` : ""}`, "bell"];
     case "ariyor":
-      return [`${ad} oyuncu arıyor${v.metin ? `: ${v.metin}` : ""} · Sosyal'de "Varım" de`, "users"];
+      return [`${ad} oyuncu arıyor${v.metin ? `: ${v.metin}` : ""} · Akış'ta "Varım" de`, "users"];
     case "turnuva":
-      return [`${ad} bir turnuva açtı${v.metin ? `: ${v.metin}` : ""} · Sosyal'den katıl`, "star"];
+      return [`${ad} bir turnuva açtı${v.metin ? `: ${v.metin}` : ""} · Akış'tan katıl`, "star"];
     case "turnuva-basladi":
       return [`Turnuva başladı${v.metin ? `: ${v.metin}` : ""} · ilk maçına bak`, "star"];
     case "sampiyon":
@@ -790,7 +790,7 @@ export function sosyalBaslat() {
   if (sosyal.anahtar) baslat();
 }
 
-/** Klibi Sosyal'de paylaş: (seçilen bölüm) küçültülür, sunucuya yüklenir; 7 gün sonra video da paylaşım da silinir. */
+/** Klibi Akış'ta paylaş: (seçilen bölüm) küçültülür, sunucuya yüklenir; 7 gün sonra video da paylaşım da silinir. */
 export async function klipPaylas(p: {
   id: string;
   ad: string | null;

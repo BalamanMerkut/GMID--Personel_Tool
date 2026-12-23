@@ -113,7 +113,7 @@
         </div>
       </div>
     {:else}
-      <button class="btn" onclick={() => onnavigate("videos")}><Icon name="download" />Video İndirici'de kur</button>
+      <button class="btn" onclick={() => onnavigate("videos")}><Icon name="download" />İndirici'de kur</button>
     {/if}
   {/if}
 </section>
@@ -199,7 +199,7 @@
         <span class="sub small">{bridge.lastSeen ? `Son görülme ${ago(bridge.lastSeen)}` : "Bu oturumda henüz bağlanmadı"} · port {bridge.port || "—"}</span>
       {:else}
         <b>Bağlı değil</b>
-        <span class="sub small">Kurulum ve eşleştirme adımları Video İndirici ekranında.</span>
+        <span class="sub small">Kurulum ve eşleştirme adımları İndirici ekranında.</span>
       {/if}
     </div>
     {#if bridge?.paired}

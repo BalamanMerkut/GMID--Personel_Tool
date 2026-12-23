@@ -1,7 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   import Sekmeler from "../components/Sekmeler.svelte";
-  // Kliplerim: NVIDIA, Xbox Game Bar, AMD, OBS, Steam, Medal kayıtları oyuna göre. Dosyalar yerinde kalır.
+  // Klipler: NVIDIA, Xbox Game Bar, AMD, OBS, Steam, Medal kayıtları oyuna göre. Dosyalar yerinde kalır.
   // Üzerine gelince sessiz önizleme, tıklayınca büyük görünüm, çift tıklayınca varsayılan programda açılır.
   import { onMount, untrack } from "svelte";
   import { api } from "../api";
@@ -45,7 +45,7 @@
   let expanded: string[] = $state([]);
   let now = $state(Date.now());
   let fitting: Record<string, number> = $state({});
-  /** Sosyal'de paylaşma penceresi açık olan klip. */
+  /** Akış'ta paylaşma penceresi açık olan klip. */
   let paylasilan: Clip | null = $state(null);
   let hover: string | null = $state(null);
   let hoverTimer: ReturnType<typeof setTimeout> | undefined;
@@ -238,10 +238,10 @@
     }
   }
 
-  /** Sosyal'de paylaş: önce pencere (kırp, ad, açıklama). 7 gün sonra silinir; beğeniler profilde kalır. */
+  /** Akış'ta paylaş: önce pencere (kırp, ad, açıklama). 7 gün sonra silinir; beğeniler profilde kalır. */
   function paylas(c: Clip) {
     if (!sosyal.anahtar) {
-      notify("Sosyal'de paylaşmak için önce Topluluk'tan Discord ile giriş yap", "info");
+      notify("Akış'ta paylaşmak için önce Topluluk'tan Discord ile giriş yap", "info");
       onnavigate("social");
       return;
     }
@@ -329,8 +329,8 @@
         {#if thumbs === "ffmpeg"}
           <span>Kapaklar hazırlanıyor: videolardan kare almak için gereken ffmpeg bir kez indiriliyor (~90 MB).</span>
         {:else}
-          <span>Kapaklar için ffmpeg indirilemedi. Video İndirici → Araçlar'dan kurunca kapaklar kendiliğinden gelir.</span>
-          <button class="btn ghost sm" onclick={() => onnavigate("videos")}>Video İndirici</button>
+          <span>Kapaklar için ffmpeg indirilemedi. İndirici → Araçlar'dan kurunca kapaklar kendiliğinden gelir.</span>
+          <button class="btn ghost sm" onclick={() => onnavigate("videos")}>İndirici</button>
         {/if}
       </div>
     {/if}
@@ -465,7 +465,7 @@
           {/if}
           {#if c.kind === "clip"}
             <button class="btn ghost sm" disabled={c.id in fitting} onclick={() => paylas(c)} title="GMID Sosyal akışında paylaş; 7 gün sonra silinir, beğeniler profilinde kalır">
-              <Icon name="send" size={15} />Sosyal'de paylaş
+              <Icon name="send" size={15} />Akış'ta paylaş
             </button>
           {/if}
           <button class="btn ghost sm favb" class:on={c.favorite} onclick={() => act(api.clips.setFavorite(c.id, !c.favorite))}>
@@ -479,7 +479,7 @@
           {:else}
             <button class="ib" disabled={grabbing} onclick={() => editFrame(c)} title="Videonun şu an durduğu kareyi Fotoğraf düzenleyicide açar"><Icon name="camera" size={17} /><span>{grabbing ? "Kare alınıyor…" : "Bu kareyi düzenle"}</span></button>
             <button class="ib" onclick={() => clipTo(c, "sticker")} title="Videonun durduğu yerden başlayarak hareketli sticker yap"><Icon name="sparkle" size={17} /><span>Sticker yap</span></button>
-            <button class="ib" onclick={() => clipTo(c, "convert")} title="Dönüştürücüde aç: MP3'e, GIF'e ya da başka biçime çevir"><Icon name="convert" size={17} /><span>Dönüştür</span></button>
+            <button class="ib" onclick={() => clipTo(c, "convert")} title="Dönüştürücü'de aç: MP3'e, GIF'e ya da başka biçime çevir"><Icon name="convert" size={17} /><span>Dönüştür</span></button>
             <span class="trk">
               <button class="ib" onclick={() => (tracks ? (tracks = null) : editAudio(c))} title="Ses düzenleyicide aç: kes, kırp, sesi aç/kıs, efektler"><Icon name="wave" size={17} /><span>Sesi düzenle</span></button>
               {#if tracks}

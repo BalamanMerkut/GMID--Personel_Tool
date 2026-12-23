@@ -1,6 +1,6 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // İndirmelerin uygulama genelindeki durumu: üst çubuktaki gösterge, menü rozeti, Giriş Salonu ve
-// Video İndirici ekranı aynı listeyi kullanır.
+// İndirici ekranı aynı listeyi kullanır.
 import { api } from "./api";
 import { on } from "./bus";
 import type { Clip, Download, Live } from "./types";

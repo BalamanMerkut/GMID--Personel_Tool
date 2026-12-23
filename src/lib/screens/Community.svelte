@@ -108,7 +108,7 @@
     <section class="panel bilgi">
       <h3 class="h2"><Icon name="sparkle" />Giriş yapınca neler var?</h3>
       <div class="neler-yer"><Neler liste={NELER} /></div>
-      <p class="gizli-not"><Icon name="shield" size={16} /><span>Discord hesabınla girersin, şifre yok. Neyin paylaşılacağını Kontrol Odası → Topluluk'tan sen seçersin; notların ve dosyaların hiç paylaşılmaz.</span></p>
+      <p class="gizli-not"><Icon name="shield" size={16} /><span>Discord hesabınla girersin, şifre yok. Neyin paylaşılacağını Ayarlar → Topluluk'tan sen seçersin; notların ve dosyaların hiç paylaşılmaz.</span></p>
     </section>
   {:else}
     <section class="panel">

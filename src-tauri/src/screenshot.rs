@@ -1,7 +1,7 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Tek tuşla ekran görüntüsü: hiçbir pencere açılmaz, odak oyundan ayrılmaz (alt-tab yok). Ön plandaki
 //! pencerenin bulunduğu ekran yakalanır, panoya konur (Ctrl+V ile Discord'a, nota…) ve
-//! `Videolar\GMID\<oyun>` klasörüne PNG olarak kaydedilir; Kliplerim'de de görünür.
+//! `Videolar\GMID\<oyun>` klasörüne PNG olarak kaydedilir; Klipler'de de görünür.
 //!
 //! Yakalama önce DXGI masaüstü çoğaltmasıyla yapılır (tam ekran oyunlar dahil, sarı çerçeve yok); olmazsa
 //! klasik ekran kopyası (GDI).
@@ -61,7 +61,7 @@ pub fn take(app: &AppHandle) {
         (false, false) => "Ekran görüntüsü alınamadı",
     };
     crate::overlay::show_osd(app, "image", text);
-    // Kliplerim hemen görsün.
+    // Klipler hemen görsün.
     let app = app.clone();
     std::thread::spawn(move || {
         let _ = app.state::<crate::clips::Clips>().scan(&app);

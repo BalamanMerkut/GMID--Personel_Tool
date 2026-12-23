@@ -1,6 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // Film & Dizi Arşivi: izlediğin film ve dizileri 5 kısa soruyla puanla (Oyun Arşivi ile aynı düzen).
+  // Film & Dizi: izlediğin film ve dizileri 5 kısa soruyla puanla (Puanlarım ile aynı düzen).
   // Bilgiler (Türkçe ad, afiş, özet, yönetmen, oyuncular, tür) Wikipedia ve Wikidata'dan kendiliğinden gelir.
   import { onMount, untrack } from "svelte";
   import { focus, takeFocus } from "../focus.svelte";
@@ -311,7 +311,7 @@
     <section class="panel main">
       <div class="spread bar">
         <div class="row">
-          <h2 class="h2"><Icon name="film" />Film & Dizi Arşivi</h2>
+          <h2 class="h2"><Icon name="film" />Film & Dizi</h2>
           <span class="sub tnum">{shown.length} kayıt</span>
         </div>
         <div class="row">

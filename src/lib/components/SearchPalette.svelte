@@ -7,31 +7,16 @@
   import { requestFocus } from "../focus.svelte";
   import Icon from "../Icon.svelte";
   import type { IconName } from "../icons";
-  import { SCREENS } from "../nav";
+  import { yerBul, YERLER, type Yer } from "../arama";
+  import { eylemBul, type Eylem } from "../eylemler";
   import { play } from "../player.svelte";
   import { notify } from "../toast.svelte";
   import type { SearchHit } from "../types";
 
-  let { open = $bindable(false), onnavigate }: { open: boolean; onnavigate: (route: string) => void } = $props();
+  let { open = $bindable(false), onnavigate, son = [] }: { open: boolean; onnavigate: (route: string) => void; son?: string[] } = $props();
 
   type Row = { key: string; group: string; icon: IconName; title: string; sub: string; image: string | null; go: () => void };
 
-  const SETTINGS: [string, string, string][] = [
-    ["genel", "Genel", "başlangıç windows açılış tepsi pencere kapat"],
-    ["genel", "Bilgisayarı zamanla kapat", "kapat zamanla yeniden başlat uyku uyut kapanış shutdown"],
-    ["sistem", "Sistem özellikleri", "sistem donanım işlemci ekran kartı ram anakart disk monitör fare klavye"],
-    ["gorunum", "Görünüm", "arka plan resim gif video renk tema"],
-    ["kisayollar", "Kısayollar", "kısayol tuş klavye hotkey"],
-    ["dikte", "Sesle yazma", "dikte konuş whisper mikrofon"],
-    ["ses", "Ses & Mikrofon", "mikrofon kilit kulaklık hoparlör"],
-    ["bildirimler", "Bildirimler", "bildirim uyarı ses"],
-    ["indirici", "Video İndirici ayarları", "yt-dlp ffmpeg eklenti chrome"],
-    ["oyunlar", "Oyun ayarları", "algılama klip klasör steam"],
-    ["veri", "Veri ve yedekler", "yedek geri yükle klasör günlük"],
-    ["hakkinda", "Hakkında ve güncelleme", "sürüm güncelle"],
-    ["hakkinda", "Sorun bildir", "sorun hata rapor bozuk çalışmıyor destek"],
-    ["hakkinda", "Tanıtım turu", "rehber tanıtım nasıl kullanılır yardım başlangıç"],
-  ];
   const KIND: Record<SearchHit["kind"], [string, IconName]> = {
     note: ["Notlar", "note"],
     game: ["Oyunlar", "library"],
@@ -46,10 +31,6 @@
   let active = $state(0);
   let input = $state<HTMLInputElement | null>(null);
   let list = $state<HTMLElement | null>(null);
-
-  const fold = (s: string) =>
-    s.toLocaleLowerCase("tr").replace(/ı/g, "i").replace(/ş/g, "s").replace(/ğ/g, "g").replace(/ç/g, "c").replace(/ö/g, "o").replace(/ü/g, "u");
-  const matches = (hay: string, q: string) => fold(q).split(/\s+/).filter(Boolean).every((w) => fold(hay).includes(w));
 
   $effect(() => {
     if (open) {
@@ -88,7 +69,7 @@
         break;
       case "game":
         requestFocus("game", h.id);
-        onnavigate(h.sub.startsWith("Oyun Arşivi") ? "archive" : "library");
+        onnavigate(h.sub.startsWith("Puanlarım") ? "archive" : "library");
         break;
       case "title":
         requestFocus("title", h.id);
@@ -111,25 +92,36 @@
     }
   }
 
+  const ORNEK = ["15 dk sayaç", "çay demle 20 dk sonra hatırlat", "pdf birleştir", "ne izlesek"];
+
+  const satir = (v: Yer, group: string): Row => ({ key: `y-${group}-${v.git}-${v.ad}`, group, icon: v.simge, title: v.ad, sub: v.alt, image: null, go: () => (close(), onnavigate(v.git)) });
+  async function calistir(x: Eylem) {
+    close();
+    try {
+      await x.yap();
+    } catch (e) {
+      notify(String(e instanceof Error ? e.message : e), "info");
+    }
+  }
+
   const rows = $derived.by((): Row[] => {
     const q = query.trim();
-    const out: Row[] = [];
     if (!q) {
-      // Boşken: ekranlar (hızlı geçiş).
-      for (const s of SCREENS.filter((s) => s.id !== "home").slice(0, 8)) {
-        out.push({ key: `s-${s.id}`, group: "Ekranlar", icon: s.icon, title: s.label, sub: "", image: null, go: () => (close(), onnavigate(s.id)) });
-      }
-      return out;
+      // Boşken: son gidilen yerler (yoksa en çok aranacaklar).
+      const git = [...new Set([...son, "library", "clips", "media", "notes", "salon"])].slice(0, 5);
+      return git.flatMap((id) => YERLER.find((v) => v.git === id) ?? []).map((v) => satir(v, son.length ? "Son gittiklerin" : "Hızlı geçiş"));
     }
-    for (const s of SCREENS.filter((s) => matches(`${s.label} ${s.description}`, q)).slice(0, 5)) {
-      out.push({ key: `s-${s.id}`, group: "Ekranlar", icon: s.icon, title: s.label, sub: "", image: null, go: () => (close(), onnavigate(s.id)) });
-    }
-    for (const [id, label, keys] of SETTINGS.filter(([, l, k]) => matches(`${l} ${k}`, q)).slice(0, 3)) {
-      out.push({ key: `t-${id}-${label}`, group: "Kontrol Odası", icon: "gear", title: label, sub: "", image: null, go: () => (close(), onnavigate(`settings/${id}`)) });
-    }
+    const out: Row[] = eylemBul(q).map((x) => ({ key: `e-${x.id}`, group: "Hemen yap", icon: x.simge, title: x.ad, sub: x.alt, image: null, go: () => void calistir(x) }));
+    out.push(...yerBul(q).map((v) => satir(v, "Yerler")));
     for (const h of hits) {
       const [group, icon] = KIND[h.kind];
       out.push({ key: `${h.kind}-${h.id}`, group, icon, title: h.title, sub: h.sub, image: h.image, go: () => void openHit(h) });
+    }
+    if (!out.length && q.length >= 2) {
+      for (const id of ["dosya", "library", "feed", "settings", "yenilikler"]) {
+        const v = YERLER.find((x) => x.git === id);
+        if (v) out.push(satir(v, "Tam bulamadım, bunlara bak"));
+      }
     }
     return out;
   });
@@ -169,7 +161,7 @@
     <div class="pal" role="dialog" aria-label="Ara">
       <label class="field">
         <Icon name="search" size={18} />
-        <input bind:this={input} bind:value={query} onkeydown={onkey} placeholder="Ne arıyorsun? Not, oyun, film, video, klip, ekran…" aria-label="Ara" />
+        <input bind:this={input} bind:value={query} onkeydown={onkey} placeholder="Ne arıyorsun ya da ne yapayım?" aria-label="Ara" />
         <kbd>Esc</kbd>
       </label>
       <div class="list" bind:this={list}>
@@ -180,9 +172,13 @@
             <span class="tx"><b>{r.title}</b>{#if r.sub}<span>{r.sub}</span>{/if}</span>
             {#if i === active}<span class="enter">↵</span>{/if}
           </button>
-        {:else}
-          {#if query.trim().length >= 2}<p class="empty">“{query.trim()}” için bir şey bulunamadı.</p>{/if}
         {/each}
+        {#if !query.trim()}
+          <div class="group">Böyle de yazabilirsin</div>
+          <div class="ornek">
+            {#each ORNEK as o (o)}<button onclick={() => ((query = o), input?.focus())}>{o}</button>{/each}
+          </div>
+        {/if}
       </div>
       <div class="foot"><span>↑↓ gez</span><span>↵ aç</span><span>Ctrl+K her yerden</span></div>
     </div>
@@ -205,6 +201,8 @@
   .tx b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tx span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .enter { color: var(--gold); font-size: 14px; }
-  .empty { margin: 0; padding: 18px; color: var(--muted); text-align: center; }
+  .ornek { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 10px 10px; }
+  .ornek button { border: 1px solid var(--line-2); background: var(--coal-2); color: var(--muted); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+  .ornek button:hover { border-color: var(--gold-dim); color: var(--gold-glow); }
   .foot { display: flex; gap: 14px; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--dim); }
 </style>

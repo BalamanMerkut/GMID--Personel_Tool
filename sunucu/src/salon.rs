@@ -382,7 +382,7 @@ impl Db {
         } else {
             1
         };
-        Ok(ODULLER
+        let mut l: Vec<_> = ODULLER
             .iter()
             .zip([s, g, h])
             .map(|(&(ad, bekle, miktar), son)| {
@@ -393,7 +393,18 @@ impl Db {
                 };
                 (ad, (son + bekle - t).max(0), miktar)
             })
-            .collect())
+            .collect();
+        // Yılbaşı: alınmadıysa listede, hazır.
+        if let Some(yil) = crate::yilbasi::hediye_yili(t) {
+            let alindi = self
+                .0
+                .prepare_cached("SELECT 1 FROM salon_yilbasi WHERE kullanici = ?1 AND yil = ?2")?
+                .exists(params![k, yil])?;
+            if !alindi {
+                l.push(("yilbasi", 0, yil));
+            }
+        }
+        Ok(l)
     }
 
     pub fn odul_al(&self, k: &str, tur: &str, t: i64) -> R<(i64, i64)> {
@@ -404,6 +415,14 @@ impl Db {
             .ok_or(Hata::Gecersiz("Böyle bir ödül yok"))?;
         if kalan > 0 {
             return Err(Hata::Bekle(kalan));
+        }
+        if tur == "yilbasi" {
+            // `miktar` yeni yılın kendisi.
+            self.0.execute(
+                "INSERT INTO salon_yilbasi (kullanici, yil, zaman) VALUES (?1, ?2, ?3)",
+                params![k, miktar, t],
+            )?;
+            return Ok((miktar, self.ekle(k, miktar, "Yılbaşı hediyesi")?));
         }
         let sutun = match tur {
             "saatlik" => "saatlik = ?2",
@@ -1559,6 +1578,8 @@ mod tests {
     fn oduller_ve_yazitura() {
         let d = db();
         assert_eq!(d.altin("u").unwrap(), 1_000);
+        // Yılbaşı hediyesi: günü değilse yok; gününde bir kez, yıl kadar.
+        assert!(d.odul_al("u", "yilbasi", 10 * GUN).is_err());
         assert_eq!(d.odul_al("u", "saatlik", 10 * GUN).unwrap(), (50, 1_050));
         assert!(matches!(
             d.odul_al("u", "saatlik", 10 * GUN + 1000),
@@ -1569,6 +1590,9 @@ mod tests {
         assert_eq!(d.odul_al("u", "gunluk", 11 * GUN).unwrap().0, 600);
         // İki gün atlarsa seri sıfırlanır.
         assert_eq!(d.odul_al("u", "gunluk", 14 * GUN).unwrap().0, 500);
+        let gece = 1_798_750_800_000; // 2027-01-01 00:00 TR
+        assert_eq!(d.odul_al("u", "yilbasi", gece).unwrap().0, 2027);
+        assert!(d.odul_al("u", "yilbasi", gece + 1).is_err());
         let a = d.altin("u").unwrap();
         assert_eq!(
             d.yazitura("u", 100, "yazi", 0).unwrap(),

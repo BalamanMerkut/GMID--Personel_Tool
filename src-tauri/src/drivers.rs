@@ -246,7 +246,7 @@ fn notify(app: &AppHandle, s: &Status) {
         "drivers.notify",
         "Yeni NVIDIA sürücüsü",
         &format!(
-            "{latest} çıktı (sende {}). Kontrol Odası → Sistem özellikleri'nden indirebilirsin.",
+            "{latest} çıktı (sende {}). Ayarlar → Sistem özellikleri'nden indirebilirsin.",
             s.installed
         ),
     );

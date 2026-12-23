@@ -1,6 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // Kontrol Odası → Topluluk: hesap (Discord ile giriş/çıkış) ve neyin paylaşılacağı.
+  // Ayarlar → Topluluk: hesap (Discord ile giriş/çıkış) ve neyin paylaşılacağı.
   import Icon from "../Icon.svelte";
   import Switch from "../components/Switch.svelte";
   import DavetKutusu from "../components/social/DavetKutusu.svelte";
@@ -72,7 +72,7 @@
   <h3 class="h2"><Icon name="shield" />Ne paylaşılsın?</h3>
   <p class="sub small">Kapalı olanlar sunucuya hiç gönderilmez; kapatınca profilinden de kalkar. Notların, ayarların ve dosyaların hiçbir zaman paylaşılmaz.</p>
   <div class="line">
-    <div><b>Oyun kütüphanem</b><span class="sub small">Oyunların ve ne kadar oynadığın (Kütüphanem'de gizlediklerin hariç); profilde "En çok oynananlar" ve "Ortak oyunlar"</span></div>
+    <div><b>Oyun kütüphanem</b><span class="sub small">Oyunların ve ne kadar oynadığın (Kütüphane'de gizlediklerin hariç); profilde "En çok oynananlar" ve "Ortak oyunlar"</span></div>
     <Switch label="Oyun kütüphanem" checked={sosyal.paylas.oyunlar} onchange={(v) => paylasimDegistir({ oyunlar: v })} />
   </div>
   <div class="line">
@@ -80,7 +80,7 @@
     <Switch label="Oyun puanlarım" checked={sosyal.paylas.oyunPuan} onchange={(v) => paylasimDegistir({ oyunPuan: v })} />
   </div>
   <div class="line">
-    <div><b>Film ve dizi puanlarım</b><span class="sub small">Film & Dizi Arşivi'ndeki puanların ve yorumların; profilde film ve dizi vitrini</span></div>
+    <div><b>Film ve dizi puanlarım</b><span class="sub small">Film & Dizi'deki puanların ve yorumların; profilde film ve dizi vitrini</span></div>
     <Switch label="Film ve dizi puanlarım" checked={sosyal.paylas.filmPuan} onchange={(v) => paylasimDegistir({ filmPuan: v })} />
   </div>
   <div class="line">

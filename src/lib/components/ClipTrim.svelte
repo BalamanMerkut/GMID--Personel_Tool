@@ -3,7 +3,7 @@
   // Discord'a hazırla: başlangıç/bitiş seç, hazır seçeneklerden birini seç (boyut, çözünürlük, kare hızı, beklenen
   // MB ve netlik yanında yazar), hazırla, sonucu burada izle; beğenmezsen başka seçenekle dene. Kısa seçim = daha
   // net görüntü (aynı boyuta daha az saniye düşer).
-  // "sosyal" kipi: aynı kırpma, ama seçenekler yerine ad ve açıklama; GMID Sosyal'de paylaşılır (7 gün durur).
+  // "sosyal" kipi: aynı kırpma, ama seçenekler yerine ad ve açıklama; GMID Akış'ta paylaşılır (7 gün durur).
   import { onMount } from "svelte";
   import { api } from "../api";
   import { on } from "../bus";
@@ -276,7 +276,7 @@
     }
   }
 
-  /** Sosyal'de paylaş: seçilen bölüm küçültülüp yüklenir; bitince pencere kapanır. */
+  /** Akış'ta paylaş: seçilen bölüm küçültülüp yüklenir; bitince pencere kapanır. */
   async function paylas() {
     progress = 0;
     video?.pause();
@@ -289,7 +289,7 @@
         start: trimmed ? start : null,
         end: trimmed ? end : null,
       });
-      notify("Sosyal'de paylaşıldı · 7 gün sonra silinir, beğeniler profilinde kalır", "check");
+      notify("Akış'ta paylaşıldı · 7 gün sonra silinir, beğeniler profilinde kalır", "check");
       onclose();
     } catch (e) {
       notify(String(e instanceof Error ? e.message : e), "info");
@@ -368,10 +368,10 @@
 <svelte:window onkeydown={onkey} />
 
 <div class="back" role="presentation" onclick={(e) => e.target === e.currentTarget && progress === null && onclose()}>
-  <div class="dlg panel" role="dialog" aria-label={sosyalKip ? "Sosyal'de paylaş" : "Discord'a hazırla"}>
+  <div class="dlg panel" role="dialog" aria-label={sosyalKip ? "Akış'ta paylaş" : "Discord'a hazırla"}>
     <div class="spread">
       <h3 class="h2">
-        {#if sosyalKip}<Icon name="send" />Sosyal'de paylaş{:else}<Icon name="clip" />{isVideo ? "Kırp ve Discord'a hazırla" : "Discord'a hazırla"}{/if}
+        {#if sosyalKip}<Icon name="send" />Akış'ta paylaş{:else}<Icon name="clip" />{isVideo ? "Kırp ve Discord'a hazırla" : "Discord'a hazırla"}{/if}
       </h3>
       <button class="x" onclick={onclose} disabled={progress !== null} title="Kapat"><Icon name="x" size={18} /></button>
     </div>
@@ -509,7 +509,7 @@
       {/if}
       {#if sosyalKip}
         <button class="btn" disabled={progress !== null || length < 0.5} onclick={go}>
-          <Icon name="send" size={15} />{progress !== null ? "Paylaşılıyor…" : "Sosyal'de paylaş"}
+          <Icon name="send" size={15} />{progress !== null ? "Paylaşılıyor…" : "Akış'ta paylaş"}
         </button>
       {:else}
       <button class="btn" disabled={progress !== null || length < 0.5 || !choice} onclick={go}>

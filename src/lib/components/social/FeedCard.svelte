@@ -109,7 +109,7 @@
     silOnay = false;
     try {
       await istek("DELETE", `/api/akis/${o.id}`);
-      notify(o.tur === "klip" ? "Klip Sosyal'den kaldırıldı" : "Paylaşım kaldırıldı", "check");
+      notify(o.tur === "klip" ? "Klip Akış'tan kaldırıldı" : "Paylaşım kaldırıldı", "check");
       onsil(o);
     } catch (e) {
       hata(e);

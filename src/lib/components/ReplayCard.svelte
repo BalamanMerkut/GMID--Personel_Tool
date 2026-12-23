@@ -1,6 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // Klip kaydı (son X dakikayı kaydet). Tam görünüm: Kontrol Odası → Klip kaydı. `compact`: Oyun İçi Panel.
+  // Klip kaydı (son X dakikayı kaydet). Tam görünüm: Ayarlar → Klip kaydı. `compact`: Oyun İçi Panel.
   import { onMount } from "svelte";
   import { api, inTauri } from "../api";
   import { on } from "../bus";
@@ -253,7 +253,7 @@
       <div class="opt">
         <div class="ol">
           <b>Klip klasörü</b>
-          <span class="sub small">Videolar\GMID\&lt;oyun&gt;\ içinde her klip kendi klasöründe. Kliplerim'de de görünür.</span>
+          <span class="sub small">Videolar\GMID\&lt;oyun&gt;\ içinde her klip kendi klasöründe. Klipler'de de görünür.</span>
         </div>
         <button class="btn ghost" onclick={() => void api.replay.openFolder().catch((e) => notify(String(e)))}>
           <Icon name="folder" size={16} />Klasörü aç

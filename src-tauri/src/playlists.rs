@@ -1,5 +1,5 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-//! Kullanıcının kendi çalma listeleri: Medya Oynatıcı'da "+" ile oluşturulur, şarkılar seçilir.
+//! Kullanıcının kendi çalma listeleri: Müzik'te "+" ile oluşturulur, şarkılar seçilir.
 //! Şarkı silinince listeden de düşer (veritabanı bağlantısı).
 
 use crate::db::Db;

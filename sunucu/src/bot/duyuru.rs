@@ -453,7 +453,7 @@ pub fn gmid_mesaji(v: &Value) -> Option<(String, Value)> {
     let ayrinti = temizle_satir(&ayrinti, 1500);
     let derleme = etiket.trim_start_matches("build-");
     let aciklama =
-        format!("{ayrinti}\n\n[⬇️ İndir]({GMID_INDIR}) · yüklüyse Kontrol Odası → **Güncelle**");
+        format!("{ayrinti}\n\n[⬇️ İndir]({GMID_INDIR}) · yüklüyse Ayarlar → **Güncelle**");
     Some((
         etiket.clone(),
         json!({

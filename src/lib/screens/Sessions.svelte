@@ -1,7 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   import Sekmeler from "../components/Sekmeler.svelte";
-  // Oturum Geçmişi: hangi gün hangi oyunu ne kadar oynadın. Günlük sütunlar en çok oynanan 5 oyuna
+  // Oturumlar: hangi gün hangi oyunu ne kadar oynadın. Günlük sütunlar en çok oynanan 5 oyuna
   // göre bölünür (gerisi "Diğer"); sütunun üstüne gelince ayrıntı.
   import { onMount } from "svelte";
   import { api } from "../api";
@@ -136,7 +136,7 @@
 <div class="ses">
   <div class="spread">
     <Sekmeler sekmeler={[{ id: "7", ad: "Son 7 gün" }, { id: "30", ad: "Son 30 gün" }]} secili={String(range)} sec={(v) => (range = Number(v) as typeof range)} etiket="Zaman aralığı" />
-    <button class="btn ghost" onclick={() => onnavigate("library")}><Icon name="library" size={17} />Kütüphanem</button>
+    <button class="btn ghost" onclick={() => onnavigate("library")}><Icon name="library" size={17} />Kütüphane</button>
   </div>
 
   {#if loaded && !sessions.length}
@@ -145,9 +145,9 @@
       <h3>Henüz oturum yok</h3>
       <p class="sub">
         Kütüphanendeki bir oyunu açtığında GMID onu birkaç saniye içinde yakalar ve süresini tutar. Önce
-        <b>Kütüphanem</b>'de oyunlarını tara.
+        <b>Kütüphane</b>'de oyunlarını tara.
       </p>
-      <button class="btn" onclick={() => onnavigate("library")}><Icon name="library" size={17} />Kütüphaneme git</button>
+      <button class="btn" onclick={() => onnavigate("library")}><Icon name="library" size={17} />Kütüphanee git</button>
     </section>
   {:else if loaded}
     <div class="tiles">

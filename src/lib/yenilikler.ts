@@ -1,0 +1,65 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
+// "Yenilikler" sayfasının içeriği. Kullanıcıya görünen her değişiklikte EN ÜSTE yeni bir sürüm eklenir:
+// sade cümle, teknik söz yok. `git`: "Göster" düğmesinin açtığı yer (ekran adresi, "salon:rulet" gibi derin adres).
+// En üstteki sürümün `git` yerleri menüde ve sekmede, ilk girişe kadar nokta ile işaretlenir.
+export type Nerede = "uygulama" | "discord";
+export interface Yenilik {
+  yazi: string;
+  git?: string;
+}
+export interface Surum {
+  v: number;
+  tarih: string;
+  baslik: string;
+  nerede: Nerede;
+  maddeler: Yenilik[];
+}
+
+export const YENILIKLER: Surum[] = [
+  {
+    v: 281, tarih: "2026-12-23", baslik: "Uygulama sadeleşti", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Menü 16 satırdan 9'a indi; bölümler artık hep sayfanın üstünde. Hiçbir şey silinmedi." },
+      { yazi: "Menünü kendin düzenle: sırala, istemediğini gizle. Eski menüye tek tıkla dönülür.", git: "settings/gorunum" },
+      { yazi: "Arama artık günlük dili anlıyor: “okey”, “sesimi değiştir”, hatta “15 dk sayaç” yaz.", git: "ara" },
+      { yazi: "Tek dosya ekranı: dosyayı bırak, ne yapılabileceğini göstersin.", git: "dosya" },
+      { yazi: "Bu sayfa: en son ne eklendiğini buradan görürsün." },
+    ],
+  },
+  {
+    v: 280, tarih: "2026-12-22", baslik: "Oyunlar tek tıkla masada", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Rulette fişi sürükleyip bırak; ikili, üçlü, dörtlü bahis yap.", git: "salon:rulet" },
+      { yazi: "Slot kolunu tutup aşağı çek.", git: "salon:slot" },
+      { yazi: "Blackjack'te hamle önerisi ve adalet testi.", git: "salon:blackjack" },
+      { yazi: "Emlak'ta semt resimleri ve büyük tapu kartları.", git: "salon:emlak" },
+    ],
+  },
+  { v: 279, tarih: "2026-12-22", baslik: "GMID - BOT'un yeni yüzü", nerede: "discord", maddeler: [{ yazi: "Botun yeni resmi: malikânenin kâhyası." }] },
+  { v: 278, tarih: "2026-12-22", baslik: "Discord'a giriş ekranı", nerede: "discord", maddeler: [{ yazi: "Yeni gelen önce kuralları onaylar, sonra ilgi alanlarını seçer." }] },
+  { v: 275, tarih: "2026-12-22", baslik: "Dinleme odası her yerden", nerede: "uygulama", maddeler: [{ yazi: "Farklı evlerdeki arkadaşlarla aynı anda, aynı saniyede dinle.", git: "feed" }] },
+  {
+    v: 272, tarih: "2026-12-22", baslik: "Arkadaşların için kolaylıklar", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Sorun raporu doğrudan yöneticiye gider.", git: "settings/hakkinda" },
+      { yazi: "Arkadaşların, sen port açmadan sunucuna bağlanabilir.", git: "settings/topluluk" },
+    ],
+  },
+  { v: 270, tarih: "2026-12-22", baslik: "Discord'da oyunlar", nerede: "discord", maddeler: [{ yazi: "/blackjack, /slot ve /düello; altının uygulamadakiyle ortak." }] },
+  { v: 269, tarih: "2026-12-22", baslik: "Poker gerçek masada", nerede: "uygulama", maddeler: [{ yazi: "Oval masa, bahis fişleri ve oyun sesleri.", git: "salon:poker" }] },
+  { v: 266, tarih: "2026-12-22", baslik: "Kupa dolabı", nerede: "uygulama", maddeler: [{ yazi: "18 madalya; hedefini doldur, altınını al.", git: "salon:kupalar" }] },
+  { v: 263, tarih: "2026-12-22", baslik: "Araçlara yeni görünüm", nerede: "uygulama", maddeler: [{ yazi: "Oyun Modu'na çalıştırma düğmesi, Ses Paneli'ne ışıklı tuşlar.", git: "gamemode" }] },
+  { v: 262, tarih: "2026-12-22", baslik: "Şömine başı", nerede: "uygulama", maddeler: [{ yazi: "Akış'ın yanında yanan şömine; başında kim var görünür.", git: "feed" }] },
+  { v: 258, tarih: "2026-12-22", baslik: "Malikânem", nerede: "uygulama", maddeler: [{ yazi: "Kendi malikâneni büyüt; sen yokken de altın biriktirir.", git: "salon:malikane" }] },
+  { v: 255, tarih: "2026-12-22", baslik: "Sinema havası", nerede: "uygulama", maddeler: [{ yazi: "Film & Dizi'ye perdeler ve ışıklı tabela.", git: "films" }] },
+  { v: 247, tarih: "2026-12-22", baslik: "Okey ve Emlak", nerede: "uygulama", maddeler: [{ yazi: "Dört kişilik okey; eksik yere bilgisayar oturur.", git: "salon:okey" }, { yazi: "Kendi tahtamızla mülk oyunu.", git: "salon:emlak" }] },
+  { v: 244, tarih: "2026-12-21", baslik: "Topluluk puanları", nerede: "uygulama", maddeler: [{ yazi: "Bir filme ya da oyuna malikânenin kaç verdiğini gör.", git: "films" }] },
+  { v: 234, tarih: "2026-12-21", baslik: "Discord'da müzik", nerede: "discord", maddeler: [{ yazi: "/p ile şarkı çal; düğmeli çalar paneli." }] },
+  { v: 230, tarih: "2026-12-21", baslik: "Kendi sesli komutların", nerede: "uygulama", maddeler: [{ yazi: "Bir cümle seç; söyleyince istediğin program ya da site açılsın.", git: "settings/dikte" }] },
+  { v: 227, tarih: "2026-12-21", baslik: "Altın Salonu açıldı", nerede: "uygulama", maddeler: [{ yazi: "Saatlik, günlük ve haftalık altın ödülü; gerçek para yok.", git: "salon" }] },
+  { v: 215, tarih: "2026-12-20", baslik: "Reklam engelleyici", nerede: "uygulama", maddeler: [{ yazi: "Tarayıcı eklentisine reklam engelleme geldi.", git: "settings/indirici" }] },
+  { v: 214, tarih: "2026-12-20", baslik: "Oyun haberleri ve profiller", nerede: "uygulama", maddeler: [{ yazi: "Takip ettiğin oyunların yamalarından haberin olsun.", git: "follow" }, { yazi: "Her oyuna ayrı Oyun Modu profili.", git: "gamemode" }] },
+  { v: 213, tarih: "2026-12-20", baslik: "Ses değiştirici", nerede: "uygulama", maddeler: [{ yazi: "Discord'da robot, telsiz, mağara gibi seslerle konuş.", git: "voice" }] },
+];
+
+export const SON = YENILIKLER[0];

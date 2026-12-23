@@ -977,7 +977,7 @@
             {#if (creating.stage === "whisper" || creating.stage === "audio") && gpuMissing}
               <p class="tip small">
                 Yavaş mı? NVIDIA ekran kartın varsa Whisper'ı ekran kartıyla çalıştır; birkaç dakika yerine saniyeler sürer.
-                <button class="link" onclick={() => ((player.open = false), nav.go("settings/dikte"))}>Kontrol Odası → Sesle yazma → NVIDIA ile hızlandır</button>
+                <button class="link" onclick={() => ((player.open = false), nav.go("settings/dikte"))}>Ayarlar → Sesle yazma → NVIDIA ile hızlandır</button>
               </p>
             {/if}
           </div>
@@ -1105,7 +1105,7 @@
                   <button class="mi" class:on={dub === d.path} onclick={() => chooseDub(d.path)}>{d.label}</button>
                 {/each}
                 {#each dubMissing as m (m)}
-                  <button class="mi" disabled title="Bu dublaj indirilemedi; ayrıntı Kontrol Odası günlüğünde">{m} · inmedi</button>
+                  <button class="mi" disabled title="Bu dublaj indirilemedi; ayrıntı Ayarlar'daki günlükte">{m} · inmedi</button>
                 {/each}
               {/if}
               <span class="mlabel">Altyazı</span>

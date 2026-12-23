@@ -116,7 +116,7 @@
     frames = null;
     video = null;
   }
-  /** `start`: video için başlangıç saniyesi (ör. Kliplerim'de durdurulan yer). */
+  /** `start`: video için başlangıç saniyesi (ör. Klipler'de durdurulan yer). */
   export async function openPath(p: string, start = 0) {
     const ext = p.split(".").pop()?.toLowerCase() ?? "";
     if (VIDEO_EXT.includes(ext) && ext !== "gif") return openVideo(p, start);

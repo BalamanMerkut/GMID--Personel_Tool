@@ -458,7 +458,7 @@ fn preload(_path: &Path) {
     }
 }
 
-/// Video İndirici'nin kurduğu FFmpeg (Ses Paneli de ses çözmek için kullanır).
+/// İndirici'nin kurduğu FFmpeg (Ses Paneli de ses çözmek için kullanır).
 pub(crate) fn ffmpeg_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     use tauri::Manager;
     ffmpeg(app.state::<crate::paths::DataDir>().root())
@@ -473,7 +473,7 @@ fn ffmpeg(root: &Path) -> Result<PathBuf, String> {
                 "ffmpeg"
             })
         })
-        .ok_or_else(|| "FFmpeg yok: Video İndirici'nin araçlarını kur.".to_string())
+        .ok_or_else(|| "FFmpeg yok: İndirici'nin araçlarını kur.".to_string())
 }
 
 /// Dosyayı 44,1 kHz stereo `f32` olarak okur.

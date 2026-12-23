@@ -1,5 +1,5 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-//! Kliplerim.
+//! Klipler.
 
 use crate::clips::{self, Clip, Clips, RootInfo};
 use crate::db::Db;
@@ -96,7 +96,7 @@ pub async fn clips_compress(app: AppHandle, id: String) -> CmdResult<(String, u6
         .map_err(|e| e.to_string())?
 }
 
-/// Sosyal'de paylaşma isteği (paylaşım penceresinden).
+/// Akış'ta paylaşma isteği (paylaşım penceresinden).
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ShareRequest {
@@ -112,7 +112,7 @@ pub struct ShareRequest {
     end: Option<f64>,
 }
 
-/// Klibi Sosyal'de paylaş: (istenirse kırpılıp) küçültülür (H.264, en çok 50 MB; ilerleme "clip-fit"
+/// Klibi Akış'ta paylaş: (istenirse kırpılıp) küçültülür (H.264, en çok 50 MB; ilerleme "clip-fit"
 /// olayıyla), sonra GMID sunucusuna yüklenir. Akışta 7 gün görünür; aldığı beğeniler profilde kalır.
 #[tauri::command]
 pub async fn clips_share_social(

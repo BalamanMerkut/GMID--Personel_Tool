@@ -94,7 +94,7 @@ impl Bridge {
     fn try_pair(&self, db: &Db, code: &str) -> Result<String, &'static str> {
         let mut guard = self.pairing.lock().unwrap_or_else(|e| e.into_inner());
         let Some(p) = guard.as_mut() else {
-            return Err("Önce GMID Tool'da Video İndirici → Tarayıcı eklentisi → Eşleştir'e bas.");
+            return Err("Önce GMID Tool'da İndirici → Tarayıcı eklentisi → Eşleştir'e bas.");
         };
         if p.created.elapsed() > PAIR_TTL || p.attempts >= 5 {
             *guard = None;
@@ -214,7 +214,7 @@ struct PlaylistBody {
     ids: Option<Vec<String>>,
 }
 
-const TOOLS_MISSING: &str = "GMID Tool'da Video İndirici'yi bir kez açıp araçları kur.";
+const TOOLS_MISSING: &str = "GMID Tool'da İndirici'yi bir kez açıp araçları kur.";
 
 fn handle(app: &AppHandle, mut req: Request) {
     // Web sayfaları buraya istek gönderemesin: sadece eklenti kökenleri (ya da kökensiz) kabul.

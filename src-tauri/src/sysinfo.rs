@@ -1,5 +1,5 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-//! Sistem özellikleri (Kontrol Odası → Sistem özellikleri): işlemci, ekran kartı, bellek modülleri, anakart,
+//! Sistem özellikleri (Ayarlar → Sistem özellikleri): işlemci, ekran kartı, bellek modülleri, anakart,
 //! diskler ve bölümler, monitörler, fare/klavye, ses ve ağ aygıtları. Windows'un kendi kayıtlarından (CIM/WMI,
 //! PnP, kayıt defteri) tek bir PowerShell çağrısıyla ham değerler olarak okunur; adlar burada sadeleştirilir
 //! ("Intel(R) Core(TM) i7-10700K CPU @ 3.80GHz" → "Intel Core i7-10700K"). Sonuç bellekte tutulur, hiçbir yere

@@ -35,7 +35,7 @@ const hotkeys: HotkeyStatus[] = [
   ["mic.max", "Mikrofon", "Mikrofonu %100'e çek", "Ctrl+Alt+Home"],
   ["note.quick", "Uygulama", "Hızlı not", "Ctrl+Alt+N"],
   ["app.show", "Uygulama", "GMID Tool penceresini aç", "Ctrl+Alt+G"],
-  ["videos.clipboard", "Video İndirici", "Panodaki bağlantıyı indir (önerilen kalite)", "Ctrl+Alt+D"],
+  ["videos.clipboard", "İndirici", "Panodaki bağlantıyı indir (önerilen kalite)", "Ctrl+Alt+D"],
 ].map(([i, group, label, a]) => ({ id: i, group, label, accel: a, defaultAccel: a, error: null }));
 
 const notes: Note[] = [
@@ -126,7 +126,7 @@ const statuses: Record<string, ServerStatus> = {
     playerList: [], favicon: null, pingMs: 63 } },
 };
 
-// ---- Video İndirici ----
+// ---- İndirici ----
 const thumb = (a: string, b: string, t: string) =>
   "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="320" height="180" fill="url(#g)"/><text x="20" y="160" font-family="Segoe UI,sans-serif" font-size="22" font-weight="700" fill="rgba(255,255,255,.85)">${t}</text></svg>`);
 const toolsReady = !new URLSearchParams(location.search).has("tools");
@@ -226,7 +226,7 @@ const playSessions: PlaySession[] = [];
   libGames[0].runningSince = now() - 47 * 60_000;
 }
 
-// ---- Oyun Arşivi ----
+// ---- Puanlarım ----
 const sc = (g: number, st: number | null, e: number, v: number, p: number | null) => ({ gameplay: g, story: st, enjoyment: e, visuals: v, performance: p });
 const reviews: Review[] = (
   [
@@ -254,7 +254,7 @@ const suggestions = [
 // ---- Oyun Modu ----
 let gameMode = { active: false, reason: null as "manual" | "auto" | null, since: null as number | null, quiet: true, stopBackground: true };
 
-// ---- Kliplerim ----
+// ---- Klipler ----
 const clipList: Clip[] = (
   [
     ["g1", "nvidia", "clip", "Counter-strike 2 2026.10.11 - 21.33.12.02.DVR", "ACE · Mirage", 30, 48_000_000, "#c9a35a", 0.2, true],
@@ -274,7 +274,7 @@ const clipList: Clip[] = (
   createdAt: now() - hoursAgo * 3_600_000,
 }));
 
-// ---- Film & Dizi Arşivi ----
+// ---- Film & Dizi ----
 const poster = (c: string, t: string) =>
   "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}"/><stop offset="1" stop-color="#0c0d10"/></linearGradient></defs><rect width="200" height="300" fill="url(#g)"/><text x="14" y="270" font-family="Segoe UI,sans-serif" font-size="20" font-weight="800" fill="rgba(255,255,255,.9)">${t}</text></svg>`);
 const titles: Title[] = (
@@ -1644,7 +1644,7 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
       const has = (t: string) => t.toLocaleLowerCase("tr").includes(q);
       return [
         ...notes.filter((n) => has(n.title) || has(n.body)).slice(0, 6).map((n) => ({ kind: "note", id: n.id, title: n.title || "Adsız not", sub: n.body.replace(/[#*\n]/g, " ").slice(0, 80), image: null })),
-        ...libGames.filter((g) => has(g.name)).slice(0, 6).map((g) => ({ kind: "game", id: g.id, title: g.name, sub: "Kütüphanem", image: g.cover })),
+        ...libGames.filter((g) => has(g.name)).slice(0, 6).map((g) => ({ kind: "game", id: g.id, title: g.name, sub: "Kütüphane", image: g.cover })),
         ...titles.filter((t) => has(t.name)).slice(0, 6).map((t) => ({ kind: "title", id: t.id, title: t.name, sub: `${t.kind === "series" ? "Dizi" : "Film"} · ${t.year ?? ""}`, image: t.poster })),
         ...clipList.filter((c) => has(c.title ?? c.name)).slice(0, 6).map((c) => ({ kind: "clip", id: c.id, title: c.title ?? c.name, sub: c.kind === "clip" ? "Klip" : "Ekran görüntüsü", image: c.thumb })),
       ];

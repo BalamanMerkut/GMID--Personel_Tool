@@ -3,13 +3,14 @@
   import Sekmeler from "../components/Sekmeler.svelte";
   // Fotoğraf: Düzenle (tek fotoğraf) ve Kolaj. Pencereye bırakılan dosyalar açık olan bölüme gider;
   // Ctrl+V ile panodaki resim düzenleyicide açılır; Kolaj'dayken seçili (ya da ilk boş) kutuya girer.
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { inTauri } from "../api";
   import Editor from "../components/photo/Editor.svelte";
   import Collage from "../components/photo/Collage.svelte";
   import Sticker from "../components/photo/Sticker.svelte";
   import { blobToBitmap, isImage } from "../photo/io";
   import { notify } from "../toast.svelte";
+  import { focus, takeFocus } from "../focus.svelte";
   import { takeHandoff } from "../handoff";
 
   let mode = $state<"edit" | "collage" | "sticker">("edit");
@@ -38,13 +39,21 @@
     }
   }
 
+  // Aramadan "arka planı sil" ya da "kolaj" ile gelindiyse o bölüm açılır.
+  $effect(() => {
+    void focus.n;
+    const x = untrack(() => takeFocus("photo"));
+    if (x === "sticker" || x === "collage") mode = x;
+  });
+
   onMount(() => {
-    // Kliplerim gibi başka bir ekrandan "düzenleyicide aç" ile gelindiyse.
-    const h = takeHandoff("edit", "sticker");
+    // Klipler gibi başka bir ekrandan "düzenleyicide aç" ile gelindiyse.
+    const h = takeHandoff("edit", "sticker", "collage");
     if (h) {
-      mode = h.to === "sticker" ? "sticker" : "edit";
+      mode = h.to as typeof mode;
       void tick().then(() => {
-        if (h.to === "sticker" && h.path) void sticker?.openPath(h.path, h.start);
+        if (h.to === "collage") void collage?.drop(h.paths ?? [h.path!], -1, -1);
+        else if (h.to === "sticker" && h.path) void sticker?.openPath(h.path, h.start);
         else if (h.bitmap) editor?.openBitmap(h.bitmap, h.name ?? "kare");
         else if (h.path) void editor?.openPath(h.path);
       });

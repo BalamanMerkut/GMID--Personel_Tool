@@ -1,6 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // Oyun Arşivi: puanladığın oyunlar. Alışveriş sitesi düzeni: solda kartlar, sağda filtre kutusu
+  // Puanlarım: puanladığın oyunlar. Alışveriş sitesi düzeni: solda kartlar, sağda filtre kutusu
   // (tür ve etiket, puan, durum, tavsiye, mağaza; her seçeneğin yanında kaç oyun kalacağı), "Bana bir oyun seç".
   import { onMount, untrack } from "svelte";
   import { focus, takeFocus } from "../focus.svelte";
@@ -268,7 +268,7 @@
     <section class="panel main">
       <div class="spread bar">
         <div class="row">
-          <h2 class="h2"><Icon name="star" />Oyun Arşivi</h2>
+          <h2 class="h2"><Icon name="star" />Puanlarım</h2>
           <span class="sub tnum">{shown.length} oyun</span>
         </div>
         <div class="row">
@@ -495,7 +495,7 @@
         <button class="x" onclick={() => (adding = false)} title="Kapat"><Icon name="x" size={18} /></button>
       </div>
       <div class="seg">
-        <button aria-pressed={addTab === "library"} onclick={() => (addTab = "library")}>Kütüphanemden</button>
+        <button aria-pressed={addTab === "library"} onclick={() => (addTab = "library")}>Kütüphaneden</button>
         <button aria-pressed={addTab === "steam"} onclick={() => ((addTab = "steam"), onAddSearch())}>Steam'de ara</button>
       </div>
       <input class="search wide" type="search" placeholder={addTab === "library" ? "Kütüphanede ara…" : "Oyunun adı (ör. Hollow Knight)"} bind:value={addSearch} oninput={onAddSearch} />

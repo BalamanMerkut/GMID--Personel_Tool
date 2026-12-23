@@ -6,6 +6,7 @@
   import { api, formatSize, inTauri, isVideo } from "../api";
   import Switch from "../components/Switch.svelte";
   import Icon from "../Icon.svelte";
+  import { eskiMenu, menu, menuSifirla } from "../menu.svelte";
   import { save, settings, type BgFocus, type BgKind, type Quality } from "../settings.svelte";
   import { notify } from "../toast.svelte";
   import type { Download } from "../types";
@@ -129,6 +130,19 @@
   // Önizleme küçük olduğu için bulanıklık oranla küçültülür (pencere ~1400 px, önizleme ~340 px).
   const previewBlur = $derived(settings.bgKind === "file" ? Math.round(settings.bgBlur * 0.25 * 10) / 10 : 0);
 </script>
+
+<section class="panel menu-ayar">
+  <h3 class="h2"><Icon name="list" />Menü</h3>
+  <div class="msatir">
+    <div><b>Menüyü düzenle</b><span class="sub small">Sırala, istemediğini gizle. Gizlenen yer aramada (Ctrl+K) yine bulunur.</span></div>
+    <button class="btn ghost" disabled={menu.eski} onclick={menuSifirla}>Sıfırla</button>
+    <button class="btn" disabled={menu.eski || menu.duzenle} onclick={() => (menu.duzenle = true)}><Icon name="edit" size={16} />Düzenle</button>
+  </div>
+  <div class="msatir">
+    <div><b>Eski uzun menü</b><span class="sub small">Bölümler yan menüde açılıp kapanır.</span></div>
+    <Switch label="Eski uzun menü" checked={menu.eski} onchange={eskiMenu} />
+  </div>
+</section>
 
 <section class="panel">
   <h3 class="h2"><Icon name="palette" />Görünüm</h3>
@@ -257,7 +271,7 @@
               {/each}
             </div>
           {:else}
-            <p class="sub small">Videolarım'da arka plan olabilecek video yok (MP4 ya da WebM; müzikler olmaz). Video İndirici'den bir video indirince burada görünür.</p>
+            <p class="sub small">Videolarım'da arka plan olabilecek video yok (MP4 ya da WebM; müzikler olmaz). İndirici'den bir video indirince burada görünür.</p>
           {/if}
         </div>
       {/if}
@@ -316,6 +330,9 @@
 </section>
 
 <style>
+  .menu-ayar { margin-bottom: 16px; }
+  .msatir { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .msatir div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .panel { display: flex; flex-direction: column; gap: 18px; }
   .field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .label { font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--dim); }

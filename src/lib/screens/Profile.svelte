@@ -382,7 +382,7 @@
         </section>
 
         {#if !p.oyunlar.length && !p.puanlar.length}
-          <section class="vitrin bos-v"><span class="sub">{benim ? "Henüz bir şey paylaşmadın. Kontrol Odası → Topluluk'tan neyin görüneceğini seçebilirsin." : "Henüz bir şey paylaşmamış."}</span></section>
+          <section class="vitrin bos-v"><span class="sub">{benim ? "Henüz bir şey paylaşmadın. Ayarlar → Topluluk'tan neyin görüneceğini seçebilirsin." : "Henüz bir şey paylaşmamış."}</span></section>
         {/if}
       </div>
 

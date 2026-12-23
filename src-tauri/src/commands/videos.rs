@@ -1,5 +1,5 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-//! Video İndirici komutları. Ağa ya da yt-dlp'ye giden her şey arka planda çalışır.
+//! İndirici komutları. Ağa ya da yt-dlp'ye giden her şey arka planda çalışır.
 
 use crate::downloader::subs::{self, Sidecar};
 use crate::downloader::ytdlp::{Context, Langs};
@@ -318,7 +318,7 @@ pub fn videos_download_now_playing(app: AppHandle, title: String, artist: String
         });
         match r {
             Ok(d) => osd(format!("Sıraya eklendi: {}", d.title)),
-            Err(e) if e == "TOOLS_MISSING" => osd("Önce Video İndirici'den araçları kur.".into()),
+            Err(e) if e == "TOOLS_MISSING" => osd("Önce İndirici'den araçları kur.".into()),
             Err(e) => osd(e),
         }
     });

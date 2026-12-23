@@ -1,5 +1,5 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-//! Format Sonrası Kurulum ve GMID'in tam yedeği / geri yüklenmesi.
+//! Format ve GMID'in tam yedeği / geri yüklenmesi.
 
 use crate::db::Db;
 use crate::install::kit::{self, KitRequest, KitResult};
@@ -121,7 +121,7 @@ pub fn install_open_kit(app: AppHandle, path: String) -> CmdResult<()> {
         .map_err(|e| format!("Klasör açılamadı: {e}"))
 }
 
-/// Kontrol Odası → Veri: GMID-Yedek.zip'i doğrular ve hazırlar (henüz hiçbir şey değişmez).
+/// Ayarlar → Veri: GMID-Yedek.zip'i doğrular ve hazırlar (henüz hiçbir şey değişmez).
 #[tauri::command]
 pub async fn backup_restore_stage(app: AppHandle, path: String) -> CmdResult<Manifest> {
     blocking(move || restore::stage(Path::new(&path), app.state::<DataDir>().root())).await

@@ -5,7 +5,7 @@
 //! kartının video çipinde (NVENC / AMF / Quick Sync) sıkıştırılır; görüntü ekran kartından hiç çıkmaz,
 //! işlemciye yük binmez. Kayıt diskte 10 sn'lik parçalardan bir halkada tutulur (en eskisinin üzerine
 //! yazılır). "Kaydet" son N dakikanın parçalarını yeniden sıkıştırmadan klibin kendi klasöründe tek MP4'te birleştirir (sesler yanında ayrı dosya) (~1 sn).
-//! Klip `Videolar\GMID\<oyun>` klasörüne gider, Kliplerim'de görünür.
+//! Klip `Videolar\GMID\<oyun>` klasörüne gider, Klipler'de görünür.
 
 mod audio;
 mod sync;
@@ -777,11 +777,11 @@ impl Replay {
 
     fn spawn(&self, app: &AppHandle) -> Result<Child, String> {
         let ff = ffmpeg(app).ok_or(
-            "Klip kaydı için ffmpeg gerekli: Video İndirici → Araçlar'dan kur (ya da Kliplerim kapakları için kendiliğinden iner).",
+            "Klip kaydı için ffmpeg gerekli: İndirici → Araçlar'dan kur (ya da klip kapakları için kendiliğinden iner).",
         )?;
         let s = settings(app);
         // Kilit ayrı satırda bırakılır: `match self.lock()…` kilidi eşleşme boyunca tutar, içerideki
-        // `self.lock()` kendini bekleyip donuyordu (Kliplerim de durum sorarken takılıyordu).
+        // `self.lock()` kendini bekleyip donuyordu (Klipler ekranı da durum sorarken takılıyordu).
         let cached = self.lock().enc;
         let enc = match cached {
             Some(e) => e,
@@ -923,7 +923,7 @@ impl Replay {
         {
             let mut g = self.lock();
             if g.child.is_none() {
-                return Err("Klip kaydı kapalı (Kliplerim'den başlat).".into());
+                return Err("Klip kaydı kapalı (Klipler'den başlat).".into());
             }
             if g.saving
                 || g.last_save

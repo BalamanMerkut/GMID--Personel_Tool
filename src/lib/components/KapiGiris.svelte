@@ -48,7 +48,7 @@
   {/if}
   <div class="dugmeler">
     <button class="btn" disabled={sosyal.giriliyor} onclick={gir}><Icon name="discord" size={16} />{sosyal.giriliyor ? "Kapı açılıyor…" : "Discord ile giriş yap"}</button>
-    <button class="btn ghost" onclick={() => nav.go("social")}><Icon name="users" size={16} />Topluluk</button>
+    <button class="btn ghost" onclick={() => nav.go("social")}><Icon name="users" size={16} />Üyeler</button>
   </div>
   <small class="sub">Yalnız Discord adın ve profil resmin kullanılır; şifren GMID'e gelmez.</small>
 </section>

@@ -1,4 +1,5 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
+// Ekranların tek listesi. Bir yerin adı yalnız burada yazar: menü, sekme, sayfa başlığı ve arama aynı adı kullanır.
 import type { IconName } from "./icons";
 
 export interface Screen {
@@ -7,123 +8,70 @@ export interface Screen {
   icon: IconName;
   /** Hazırsa `null`; değilse hangi fazda geleceği. */
   phase: number | null;
+  /** Tek cümle: orada ne var. */
   description: string;
+  /** Aramada bu ekranı buldurması gereken günlük sözler ve eski adları. */
+  keys: string;
 }
 
-export interface Room {
-  /** Malikâne odası; tek ekranlı odalarda `null`. */
-  name: string | null;
-  screens: Screen[];
-}
+const e = (id: string, label: string, icon: IconName, description: string, keys: string): Screen => ({ id, label, icon, phase: null, description, keys });
 
-export const ROOMS: Room[] = [
-  {
-    name: null,
-    screens: [{ id: "home", label: "Giriş Salonu", icon: "castle", phase: null, description: "" }],
-  },
-  {
-    name: "Oyun Salonu",
-    screens: [
-      { id: "servers", label: "Sunucular", icon: "server", phase: null,
-        description: "GMID topluluğunun oyun sunucuları: kim açık, kaç kişi var, hangi harita. Bağlan'a bas, oyun açılıp sunucuya girsin." },
-      { id: "ping", label: "Bağlantı Testi", icon: "network", phase: null,
-        description: "Lag sende mi, sunucuda mı? Modem, internet, GMID sunucuları ve Steam'e ping; kayıp ve titremeyle tek cümlelik teşhis. Oyundayken Oyun İçi Panel'den tek tıkla." },
-      { id: "library", label: "Kütüphanem", icon: "library", phase: null,
-        description: "Steam, Epic ve elle eklediğin oyunlar; kapakları, türleri ve gerçek oynama süreleriyle. Açtığın oyunlar Discord'daki gibi kendiliğinden yakalanır." },
-      { id: "sessions", label: "Oturum Geçmişi", icon: "clock", phase: null,
-        description: "Hangi gün hangi oyunu ne kadar oynadığın: günlük ve haftalık grafikler, en uzun oturumlar." },
-      { id: "archive", label: "Oyun Arşivi", icon: "star", phase: null,
-        description: "Oyunlarını 5 kısa soruyla puanla, yorum ve not yaz. Sağdaki filtre kutusuyla türe, etikete ve puana göre bul." },
-      { id: "follow", label: "Takip Ettiğim Oyunlar", icon: "bell", phase: null,
-        description: "Rust, CS2 gibi oyunları takip et: her oyunun son 3 resmi duyurusu (yama notu, Twitch/Kick Drops, sezon). Yenisi gelince haber verir." },
-      { id: "wrapped", label: "GMID Wrapped", icon: "sparkle", phase: null,
-        description: "Ayın ya da yılın özeti: kaç saat oynadın, en çok neyi oynadın, gece kuşu musun? Paylaşılabilir bir görsel olarak kaydet." },
-      { id: "deals", label: "Fırsatlar", icon: "gift", phase: null,
-        description: "Epic, Steam, GOG, PlayStation, Xbox, Ubisoft, EA, Prime Gaming'de ücretsiz oyunlar ve istek listendeki oyunların indirimleri. Yenisi çıkınca haber verir." },
-      { id: "clips", label: "Kliplerim", icon: "clip", phase: null,
-        description: "NVIDIA Instant Replay, Xbox Game Bar ve Steam kayıtların oyuna göre tek yerde. Dosyalar yerinde kalır, çift tıklayınca açılır." },
-      { id: "gamemode", label: "Oyun Modu", icon: "bolt", phase: null,
-        description: "Tek tıkla oyuna hazırlan: güç planı, kulaklığa geçiş, mikrofon kilidi, bildirimleri susturma. Oyun kapanınca hepsi geri alınır." },
-    ],
-  },
-  {
-    name: null,
-    screens: [
-      { id: "social", label: "Topluluk", icon: "users", phase: null,
-        description: "GMID Discord malikânesi: tanıtım, Discord sunucusuna katıl, Discord ile giriş, üyeler ve arkadaş ekleme." },
-      { id: "profile", label: "Profil", icon: "user", phase: null,
-        description: "Steam tarzı profil: favori oyunlar, en çok oynananlar, film ve dizi vitrinleri, son etkinlik." },
-    ],
-  },
-  {
-    name: "Eğlence Salonu",
-    screens: [
-      { id: "feed", label: "Sosyal", icon: "sparkle", phase: null,
-        description: "Arkadaşlarının son olayları: kim neyi kaç puanladı, kim hangi oyuna girdi. Beğen, yorum yap." },
-      { id: "films", label: "Film & Dizi Arşivi", icon: "film", phase: null,
-        description: "Film ve dizileri aynı sade kartla puanla; afiş, özet, yönetmen ve oyuncular Vikipedi'den kendiliğinden gelir." },
-      { id: "football", label: "Futbol", icon: "trophy", phase: null,
-        description: "Süper Lig ve Avrupa ligleri: haftanın maçları, canlı skor ve dakika, golü kimin attığı, puan durumu." },
-      { id: "salon", label: "Altın Salonu", icon: "coin", phase: null,
-        description: "Altın topla (saatlik, günlük, haftalık ödül), yazı tura ve blackjack oyna; en zenginler listesi. Oyun parasıdır, gerçek para değildir." },
-      { id: "fun", label: "Çark & Çekiliş", icon: "wheel", phase: null,
-        description: "İsimleri, filmleri ya da oyunları yaz; çarkı çevir (ilk çıkan) ya da eleme yap (son kalan). Kura çek, takımlara böl, zar at, yazı-tura." },
-      { id: "draw", label: "Çizim Tahtası", icon: "edit", phase: null,
-        description: "Arkadaşına bir şey anlatmak için boş tuval: kalem, ok, kutu, yazı. Ctrl+C ile kopyala, Discord'a Ctrl+V. Ayrı pencerede de açılır." },
-      { id: "media", label: "Müzikler", icon: "headphones", phase: null,
-        description: "İndirdiğin müzikler: listeler, favoriler, senkron şarkı sözleriyle çal. Başka ekrana geçince altta çalmaya devam eder." },
-      { id: "mvideos", label: "Videolar", icon: "film", phase: null,
-        description: "İndirdiğin videolar, filmler ve diziler: altyazıyla oynat, kırp, Discord'a hazırla." },
-      { id: "videos", label: "Video İndirici", icon: "download", phase: null,
-        description: "Bağlantı yapıştır ya da tarayıcıdaki GMID eklentisine tıkla, kaliteyi, dublajı ve altyazıyı seç, indir. Bitenler Medya Oynatıcı'da." },
-    ],
-  },
-  {
-    name: "Çalışma Odası",
-    screens: [
-      { id: "notes", label: "Notlar", icon: "note", phase: null,
-        description: "Her yerden Ctrl+Alt+N ile açılan hızlı not, yapışkan notlar ve yapılacaklar listeleri. Kaybolmaz, kendiliğinden kaydedilir." },
-      { id: "lecture", label: "Ders Kaydı", icon: "mic", phase: null,
-        description: "Online derste (DEBSIS, Zoom, Teams) ya da sınıfta kaydı başlat: hocanın söyledikleri arka planda canlı yazıya dökülür, bitince dakika işaretleriyle Notlar'a kaydedilir. Ses bilgisayardan çıkmaz." },
-      { id: "reminders", label: "Hatırlatıcılar", icon: "bell", phase: null,
-        description: "\"30 dk sonra\", \"yarın 09:00\" gibi hızlı hatırlatıcılar; Windows bildirimiyle, oyundayken köşede küçük gösterge." },
-      { id: "timer", label: "Sayaç", icon: "timer", phase: null,
-        description: "Kronometre ve aynı anda birden çok geri sayım. Tepsiden ve Oyun İçi Panel'den başlatılabilir." },
-      { id: "audio", label: "Ses & Mikrofon", icon: "speaker", phase: null,
-        description: "Kulaklık ve hoparlör arasında tek tık geçiş, mikrofon seviyesi kilidi ve oyundan çıkmadan çalışan kısayollar." },
-      { id: "soundpad", label: "Ses Paneli", icon: "mic", phase: null,
-        description: "Soundpad gibi: numpad tuşlarına ses ya da şarkı ata, tuşa basınca mikrofondan çalsın; Discord'daki herkes duysun, sen de kulaklıktan duy." },
-      { id: "voice", label: "Ses Değiştirici", icon: "wave", phase: null,
-        description: "Discord'da sesini değiştir: kalın, ince, robot, telsiz, mağara… Karta bas, hemen geçer; tonu ayarla, kendini kulaklıktan duy." },
-      { id: "install", label: "Format Sonrası Kurulum", icon: "install", phase: null,
-        description: "Formattan sonra kurulacak programların listesi: tek tıkla hepsini kur ya da USB'ye bir Format Kiti çıkar: formattan sonra programlar ve GMID'in kendisi, ayarları ve geçmişiyle geri gelir." },
-      { id: "photo", label: "Fotoğraf Düzenleyici", icon: "image", phase: null,
-        description: "Fotoğraf düzenle (kırp, ışık/renk, filtreler, yazı, emoji, çizim, bulanık/mozaik ile gizle, çerçeve, Discord/Instagram boyutları) ve şablonlu kolaj yap: fotoğrafları kutulara sürükle bırak." },
-      { id: "belge", label: "Belge Dönüştürücü", icon: "note", phase: null,
-        description: "PDF'i Excel'e (tablolar, taranmış sayfalar dahil), Word'e ya da resme çevir; Word/Excel/PowerPoint'i PDF yap; PDF birleştir, böl, sayfa al, döndür; Excel ↔ CSV, Word ↔ Markdown/HTML." },
-      { id: "ses", label: "Ses Düzenleyici", icon: "wave", phase: null,
-        description: "Ses dosyasını ya da videonun/klibin sesini aç: kes, kırp, sessiz yap, sesi aç/kıs, yavaş açılış/kapanış, inceltip kalınlaştır, hızlandır, ekolayzer; MP3/WAV/M4A/OGG kaydet ya da Ses Paneli'ne ekle." },
-      { id: "convert", label: "Dönüştürücü", icon: "convert", phase: null,
-        description: "Video, ses ve görselleri başka biçime çevir: MP4→MP3, MKV→MP4, video→GIF, PNG→WEBP… Sürükle bırak, birden çok dosya, kalite ve boyut seçimi." },
-      { id: "uninstall", label: "Program Kaldırıcı", icon: "trash", phase: null,
-        description: "Programı kendi kaldırıcısıyla kaldır, sonra geride kalan klasör ve kayıt defteri artıklarını katı kurallarla bul ve temizle. Dosyalar Geri Dönüşüm Kutusu'na gider, kayıtlar önce yedeklenir." },
-    ],
-  },
-  {
-    name: null,
-    screens: [{ id: "settings", label: "Kontrol Odası", icon: "gear", phase: null, description: "" }],
-  },
+export const SCREENS: Screen[] = [
+  e("home", "Giriş Salonu", "castle", "Şu an kim içeride, sırada ne var, nerede kalmıştın.", "ana sayfa ana ekran başlangıç özet home"),
+  e("library", "Kütüphane", "library", "Steam, Epic ve elle eklediğin oyunlar; gerçek oynama süreleriyle.", "oyunlarım kütüphanem oyun ekle oyun aç oyun başlat steam epic"),
+  e("servers", "Sunucular", "server", "Hangi oyun sunucusu açık, kaç kişi var; Bağlan'a bas, gir.", "server cs rust valheim minecraft ark bağlan ip adres oyun sunucusu"),
+  e("deals", "Fırsatlar", "gift", "Ücretsiz oyunlar ve istek listendeki indirimler.", "ücretsiz oyun bedava indirim kampanya epic steam ucuz fiyat istek listesi"),
+  e("follow", "Oyun Haberleri", "news", "Takip ettiğin oyunların son resmi duyuruları.", "takip ettiğim oyunlar yama notu güncelleme duyuru drops sezon haber patch valorant fortnite lol league of legends rust cs2"),
+  e("archive", "Puanlarım", "star", "Oyunlarını 5 kısa soruyla puanla, yorum yaz.", "oyun arşivi oyun puanla puan ver yorum inceleme istiyorum bitirdim"),
+  e("sessions", "Oturumlar", "clock", "Hangi gün hangi oyunu ne kadar oynadın.", "oturum geçmişi kaç saat oynadım süre oynama süresi istatistik günlük haftalık"),
+  e("wrapped", "Wrapped", "chart", "Ayın ya da yılın paylaşılabilir oyun özeti.", "gmid wrapped yıl özeti ay özeti recap istatistik kaç saat"),
+  e("clips", "Klipler", "clip", "Kayıtların ve ekran görüntülerin, oyuna göre.", "kliplerim discorda at paylaş klip kaydet kayıt ekran görüntüsü screenshot video kırp son dakika replay instant replay shadowplay medal"),
+  e("media", "Müzik", "headphones", "İndirdiğin şarkılar, listeler ve sözler.", "müzikler müzik odası şarkı çal playlist liste söz karaoke spotify mp3 oynatıcı medya"),
+  e("mvideos", "Video", "play", "İndirdiğin videolar: altyazıyla izle, kırp.", "videolar video izle oynatıcı altyazı film izle dizi izle medya"),
+  e("films", "Film & Dizi", "film", "Film ve dizi arşivin, puanların, izleneceklerin.", "film ve dizi arşivi sinema odası film öner ne izlesem ne izlesek izlenecek puan ver imdb letterboxd"),
+  e("videos", "İndirici", "download", "Bağlantıyı yapıştır, kaliteyi seç, indir.", "video indirici indir youtube tiktok instagram twitter mp3 indir şarkı indir müzik indir link bağlantı download"),
+  e("football", "Futbol", "trophy", "Canlı skor, goller, puan durumu.", "futbol kulübü maç süper lig şampiyonlar ligi skor gol puan durumu fenerbahçe galatasaray beşiktaş trabzonspor fikstür"),
+  e("feed", "Akış", "flame", "Arkadaşların ne oynuyor, ne izliyor; dinleme odaları ve turnuvalar.", "sosyal şömine başı paylaş gönderi beğeni yorum anket birlikte izle birlikte dinle dinleme odası turnuva oyun gecesi oyuncu ara lfg takım arkadaşı"),
+  e("social", "Üyeler", "users", "Malikânedeki herkes; arkadaş ekle, Discord'a katıl.", "topluluk arkadaş arkadaş ekle arkadaşlar mesaj sohbet discord katıl giriş yap davet"),
+  e("profile", "Profilim", "user", "Senin sayfan: vitrinler, rozetler, son etkinlik.", "profil hesabım seviye rozet vitrin ortak oyunlar"),
+  e("salon", "Altın Salonu", "coin", "Altın topla, oyna: slot, blackjack, rulet, okey, poker, emlak.", "oyun masası oyun masaları casino kumar altın masa oyunu şans oyunları oyna"),
+  e("fun", "Çark ve Kura", "wheel", "Çark çevir, kura çek, takım böl, zar at.", "çark ve çekiliş çark çevir kura çek çekiliş takım kur takımlara böl zar at yazı tura rastgele seç eleme kupa"),
+  e("draw", "Çizim Tahtası", "edit", "Boş tuval: çiz, kopyala, Discord'a yapıştır.", "çizim çiz tahta paint karala whiteboard ok kutu"),
+  e("notes", "Notlar", "note", "Notların, yapışkan notların, yapılacaklar.", "not al yapılacaklar liste todo yapışkan not defter ajanda"),
+  e("reminders", "Hatırlatıcılar", "bell", "Zamanı gelince haber verir, oyundayken bile.", "alarm hatırlat uyandır randevu ajanda bildirim kur"),
+  e("timer", "Sayaç", "timer", "Kronometre ve geri sayım.", "kronometre geri sayım süre tut zamanlayıcı timer fırın"),
+  e("lecture", "Ders Kaydı", "mic", "Dersi canlı yazıya döker, Notlar'a kaydeder.", "ders kaydet ders dinle yazıya dök transkript zoom teams debsis toplantı ses kaydı"),
+  e("dosya", "Dosya", "folder", "Dosyayı bırak, yapılabilecekleri göster.", "dosya aç dosya bırak düzenle çevir küçült araçlar"),
+  e("convert", "Dönüştürücü", "convert", "Video, ses ve görseli başka biçime çevirir.", "mp3 yap mp4 gif yap gif webp png jpg ico mkv çevir dönüştür sıkıştır küçült format değiştir"),
+  e("belge", "Belge", "book", "PDF, Word, Excel: çevir, birleştir, böl.", "belge dönüştürücü pdf pdf birleştir pdf böl word excel powerpoint csv markdown sayfa döndür şifre"),
+  e("photo", "Fotoğraf", "image", "Kırp, düzelt, yazı ekle, kolaj ve sticker yap.", "fotoğraf düzenleyici resim düzenle kırp filtre kolaj sticker çıkartma arka plan sil arkaplan kaldır bulanık mozaik"),
+  e("ses", "Ses Düzenleyici", "wave", "Ses dosyasını kes, yükselt, MP3 kaydet.", "ses kes şarkı kes ses yükselt mp3 ekolayzer zil sesi yavaşlat hızlandır"),
+  e("soundpad", "Ses Paneli", "keyboard", "Tuşa bas, ses Discord'da çalsın.", "soundpad ses efekti numpad mikrofondan ses çal meme sesi soundboard"),
+  e("voice", "Ses Değiştirici", "voice", "Discord'da sesini değiştir: robot, telsiz, kalın…", "sesimi değiştir robot ses kalın ses ince ses voicemod voice changer karakter sesi"),
+  e("gamemode", "Oyun Modu", "bolt", "Tek tıkla oyuna hazırlan; oyun kapanınca geri alınır.", "fps fps arttır performans hızlandır güç planı bildirim sustur oyun takılıyor optimize"),
+  e("ping", "Bağlantı Testi", "network", "Lag sende mi, sunucuda mı?", "ping lag gecikme internet yavaş internet testi hız kayıp modem takılma"),
+  e("install", "Format", "install", "Formattan sonra programların tek tıkla kurulsun.", "format sonrası kurulum program kur program indir usb format kiti yeni bilgisayar"),
+  e("uninstall", "Program Kaldırıcı", "trash", "Programı artıklarıyla kaldırır.", "program kaldır program sil sil kaldırıcı uninstall artık temizle revo"),
+  e("yenilikler", "Yenilikler", "sparkle", "Uygulamaya en son ne eklendi.", "yeni ne var yeni özellik son eklenen güncelleme notları değişiklik sürüm notları changelog"),
+  e("settings", "Ayarlar", "gear", "Uygulamanın bütün ayarları.", "kontrol odası seçenekler tercihler ayar"),
 ];
 
-export const SCREENS: Screen[] = ROOMS.flatMap((r) => r.screens);
+const EKRAN = new Map(SCREENS.map((x) => [x.id, x]));
 
-/** Yan menüdeki bir giriş: bir ya da birkaç ekran (birden çoksa menüde altında, ikonlarıyla açılırlar). */
+export interface NavTab {
+  id: string;
+  label: string;
+  icon: IconName;
+  /** Bu sekmenin altındaki ekranlar (birden çoksa sayfanın üstünde küçük geçiş çubuğu çıkar). */
+  parts: { id: string; label: string; icon: IconName }[];
+}
+
+/** Yan menüdeki bir giriş: bir ya da birkaç sekme. */
 export interface NavGroup {
   id: string;
   label: string;
   icon: IconName;
-  /** Ekran kimliği, menüdeki kısa adı ve ikonu; ilki varsayılan. */
-  tabs: { id: string; label: string; icon: IconName }[];
+  tabs: NavTab[];
 }
 
 export interface NavRoom {
@@ -131,113 +79,90 @@ export interface NavRoom {
   groups: NavGroup[];
 }
 
-const one = (id: string, label: string, icon: IconName): NavGroup => ({ id, label, icon, tabs: [{ id, label, icon }] });
+const parca = (id: string) => {
+  const s = EKRAN.get(id)!;
+  return { id, label: s.label, icon: s.icon };
+};
+/** Tek ekranlı sekme: adı ekranın adıdır. */
+const t = (id: string): NavTab => ({ ...parca(id), parts: [parca(id)] });
+/** Birkaç ekranı toplayan sekme. */
+const tt = (label: string, icon: IconName, ...ids: string[]): NavTab => ({ id: ids[0], label, icon, parts: ids.map(parca) });
+const g = (id: string, label: string, icon: IconName, ...tabs: NavTab[]): NavGroup => ({ id, label, icon, tabs });
+const one = (id: string): NavGroup => ({ ...parca(id), tabs: [t(id)] });
 
-/** Sade yan menü: ilgili ekranlar tek girişte toplanır. Adresler (#ping, #timer…) aynı kalır. */
-export const NAV: NavRoom[] = [
-  { name: null, groups: [one("home", "Giriş Salonu", "castle"), one("social", "Topluluk", "users")] },
+/** Kısa menü: dokuz giriş; sekmeler sayfanın üstünde. Adresler (#ping, #timer…) hep aynı kalır. */
+export const NAV: NavGroup[] = [
+  one("home"),
+  g("games", "Oyunlar", "library", t("library"), t("servers"), tt("Fırsatlar ve Haberler", "gift", "deals", "follow"), t("archive"), tt("İstatistik", "chart", "sessions", "wrapped")),
+  one("clips"),
+  g("media", "Müzik ve Video", "headphones", t("media"), t("mvideos"), t("films"), t("videos")),
+  one("football"),
+  g("friends", "Arkadaşlar", "users", t("feed"), t("social"), t("profile")),
+  g("masa", "Altın Salonu", "dice", t("salon"), t("fun"), t("draw")),
+  g("agenda", "Ajanda", "note", t("notes"), t("reminders"), t("timer"), t("lecture")),
+  g(
+    "tools", "Araçlar", "tool",
+    tt("Dosya", "folder", "dosya", "convert", "belge", "photo", "ses"), t("soundpad"), t("voice"),
+    tt("Bilgisayar", "monitor", "gamemode", "ping", "install", "uninstall"),
+  ),
+];
+
+/** Menünün altında hep görünen girişler. */
+export const NAV_ALT: NavGroup[] = [one("yenilikler"), one("settings")];
+
+/** Eski, uzun menü (Ayarlar → Görünüm → Eski menü). Adlar yine tek listeden gelir. */
+export const NAV_ESKI: NavRoom[] = [
+  { name: null, groups: [one("home"), one("social")] },
   {
     name: "Oyun Salonu",
-    groups: [
-      {
-        id: "games",
-        label: "Oyunlarım",
-        icon: "library",
-        tabs: [
-          { id: "library", label: "Kütüphane", icon: "grid" },
-          { id: "sessions", label: "Oturumlar", icon: "clock" },
-          { id: "archive", label: "Puanlarım", icon: "star" },
-          { id: "follow", label: "Takip", icon: "bell" },
-          { id: "wrapped", label: "Wrapped", icon: "sparkle" },
-        ],
-      },
-      one("servers", "Sunucular", "server"),
-      one("clips", "Kliplerim", "clip"),
-      one("deals", "Fırsatlar", "gift"),
-      one("gamemode", "Oyun Modu", "bolt"),
-    ],
+    groups: [g("games", "Oyunlar", "library", t("library"), t("sessions"), t("archive"), t("follow"), t("wrapped")), one("servers"), one("clips"), one("deals"), one("gamemode")],
   },
   {
     name: "Eğlence Salonu",
     groups: [
-      {
-        id: "media",
-        label: "Medya",
-        icon: "headphones",
-        tabs: [
-          { id: "mvideos", label: "Videolar", icon: "film" },
-          { id: "media", label: "Müzikler", icon: "headphones" },
-          { id: "videos", label: "İndirici", icon: "download" },
-        ],
-      },
-      one("feed", "Sosyal", "sparkle"),
-      one("films", "Film & Dizi", "film"),
-      one("football", "Futbol", "trophy"),
-      {
-        id: "masa",
-        label: "Oyun Masası",
-        icon: "dice",
-        tabs: [
-          { id: "salon", label: "Altın Salonu", icon: "coin" },
-          { id: "fun", label: "Çark & Çekiliş", icon: "wheel" },
-          { id: "draw", label: "Çizim Tahtası", icon: "edit" },
-        ],
-      },
+      g("media", "Müzik ve Video", "headphones", t("mvideos"), t("media"), t("videos")),
+      one("feed"), one("films"), one("football"),
+      g("masa", "Altın Salonu", "dice", t("salon"), t("fun"), t("draw")),
     ],
   },
   {
     name: "Çalışma Odası",
     groups: [
-      {
-        id: "agenda",
-        label: "Ajanda",
-        icon: "note",
-        tabs: [
-          { id: "notes", label: "Notlar", icon: "note" },
-          { id: "lecture", label: "Ders Kaydı", icon: "mic" },
-          { id: "reminders", label: "Hatırlatıcılar", icon: "bell" },
-          { id: "timer", label: "Sayaç", icon: "timer" },
-        ],
-      },
-      {
-        id: "sesgrup",
-        label: "Ses Paneli",
-        icon: "keyboard",
-        tabs: [
-          { id: "soundpad", label: "Ses Paneli", icon: "keyboard" },
-          { id: "voice", label: "Ses Değiştirici", icon: "wave" },
-        ],
-      },
-      {
-        id: "tools",
-        label: "Araçlar",
-        icon: "tool",
-        tabs: [
-          { id: "ping", label: "Bağlantı Testi", icon: "network" },
-          { id: "install", label: "Format", icon: "install" },
-          { id: "convert", label: "Dönüştürücü", icon: "convert" },
-          { id: "belge", label: "Belge", icon: "note" },
-          { id: "photo", label: "Fotoğraf", icon: "image" },
-          { id: "ses", label: "Ses", icon: "wave" },
-          { id: "uninstall", label: "Kaldırıcı", icon: "trash" },
-        ],
-      },
+      g("agenda", "Ajanda", "note", t("notes"), t("lecture"), t("reminders"), t("timer")),
+      g("sesgrup", "Ses Paneli", "keyboard", t("soundpad"), t("voice")),
+      g("tools", "Araçlar", "tool", t("dosya"), t("ping"), t("install"), t("convert"), t("belge"), t("photo"), t("ses"), t("uninstall")),
     ],
   },
-  { name: null, groups: [one("settings", "Kontrol Odası", "gear")] },
+  { name: null, groups: [one("settings")] },
 ];
 
-/** Menüdeki sıraya göre tüm ekranlar (sayfa geçişinin yönü için). */
-export const NAV_ORDER: string[] = NAV.flatMap((r) => r.groups.flatMap((g) => g.tabs.map((t) => t.id)));
+const hepsi = (eski: boolean) => (eski ? NAV_ESKI.flatMap((r) => r.groups) : [...NAV, ...NAV_ALT]);
 
-export function groupOf(id: string): NavGroup | undefined {
-  return NAV.flatMap((r) => r.groups).find((g) => g.tabs.some((t) => t.id === id));
+/** Menüdeki sıraya göre tüm ekranlar (sayfa geçişinin yönü için). */
+export const NAV_ORDER: string[] = hepsi(false).flatMap((x) => x.tabs.flatMap((y) => y.parts.map((p) => p.id)));
+
+export function groupOf(id: string, eski = false): NavGroup | undefined {
+  return hepsi(eski).find((x) => tabOf(id, x));
+}
+
+/** Ekranın girişteki sekmesi. */
+export function tabOf(id: string, x: NavGroup | undefined): NavTab | undefined {
+  return x?.tabs.find((y) => y.parts.some((p) => p.id === id));
 }
 
 export function findScreen(id: string): Screen | undefined {
-  return SCREENS.find((s) => s.id === id);
+  return EKRAN.get(id);
+}
+
+/** Ekranın bulunduğu yerin yazısı: "Müzik ve Video → İndirici". Girişin kendisiyse yalnız adı. */
+export function yolu(id: string): string {
+  const x = groupOf(id);
+  const y = tabOf(id, x);
+  const ad = findScreen(id)?.label ?? "";
+  if (!x || !y) return ad;
+  return [x.label, y.label, ad].filter((v, i, a) => a.indexOf(v) === i).join(" → ");
 }
 
 export function roomOf(id: string): string | null {
-  return ROOMS.find((r) => r.screens.some((s) => s.id === id))?.name ?? null;
+  return NAV_ESKI.find((r) => r.groups.some((x) => tabOf(id, x)))?.name ?? null;
 }

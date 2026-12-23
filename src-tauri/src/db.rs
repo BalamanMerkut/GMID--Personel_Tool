@@ -100,7 +100,7 @@ const MIGRATIONS: &[&str] = &[
         segments    TEXT NOT NULL,
         created_at  INTEGER NOT NULL
     );",
-    // 8 — kullanıcının kendi çalma listeleri (Medya Oynatıcı)
+    // 8 — kullanıcının kendi çalma listeleri (Müzik)
     "CREATE TABLE playlists (
         id         TEXT PRIMARY KEY,
         name       TEXT NOT NULL,
@@ -152,7 +152,7 @@ const MIGRATIONS: &[&str] = &[
     );
     CREATE INDEX play_sessions_game ON play_sessions (game_id, started_at);
     CREATE INDEX play_sessions_time ON play_sessions (started_at);",
-    // 10 — Oyun Arşivi: Türkçe etiketler, arşivde olup kütüphanede olmayan oyunlar, puanlar (Faz 3b)
+    // 10 — Puanlarım: Türkçe etiketler, arşivde olup kütüphanede olmayan oyunlar, puanlar (Faz 3b)
     "ALTER TABLE games ADD COLUMN tags TEXT NOT NULL DEFAULT '[]';
     ALTER TABLE games ADD COLUMN in_library INTEGER NOT NULL DEFAULT 1;
     -- etiketler için bilgiler bir kez yeniden alınır
@@ -179,7 +179,7 @@ const MIGRATIONS: &[&str] = &[
         updated_at   INTEGER NOT NULL,
         UNIQUE (author, subject_kind, subject_id)
     );",
-    // 11 — Kliplerim: kayıt programlarının klip ve ekran görüntüleri (dosyalar yerinde kalır)
+    // 11 — Klipler: kayıt programlarının klip ve ekran görüntüleri (dosyalar yerinde kalır)
     "CREATE TABLE captures (
         id          TEXT PRIMARY KEY,
         path        TEXT NOT NULL UNIQUE,
@@ -245,7 +245,7 @@ const MIGRATIONS: &[&str] = &[
     // 14 — Steam dışı oyunlar Microsoft Store'un dikey posterini denesin (Minecraft; Wikipedia'dan gelenler yatay logo)
     "UPDATE games SET meta_at = NULL
      WHERE steam_appid IS NULL AND (cover IS NULL OR cover LIKE '%wiki-%');",
-    // 15 — Film & Dizi Arşivi (Faz 6): film/dizi bilgileri (Wikipedia + Wikidata), puanlara ek alanlar
+    // 15 — Film & Dizi (Faz 6): film/dizi bilgileri (Wikipedia + Wikidata), puanlara ek alanlar
     "CREATE TABLE titles (
         id         TEXT PRIMARY KEY,
         -- movie | series

@@ -1,5 +1,5 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-// Oyun Arşivi ve Film & Dizi Arşivi puanlama kartı: sorular, ağırlıklar ve etiketler
+// Puanlarım ve Film & Dizi puanlama kartı: sorular, ağırlıklar ve etiketler
 // (Rust tarafındaki `reviews.rs` ile aynı hesap).
 import type { Recommend, ReviewStatus, Scores } from "./types";
 

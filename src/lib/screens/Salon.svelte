@@ -4,7 +4,7 @@
   import Sekmeler from "../components/Sekmeler.svelte";
   // Altın Salonu (Faz 12): altın (gerçek para değil), saatlik/günlük/haftalık ödül, yazı tura, slot, blackjack.
   // Her şey GMID sunucusunda hesaplanır; burası yalnız gösterir.
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import Icon from "../Icon.svelte";
   import Avatar from "../components/social/Avatar.svelte";
   import BlackjackOyunu, { type El } from "../components/salon/BlackjackOyunu.svelte";
@@ -20,6 +20,7 @@
   import Istatistik from "../components/salon/Istatistik.svelte";
   import Kupalar from "../components/salon/Kupalar.svelte";
   import SalonYonetim from "../components/salon/SalonYonetim.svelte";
+  import { focus, takeFocus } from "../focus.svelte";
   import { getJson, setJson } from "../settings.svelte";
   import { istek, sosyal, type Kisi } from "../social.svelte";
   import { notify } from "../toast.svelte";
@@ -28,7 +29,7 @@
   type Hareket = { zaman: number; miktar: number; neden: string };
   type Ozet = { altin: number; oduller: Odul[]; el: El | null; hareketler: Hareket[]; liderler: { kisi: Kisi; altin: number }[]; basarim_hazir?: number };
 
-  const ODUL_ADI = { saatlik: "Saatlik", gunluk: "Günlük", haftalik: "Haftalık" } as const;
+  const ODUL_ADI = { saatlik: "Saatlik", gunluk: "Günlük", haftalik: "Haftalık", yilbasi: "Yılbaşı" } as const;
   let o = $state<Ozet | null>(null);
   let hata = $state("");
   let mesgul = $state(false);
@@ -47,6 +48,20 @@
     // Oynarken tamamlanan kupa sekmede sayı olarak görünsün.
     if (!mesgul) void yukle();
   }
+
+  // "salon:rulet", "salon:kupalar": arama ve Yenilikler doğrudan oyunu ya da bölümü açar.
+  $effect(() => {
+    void focus.n;
+    const x = untrack(() => takeFocus("salon"));
+    if (!x) return;
+    if (x in OYUN_ADI) {
+      sekme = "altin";
+      oyun = x as OyunId;
+    } else if (x === "malikane" || x === "istatistik" || x === "kupalar") {
+      oyun = null;
+      sekme = x;
+    }
+  });
 
   const altin = (n: number) => n.toLocaleString("tr-TR");
   const kalanYazi = (ms: number) => {

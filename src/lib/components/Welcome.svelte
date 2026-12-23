@@ -84,9 +84,9 @@
   }
 
   const ROOMS: [IconName, string, string][] = [
-    ["server", "Oyun Salonu", "GMID sunucuları, kütüphanen, oturumların, fırsatlar ve kliplerin."],
-    ["film", "Eğlence Salonu", "Oyun ve film arşivin, çark & çekiliş, medya oynatıcı, video indirici."],
-    ["note", "Çalışma Odası", "Notlar, hatırlatıcılar, sayaç ve ses ayarları."],
+    ["server", "Oyunlar ve Klipler", "Kütüphanen, GMID sunucuları, fırsatlar, kliplerin."],
+    ["film", "Müzik, Video, Arkadaşlar", "Şarkılar, filmler, video indirme, Akış ve Altın Salonu."],
+    ["note", "Ajanda ve Araçlar", "Notlar, hatırlatıcılar, sayaç, dosya işleri."],
   ];
 </script>
 
@@ -114,7 +114,7 @@
       {:else if step === 1}
         <span class="badge"><Icon name="keyboard" size={20} /></span>
         <h2>Kısayollar her yerde çalışır</h2>
-        <p class="lead">Oyundayken bile. Hepsi Kontrol Odası → Kısayollar'dan değiştirilebilir.</p>
+        <p class="lead">Oyundayken bile. Hepsi Ayarlar → Kısayollar'dan değiştirilebilir.</p>
         <ul class="keys">
           {#each shortcuts as [accel, label] (label)}
             <li><span>{label}</span><span class="kb">{#each accel.split("+") as k, i (i)}{#if i}<i>+</i>{/if}<kbd>{k}</kbd>{/each}</span></li>

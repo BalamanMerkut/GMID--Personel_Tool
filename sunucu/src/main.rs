@@ -36,6 +36,7 @@ mod tunel;
 mod turnuva;
 mod ws;
 mod yedek;
+mod yilbasi;
 
 use axum::routing::{delete, get, post, put};
 use axum::Router;
@@ -316,6 +317,7 @@ async fn main() {
                 gece::hatirlat(&s8);
                 // Haftanın klibi ve haftalık özet (pazartesi 12:00).
                 hafta::kontrol(&s8);
+                yilbasi::kontrol(&s8);
             })
             .await;
         }

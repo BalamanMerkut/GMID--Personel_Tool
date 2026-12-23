@@ -283,7 +283,7 @@ impl Dictation {
                     );
                 }
             } else {
-                // Haber verilmeyecekse kart hiç gösterilmez (kural yine eklenir; Kontrol Odası'ndan silinebilir).
+                // Haber verilmeyecekse kart hiç gösterilmez (kural yine eklenir; Ayarlar'dan silinebilir).
                 p.retain(|l| !added.contains(&l.id));
             }
             // Geri alınmazsa kart kendiliğinden kapanır, kural kalır.
@@ -333,7 +333,7 @@ impl Dictation {
         Ok(())
     }
 
-    /// Kontrol Odası'ndaki "Son dikteler"den düzeltme: o diktenin yazısıyla karşılaştırır, önerileri döner.
+    /// Ayarlar'daki "Son dikteler"den düzeltme: o diktenin yazısıyla karşılaştırır, önerileri döner.
     pub fn correct(&self, app: &AppHandle, at: i64, edited: &str) -> Vec<(String, String)> {
         let text = self
             .history
@@ -832,7 +832,7 @@ fn run(
         )
         .map_err(|e| {
             if e == "WHISPER_MISSING" {
-                "Whisper modeli kurulu değil (Kontrol Odası → Sesle yazma).".to_string()
+                "Whisper modeli kurulu değil (Ayarlar → Sesle yazma).".to_string()
             } else {
                 e
             }

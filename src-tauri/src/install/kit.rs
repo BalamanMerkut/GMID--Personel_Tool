@@ -90,7 +90,7 @@ pub fn script(items: &[Item], created: &str) -> String {
         .replace("\r\r\n", "\r\n")
 }
 
-const SCRIPT: &str = r#"# GMID Tool · Format Sonrası Kurulum (Merkut Studios)
+const SCRIPT: &str = r#"# GMID Tool · Format (Merkut Studios)
 # Bu dosyayı GMID Tool {created} tarihinde oluşturdu. Kur.bat ile çalıştır.
 $ErrorActionPreference = 'Continue'
 try { $Host.UI.RawUI.WindowTitle = 'GMID Format Kiti' } catch {}

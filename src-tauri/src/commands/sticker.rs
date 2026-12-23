@@ -146,7 +146,7 @@ pub fn sticker_cleanup(dir: State<'_, DataDir>, work: String) {
     }
 }
 
-/// Videonun tek karesi (PNG). Kliplerim → "Bu kareyi düzenle".
+/// Videonun tek karesi (PNG). Klipler → "Bu kareyi düzenle".
 #[tauri::command]
 pub async fn video_still(app: AppHandle, path: String, t: f64) -> CmdResult<Response> {
     let ff = crate::karaoke::ffmpeg_path(&app)?;

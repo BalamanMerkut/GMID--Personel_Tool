@@ -4,7 +4,7 @@
 //!
 //! - Kurallar her diktede uygulanır (büyük/küçük harf fark etmez, sözcük sınırında; "GMD'ye" gibi eklerde ek
 //!   korunur) ve doğru sözcükler Whisper'a ipucu olarak da verilir.
-//! - Öğrenme: dikteden sonra yazıyı düzeltirsen (yapıştırılan yerde ya da Kontrol Odası'ndaki "Son dikteler"de)
+//! - Öğrenme: dikteden sonra yazıyı düzeltirsen (yapıştırılan yerde ya da Ayarlar'daki "Son dikteler"de)
 //!   eski ve yeni yazı karşılaştırılır. Değişen kısa parça yanlış duyulmuşa benziyorsa (yazılışı yakın, ya da
 //!   doğrusu kısaltma/marka/sayı) kendiliğinden kural olur ve birkaç saniye "Geri al" gösterilir; cümleyi
 //!   başka türlü söylemek (sözcüğü bambaşka bir sözcükle değiştirmek) ve silmek öğrenilmez.

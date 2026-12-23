@@ -225,8 +225,8 @@
   {#if st && !st.ffmpeg}
     <section class="panel wide warn">
       <Icon name="info" />
-      <span>Sesleri okumak için FFmpeg gerekli. Video İndirici'nin araçlarını bir kez kur.</span>
-      <button class="btn ghost" onclick={() => onnavigate("videos")}>Video İndirici</button>
+      <span>Sesleri okumak için FFmpeg gerekli. İndirici'nin araçlarını bir kez kur.</span>
+      <button class="btn ghost" onclick={() => onnavigate("videos")}>İndirici</button>
     </section>
   {/if}
 
@@ -251,7 +251,7 @@
               <span class="sub small">{added ? "Eklendi" : d.audioOnly ? "Müzik" : "Video (sesi)"}</span>
             </button>
           {:else}
-            <p class="sub small">Video İndirici'den indirdiğin müzik ve videolar burada görünür.</p>
+            <p class="sub small">İndirici'den indirdiğin müzik ve videolar burada görünür.</p>
           {/each}
         </div>
       {/if}

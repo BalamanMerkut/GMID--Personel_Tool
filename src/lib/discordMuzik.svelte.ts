@@ -37,7 +37,7 @@ function izle() {
 
 export async function discordaCal(d: Download): Promise<void> {
   if (!sosyal.anahtar) {
-    notify("Önce Kontrol Odası → Topluluk'tan Discord ile giriş yap", "info");
+    notify("Önce Ayarlar → Topluluk'tan Discord ile giriş yap", "info");
     return;
   }
   if (!d.filePath) return;

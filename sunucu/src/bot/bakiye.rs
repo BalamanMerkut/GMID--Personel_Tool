@@ -54,6 +54,7 @@ pub fn kart(
             let ad = match *a {
                 "saatlik" => "Saatlik",
                 "gunluk" => "Günlük",
+                "yilbasi" => "🎁 Yılbaşı hediyesi",
                 _ => "Haftalık",
             };
             if *kalan <= 0 {
@@ -68,7 +69,7 @@ pub fn kart(
             "color": super::oda::RENK,
             "title": format!("🪙 {} altın", binlik(altin)),
             "description": format!(
-                "<@{kim}> · Altın Salonu'nda **{sira}.** sırada\n\n{}\n\nÖdülleri GMID Tool → Eğlence Salonu → Altın Salonu'ndan alabilirsiniz, efendim.",
+                "<@{kim}> · Altın Salonu'nda **{sira}.** sırada\n\n{}\n\nÖdülleri GMID Tool → Altın Salonu'ndan alabilirsiniz, efendim.",
                 odul.join("\n")
             ),
             "footer": { "text": "GMID Malikânesi · Altın gerçek para değildir, satılmaz, alınmaz" },

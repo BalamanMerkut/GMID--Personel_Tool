@@ -1,10 +1,14 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-// Bir dosyayı başka bir araca gönderme (ör. Kliplerim → Fotoğraf düzenleyici / Sticker / Dönüştürücü).
+// Bir dosyayı başka bir araca gönderme (ör. Klipler → Fotoğraf düzenleyici / Sticker / Dönüştürücü).
 // Gönderen `handOff` ile bırakır ve o ekrana gider; açılan ekran `takeHandoff` ile alır.
 
 export type Handoff = {
-  to: "edit" | "sticker" | "convert" | "audio";
+  to: "edit" | "sticker" | "collage" | "convert" | "audio" | "belge";
   path?: string;
+  /** Birden çok dosya (path ilkidir). */
+  paths?: string[];
+  /** İstenen hedef biçim (ör. "mp3", "docx"). */
+  target?: string;
   /** Hazır resim (ör. videodan alınan kare). */
   bitmap?: ImageBitmap;
   name?: string;

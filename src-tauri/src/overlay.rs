@@ -97,7 +97,7 @@ pub fn show_osd(app: &AppHandle, icon: &str, text: impl Into<String>) {
 /// almaz, tıklamalar alttaki pencereye geçer; oyunun üstünde de görünür. Sağ altta uyarı kartları açıksa
 /// onların üstünde durur.
 pub fn show_toast(app: &AppHandle, icon: &str, title: &str, text: impl Into<String>) {
-    // Ayarlardan kapatılabilir (Kontrol Odası → Ses & Mikrofon).
+    // Ayarlardan kapatılabilir (Ayarlar → Ses & Mikrofon).
     let enabled = app
         .state::<crate::db::Db>()
         .setting_json::<bool>("ui.osd")

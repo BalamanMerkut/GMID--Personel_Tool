@@ -19,12 +19,12 @@
 
   // Malikânenin odaları: uygulamanın keyif bölümlerine büyük kapılar (her biri bir oda gibi).
   const ODALAR: { id: string; ad: string; alt: string; simge: IconName; renk: string }[] = [
-    { id: "salon", ad: "Oyun Masaları", alt: "Poker, okey, emlak, Malikânem", simge: "dice", renk: "#1f6b46" },
-    { id: "films", ad: "Sinema Odası", alt: "Film & dizi arşivi, puanlar", simge: "film", renk: "#7a2433" },
-    { id: "media", ad: "Müzik Odası", alt: "Şarkıların ve listelerin", simge: "headphones", renk: "#4b3a8c" },
-    { id: "feed", ad: "Şömine Başı", alt: "Arkadaşlar ne oynuyor, ne izliyor", simge: "sparkle", renk: "#9a5a1c" },
+    { id: "salon", ad: "Altın Salonu", alt: "Poker, okey, emlak, Malikânem", simge: "dice", renk: "#1f6b46" },
+    { id: "films", ad: "Film & Dizi", alt: "İzlediklerin, izleyeceklerin, puanların", simge: "film", renk: "#7a2433" },
+    { id: "media", ad: "Müzik", alt: "Şarkıların ve listelerin", simge: "headphones", renk: "#4b3a8c" },
+    { id: "feed", ad: "Akış", alt: "Arkadaşlar ne oynuyor, ne izliyor", simge: "flame", renk: "#9a5a1c" },
     { id: "library", ad: "Kütüphane", alt: "Oyunların, oturumların", simge: "library", renk: "#2b4f86" },
-    { id: "football", ad: "Futbol Kulübü", alt: "Maçlar, canlı skor", simge: "trophy", renk: "#1d7a72" },
+    { id: "football", ad: "Futbol", alt: "Maçlar, canlı skor", simge: "trophy", renk: "#1d7a72" },
   ];
   const lastBackup = $derived(info?.backups[0]);
 
@@ -128,7 +128,7 @@
       <section class="panel">
         <div class="spread">
           <h3 class="h2"><Icon name="download" />İndirmeler</h3>
-          <button class="link" onclick={() => onnavigate("videos")}>Video İndirici</button>
+          <button class="link" onclick={() => onnavigate("videos")}>İndirici</button>
         </div>
         {#each dlRecent as d (d.id)}
           {@const pct = Math.round((downloads.live[d.id]?.progress ?? d.progress) * 100)}
@@ -137,7 +137,7 @@
             <span class="m tnum">{d.status === "done" ? "indi ✓" : d.status === "queued" ? "sırada" : d.status === "error" ? "hata" : d.status === "paused" ? "duraklatıldı" : `%${pct}`}</span>
           </button>
         {:else}
-          <p class="sub small">Devam eden indirme yok. Bir video bağlantısını <button class="link inl" onclick={() => onnavigate("videos")}>Video İndirici</button>'ye yapıştır.</p>
+          <p class="sub small">Devam eden indirme yok. Bir video bağlantısını <button class="link inl" onclick={() => onnavigate("videos")}>İndirici</button>'ye yapıştır.</p>
         {/each}
       </section>
 
@@ -189,7 +189,7 @@
         <ul class="tips">
           <li>Pencereyi kapatınca GMID Tool <b>tepside</b> (saatin yanında) çalışmaya devam eder; hatırlatıcılar ve sayaçlar yine çalar.</li>
           <li>Bir notu <b>masaüstüne yapıştırabilirsin</b>: her zaman üstte duran küçük bir not olur.</li>
-          <li>Windows açılınca kendiliğinden başlaması için: <button class="link" onclick={() => onnavigate("settings")}>Kontrol Odası → Başlangıç</button></li>
+          <li>Windows açılınca kendiliğinden başlaması için: <button class="link" onclick={() => onnavigate("settings")}>Ayarlar → Başlangıç</button></li>
         </ul>
       </section>
     </div>

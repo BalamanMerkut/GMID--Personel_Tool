@@ -159,9 +159,9 @@ pub fn search(db: &Db, query: &str) -> Vec<Hit> {
                         sub: [
                             Some(
                                 if lib == 1 {
-                                    "Kütüphanem"
+                                    "Kütüphane"
                                 } else {
-                                    "Oyun Arşivi"
+                                    "Puanlarım"
                                 }
                                 .to_string(),
                             ),

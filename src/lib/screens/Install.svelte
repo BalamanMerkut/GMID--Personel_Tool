@@ -1,6 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // Format Sonrası Kurulum: katalogdan listeni yap, tek tıkla kur ya da USB'ye "Format Kiti" çıkar.
+  // Format: katalogdan listeni yap, tek tıkla kur ya da USB'ye "Format Kiti" çıkar.
   import { onMount } from "svelte";
   import { api, formatSize } from "../api";
   import { on } from "../bus";
@@ -201,7 +201,7 @@
 <div class="inst">
   <section class="panel hero">
     <div class="htx">
-      <h2>Format Sonrası Kurulum</h2>
+      <h2>Format</h2>
       <p class="sub">
         Formattan sonra programları tek tek indirme. Listeni yap; ister şimdi tek tıkla kur, ister USB'ye bir
         <b>Format Kiti</b> çıkar: formattan sonra <b>Kur.bat</b>'a çift tıklarsın, programlar kurulur, GMID de ayarları ve

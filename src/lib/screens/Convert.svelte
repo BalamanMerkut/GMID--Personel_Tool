@@ -55,14 +55,14 @@
     return e === first ? second : first;
   }
 
-  async function add(paths: string[]) {
+  async function add(paths: string[], hedef?: string) {
     const fresh = paths.filter((p) => !rows.some((r) => r.path === p));
     if (!fresh.length) return;
     reading = true;
     try {
       const probes = await api.convert.probe(fresh);
       const bad = probes.filter((p) => p.kind === "unknown").length + (fresh.length - probes.length);
-      rows = [...rows, ...probes.filter((p) => p.kind !== "unknown").map((p) => ({ ...p, target: defaultTarget(p) }))];
+      rows = [...rows, ...probes.filter((p) => p.kind !== "unknown").map((p) => ({ ...p, target: hedef && p.targets.includes(hedef) ? hedef : defaultTarget(p) }))];
       if (bad) notify(`${bad} dosya okunamadı ya da desteklenmiyor.`, "info");
     } catch (e) {
       notify(String(e), "info");
@@ -117,7 +117,7 @@
 
   onMount(() => {
     const h = takeHandoff("convert");
-    if (h?.path) void add([h.path]);
+    if (h?.path) void add(h.paths ?? [h.path], h.target);
     void api.convert.list().then((l) => (jobs = l));
     const offs: (() => void)[] = [];
     void on<ConvJob[]>("convert-progress", (l) => (jobs = l)).then((u) => offs.push(u));
@@ -270,7 +270,7 @@
   <p class="sub small foot">
     Biçim zaten uygunsa (ör. MP4 → MKV, videodaki AAC sesi → M4A) dosya yeniden kodlanmaz, yalnız kabı değişir:
     saniyeler sürer ve kalite hiç düşmez. Diğer durumlarda seçtiğin kaliteyle yeniden kodlanır. GIF en fazla 480 px
-    yükseklikte ve saniyede 10–15 karedir. Dönüştürücü, Video İndirici'nin kurduğu FFmpeg'i kullanır.
+    yükseklikte ve saniyede 10–15 karedir. Dönüştürücü, İndirici'nin kurduğu FFmpeg'i kullanır.
   </p>
 </div>
 

@@ -154,7 +154,7 @@
         </div>
       {:else}
         <span class="sub small">
-          Ayarlar, notlar, kütüphane, geçmiş ve kapaklarla birlikte tek dosya: <b>Format Sonrası Kurulum → Format Kiti</b>
+          Ayarlar, notlar, kütüphane, geçmiş ve kapaklarla birlikte tek dosya: <b>Format → Format Kiti</b>
           ile oluşturulur (<code>GMID-Yedek.zip</code>). Buradan geri yükleyebilirsin.
         </span>
         <div class="row">

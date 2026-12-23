@@ -599,7 +599,7 @@
       </div>
       <button class="btn" onclick={pick} disabled={!!busy}><Icon name="folder" size={15} />Dosya aç</button>
     </section>
-    <p class="sub small hint">İpucu: Kliplerim'de bir klibi açıp "Sesi düzenle" dersen Discord sesi ya da mikrofon ayrı ayrı açılabilir.</p>
+    <p class="sub small hint">İpucu: Klipler'de bir klibi açıp "Sesi düzenle" dersen Discord sesi ya da mikrofon ayrı ayrı açılabilir.</p>
   {:else}
     <section class="panel ed">
       <div class="top">

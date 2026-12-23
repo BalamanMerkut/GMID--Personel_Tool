@@ -2,8 +2,10 @@
 <script lang="ts">
   import logo from "../../assets/gmid-logo.webp";
   import Icon from "../Icon.svelte";
-  import { activeSummary } from "../downloads.svelte";
-  import { groupOf, NAV } from "../nav";
+  import { groupOf, NAV_ALT, NAV_ESKI } from "../nav";
+  import { eskiMenu, gizle, gorunenMenu, menu, menuSifirla, siraliMenu, tasi } from "../menu.svelte";
+  import { grupRozeti, rozetBaslat } from "../rozet.svelte";
+  import { bakildi, yeniMi } from "../yenilik.svelte";
   import { player } from "../player.svelte";
   import { onMount } from "svelte";
   import { api, inTauri } from "../api";
@@ -12,17 +14,16 @@
   import { on } from "../bus";
   import type { UpdateStatus } from "../types";
   import { community, joinDiscord, startCommunity } from "../community.svelte";
-  import { dealsBadge, startDealsBadge } from "../dealsBadge.svelte";
+  import { startDealsBadge } from "../dealsBadge.svelte";
   import { profilGoster, sosyal, sosyalBaslat } from "../social.svelte";
   import Avatar from "./social/Avatar.svelte";
   import { isMini, setMini } from "../sidebar.svelte";
   import type { NavGroup } from "../nav";
 
   let { current, version, onnavigate }: { current: string; version: string; onnavigate: (id: string) => void } = $props();
-  const downloading = $derived(activeSummary().count);
   // Bir girişe yeniden tıklayınca en son açık olan sekmesine gidilir.
   const last: Record<string, string> = {};
-  const currentGroup = $derived(groupOf(current)?.id);
+  const currentGroup = $derived(groupOf(current, menu.eski)?.id);
   // Seçili ekran menüde aşağıda kaldıysa (kısa ekran) görünür alana kaydır; alt bölümün açılma geçişi bitince.
   let navEl: HTMLElement | undefined = $state();
   $effect(() => {
@@ -43,12 +44,47 @@
     openGroup = currentGroup ?? null;
   });
   function clickGroup(g: NavGroup) {
-    if (g.tabs.length > 1 && currentGroup === g.id) {
+    if (menu.eski && g.tabs.length > 1 && currentGroup === g.id) {
       openGroup = openGroup === g.id ? null : g.id;
       return;
     }
     onnavigate(last[g.id] ?? g.tabs[0].id);
   }
+  const yeniGrup = (g: NavGroup) => g.id !== currentGroup && g.tabs.some((t) => t.parts.some((p) => yeniMi(p.id)));
+  $effect(() => bakildi(current));
+
+  // Menüyü düzenle: tutup sürükle ya da ok tuşları; göz simgesi gizler.
+  let tutulan = $state<string | null>(null);
+  let satirlar: HTMLElement[] = $state([]);
+  function tut(e: PointerEvent, id: string) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    tutulan = id;
+    const oynat = (ev: PointerEvent) => {
+      const i = satirlar.findIndex((el) => el && ev.clientY < el.getBoundingClientRect().bottom);
+      tasi(id, i < 0 ? satirlar.length - 1 : i);
+    };
+    const birak = () => {
+      tutulan = null;
+      window.removeEventListener("pointermove", oynat);
+      window.removeEventListener("pointerup", birak);
+      window.removeEventListener("pointercancel", birak);
+    };
+    window.addEventListener("pointermove", oynat);
+    window.addEventListener("pointerup", birak);
+    window.addEventListener("pointercancel", birak);
+  }
+  function tutTus(e: KeyboardEvent, id: string, i: number) {
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    tasi(id, i + (e.key === "ArrowUp" ? -1 : 1));
+    (e.currentTarget as HTMLElement).focus();
+  }
+  function duzenle() {
+    if (mini) setMini(false);
+    menu.duzenle = true;
+  }
+
   /** Daraltılmış menüde ad şeridi, menünün kaydırma alanına takılmasın diye ekrana sabitlenir. */
   function tip(node: HTMLElement) {
     const place = () => node.style.setProperty("--ty", `${node.getBoundingClientRect().top + node.offsetHeight / 2}px`);
@@ -66,6 +102,7 @@
     startCommunity();
     startDealsBadge();
     sosyalBaslat();
+    const rozetDur = rozetBaslat();
     // Futbol ilk açılışta beklemesin: açılıştan biraz sonra bu haftanın maçları arkada hazırlanır.
     const futbol = setTimeout(() => {
       if (inTauri) void onceHazirla(api.football, getJson<string>("football.league", "all")).catch(() => {});
@@ -74,6 +111,7 @@
     const stop = on<UpdateStatus>("update", (s) => (update = s));
     return () => {
       clearTimeout(futbol);
+      rozetDur();
       void stop.then((f) => f());
     };
   });
@@ -101,53 +139,80 @@
       <button class="dc dar" onclick={joinDiscord} aria-label="GMID Discord sunucusuna katıl" title="GMID Discord sunucusuna katıl"><Icon name="discord" size={15} /></button>
     {/if}
   </div>
-  <nav bind:this={navEl}>
-    {#each NAV as room, i (i)}
-      {#if room.name}
-        <div class="room">{room.name}</div>
-      {/if}
-      {#if i > 0}<div class="sep"></div>{/if}
-      {#each room.groups as g (g.id)}
-        {@const multi = g.tabs.length > 1}
-        {@const open = multi && openGroup === g.id}
-        <div class="grp" class:open>
-          <button
-            class="nav"
-            class:top={!room.name}
-            aria-current={currentGroup === g.id && (!multi || !open) ? "page" : undefined}
-            class:here={currentGroup === g.id}
-            aria-expanded={multi ? open : undefined}
-            use:tip
-            onclick={() => clickGroup(g)}
-          >
-            <Icon name={g.icon} />
-            <span class="label">{g.label}</span>
-            {#if g.id === "media" && player.item}<span class="eq" class:paused={!player.playing} title={player.playing ? "Çalıyor" : "Duraklatıldı"}><i></i><i></i><i></i></span>{/if}
-            {#if g.id === "social" && sosyal.gelen.length}<span class="badge new tnum" title="Arkadaşlık isteği">{sosyal.gelen.length}</span>{/if}
-            {#if g.id === "feed" && sosyal.bildirim}<span class="badge new tnum" title="Paylaşımına beğeni ya da yorum">{sosyal.bildirim}</span>{/if}
-            {#if g.id === "deals" && dealsBadge.count}<span class="badge new tnum" title={dealsBadge.wish ? "İstek listende indirime giren oyun var" : "Yeni ücretsiz oyun var"}>{dealsBadge.count}</span>{/if}
-            {#if g.id === "media" && downloading}<span class="badge tnum" title="{downloading} indirme sürüyor">{downloading}</span>{/if}
-            {#if multi}<span class="chev"><Icon name="chevr" size={15} /></span>{/if}
-            <i class="tip">{g.label}</i>
-          </button>
-          {#if multi}
-            <div class="subs">
-              <div>
-                {#each g.tabs as tb (tb.id)}
-                  <button class="sub" aria-current={current === tb.id ? "page" : undefined} use:tip onclick={() => onnavigate(tb.id)}>
-                    <Icon name={tb.icon} size={16} />
-                    <span class="label">{tb.label}</span>
-                    <i class="tip">{tb.label}</i>
-                  </button>
-                {/each}
-              </div>
-            </div>
-          {/if}
+  {#snippet rozetler(g: NavGroup)}
+    {@const r = grupRozeti(g)}
+    {#if g.id === "media" && player.item}<span class="eq" class:paused={!player.playing} title={player.playing ? "Çalıyor" : "Duraklatıldı"}><i></i><i></i><i></i></span>{/if}
+    {#if r}<span class="badge tnum" class:new={r.ton === "red"} class:nokta={!r.yazi} title={r.ipucu}>{r.yazi}</span>
+    {:else if yeniGrup(g)}<span class="yeni" title="Burada yeni bir şey var"></span>{/if}
+  {/snippet}
+  {#snippet giris(g: NavGroup, ust: boolean)}
+    <button class="nav" class:top={ust} aria-current={currentGroup === g.id ? "page" : undefined} use:tip onclick={() => clickGroup(g)}>
+      <Icon name={g.icon} />
+      <span class="label">{g.label}</span>
+      {@render rozetler(g)}
+      <i class="tip">{g.label}</i>
+    </button>
+  {/snippet}
+  {#if menu.duzenle && !menu.eski}
+    <nav class="duzen" aria-label="Menüyü düzenle">
+      <p>Tutup sürükle, istemediğini gizle. Gizlenen yer aramada (Ctrl+K) yine bulunur.</p>
+      {#each siraliMenu() as g, i (g.id)}
+        {@const gz = menu.gizli.includes(g.id)}
+        <div class="ds" class:tutulan={tutulan === g.id} class:gz bind:this={satirlar[i]}>
+          <button class="tut" aria-label="{g.label}: taşımak için sürükle ya da yukarı/aşağı ok" title="Sürükle" onpointerdown={(e) => tut(e, g.id)} onkeydown={(e) => tutTus(e, g.id, i)}><Icon name="tut" size={16} /></button>
+          <Icon name={g.icon} size={18} /><span class="label">{g.label}</span>
+          {#if g.id !== "home"}<button class="goz" onclick={() => gizle(g.id, !gz)} aria-label={gz ? `${g.label}: göster` : `${g.label}: gizle`} title={gz ? "Göster" : "Gizle"}><Icon name={gz ? "eyeoff" : "eye"} size={16} /></button>{/if}
         </div>
       {/each}
-    {/each}
-  </nav>
+      <button class="btn bitti" onclick={() => (menu.duzenle = false)}><Icon name="check" size={16} />Bitti</button>
+      <button class="kucuk" onclick={menuSifirla}>Baştaki hâline döndür</button>
+      <button class="kucuk" onclick={() => eskiMenu(true)}>Eski uzun menüye dön</button>
+    </nav>
+  {:else if menu.eski}
+    <nav bind:this={navEl} class="eski">
+      {#each NAV_ESKI as room, i (i)}
+        {#if room.name}<div class="room">{room.name}</div>{/if}
+        {#if i > 0}<div class="sep"></div>{/if}
+        {#each room.groups as g (g.id)}
+          {#if g.tabs.length > 1}
+            {@const open = openGroup === g.id}
+            <div class="grp" class:open>
+              <button class="nav" class:here={currentGroup === g.id} aria-current={currentGroup === g.id && !open ? "page" : undefined} aria-expanded={open} use:tip onclick={() => clickGroup(g)}>
+                <Icon name={g.icon} />
+                <span class="label">{g.label}</span>
+                {@render rozetler(g)}
+                <span class="chev"><Icon name="chevr" size={15} /></span>
+                <i class="tip">{g.label}</i>
+              </button>
+              <div class="subs">
+                <div>
+                  {#each g.tabs as tb (tb.id)}
+                    <button class="sub" aria-current={current === tb.id ? "page" : undefined} use:tip onclick={() => onnavigate(tb.id)}>
+                      <Icon name={tb.icon} size={16} />
+                      <span class="label">{tb.label}</span>
+                      <i class="tip">{tb.label}</i>
+                    </button>
+                  {/each}
+                </div>
+              </div>
+            </div>
+          {:else}
+            {@render giris(g, !room.name)}
+          {/if}
+        {/each}
+      {/each}
+      <button class="kucuk" onclick={() => eskiMenu(false)}>Yeni kısa menüye geç</button>
+    </nav>
+  {:else}
+    <nav bind:this={navEl}>
+      {#each gorunenMenu(current) as g (g.id)}{@render giris(g, false)}{/each}
+      <button class="kucuk duz" onclick={duzenle} title="Menüyü düzenle: sırala, gizle"><Icon name="edit" size={14} /><span>Menüyü düzenle</span></button>
+    </nav>
+  {/if}
   <div class="alt">
+    <div class="sabit">
+      {#each NAV_ALT.filter((g) => !menu.eski || g.id !== "settings") as g (g.id)}{@render giris(g, false)}{/each}
+    </div>
     {#if update?.available}
       <button class="upd" onclick={() => onnavigate("settings/hakkinda")} title={update.latest?.title ?? ""}>
         <Icon name="download" size={15} /><span>Güncelleme var</span>
@@ -269,6 +334,22 @@
 
   /* Alt bölümler: girişin altında, ikonlarıyla açılır */
   .nav.here:not([aria-current]) { color: var(--gold-glow); }
+  .yeni { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px var(--gold); flex: none; }
+  .badge.nokta { min-width: 9px; width: 9px; height: 9px; padding: 0; }
+  .sabit { padding: 0 10px 6px; display: flex; flex-direction: column; gap: 2px; }
+  .kucuk { font-size: 12.5px; color: var(--dim); padding: 6px 10px; gap: 8px; justify-content: flex-start; }
+  .duz { margin-top: 4px; opacity: 0; transition: opacity 0.15s; }
+  .side:hover .duz, .duz:focus-visible { opacity: 1; }
+  .mini .kucuk { display: none; }
+  .duzen p { margin: 4px 8px 8px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+  .ds { display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 4px 0 2px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); color: var(--text); font-weight: 500; transition: border-color 0.15s, background 0.15s; }
+  .ds.gz { opacity: 0.5; }
+  .ds.tutulan { border-color: var(--gold); background: rgba(227, 194, 112, 0.12); }
+  .ds button { width: 30px; height: 32px; padding: 0; justify-content: center; flex: none; }
+  .tut { cursor: grab; touch-action: none; color: var(--dim); }
+  .tutulan .tut { cursor: grabbing; }
+  .bitti { justify-content: center; margin: 8px 0 2px; color: #1a1408; background: var(--gold); }
+  .bitti:hover { color: #1a1408; background: var(--gold-glow); }
   .chev { margin-left: auto; display: grid; opacity: 0.55; transition: transform 0.25s; }
   .open .chev { transform: rotate(90deg); }
   .subs { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.28s cubic-bezier(0.3, 0.7, 0.2, 1); }
@@ -286,6 +367,7 @@
   .mini .brand img { width: 40px; height: 40px; }
   .mini .name, .mini .room, .mini .label, .mini .chev, .mini .foot, .mini .upd span, .mini .ben-yazi, .mini .ben-ok { display: none; }
   .mini nav { padding: 6px 10px; gap: 4px; }
+  .mini .yeni { position: absolute; top: 6px; right: 6px; }
   .mini .sep { display: block; height: 1px; background: var(--line); margin: 8px 6px; }
   .mini button.nav, .mini .sub { justify-content: center; padding: 11px; }
   .mini .dc.dar { display: grid; width: 32px; height: 32px; padding: 0; }

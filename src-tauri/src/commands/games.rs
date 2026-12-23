@@ -169,7 +169,7 @@ pub fn games_reveal(
         .map_err(|e| e.to_string())
 }
 
-// ---- Oyun Arşivi ----
+// ---- Puanlarım ----
 
 /// Steam mağazasında adıyla arar (arşive kütüphanede olmayan oyun eklemek için).
 #[tauri::command]
@@ -217,7 +217,7 @@ pub fn review_delete(app: AppHandle, id: String) -> CmdResult<()> {
     Ok(())
 }
 
-// ---- Film & Dizi Arşivi ----
+// ---- Film & Dizi ----
 
 #[tauri::command]
 pub fn titles_list(db: State<'_, Db>) -> CmdResult<Vec<crate::titles::Title>> {

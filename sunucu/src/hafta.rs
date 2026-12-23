@@ -39,7 +39,7 @@ pub fn bu_haftanin_ogleni(t: i64) -> (i64, i64) {
 
 impl Db {
     /// Sistem hesabını (yoksa) açar. `ilk` çok büyük: "ilk üye" (yönetici, kurucu) sayılmaz.
-    fn sistem_hesabi(&self) -> R<()> {
+    pub(crate) fn sistem_hesabi(&self) -> R<()> {
         self.0
             .execute(
                 "INSERT OR IGNORE INTO kullanicilar (id, ad, avatar, ilk, son) VALUES (?1, 'GMID', NULL, ?2, ?2)",
@@ -188,7 +188,7 @@ fn discord_metni(o: &Value) -> String {
             k.get("begeni").cloned().unwrap_or_default()
         );
     }
-    s + "Ayrıntılar GMID Tool → Sosyal'de."
+    s + "Ayrıntılar GMID Tool → Arkadaşlar → Akış'ta."
 }
 
 /// Dakikada bir çağrılır; zamanı geldiyse haftalık işi yapar.

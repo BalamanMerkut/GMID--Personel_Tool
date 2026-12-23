@@ -5,7 +5,7 @@
 //!   dağıtımlarını tek listede toplar.
 //! - **Epic** (`freeGamesPromotions`): Epic'in haftalık ücretsiz oyunları ve gelecek haftanınki (kesin tarihler).
 //! - **Steam** (`appdetails`, Türkiye fiyatı) ve **CheapShark** (GOG, Humble, EA, Ubisoft, Epic, Fanatical…):
-//!   Oyun Arşivi'nde "İstiyorum" dediğin oyunların indirimleri.
+//!   Puanlarım'da "İstiyorum" dediğin oyunların indirimleri.
 //!
 //! 3 saatte bir bakılır; yeni ücretsiz oyun ve istek listesinde yeni/daha büyük indirim Windows bildirimiyle gelir.
 //! İlk bakışta (henüz hiçbir şey görülmemişken) bildirim yağmuru olmasın diye mevcutlar sessizce "görüldü" sayılır.

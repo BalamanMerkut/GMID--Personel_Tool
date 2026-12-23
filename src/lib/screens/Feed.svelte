@@ -321,7 +321,7 @@
 {#if !sosyal.anahtar}
   <KapiGiris
     simge="sparkle"
-    baslik="Şömine başına buyur"
+    baslik="Akış'a hoş geldin"
     aciklama="Arkadaşların ne oynuyor, ne izliyor, hangi klibi paylaştı: hepsi burada toplanıyor."
     ozellikler={["Gönderiler, film ve oyun puanları", "Arkadaşlarının klipleri ve başarıları", "Beğen, yorum yap, kendi anını paylaş"]}
   />

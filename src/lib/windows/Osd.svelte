@@ -21,7 +21,7 @@
     headphones: { label: "Ses", tone: "teal" },
     monitor: { label: "Ses", tone: "teal" },
     volumelow: { label: "Ses", tone: "teal" },
-    download: { label: "Video İndirici", tone: "teal" },
+    download: { label: "İndirici", tone: "teal" },
     clip: { label: "Klipler", tone: "teal" },
     bolt: { label: "Oyun Modu", tone: "gold" },
     book: { label: "Sözlük", tone: "plum" },

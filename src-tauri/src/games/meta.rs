@@ -321,7 +321,7 @@ pub fn tr_tags(steam_tags: &[String], categories: &[String]) -> Vec<String> {
     out
 }
 
-/// Mağazada adıyla arama: Oyun Arşivi'ne kütüphanede olmayan bir oyun eklerken.
+/// Mağazada adıyla arama: Puanlarım'a kütüphanede olmayan bir oyun eklerken.
 #[derive(serde::Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct StoreHit {

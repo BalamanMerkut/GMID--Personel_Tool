@@ -162,7 +162,7 @@
         </div>
       {/if}
       <div class="line">
-        <div><b>İstek listesinde indirim</b><span class="sub small">Oyun Arşivi'nde "İstiyorum" dediğin bir oyun indirime girince</span></div>
+        <div><b>İstek listesinde indirim</b><span class="sub small">Puanlarım'da "İstiyorum" dediğin bir oyun indirime girince</span></div>
         <div class="row">
           <select value={prefs.minDiscount} onchange={(e) => ((prefs.minDiscount = Number(e.currentTarget.value)), savePrefs())} aria-label="En az indirim" disabled={!prefs.notifyWish}>
             {#each [10, 20, 30, 50, 75] as p (p)}<option value={p}>en az %{p}</option>{/each}
@@ -248,9 +248,9 @@
         <p class="sub">İstek listendeki {snap?.wishCount} oyunun hiçbiri şu an indirimde değil. İndirime girince haber veririm.</p>
       {:else}
         <p class="sub">
-          Oyun Arşivi'nde bir oyunu <b>İstiyorum</b> olarak işaretle; Steam, GOG, Epic, EA, Ubisoft ya da Humble'da indirime girince haber veririm.
+          Puanlarım'da bir oyunu <b>İstiyorum</b> olarak işaretle; Steam, GOG, Epic, EA, Ubisoft ya da Humble'da indirime girince haber veririm.
         </p>
-        <button class="btn ghost sm fit" onclick={() => onnavigate("archive")}><Icon name="star" size={14} />Oyun Arşivi'ne git</button>
+        <button class="btn ghost sm fit" onclick={() => onnavigate("archive")}><Icon name="star" size={14} />Puanlarım'a git</button>
       {/if}
     </section>
   {/if}

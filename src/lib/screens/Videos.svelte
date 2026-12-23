@@ -1,6 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // Video İndirici: bağlantı → kalite (dublaj, altyazı) → indir. Bitenler Medya Oynatıcı'da.
+  // İndirici: bağlantı → kalite (dublaj, altyazı) → indir. Bitenler Müzik'da.
   import { onMount } from "svelte";
   import { api, formatSize, inTauri } from "../api";
   import { on } from "../bus";
@@ -73,7 +73,7 @@
   let updating = $state(false);
 
   const queue = $derived(downloads.list.filter((d) => d.status !== "done"));
-  /** Son biten beş indirme (hepsi Medya Oynatıcı'da). */
+  /** Son biten beş indirme (hepsi Müzik'da). */
   const recent = $derived(
     downloads.list
       .filter((d) => d.status === "done")
@@ -499,7 +499,7 @@
             </div>
           </div>
         {:else}
-          <p class="sub small">Henüz indirilen yok. Yukarıya bir bağlantı yapıştırarak başla; bitenler <b>Medya Oynatıcı</b>'da toplanır.</p>
+          <p class="sub small">Henüz indirilen yok. Yukarıya bir bağlantı yapıştırarak başla; bitenler <b>Müzik</b> ve <b>Video</b>'da toplanır.</p>
         {/each}
       </section>
     </div>

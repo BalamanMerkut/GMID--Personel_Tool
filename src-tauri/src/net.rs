@@ -23,7 +23,7 @@ pub fn agent(connect: Duration, body: Duration) -> ureq::Agent {
         .into()
 }
 
-/// Büyük dosya yükleme (Sosyal'de klip paylaşma): gönderme yavaş bağlantıda uzun sürebilir, ama cevap
+/// Büyük dosya yükleme (Akış'ta klip paylaşma): gönderme yavaş bağlantıda uzun sürebilir, ama cevap
 /// gelmezse (bağlantı yolda koptu) sonsuza dek beklenmez.
 pub fn agent_upload() -> ureq::Agent {
     ureq::Agent::config_builder()

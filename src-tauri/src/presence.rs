@@ -2,7 +2,7 @@
 //! Discord'da durum (Rich Presence): oyundayken Discord profilinde "GMID Tool · Valorant oynuyor" ve "GMID'e katıl"
 //! düğmesi. Sunucu gerekmez: Discord masaüstü uygulamasının bu bilgisayardaki yerel bağlantısı (Windows'ta
 //! `\\.\pipe\discord-ipc-0`) kullanılır. Discord, durumu bir "uygulama kimliği" adına gösterir: Discord Developer
-//! Portal'da bir kez "GMID Tool" adlı uygulama açılır, kimliği Kontrol Odası'na yapıştırılır.
+//! Portal'da bir kez "GMID Tool" adlı uygulama açılır, kimliği Ayarlar'a yapıştırılır.
 
 use crate::db::Db;
 use serde_json::{json, Value};

@@ -82,7 +82,7 @@
   <section class="panel">
     <h3 class="h2"><Icon name="flag" />Gelen sorun raporları{#if acik}<span class="sayi tnum">{acik}</span>{/if}</h3>
     {#if !liste.length}
-      <p class="sub small">Henüz rapor yok. Arkadaşların Kontrol Odası → Hakkında → Sorun bildir'den yollayınca burada görünür ve sana bildirim gelir.</p>
+      <p class="sub small">Henüz rapor yok. Arkadaşların Ayarlar → Hakkında → Sorun bildir'den yollayınca burada görünür ve sana bildirim gelir.</p>
     {:else}
       <ul>
         {#each liste as r (r.id)}

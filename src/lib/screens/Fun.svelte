@@ -157,7 +157,7 @@
     const ids = new Set(reviews.filter((r) => r.status === "watchlist").map((r) => r.subjectId));
     fill(
       titles.filter((t) => ids.has(t.id)).map((t) => t.name),
-      "Film & Dizi Arşivi'nde \"İzlenecek\" durumunda bir şey yok",
+      "Film & Dizi'de \"İzlenecek\" durumunda bir şey yok",
     );
   }
 
@@ -166,7 +166,7 @@
     const ids = new Set(reviews.filter((r) => r.status === "wishlist").map((r) => r.subjectId));
     fill(
       games.filter((g) => ids.has(g.id)).map((g) => g.name),
-      "Oyun Arşivi'nde \"İstiyorum\" durumunda oyun yok",
+      "Puanlarım'da \"İstiyorum\" durumunda oyun yok",
     );
   }
 

@@ -1,7 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   import Sekmeler from "../components/Sekmeler.svelte";
-  // Kütüphanem: Steam ve Epic'ten içe aktarılan, elle eklenen oyunlar. Açık oyun 5 sn içinde yakalanır,
+  // Kütüphane: Steam ve Epic'ten içe aktarılan, elle eklenen oyunlar. Açık oyun 5 sn içinde yakalanır,
   // gerçek oynama süresi tutulur (Steam'in tuttuğu süre ayrıca görünür).
   import { onMount, untrack } from "svelte";
   import { api } from "../api";

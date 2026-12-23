@@ -46,6 +46,7 @@ mod slot;
 mod temizlik;
 mod toparla;
 mod yayin;
+mod yilbasi;
 mod ytdlp;
 
 use crate::Sunucu;
@@ -1777,6 +1778,7 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_secs(60));
         b4.anket_suresi_dolan();
+        b4.yilbasi_kutla();
     });
     // Süresi dolan oyuncu ilanları dakikada bir kapatılır.
     let (b2, k2) = (bot.clone(), kuyruk.clone());

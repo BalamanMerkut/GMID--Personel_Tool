@@ -107,7 +107,7 @@
   <p class="sub small foot">
     50 ms altı çok iyi, 50–100 ms oynanır, 100 ms üstü gecikme hissedilir. <b>Titreme</b> (ping'in oynaması) ve <b>kayıp</b>,
     ping'in kendisinden bile önemlidir: takılma ve ışınlanma bunlardan olur. Oyundayken Oyun İçi Panel'deki
-    <b>Ping</b> kartından tek tıkla ölçebilirsin. DNS seçimi Kontrol Odası → İnternet & DNS'te.
+    <b>Ping</b> kartından tek tıkla ölçebilirsin. DNS seçimi Ayarlar → İnternet & DNS'te.
   </p>
 </div>
 

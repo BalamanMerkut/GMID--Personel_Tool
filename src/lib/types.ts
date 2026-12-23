@@ -474,7 +474,7 @@ export interface Game {
   categories: string[];
   /** Türkçe etiketler (Roguelike, Co-op…). */
   tags: string[];
-  /** Kütüphanede mi; değilse yalnızca Oyun Arşivi'nde. */
+  /** Kütüphanede mi; değilse yalnızca Puanlarım'da. */
   inLibrary: boolean;
   /** Platformun (Steam) tuttuğu süre, dakika. */
   platformMinutes: number;
@@ -579,7 +579,7 @@ export interface StoreHit {
   image: string | null;
 }
 
-/** Kliplerim: kayıt programlarının klip ve ekran görüntüleri (dosyalar yerinde). */
+/** Klipler: kayıt programlarının klip ve ekran görüntüleri (dosyalar yerinde). */
 export interface Clip {
   id: string;
   path: string;
@@ -660,7 +660,7 @@ export interface GameModeStatus {
 /** Oyuna özel Oyun Modu profili. */
 export interface GameModeNamed { id: string; name: string; games: string[]; profile: GameModeProfile }
 
-/** Film & Dizi Arşivi kaydı (bilgiler Wikipedia + Wikidata). */
+/** Film & Dizi kaydı (bilgiler Wikipedia + Wikidata). */
 export interface Title {
   id: string;
   kind: "movie" | "series";
@@ -691,7 +691,7 @@ export interface TitleHit {
   year: number | null;
 }
 
-/** Format Sonrası Kurulum: katalogdaki ya da listedeki bir program. */
+/** Format: katalogdaki ya da listedeki bir program. */
 export interface InstallItem {
   /** winget / Mağaza kimliği; web için kısa ad. */
   id: string;

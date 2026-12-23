@@ -369,7 +369,7 @@ export const api = {
       await call<void>("games_set_cover", { id, source: picked });
       return true;
     },
-    /** Steam mağazasında adıyla arama (Oyun Arşivi'ne ekleme). */
+    /** Steam mağazasında adıyla arama (Puanlarım'a ekleme). */
     storeSearch: (term: string) => call<StoreHit[]>("games_store_search", { term }),
     follow: () => call<Followed[]>("follow_list"),
     followAdd: (appid: number, name: string) => call<Followed[]>("follow_add", { appid, name }),
@@ -423,7 +423,7 @@ export const api = {
     /** Seçilen boyuta sığan (istersen kırpılmış) kopya panoya; kopyanın yolu. Seçenek yoksa kayıtlı varsayılanlar. */
     fitDiscord: (id: string, options?: FitOptions) => call<FitResult>("clips_fit_discord", { id, options: options ?? null }),
     compress: (id: string) => call<[string, number, number]>("clips_compress", { id }),
-    /** Sosyal'de paylaş: (seçilen bölüm) küçültülüp (ilerleme "clip-fit") GMID sunucusuna yüklenir; 7 gün durur. */
+    /** Akış'ta paylaş: (seçilen bölüm) küçültülüp (ilerleme "clip-fit") GMID sunucusuna yüklenir; 7 gün durur. */
     shareSocial: (request: {
       id: string;
       server: string;

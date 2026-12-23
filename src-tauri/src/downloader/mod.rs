@@ -1,5 +1,5 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-//! Video İndirici: bağlantıyı çözümler, kaliteyi seçtirir, sırayla indirir; bitenler "Videolarım"da.
+//! İndirici: bağlantıyı çözümler, kaliteyi seçtirir, sırayla indirir; bitenler "Videolarım"da.
 //!
 //! - İndirilenler `Videolar\<Site>\` altına, küçük resimler `Kapaklar\Videolar\` altına iner.
 //! - Aynı anda en fazla `videos.parallel` (varsayılan 2) indirme yapılır, gerisi sırada bekler.
