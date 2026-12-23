@@ -689,6 +689,13 @@ export const api = {
 
   /** A4 Sayfa'dan kaydedilen PDF'i açar ya da klasöründe gösterir. */
   photoPdfAc: (path: string, goster: boolean) => call<void>("photo_pdf_ac", { path, goster }),
+  /** Yazıcının tarayıcısı: resim (BMP) saklanmadan arayüze gelir. */
+  tara: {
+    liste: () => call<{ id: string; ad: string }[]>("tara_liste"),
+    baslat: (aygit: string, dpi: number, en: number, boy: number) => call<ArrayBuffer>("tara_baslat", { aygit, dpi, en, boy }),
+    iptal: () => call<void>("tara_iptal"),
+    ayar: () => call<void>("tara_ayar"),
+  },
   belge: {
     probe: (paths: string[]) => call<DocProbe[]>("belge_probe", { paths }),
     status: () => call<DocStatus>("belge_status"),

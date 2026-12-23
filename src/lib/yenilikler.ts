@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 305, tarih: "2026-12-23", baslik: "Kimliği doğrudan yazıcıdan al", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Tarayıcıdan al: kimliği cama koy, ön ve arka yüzü sırayla tara; sayfaya kendisi yerleşir.", git: "photo:sayfa" },
+      { yazi: "Tarama kalitesini uygulama seçer, dosya kaydetmekle uğraşmazsın. Taranan resim bilgisayarda saklanmaz.", git: "photo:sayfa" },
+      { yazi: "A4 belge de taranır ve kâğıdın tamamına oturur.", git: "photo:sayfa" },
+    ],
+  },
+  {
     v: 304, tarih: "2026-12-23", baslik: "Kimlik fotokopisi: gri zemin yok, yazılar net", nerede: "uygulama",
     maddeler: [
       { yazi: "Tarayıcının gri ya da gölgeli kâğıdı artık PDF'e girmez; yalnız kimlik kalır.", git: "photo:sayfa" },

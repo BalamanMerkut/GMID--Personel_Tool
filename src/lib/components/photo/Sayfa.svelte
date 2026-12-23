@@ -11,6 +11,7 @@
   import { notify } from "../../toast.svelte";
   import Bilgi from "../Bilgi.svelte";
   import Switch from "../Switch.svelte";
+  import Tara from "./Tara.svelte";
 
   let { acik }: { acik: boolean } = $props();
 
@@ -22,6 +23,7 @@
   let yazi = $state("");
   let mesgul = $state(false);
   let kayitli = $state("");
+  let tarama = $state(false);
   let gecmis = $state.raw<Parca[][]>([]);
   /** Kullanıcı bir şeyi eliyle yerleştirdi: yeni eklenen, var olanları yerinden oynatmaz. */
   let elle = false;
@@ -71,7 +73,7 @@
     return kenarBul(x.getImageData(0, 0, c.width, c.height), dpi ? 25.4 / dpi / s : 0);
   }
 
-  async function ekle(l: { blob: Blob; ad: string }[]) {
+  async function ekle(l: { blob: Blob; ad: string }[], sessiz = false) {
     const yeni: Parca[] = [];
     let kirpilan = 0;
     for (const { blob, ad } of l) {
@@ -100,7 +102,7 @@
     anla();
     parcalar = elle ? [...parcalar, ...yeni] : diz([...parcalar, ...yeni], "yan", PW, PH);
     sec = yeni[0].id;
-    if (kirpilan) notify(kirpilan === 1 ? "Taramanın boş kenarları kırpıldı" : `${kirpilan} taramanın boş kenarları kırpıldı`, "check");
+    if (kirpilan && !sessiz) notify(kirpilan === 1 ? "Taramanın boş kenarları kırpıldı" : `${kirpilan} taramanın boş kenarları kırpıldı`, "check");
   }
 
   export async function yollarEkle(yollar: string[]) {
@@ -117,6 +119,29 @@
     mesgul = false;
   }
   export const yapistir = (b: Blob) => ekle([{ blob: b, ad: "yapıştırılan" }]);
+
+  /** Tarayıcıdan gelen resim. Kimlik aranırken bulunamazsa sayfaya konmaz. */
+  async function tarandi(blob: Blob, ad: string, kimlik: boolean) {
+    if (kimlik) {
+      const bmp = await blobToBitmap(blob);
+      const r = kenarlar(bmp, dpiOku(new Uint8Array(await blob.slice(0, 64).arrayBuffer())));
+      const var_ = !!r && kartMi((r.x1 - r.x0) * bmp.width, (r.y1 - r.y0) * bmp.height);
+      bmp.close();
+      if (!var_) return false;
+    }
+    if (kimlik) {
+      await ekle([{ blob, ad }], true);
+      return true;
+    }
+    // A4 belge: kırpılmadan kâğıdın tamamına oturur.
+    const bmp = await blobToBitmap(blob);
+    anla();
+    const p: Parca = { id: ++no, ad, bmp, k: Math.min(PW / bmp.width, PH / bmp.height), kirp: TAM, x: PW / 2, y: PH / 2, rot: 0 };
+    parcalar = [...parcalar, p];
+    sec = p.id;
+    elle = true;
+    return true;
+  }
 
   async function resimSec() {
     const y = await pickImages(true);
@@ -311,7 +336,7 @@
 
   function tus(e: KeyboardEvent) {
     const t = e.target as HTMLElement;
-    if (!acik || (t.tagName === "INPUT" && (t as HTMLInputElement).type !== "range") || t.tagName === "TEXTAREA") return;
+    if (!acik || tarama || (t.tagName === "INPUT" && (t as HTMLInputElement).type !== "range") || t.tagName === "TEXTAREA") return;
     if (e.ctrlKey && e.key.toLowerCase() === "z") {
       e.preventDefault();
       return geriAl();
@@ -365,6 +390,7 @@
   <div class="top">
     <div class="acts">
       <button class="btn sm" class:ghost={parcalar.length > 0} onclick={resimSec} disabled={mesgul}><Icon name="plus" size={13} />Resim ekle</button>
+      <button class="btn ghost sm" onclick={() => (tarama = true)} disabled={mesgul}><Icon name="printer" size={13} />Tara</button>
       <button class="btn ghost sm" onclick={geriAl} disabled={!gecmis.length} title="Ctrl + Z"><Icon name="undo" size={13} />Geri al</button>
     </div>
     <div class="acts">
@@ -412,7 +438,7 @@
           <button class="cb" onclick={sigdir}>Sayfaya sığdır</button>
         </div>
         <label class="al yan"><span>Genişlik (cm)</span><input type="number" min="0.5" max="40" step="0.1" value={(boy(secili).w / 10).toFixed(1)} onchange={(e) => genislik(+e.currentTarget.value)} /></label>
-        {#if dusuk}<p class="uy">Tarama kalitesi düşük ({dusuk} dpi), baskıda bulanık çıkar.<Bilgi>Yazıcının tarama ekranında çözünürlüğü 300 ya da 600 dpi seçip yeniden tara. Düşük taramadan net yazı çıkarılamaz.</Bilgi></p>{/if}
+        {#if dusuk}<p class="uy">Tarama kalitesi düşük ({dusuk} dpi), baskıda bulanık çıkar.<Bilgi>En kolayı üstteki "Tara": kaliteyi uygulama seçer. Kendi programınla tarıyorsan 300 ya da 600 dpi seç; düşük taramadan net yazı çıkarılamaz.</Bilgi></p>{/if}
         <div class="chips">
           <button class="cb" onclick={kirpma}><Icon name="shrink" size={13} />{secili.kirp === TAM ? "Boş kenarları kırp" : "Kırpmayı kaldır"}</button>
           <button class="cb sil" onclick={sil}><Icon name="trash" size={13} />Çıkar</button>
@@ -455,7 +481,10 @@
             <Icon name="image" size={34} />
             <b>Resimleri buraya bırak</b>
             <span>Kimliğin önü ve arkası, belge, fotoğraf. Ctrl + V de olur.</span>
-            <button class="btn" onclick={resimSec} disabled={mesgul}><Icon name="plus" size={15} />Resim seç</button>
+            <div class="iki">
+              <button class="btn" onclick={resimSec} disabled={mesgul}><Icon name="plus" size={15} />Resim seç</button>
+              <button class="btn" onclick={() => (tarama = true)} disabled={mesgul}><Icon name="printer" size={15} />Tarayıcıdan al</button>
+            </div>
           </div>
         {/if}
       </div>
@@ -463,6 +492,8 @@
   </div>
   <p class="hint">Resmi sürükleyerek taşı, köşesinden büyüt, kenarından kırp, üstündeki yuvarlaktan döndür.<Bilgi>Ok tuşları 1 mm kaydırır (Shift ile 5 mm). Resimler hizaya gelince kendiliğinden yapışır; Alt basılıyken yapışmaz. Yazdırırken "Gerçek boyut" ya da "%100" seçersen kimlik kâğıtta gerçek boyunda çıkar.</Bilgi></p>
 </div>
+
+{#if tarama}<Tara ekle={tarandi} kapat={() => (tarama = false)} />{/if}
 
 <style>
   .col { display: flex; flex-direction: column; gap: 10px; }
@@ -501,7 +532,7 @@
   .kl.dik { left: auto; right: auto; top: 0; bottom: 0; width: 0; height: auto; border-top: 0; border-left: 1px dashed #35a0a2; }
   .bos { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; color: #5b6068; font-size: 13.5px; }
   .bos b { color: #1b1d21; font: 700 18px var(--f-display); }
-  .bos .btn { margin-top: 8px; }
+  .iki { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
   .hint { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
   @media (max-width: 900px) { .body { grid-template-columns: 230px minmax(0, 1fr); } }
 </style>

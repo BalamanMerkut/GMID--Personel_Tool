@@ -30,7 +30,7 @@ const DERIN: Yer[] = [
   y("salon:kupalar", "Kupalar", "Altın Salonu", "trophy", "başarım madalya kupa dolabı rozet"),
   y("salon:istatistik", "Oyun istatistiklerin", "Altın Salonu", "chart", "kazanç kayıp istatistik"),
   y("photo:sticker", "Arka planı sil, sticker yap", "Araçlar → Dosya → Fotoğraf", "sparkle", "sticker çıkartma arka plan sil arkaplan kaldır gif sticker"),
-  y("photo:sayfa", "Kimlik fotokopisi, A4'e yerleştir", "Araçlar → Dosya → Fotoğraf", "book", "kimlik fotokopi fotokopisi ehliyet önlü arkalı yan yana pdf a4 sayfa tarama tarayıcı yazıcı yazdır resim yerleştir resimden pdf fotoğraftan pdf"),
+  y("photo:sayfa", "Kimlik fotokopisi, A4'e yerleştir", "Araçlar → Dosya → Fotoğraf", "book", "kimlik fotokopi fotokopisi ehliyet önlü arkalı yan yana pdf a4 sayfa tarama tara tarayıcı scan scanner yazıcı yazdır resim yerleştir resimden pdf fotoğraftan pdf"),
   y("photo:collage", "Kolaj yap", "Araçlar → Dosya → Fotoğraf", "grid", "kolaj fotoğraf birleştir şablon"),
   y("voice", "Karakter sesi hazırla", "Araçlar → Ses Değiştirici", "sparkle", "karakter sesi ünlü sesi replik videodan ses çıkar konuşma ayır yapay zeka ses taklit"),
   y("soundpad", "Sanal ses kablosu kur", "Araçlar → Ses Paneli", "keyboard", "vb-cable vbcable cable sanal kablo mikrofondan ses gitmiyor"),

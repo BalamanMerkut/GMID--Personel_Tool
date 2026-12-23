@@ -1748,6 +1748,31 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
       return "482915";
     case "bridge_unpair":
       return;
+    case "tara_liste":
+      return [{ id: "{6bdd1fc6}\\0001", ad: "HP DeskJet 2700" }];
+    case "tara_baslat": {
+      // Örnek tarama: gri camın köşesinde kart; gerçek kimlik yok.
+      await new Promise((r) => setTimeout(r, 900));
+      const dpi = Number(a.dpi);
+      const m = dpi / 25.4;
+      const c = new OffscreenCanvas(Number(a.en) * m, Number(a.boy) * m);
+      const x = c.getContext("2d")!;
+      x.fillStyle = "#cfcfcf";
+      x.fillRect(0, 0, c.width, c.height);
+      x.fillStyle = "#b9c4cc";
+      x.fillRect(2 * m, 2 * m, 85.6 * m, 54 * m);
+      x.fillStyle = "#333";
+      x.font = `600 ${4 * m}px sans-serif`;
+      for (let i = 0; i < 6; i++) x.fillText(`ÖRNEK SATIR ${i + 1}`, 34 * m, (14 + i * 7) * m);
+      x.fillRect(8 * m, 14 * m, 20 * m, 28 * m);
+      const p = new Uint8Array(await (await c.convertToBlob({ type: "image/jpeg", quality: 0.95 })).arrayBuffer());
+      p[13] = 1;
+      p[14] = p[16] = dpi >> 8;
+      p[15] = p[17] = dpi & 255;
+      return p.buffer;
+    }
+    case "tara_iptal":
+    case "tara_ayar":
     case "photo_pdf_ac":
     case "open_data_folder":
       return;

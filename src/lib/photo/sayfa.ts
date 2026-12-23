@@ -317,6 +317,7 @@ export function dpiOku(b: Uint8Array): number | null {
     if (b[13] === 1) dpi = v.getUint16(14);
     else if (b[13] === 2) dpi = v.getUint16(14) * 2.54;
   }
+  else if (b.length > 54 && b[0] === 0x42 && b[1] === 0x4d) dpi = v.getInt32(38, true) * 0.0254;
   dpi = Math.round(dpi);
   return dpi >= 100 && dpi <= 2400 ? dpi : null;
 }

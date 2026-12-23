@@ -97,6 +97,37 @@ pub fn photo_pdf_ac(app: AppHandle, path: String, goster: bool) -> CmdResult<()>
     .map_err(|e| e.to_string())
 }
 
+/// Bilgisayara bağlı tarayıcılar.
+#[tauri::command]
+pub async fn tara_liste() -> CmdResult<Vec<crate::tara::Tarayici>> {
+    tauri::async_runtime::spawn_blocking(crate::tara::liste)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Camdaki sayfayı tarar; resmin baytları. Hiçbir yere kaydedilmez.
+#[tauri::command]
+pub async fn tara_baslat(aygit: String, dpi: u32, en: f64, boy: f64) -> CmdResult<Response> {
+    tauri::async_runtime::spawn_blocking(move || crate::tara::tara(&aygit, dpi, en, boy))
+        .await
+        .map_err(|e| e.to_string())?
+        .map(Response::new)
+}
+
+#[tauri::command]
+pub fn tara_iptal() {
+    crate::tara::iptal();
+}
+
+/// Tarayıcı bulunamayınca: Windows'un "Yazıcılar ve tarayıcılar" sayfası.
+#[tauri::command]
+pub fn tara_ayar(app: AppHandle) -> CmdResult<()> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_url("ms-settings:printers", None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
 /// `encodeURIComponent` ile kodlanmış yolu çözer.
 pub(crate) fn uri_decode(s: &str) -> String {
     let b = s.as_bytes();

@@ -638,3 +638,10 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Aynı iki taramayı A4 Sayfa'ya yeniden bırak: gri kısım gitti mi, kartın dört kenarı tam mı?
 - [ ] Yazdır: yazılar öncekinden net mi?
 - [ ] "Tarama kalitesi düşük" uyarısı çıkıyor mu, kaç dpi yazıyor?
+
+## v0.305 · Tarayıcıdan al (v0.305)
+
+- [ ] A4 Sayfa → Tarayıcıdan al: yazıcını buluyor mu?
+- [ ] Kimliği işaretli köşeye koy, ön yüzü, sonra arka yüzü tara: ikisi de yan yana ve düz geliyor mu?
+- [ ] Yazdır: yazılar net mi?
+- [ ] Bulamazsa ya da hata verirse çıkan cümlenin ekran görüntüsünü at.

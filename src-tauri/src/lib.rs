@@ -57,6 +57,7 @@ mod social;
 mod soundpad;
 mod sticker;
 mod sysinfo;
+mod tara;
 mod timers;
 mod titles;
 mod transcript;
@@ -444,6 +445,10 @@ pub fn run() {
             commands::photo::photo_read,
             commands::photo::photo_save,
             commands::photo::photo_pdf_ac,
+            commands::photo::tara_liste,
+            commands::photo::tara_baslat,
+            commands::photo::tara_iptal,
+            commands::photo::tara_ayar,
             commands::sticker::sticker_status,
             commands::sticker::sticker_download,
             commands::sticker::sticker_asset,
