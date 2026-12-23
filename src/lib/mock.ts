@@ -199,11 +199,23 @@ const gameNames: [string, string, string, number, string[], number][] = [
   ["Hollow Knight", "steam", "#4a6a9a", 0, ["Aksiyon", "Bağımsız", "Macera"], 2017],
   ["Red Dead Redemption 2", "archive", "#9a4a3a", 0, ["Aksiyon", "Macera"], 2019],
 ];
+/** Geliştirici, yayımcı, tasarımcı, yönetmen (gerçek künyeler). */
+const kunyeler: [string[], string[], string[], string[]][] = [
+  [["Supergiant Games"], ["Supergiant Games"], ["Greg Kasavin", "Eduardo Gorinstein"], ["Amir Rao"]],
+  [["Valve"], ["Valve"], [], []],
+  [["FromSoftware"], ["Bandai Namco Entertainment", "FromSoftware"], ["Hiroshi Yoshida", "Yuji Kaneko"], ["Hidetaka Miyazaki", "Yui Tanimura"]],
+  [["ConcernedApe"], ["ConcernedApe"], ["Eric Barone"], []],
+  [["Epic Games"], ["Epic Games"], ["Darren Sugg"], []],
+  [["Riot Games"], ["Riot Games"], ["Trevor Romleski", "Salvatore Garozzo"], ["David Nottingham"]],
+  [["Mojang Studios"], ["Mojang Studios", "Xbox Game Studios"], ["Markus Persson", "Jens Bergensten"], []],
+  [["Team Cherry"], ["Team Cherry"], ["Ari Gibson", "William Pellen"], []],
+  [["Rockstar Games"], ["Rockstar Games"], [], []],
+];
 const libGames: Game[] = gameNames.map(([name, source, color, minutes, genres, year], i) => ({
   id: `g${i}`, name, source: source as Game["source"], sourceId: String(1000 + i), installDir: null, exes: [], launch: null,
   steamAppid: source === "steam" ? 1000 + i : null, cover: thumb(color, "#121417", name.toUpperCase()), header: null,
-  developer: ["Supergiant Games", "Valve", "FromSoftware", "ConcernedApe", "Epic Games", "Riot Games", "Mojang", "Team Cherry", "Rockstar Games"][i],
-  publisher: null, year, description: "Kısa oyun açıklaması Steam mağazasından Türkçe gelir.", genres, categories: ["Tek oyunculu"],
+  developer: kunyeler[i][0][0], publisher: kunyeler[i][1][0],
+  developers: kunyeler[i][0], publishers: kunyeler[i][1], designers: kunyeler[i][2], directors: kunyeler[i][3], year, description: "Kısa oyun açıklaması Steam mağazasından Türkçe gelir.", genres, categories: ["Tek oyunculu"],
   tags: gameTags[i], inLibrary: i < 7,
   platformMinutes: minutes, platformLastPlayed: null, hidden: false, addedAt: now() - 9 * 86_400_000,
   playedSeconds: 0, sessions: 0, lastPlayed: null, runningSince: null,
@@ -1344,6 +1356,13 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
       return (a.found as unknown[]).length;
     case "games_running_apps":
       return [{ name: "riotclientux.exe", path: "c:\\riot games\\riot client\\riotclientux.exe", title: "Riot Client" }];
+    case "games_set_credits": {
+      const g = libGames.find((x) => x.id === a.id);
+      const k = a.kunye as { tasarimci: string[]; yonetmen: string[]; gelistirici: string[]; yayimci: string[] };
+      if (g) Object.assign(g, { designers: k.tasarimci, directors: k.yonetmen, developers: k.gelistirici, publishers: k.yayimci });
+      emit("games-changed", null);
+      return null;
+    }
     case "games_add_manual":
     case "games_set_hidden":
     case "games_rename":
@@ -1654,7 +1673,7 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
     case "games_add_archive": {
       const id = `g${Date.now()}`;
       libGames.push({ ...libGames[0], id, name: String(a.name), source: a.appid ? "steam" : "archive", steamAppid: (a.appid as number) ?? null,
-        cover: thumb("#3a5a7a", "#121417", String(a.name).toUpperCase()), tags: [], genres: [], inLibrary: false, developer: null, year: null,
+        cover: thumb("#3a5a7a", "#121417", String(a.name).toUpperCase()), tags: [], genres: [], inLibrary: false, developer: null, publisher: null, developers: [], publishers: [], designers: [], directors: [], year: null,
         playedSeconds: 0, sessions: 0, lastPlayed: null, runningSince: null, platformMinutes: 0 });
       return id;
     }

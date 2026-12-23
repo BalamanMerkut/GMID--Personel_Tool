@@ -57,7 +57,7 @@ fn agent() -> ureq::Agent {
     crate::net::agent(Duration::from_secs(10), Duration::from_secs(30))
 }
 
-fn get_json(url: &str) -> Result<Value, String> {
+pub(crate) fn get_json(url: &str) -> Result<Value, String> {
     let mut r = agent()
         .get(url)
         .header("User-Agent", UA)
@@ -72,7 +72,7 @@ fn get_json(url: &str) -> Result<Value, String> {
     serde_json::from_str(&body).map_err(|e| e.to_string())
 }
 
-fn enc(s: &str) -> String {
+pub(crate) fn enc(s: &str) -> String {
     let mut out = String::new();
     for b in s.bytes() {
         if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
@@ -250,7 +250,7 @@ pub struct Facts {
     pub image: Option<String>,
 }
 
-fn claim_ids(entity: &Value, prop: &str, max: usize) -> Vec<String> {
+pub(crate) fn claim_ids(entity: &Value, prop: &str, max: usize) -> Vec<String> {
     entity["claims"][prop]
         .as_array()
         .map(|a| {
@@ -273,7 +273,7 @@ fn claim_amount(entity: &Value, prop: &str) -> Option<i64> {
         .map(|f| f.round() as i64)
 }
 
-fn claim_year(entity: &Value, prop: &str) -> Option<i64> {
+pub(crate) fn claim_year(entity: &Value, prop: &str) -> Option<i64> {
     entity["claims"][prop]
         .as_array()?
         .iter()

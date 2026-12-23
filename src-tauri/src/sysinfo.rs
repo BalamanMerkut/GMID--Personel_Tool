@@ -321,7 +321,7 @@ fn read() -> Result<Specs, String> {
         );
     }
     result
-        .map_err(|e| format!("{e}. Ayrıntı günlükte: Hakkında → Sorun bildir ile gönderebilirsin."))
+        .map_err(|e| format!("{e}. Ayrıntı günlükte: Ayarlar → Bilgisayar ve yedek → Sorun bildir ile gönderebilirsin."))
 }
 
 /// Windows PowerShell 5.1 biçimlerini düzeltir: `{"value": [...], "Count": n}` kutuları açılır, liste olması

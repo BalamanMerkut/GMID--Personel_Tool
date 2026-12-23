@@ -1,12 +1,15 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // Puanlarım: puanladığın oyunlar. Alışveriş sitesi düzeni: solda kartlar, sağda filtre kutusu
-  // (tür ve etiket, puan, durum, tavsiye, mağaza; her seçeneğin yanında kaç oyun kalacağı), "Bana bir oyun seç".
+  // Puanlarım: üstte vitrin (en yüksek puanın ve özet), altında üç görünüm: kapaklar, künyeli liste, stüdyolar.
+  // "Filtrele" sağdaki kutuyu açar (tür, puan, stüdyo ve kişi, tavsiye, mağaza; her seçeneğin yanında kaç oyun kalacağı).
   import Bilgi from "../components/Bilgi.svelte";
   import { onMount, untrack } from "svelte";
   import { focus, takeFocus } from "../focus.svelte";
   import { api } from "../api";
   import { on } from "../bus";
+  import Kunye from "../components/Kunye.svelte";
+  import Sekmeler from "../components/Sekmeler.svelte";
+  import { gelistiriciler, kisiler, kunyeAdlari, yayimcilar } from "../kunye";
   import RatingCard from "../components/RatingCard.svelte";
   import ToplulukPuani from "../components/ToplulukPuani.svelte";
   import { topluluk, toplulukYukle } from "../topluluk-puan.svelte";
@@ -48,6 +51,12 @@
   let stores: string[] = $state([]);
   let allTags = $state(false);
   let drawer = $state(false);
+  /** Geniş pencerede filtre kutusu açık mı (hatırlanır). */
+  let kutu = $state(getJson("archive.filtre", false));
+  /** Künyeden seçilen ad (kişi ya da firma). */
+  let kunye: string[] = $state([]);
+  type Gorunum = "kapak" | "liste" | "studyo";
+  let gorunum: Gorunum = $state(getJson<Gorunum>("archive.gorunum", "kapak"));
   let sort: Sort = $state(getJson<Sort>("archive.sort", "score"));
 
   // Pencereler
@@ -98,14 +107,15 @@
   const reviewed = $derived(new Set(reviews.map((r) => r.subjectId)));
   const labelsOf = (g: Game) => [...new Set([...g.genres, ...g.tags])];
 
-  type Group = "search" | "tags" | "score" | "status" | "rec" | "store";
+  type Group = "kunye" | "search" | "tags" | "score" | "status" | "rec" | "store";
   function passes(i: Item, skip?: Group): boolean {
     const q = search.trim().toLocaleLowerCase("tr-TR");
-    if (skip !== "search" && q && !`${i.g.name} ${i.g.developer ?? ""} ${i.r.oneLiner ?? ""}`.toLocaleLowerCase("tr-TR").includes(q)) return false;
+    if (skip !== "search" && q && !`${i.g.name} ${kunyeAdlari(i.g).join(" ")} ${i.r.oneLiner ?? ""}`.toLocaleLowerCase("tr-TR").includes(q)) return false;
     if (skip !== "tags" && tags.length) {
       const l = labelsOf(i.g);
       if (!tags.every((t) => l.includes(t))) return false;
     }
+    if (skip !== "kunye" && kunye.length && !kunyeAdlari(i.g).some((x) => kunye.includes(x))) return false;
     if (skip !== "score" && minScore && (i.r.overall ?? 0) < minScore) return false;
     if (skip !== "status" && statuses.length && !statuses.includes(i.r.status ?? "")) return false;
     if (skip !== "rec" && recs.length && !recs.includes(i.r.recommend ?? "")) return false;
@@ -143,7 +153,7 @@
   });
   const tagList = $derived(allTags ? tagCounts : tagCounts.filter(([t], i) => i < 8 || tags.includes(t)));
   const countFor = (skip: Group, test: (i: Item) => boolean) => items.filter((i) => passes(i, skip) && test(i)).length;
-  const active = $derived(tags.length + (minScore ? 1 : 0) + statuses.length + recs.length + stores.length + (search.trim() ? 1 : 0));
+  const active = $derived(tags.length + (minScore ? 1 : 0) + statuses.length + recs.length + stores.length + kunye.length + (search.trim() ? 1 : 0));
 
   function clearAll() {
     tags = [];
@@ -151,8 +161,54 @@
     statuses = [];
     recs = [];
     stores = [];
+    kunye = [];
     search = "";
   }
+  /** Bir adı seçer: ayrıntı kapanır, o adın puanladığın bütün oyunları kalır. */
+  function kunyeSec(ad: string) {
+    clearAll();
+    kunye = [ad];
+    detail = null;
+  }
+
+  // Künye süzgeci: iki kutu (stüdyolar, kişiler), en çok oyunu olanlar önce.
+  const say = (al: (g: Game) => string[]) => {
+    const m = new Map<string, number>();
+    for (const i of items) for (const x of new Set(al(i.g))) m.set(x, (m.get(x) ?? 0) + 1);
+    return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "tr"));
+  };
+  const studyoSayi = $derived(say((g) => [...gelistiriciler(g), ...yayimcilar(g)]));
+  const kisiSayi = $derived(say(kisiler));
+  const kunyeListe = (l: [string, number][]) => l.filter(([ad], i) => i < 8 || kunye.includes(ad));
+
+  // ---- Vitrin ----
+  const puanli = $derived(items.filter((i) => i.r.overall != null).sort((a, b) => b.r.overall! - a.r.overall! || b.r.updatedAt - a.r.updatedAt));
+  const vitrin = $derived(puanli[0] ?? null);
+  const ort = $derived(puanli.length ? puanli.reduce((t, i) => t + i.r.overall!, 0) / puanli.length : null);
+  const toplamSure = $derived(items.reduce((t, i) => t + playedOf(i.g), 0));
+  const arkaResim = (g: Game) => g.header ?? cover(g);
+
+  interface Studyo { ad: string; ort: number | null; oyunlar: Item[] }
+  const studyolar = $derived.by((): Studyo[] => {
+    const m = new Map<string, Item[]>();
+    for (const i of shown) for (const ad of gelistiriciler(i.g).length ? gelistiriciler(i.g) : ["Bilinmiyor"]) m.set(ad, [...(m.get(ad) ?? []), i]);
+    return [...m.entries()]
+      .map(([ad, oyunlar]) => {
+        const p = oyunlar.flatMap((o) => (o.r.overall == null ? [] : [o.r.overall]));
+        return { ad, oyunlar, ort: p.length ? p.reduce((a, b) => a + b, 0) / p.length : null };
+      })
+      .sort((a, b) => Number(a.ad === "Bilinmiyor") - Number(b.ad === "Bilinmiyor") || b.oyunlar.length - a.oyunlar.length || (b.ort ?? 0) - (a.ort ?? 0));
+  });
+  /** Favori stüdyo: en az iki oyunu olanlar içinde ortalaması en yüksek; yoksa en iyi oyununki. */
+  const favori = $derived.by(() => {
+    const m = new Map<string, number[]>();
+    for (const i of puanli) for (const ad of gelistiriciler(i.g)) m.set(ad, [...(m.get(ad) ?? []), i.r.overall!]);
+    const l = [...m.entries()].map(([ad, p]) => ({ ad, n: p.length, o: p.reduce((a, b) => a + b, 0) / p.length }));
+    const cok = l.filter((x) => x.n > 1);
+    return (cok.length ? cok : l).sort((a, b) => b.o - a.o || b.n - a.n)[0]?.ad ?? null;
+  });
+  const durumSay = (id: string) => countFor("status", (i) => i.r.status === id);
+
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
   // Puanlanmayı bekleyenler: son 30 günde oynanan, puanı olmayan kütüphane oyunları.
@@ -247,18 +303,61 @@
   const fmtDay = (ms: number) => new Date(ms).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
 </script>
 
-<div class="arc">
+{#snippet puan(v: number | null, boy: "kucuk" | "buyuk")}
+  <span class="halka {boy} tone-{scoreTone(v)}" style:--p={v == null ? 0 : v * 10}><b>{fmtScore(v)}</b></span>
+{/snippet}
+
+{#snippet kart(i: Item)}
+  {@const rec = recommendOf(i.r.recommend)}
+  {@const tp = topluluk.puanlar[`${i.r.subjectKind}:${i.r.subjectId}`]}
+  <button class="card tembel" class:picked={pick === i && !rolling} onclick={() => openDetail(i)} title={i.g.name}>
+    <span class="cv">
+      {#if cover(i.g)}<img src={cover(i.g)} alt="" loading="lazy" />{:else}<span class="ph">{i.g.name}</span>{/if}
+      {#if i.r.overall == null}<span class="istek">İstiyorum</span>{:else}<span class="pn">{@render puan(i.r.overall, "kucuk")}</span>{/if}
+      <span class="alt">
+        {#if i.r.oneLiner}<span class="soz">“{i.r.oneLiner}”</span>{/if}
+        <span class="ikon">{#if rec}<span title={rec.label}>{rec.icon}</span>{/if}{#if i.r.status}<span>{statusLabel(i.r.status)}</span>{/if}{#if tp}<span title={`Topluluk ortalaması · ${tp.sayi} kişi`}><Icon name="users" size={12} /> {fmtScore(tp.ort)}</span>{/if}</span>
+      </span>
+    </span>
+    <b class="nm">{i.g.name}</b>
+    <span class="st">{gelistiriciler(i.g)[0] ?? "\u00a0"}</span>
+    <span class="yl tnum">{[i.g.year, playedOf(i.g) ? playtime(playedOf(i.g)) : null].filter(Boolean).join(" · ")}</span>
+  </button>
+{/snippet}
+
+<div class="arc" class:acik={kutu}>
+  {#if vitrin}
+    {@const v = vitrin}
+    <section class="vitrin">
+      {#if arkaResim(v.g)}<img class="arka" src={arkaResim(v.g)} alt="" />{/if}
+      <button class="on" onclick={() => openDetail(v)} title="{v.g.name}: ayrıntılar">
+        {#if cover(v.g)}<img class="vk" src={cover(v.g)} alt="" />{:else}<span class="vk bos">{v.g.name}</span>{/if}
+        <span class="vy">
+          <span class="ust">En yüksek puanın</span>
+          <b class="vad">{v.g.name}</b>
+          <span class="vkunye">{[gelistiriciler(v.g).join(", "), v.g.year].filter(Boolean).join(" · ")}</span>
+          {#if kisiler(v.g).length}<span class="vkunye"><i>Tasarım:</i> {kisiler(v.g).slice(0, 3).join(", ")}</span>{/if}
+          {#if v.r.oneLiner}<span class="vsoz">“{v.r.oneLiner}”</span>{/if}
+        </span>
+        {@render puan(v.r.overall, "buyuk")}
+      </button>
+      <dl class="ozet">
+        <div><dt>Puanladığın</dt><dd class="tnum">{puanli.length} oyun</dd></div>
+        <div><dt>Ortalaman</dt><dd class="tnum">{fmtScore(ort == null ? null : Math.round(ort * 10) / 10)}</dd></div>
+        <div><dt>Bu oyunlarda</dt><dd class="tnum">{toplamSure ? playtime(toplamSure) : "—"}</dd></div>
+        {#if favori}<div class="fav"><dt>En sevdiğin stüdyo</dt><dd><button onclick={() => kunyeSec(favori)}>{favori}</button></dd></div>{/if}
+      </dl>
+    </section>
+  {/if}
+
   {#if waiting.length}
-    <section class="panel wait">
-      <div class="wtx">
-        <b>Son oynadıkların puanını bekliyor</b>
-        <span class="sub small">5 kısa soru, yarım dakika. Sonra Keşfet'te bulursun.</span>
-      </div>
+    <section class="wait">
+      <b>Puanını bekliyor</b>
       <div class="wlist">
         {#each waiting as g (g.id)}
           <button class="wg" onclick={() => (rating = { game: g, review: null })} title={`${g.name} puanla`}>
             {#if cover(g)}<img src={cover(g)} alt="" />{:else}<span class="wph">{g.name.slice(0, 2)}</span>{/if}
-            <span class="small">{g.name}</span>
+            <span class="small">{g.name}</span><Icon name="star" size={14} />
           </button>
         {/each}
       </div>
@@ -266,27 +365,40 @@
   {/if}
 
   <div class="layout">
-    <section class="panel main">
-      <div class="spread bar">
-        <div class="row">
-          <h2 class="h2"><Icon name="star" />Puanlarım</h2>
-          <span class="sub tnum">{shown.length} oyun</span>
+    <section class="main">
+      {#if items.length}
+      <div class="bar">
+        <Sekmeler
+          sekmeler={[{ id: "kapak", ad: "Kapaklar", simge: "grid" }, { id: "liste", ad: "Liste", simge: "list" }, { id: "studyo", ad: "Stüdyolar", simge: "users" }]}
+          secili={gorunum}
+          sec={(g) => ((gorunum = g), void setJson("archive.gorunum", g))}
+          boy="kucuk"
+          etiket="Görünüm"
+        />
+        <div class="durumlar" role="group" aria-label="Durum">
+          <button aria-pressed={!statuses.length} onclick={() => (statuses = [])}>Hepsi</button>
+          {#each STATUS as st (st.id)}
+            {@const n = durumSay(st.id)}
+            {#if n || statuses.includes(st.id)}<button aria-pressed={statuses.includes(st.id)} onclick={() => (statuses = statuses.includes(st.id) ? [] : [st.id])}>{st.label} <span class="tnum">{n}</span></button>{/if}
+          {/each}
         </div>
-        <div class="row">
-          <input class="search" type="search" placeholder="Ad, geliştirici, yorum…" bind:value={search} />
+        <div class="sag">
+          <input class="search" type="search" placeholder="Oyun, stüdyo, tasarımcı…" bind:value={search} />
           <select bind:value={sort} onchange={() => void setJson("archive.sort", sort)} aria-label="Sırala">
             {#each SORTS as [s, label] (s)}<option value={s}>{label}</option>{/each}
           </select>
-          <button class="btn ghost filt" onclick={() => (drawer = true)}><Icon name="list" size={16} />Filtrele{active ? ` · ${active}` : ""}</button>
-          <button class="btn ghost" onclick={roll} disabled={!shown.length}>🎲 Bana bir oyun seç</button>
+          <button class="btn ghost filt" class:var={active} aria-expanded={kutu} onclick={() => { if (window.innerWidth <= 1000) drawer = true; else { kutu = !kutu; void setJson("archive.filtre", kutu); } }}><Icon name="filter" size={16} />Filtrele{active ? ` · ${active}` : ""}</button>
+          <button class="btn ghost kare" onclick={roll} disabled={!shown.length} title="Bana bir oyun seç" aria-label="Bana bir oyun seç"><Icon name="dice" size={17} /></button>
           <button class="btn" onclick={openAdd}><Icon name="plus" size={17} />Oyun puanla</button>
         </div>
       </div>
+      {/if}
 
       {#if active}
         <div class="active">
           {#if search.trim()}<button class="ac" onclick={() => (search = "")}>“{search.trim()}” <Icon name="x" size={12} /></button>{/if}
           {#each tags as t (t)}<button class="ac" onclick={() => (tags = toggle(tags, t))}>{t} <Icon name="x" size={12} /></button>{/each}
+          {#each kunye as k (k)}<button class="ac" onclick={() => (kunye = toggle(kunye, k))}>{k} <Icon name="x" size={12} /></button>{/each}
           {#if minScore}<button class="ac" onclick={() => (minScore = 0)}>Puan {minScore}+ <Icon name="x" size={12} /></button>{/if}
           {#each statuses as s (s)}<button class="ac" onclick={() => (statuses = toggle(statuses, s))}>{statusLabel(s as never)} <Icon name="x" size={12} /></button>{/each}
           {#each recs as r (r)}<button class="ac" onclick={() => (recs = toggle(recs, r))}>{recommendOf(r as never)?.label} <Icon name="x" size={12} /></button>{/each}
@@ -304,28 +416,47 @@
             kendiliğinden hesaplanır. Kütüphanende olmayan (konsolda oynadığın, sildiğin) oyunları Steam'den aratıp ekleyebilirsin.</Bilgi></p>
           <button class="btn" onclick={openAdd}><Icon name="plus" size={17} />İlk oyununu puanla</button>
         </div>
+      {:else if !shown.length}
+        {#if loaded}
+          <div class="none">
+            <p class="sub">Bu filtrelere uyan oyun yok.</p>
+            <button class="link" onclick={clearAll}>Filtreleri temizle</button>
+          </div>
+        {/if}
+      {:else if gorunum === "liste"}
+        <div class="liste">
+          <div class="ls bas"><span></span><span>Oyun</span><span>Tasarımcı</span><span>Geliştirici</span><span>Yayımcı</span><span class="sayi">Yıl</span><span class="sayi">Süre</span><span class="sayi">Puan</span></div>
+          {#each shown as i (i.r.id)}
+            <button class="ls tembel" onclick={() => openDetail(i)}>
+              {#if cover(i.g)}<img src={cover(i.g)} alt="" loading="lazy" />{:else}<span class="lph"></span>{/if}
+              <span class="lad"><b>{i.g.name}</b>{#if i.r.oneLiner}<span>{i.r.oneLiner}</span>{/if}</span>
+              <span class="k">{kisiler(i.g).slice(0, 2).join(", ") || "—"}</span>
+              <span class="k">{gelistiriciler(i.g).join(", ") || "—"}</span>
+              <span class="k">{yayimcilar(i.g).join(", ") || "—"}</span>
+              <span class="k sayi tnum">{i.g.year ?? "—"}</span>
+              <span class="k sayi tnum">{playedOf(i.g) ? playtime(playedOf(i.g)) : "—"}</span>
+              <span class="sayi">{@render puan(i.r.overall, "kucuk")}</span>
+            </button>
+          {/each}
+        </div>
+      {:else if gorunum === "studyo"}
+        <div class="studyolar">
+          {#each studyolar as s (s.ad)}
+            <section class="studyo tembel">
+              <div class="sbas">
+                <b>{s.ad}</b>
+                <span class="sub small tnum">{s.oyunlar.length} oyun</span>
+                {@render puan(s.ort == null ? null : Math.round(s.ort * 10) / 10, "kucuk")}
+              </div>
+              <div class="skap">
+                {#each s.oyunlar as i (i.r.id)}{@render kart(i)}{/each}
+              </div>
+            </section>
+          {/each}
+        </div>
       {:else}
         <div class="grid">
-          {#each shown as i (i.r.id)}
-            {@const rec = recommendOf(i.r.recommend)}
-            <button class="card tembel" class:picked={pick === i && !rolling} onclick={() => openDetail(i)} title={i.g.name}>
-              <div class="cv">
-                {#if cover(i.g)}<img src={cover(i.g)} alt="" loading="lazy" />{:else}<span class="ph">{i.g.name}</span>{/if}
-                <span class={`score tone-${scoreTone(i.r.overall)}`}>{i.r.overall == null ? "İstiyorum" : fmtScore(i.r.overall)}</span>
-                {#if rec}<span class="rec" title={rec.label}>{rec.icon}</span>{/if}
-                {#if i.r.status}<span class="st">{statusLabel(i.r.status)}</span>{/if}
-                {#if topluluk.puanlar[`${i.r.subjectKind}:${i.r.subjectId}`]}{@const tp = topluluk.puanlar[`${i.r.subjectKind}:${i.r.subjectId}`]}<span class="tpr" title={`Topluluk ortalaması · ${tp.sayi} kişi`}><Icon name="users" size={12} />{fmtScore(tp.ort)}</span>{/if}
-              </div>
-              <b class="nm">{i.g.name}</b>
-              {#if i.r.oneLiner}<span class="one">“{i.r.oneLiner}”</span>{/if}
-              <span class="sub small tnum">{[i.g.year, playedOf(i.g) ? playtime(playedOf(i.g)) : null].filter(Boolean).join(" · ")}</span>
-            </button>
-          {:else}
-            <div class="none">
-              <p class="sub">Bu filtrelere uyan oyun yok.</p>
-              <button class="link" onclick={clearAll}>Filtreleri temizle</button>
-            </div>
-          {/each}
+          {#each shown as i (i.r.id)}{@render kart(i)}{/each}
         </div>
       {/if}
     </section>
@@ -345,15 +476,27 @@
             <button role="radio" aria-checked={minScore === sc} onclick={() => (minScore = minScore === sc ? 0 : sc)}>{sc}+</button>
           {/each}
         </div>
-        <span class="hint">{minScore ? `${minScore} ve üstü puan verdiklerin: ${countFor("score", (i) => (i.r.overall ?? 0) >= minScore)} oyun` : "Bir eşik seç: 9+ seçince 9 ve üstü, 7+ seçince 7 ve üstü hepsi görünür."}</span>
+        <span class="hint">{minScore ? `${minScore} ve üstü puan verdiklerin: ${countFor("score", (i) => (i.r.overall ?? 0) >= minScore)} oyun` : "Seçtiğin puan ve üstü görünür."}</span>
       </div>
 
       <div class="grp">
-        <span class="gl">Durum</span>
+        <span class="gl">Stüdyo ve yayımcı</span>
         <div class="chips">
-          {#each STATUS as st (st.id)}
-            {@const n = countFor("status", (i) => i.r.status === st.id)}
-            <button class="chip" aria-pressed={statuses.includes(st.id)} disabled={!n && !statuses.includes(st.id)} onclick={() => (statuses = toggle(statuses, st.id))}>{st.label} <span class="tnum">{n}</span></button>
+          {#each kunyeListe(studyoSayi) as [ad, n] (ad)}
+            <button class="chip" aria-pressed={kunye.includes(ad)} onclick={() => (kunye = toggle(kunye, ad))}>{ad} <span class="tnum">{n}</span></button>
+          {:else}
+            <span class="hint">Bilgiler geldikçe burada çıkar.</span>
+          {/each}
+        </div>
+      </div>
+
+      <div class="grp">
+        <span class="gl">Tasarımcı ve yönetmen</span>
+        <div class="chips">
+          {#each kunyeListe(kisiSayi) as [ad, n] (ad)}
+            <button class="chip" aria-pressed={kunye.includes(ad)} onclick={() => (kunye = toggle(kunye, ad))}>{ad} <span class="tnum">{n}</span></button>
+          {:else}
+            <span class="hint">Bilgiler geldikçe burada çıkar.</span>
           {/each}
         </div>
       </div>
@@ -425,22 +568,19 @@
   <div class="back" role="presentation" onclick={(e) => e.target === e.currentTarget && (detail = null)}>
     <div class="dlg panel det" role="dialog" aria-label={d.g.name}>
       <div class="dhead">
+        {#if arkaResim(d.g)}<img class="arka" src={arkaResim(d.g)} alt="" />{/if}
         {#if cover(d.g)}<img class="dcover" src={cover(d.g)} alt="" />{/if}
         <div class="dtx">
-          <div class="spread">
-            <h3>{d.g.name}</h3>
-            <button class="x" onclick={() => (detail = null)} title="Kapat"><Icon name="x" size={18} /></button>
-          </div>
-          <span class="sub small">{[d.g.developer, d.g.year, d.g.inLibrary ? "Kütüphanede" : "Kütüphanede değil"].filter(Boolean).join(" · ")}</span>
-          {#if labelsOf(d.g).length}<div class="tags">{#each labelsOf(d.g) as t (t)}<span class="chip">{t}</span>{/each}</div>{/if}
-          <div class="big">
-            {#if d.r.overall != null}<b class={`tone-${scoreTone(d.r.overall)}`}>{fmtScore(d.r.overall)}</b><span class="sub">/ 10</span>{/if}
-            {#if rec}<span class="chip">{rec.icon} {rec.label}</span>{/if}
-            {#if d.r.status}<span class="chip">{statusLabel(d.r.status)}</span>{/if}
-          </div>
+          <h3>{d.g.name}</h3>
+          <span class="dalt">{[d.g.year, d.g.inLibrary ? "Kütüphanede" : null, d.r.status ? statusLabel(d.r.status) : null].filter(Boolean).join(" · ")}</span>
+          {#if rec}<span class="drec">{rec.icon} {rec.label}</span>{/if}
           {#if d.r.oneLiner}<span class="one big1">“{d.r.oneLiner}”</span>{/if}
         </div>
+        {#if d.r.overall != null}{@render puan(d.r.overall, "buyuk")}{/if}
+        <button class="x" onclick={() => (detail = null)} title="Kapat"><Icon name="x" size={18} /></button>
       </div>
+
+      <Kunye oyun={d.g} onsec={kunyeSec} />
 
       {#if d.r.overall != null}
       <div class="bars">
@@ -454,6 +594,8 @@
         {/each}
       </div>
       {/if}
+
+      {#if labelsOf(d.g).length}<div class="tags">{#each labelsOf(d.g) as t (t)}<span class="chip">{t}</span>{/each}</div>{/if}
 
       <ToplulukPuani anahtar={`${d.r.subjectKind}:${d.r.subjectId}`} />
 
@@ -537,41 +679,111 @@
 {/if}
 
 <style>
-  .arc { display: flex; flex-direction: column; gap: 16px; max-width: 1600px; margin: 0 auto; }
+  .arc { display: flex; flex-direction: column; gap: 18px; max-width: 1600px; margin: 0 auto; }
   .panel { display: flex; flex-direction: column; gap: 14px; }
-  .wait { flex-direction: row; align-items: center; gap: 18px; border-color: var(--gold-dim); background: linear-gradient(90deg, rgba(227, 194, 112, 0.08), transparent); flex-wrap: wrap; }
-  .wtx { display: flex; flex-direction: column; gap: 2px; min-width: 220px; }
-  .wtx b { font-family: var(--f-display); font-size: 16px; }
-  .wlist { display: flex; gap: 10px; flex-wrap: wrap; flex: 1; }
-  .wg { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); color: var(--text); border-radius: 10px; padding: 4px 10px 4px 4px; max-width: 220px; }
+
+  /* Puan halkası: dolan altın çember, ortada sayı. */
+  .halka { --kal: 3px; position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #0d0f12; }
+  .halka::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(currentColor calc(var(--p) * 1%), rgba(255, 255, 255, 0.14) 0);
+    mask: radial-gradient(farthest-side, transparent calc(100% - var(--kal)), #000 calc(100% - var(--kal) + 0.5px)); }
+  .halka b { font: 800 14px/1 var(--f-display); }
+  .halka.buyuk { --kal: 6px; width: 104px; height: 104px; }
+  .halka.buyuk b { font-size: 36px; }
+
+  /* Vitrin */
+  .vitrin { position: relative; display: flex; align-items: stretch; gap: 0; border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--line); background: var(--night-2); isolation: isolate; }
+  .arka { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; opacity: 0.34; z-index: -1; }
+  .vitrin::before, .dhead::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(14, 16, 19, 0.95) 12%, rgba(14, 16, 19, 0.62) 55%, rgba(14, 16, 19, 0.92)); }
+  .on { flex: 1; min-width: 0; display: flex; align-items: center; gap: 22px; padding: 20px 26px 20px 20px; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
+  .on:hover .vad { color: var(--gold-glow); }
+  .vk { width: 122px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px; flex: none; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(227, 194, 112, 0.35); }
+  .vk.bos { display: grid; place-items: center; padding: 10px; text-align: center; background: var(--coal-2); font: 700 14px/1.3 var(--f-display); color: var(--muted); }
+  .vy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .ust { font-size: 13px; font-weight: 600; color: var(--gold); }
+  .vad { font: 800 clamp(24px, 2.6vw, 36px)/1.12 var(--f-display); overflow-wrap: anywhere; transition: color 0.15s; }
+  .vkunye { font-size: 14px; color: #c4c6c9; }
+  .vkunye i { font-style: normal; color: var(--dim); }
+  .vsoz { margin-top: 6px; font-size: 15px; font-style: italic; color: var(--text); }
+  .ozet { margin: 0; flex: none; width: 250px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; align-content: center; padding: 18px 22px; border-left: 1px solid rgba(255, 255, 255, 0.09); }
+  .ozet dt { font-size: 12px; color: var(--muted); }
+  .ozet dd { margin: 2px 0 0; font: 700 18px/1.2 var(--f-display); }
+  .ozet .fav { grid-column: 1 / -1; }
+  .ozet > div:nth-child(3) { grid-column: 1 / -1; }
+  .ozet button { border: 0; background: none; padding: 0; font: inherit; color: var(--gold-glow); text-align: left; cursor: pointer; }
+  .ozet button:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+  .wait { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 14px; }
+  .wlist { display: flex; gap: 8px; flex-wrap: wrap; flex: 1; }
+  .wg { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.03); color: var(--text); border-radius: 999px; padding: 4px 12px 4px 4px; max-width: 230px; }
+  .wg :global(svg) { color: var(--gold-dim); flex: none; }
   .wg:hover { border-color: var(--gold); }
-  .wg img, .wph { width: 28px; height: 42px; object-fit: cover; border-radius: 6px; flex: none; background: var(--coal-2); display: grid; place-items: center; font-size: 12px; color: var(--muted); }
+  .wg:hover :global(svg) { color: var(--gold); }
+  .wg img, .wph { width: 28px; height: 28px; object-fit: cover; border-radius: 50%; flex: none; background: var(--coal-2); display: grid; place-items: center; font-size: 12px; color: var(--muted); }
   .wg .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 
-  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 16px; align-items: start; }
-  .bar { flex-wrap: wrap; row-gap: 10px; }
-  .bar h2 { margin: 0; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }
+  .acik .layout { grid-template-columns: minmax(0, 1fr) 280px; }
+  .main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .bar { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
+  .sag { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+  .durumlar { display: flex; flex-wrap: wrap; gap: 2px; }
+  .durumlar button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 13.5px; font-weight: 600; padding: 6px 9px; border-radius: 8px; cursor: pointer; }
+  .durumlar button span { color: var(--dim); font-size: 12px; }
+  .durumlar button:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
+  .durumlar button[aria-pressed="true"] { color: var(--gold-glow); }
+  .kare { padding-inline: 10px; }
   .search { background: var(--coal-2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; width: 200px; color: var(--text); }
   .search.wide { width: 100%; }
   select { background: var(--coal-2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; color: var(--text); }
-  .filt { display: none; }
+  .filt.var, .filt[aria-expanded="true"] { border-color: var(--gold-dim); color: var(--gold-glow); }
   .active { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .ac { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--gold-dim); background: rgba(227, 194, 112, 0.12); color: var(--gold-glow); border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 600; }
   .ac:hover { border-color: var(--gold); }
 
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 20px 14px; }
-  .card { display: flex; flex-direction: column; gap: 3px; text-align: left; border: 0; background: none; padding: 0; color: var(--text); min-width: 0; }
-  .cv { position: relative; aspect-ratio: 2 / 3; border-radius: 12px; overflow: hidden; background: linear-gradient(160deg, var(--coal), var(--coal-2)); border: 1px solid var(--line); transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s; }
-  .card:hover .cv { transform: translateY(-3px); border-color: var(--gold-dim); box-shadow: 0 12px 26px rgba(0, 0, 0, 0.4); }
-  .card.picked .cv { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold), 0 0 24px rgba(227, 194, 112, 0.35); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 24px 18px; }
+  .card { display: flex; flex-direction: column; text-align: left; border: 0; background: none; padding: 0; color: var(--text); min-width: 0; }
+  .cv { position: relative; display: block; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: linear-gradient(160deg, var(--coal), var(--coal-2)); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.06); transition: transform 0.18s, box-shadow 0.18s; }
+  .card:hover .cv, .card:focus-visible .cv { transform: translateY(-4px); box-shadow: 0 18px 34px rgba(0, 0, 0, 0.5), 0 0 0 1.5px var(--gold); }
+  .card.picked .cv { box-shadow: 0 0 0 2px var(--gold), 0 0 24px rgba(227, 194, 112, 0.35); }
   .cv img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ph { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; text-align: center; font-family: var(--f-display); font-weight: 700; color: var(--muted); }
-  .tpr { position: absolute; left: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px;
-    background: rgba(12, 14, 17, 0.86); border: 1px solid rgba(227, 194, 112, 0.45); color: var(--gold); font-family: var(--f-display); font-weight: 700; font-size: 12.5px; }
-  .score { position: absolute; top: 8px; right: 8px; min-width: 38px; text-align: center; padding: 3px 8px; border-radius: 10px; background: rgba(12, 14, 17, 0.9); font-family: var(--f-display); font-weight: 800; font-size: 17px; border: 1px solid currentColor; }
-  .rec { position: absolute; left: 8px; bottom: 8px; font-size: 18px; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8)); }
-  .st { position: absolute; right: 6px; bottom: 6px; background: rgba(12, 14, 17, 0.82); color: var(--muted); font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 5px; }
-  .nm { font-weight: 600; font-size: 14px; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pn { position: absolute; top: 8px; right: 8px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5); border-radius: 50%; }
+  .istek { position: absolute; top: 8px; right: 8px; padding: 4px 9px; border-radius: 999px; background: #0d0f12; color: var(--neon); font-size: 12px; font-weight: 700; }
+  /* Söz ve durum üzerine gelince kapağın altından çıkar: kapak temiz kalır. */
+  .alt { position: absolute; inset: auto 0 0; display: flex; flex-direction: column; gap: 6px; padding: 44px 12px 12px; background: linear-gradient(transparent, rgba(8, 9, 11, 0.94) 45%); opacity: 0; transform: translateY(8px); transition: opacity 0.18s, transform 0.18s; }
+  .card:hover .alt, .card:focus-visible .alt { opacity: 1; transform: none; }
+  .soz { font-size: 13px; line-height: 1.4; font-style: italic; }
+  .ikon { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; font-weight: 600; color: #c4c6c9; }
+  .ikon span { display: inline-flex; align-items: center; gap: 3px; }
+  .nm { font-weight: 700; font-size: 14.5px; margin-top: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .st { font-size: 13px; color: var(--gold); opacity: 0.85; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .yl { font-size: 12px; color: var(--dim); margin-top: 1px; }
+
+  /* Liste: oyunun künyesi bir bakışta. */
+  .liste { display: flex; flex-direction: column; container-type: inline-size; }
+  .ls { display: grid; grid-template-columns: 38px minmax(150px, 1.6fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) 48px 70px 48px; gap: 14px; align-items: center; padding: 8px 10px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); text-align: left; font: inherit; }
+  .ls:not(.bas):hover { background: rgba(227, 194, 112, 0.06); }
+  .bas { border-top: 0; font-size: 12px; font-weight: 600; color: var(--dim); padding-block: 0 8px; }
+  .ls.tembel { --boy: 74px; }
+  .ls img, .lph { width: 38px; height: 57px; object-fit: cover; border-radius: 6px; background: var(--coal-2); }
+  .lad { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .lad b { font-size: 15px; }
+  .lad span { font-size: 13px; font-style: italic; color: var(--muted); }
+  .lad b, .lad span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .k { font-size: 13.5px; color: #c4c6c9; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .sayi { text-align: right; justify-self: end; }
+  @container (max-width: 760px) {
+    .ls { grid-template-columns: 38px minmax(120px, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 48px; }
+    .ls > :nth-child(5), .ls > :nth-child(6), .ls > :nth-child(7) { display: none; }
+  }
+
+  .studyolar { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 16px; }
+  .studyo { --boy: 330px; border: 1px solid var(--line); border-radius: var(--r-lg); padding: 14px 16px 16px; background: rgba(255, 255, 255, 0.02); min-width: 0; }
+  .sbas { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .sbas b:first-child { font: 700 17px/1.2 var(--f-display); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sbas .halka { margin-left: auto; }
+  .skap { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 14px 12px; }
+  .skap .st { display: none; }
   .one { font-style: italic; color: var(--muted); font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .tone-gold { color: var(--gold-glow); }
   .tone-good { color: var(--good); }
@@ -586,7 +798,8 @@
   .link:hover { color: var(--neon); }
   .link.sm { font-size: 13px; }
 
-  .filters { position: sticky; top: 0; gap: 18px; max-height: calc(100vh - 140px); overflow: auto; }
+  .filters { display: none; position: sticky; top: 0; gap: 18px; max-height: calc(100vh - 140px); overflow: auto; }
+  .acik .filters { display: flex; }
   .fhead { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
   .fh { margin: 0; font-family: var(--f-display); font-size: 17px; display: inline-flex; align-items: center; gap: 8px; }
   .grp { display: flex; flex-direction: column; gap: 8px; }
@@ -622,14 +835,18 @@
   .center { justify-content: center; flex-wrap: wrap; }
 
   .det { overflow: auto; width: min(720px, 100%); }
-  .dhead { display: flex; gap: 18px; }
-  .dcover { width: 140px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px; flex: none; }
-  .dtx { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-  .dtx h3 { margin: 0; font-family: var(--f-display); font-size: 22px; }
+  .det { gap: 16px; }
+  .det .foot { position: sticky; bottom: -18px; margin: 0 -18px -18px; padding: 12px 18px; background: var(--night-2); border-top: 1px solid var(--line); }
+  .dhead { position: relative; isolation: isolate; display: flex; align-items: center; gap: 20px; margin: -18px -18px 0; padding: 22px 60px 22px 22px; overflow: hidden; border-radius: 14px 14px 0 0; flex: none; }
+  .dhead .x { position: absolute; top: 12px; right: 12px; }
+  .dcover { width: 118px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px; flex: none; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6); }
+  .dtx { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .dtx h3 { margin: 0; font: 800 26px/1.15 var(--f-display); overflow-wrap: anywhere; }
+  .dalt { font-size: 14px; color: #c4c6c9; }
+  .drec { font-size: 14px; font-weight: 600; }
   .tags { display: flex; flex-wrap: wrap; gap: 6px; }
-  .big { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-  .big b { font-family: var(--f-display); font-size: 40px; line-height: 1; }
-  .big1 { font-size: 15px; -webkit-line-clamp: 4; line-clamp: 4; }
+  .tags .chip { cursor: default; }
+  .big1 { font-size: 15px; color: var(--text); -webkit-line-clamp: 4; line-clamp: 4; }
   .bars { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.025); border: 1px solid var(--line); }
   .br { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 36px; gap: 12px; align-items: center; }
   .track { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
@@ -652,14 +869,17 @@
   .pad { padding: 10px; margin: 0; }
 
   @media (max-width: 1000px) {
-    .layout { grid-template-columns: 1fr; }
-    .filt { display: inline-flex; }
-    .filters { position: fixed; top: 0; right: 0; bottom: 0; z-index: 65; width: min(320px, 88vw); max-height: none; border-radius: 16px 0 0 16px; transform: translateX(105%); transition: transform 0.2s ease; background: var(--night-2); }
+    .acik .layout { grid-template-columns: minmax(0, 1fr); }
+    .vitrin { flex-direction: column; }
+    .ozet { width: auto; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); border-left: 0; border-top: 1px solid rgba(255, 255, 255, 0.09); }
+    .ozet > div:nth-child(n) { grid-column: auto; }
+    .filters, .acik .filters { display: flex; position: fixed; top: 0; right: 0; bottom: 0; z-index: 65; width: min(320px, 88vw); max-height: none; border-radius: 16px 0 0 16px; transform: translateX(105%); transition: transform 0.2s ease; background: var(--night-2); }
     .filters.open { transform: none; box-shadow: -20px 0 60px rgba(0, 0, 0, 0.5); }
     .show { display: inline-flex; justify-content: center; position: sticky; bottom: 0; }
     .shade { display: block; position: fixed; inset: 0; z-index: 64; background: rgba(0, 0, 0, 0.45); }
   }
   @media (max-width: 640px) {
-    .dhead { flex-direction: column; }
+    .dhead { flex-wrap: wrap; }
+    .on { flex-wrap: wrap; }
   }
 </style>

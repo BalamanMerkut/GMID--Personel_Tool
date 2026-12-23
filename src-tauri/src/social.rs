@@ -149,7 +149,7 @@ pub fn klip_yukle(
             "Sunucu klibi kabul etmedi (yükleme sınırı). Sunucuda bir kez gmid-guncelle çalıştırılmalı."
                 .into(),
         ),
-        401 => Err("Oturum kapanmış; Topluluk'tan yeniden giriş yap".into()),
+        401 => Err("Oturum kapanmış; Ayarlar → Hesap'tan yeniden giriş yap".into()),
         _ => Err(v["hata"]
             .as_str()
             .map(String::from)
@@ -186,7 +186,7 @@ pub fn muzik_gonder(
     let (kod, v) = json_al(r, "Şarkı")?;
     match kod {
         200 => Ok(v),
-        401 => Err("Oturum kapanmış; Topluluk'tan yeniden giriş yap".into()),
+        401 => Err("Oturum kapanmış; Ayarlar → Hesap'tan yeniden giriş yap".into()),
         404 | 405 if v["hata"].is_null() => {
             Err("GMID sunucusunda müzik botu henüz yok (sunucunun güncellenmesi gerekiyor)".into())
         }

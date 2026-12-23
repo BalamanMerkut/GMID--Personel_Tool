@@ -389,7 +389,7 @@ impl Bot {
         let sonuc = match self.kunye(kim, ad) {
             None => {
                 let m = if kim == basan {
-                    "GMID Tool profiliniz henüz yok, efendim. Uygulamada Topluluk → Discord ile giriş yap demeniz yeterli.".to_string()
+                    "GMID Tool profiliniz henüz yok, efendim. Uygulamada Arkadaşlar → Üyeler → Discord ile giriş yap demeniz yeterli.".to_string()
                 } else {
                     format!("<@{kim}> henüz GMID Tool'a giriş yapmamış, efendim.")
                 };

@@ -125,8 +125,8 @@ const SAYFA: &str = r##"<!doctype html>
     <div class="kart"><em>👥</em><b>Arkadaşlar ve sohbet</b><span>Steam gibi arkadaş listesi; kim oyunda, kim çevrim içi. Her ekrandan özel mesaj.</span></div>
     <div class="kart"><em>✨</em><b>Sosyal akış</b><span>Kim neyi kaç puanladı, kim hangi oyuna girdi. Beğen, yorum yap.</span></div>
     <div class="kart"><em>🏆</em><b>Profil ve vitrinler</b><span>Favori oyunların, en çok oynadıkların, film ve dizi vitrinin.</span></div>
-    <div class="kart"><em>🎮</em><b>Oyunlarım</b><span>Oyunlar kendiliğinden algılanır, süre tutulur; puan kartı, klipler, Wrapped.</span></div>
-    <div class="kart"><em>🎬</em><b>Film &amp; Dizi Arşivi</b><span>İzlediklerini puanla, afiş ve bilgiler kendiliğinden gelsin.</span></div>
+    <div class="kart"><em>🎮</em><b>Oyunlar</b><span>Oyunlar kendiliğinden algılanır, süre tutulur; puan kartı, klipler, Wrapped.</span></div>
+    <div class="kart"><em>🎬</em><b>Film ve Dizi</b><span>İzlediklerini puanla, afiş ve bilgiler kendiliğinden gelsin.</span></div>
     <div class="kart"><em>🎙️</em><b>Sesle yazma</b><span>Ctrl + Alt basılı tut, konuş, bırak: her programda yazar.</span></div>
   </section>
 

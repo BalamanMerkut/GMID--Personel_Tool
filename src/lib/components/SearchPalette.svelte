@@ -20,7 +20,7 @@
   const KIND: Record<SearchHit["kind"], [string, IconName]> = {
     note: ["Notlar", "note"],
     game: ["Oyunlar", "library"],
-    title: ["Film & Dizi", "film"],
+    title: ["Film ve Dizi", "film"],
     video: ["Videolar ve müzikler", "headphones"],
     clip: ["Klipler", "clip"],
     reminder: ["Hatırlatıcılar", "bell"],

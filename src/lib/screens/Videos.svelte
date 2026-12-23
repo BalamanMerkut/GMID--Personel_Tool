@@ -498,7 +498,7 @@
       <section class="panel">
         <div class="spread">
           <h3 class="h2"><Icon name="check" />Son indirilenler</h3>
-          <button class="link" onclick={() => onnavigate("media")}>Hepsi Medya'da →</button>
+          <button class="link" onclick={() => onnavigate("media")}>Hepsi Müzik ve Video'da →</button>
         </div>
         {#each recent as d (d.id)}
           <div class="job">

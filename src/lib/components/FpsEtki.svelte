@@ -63,7 +63,7 @@
     duzelt(async () => {
       const r = await api.replay.status();
       await api.replay.setSettings({ ...r.settings, game: "off", auto: false });
-    }, "Oyun açıkken artık kaydedilmeyecek. Ayarlar → Klip kaydı'ndan geri açabilirsin.");
+    }, "Oyun açıkken artık kaydedilmeyecek. Ayarlar → Oyun ve klip'ten geri açabilirsin.");
 
   function baslik(x: FpsEtkiSonuc): string {
     if (x.karar === "yok") return "GMID oyununu yavaşlatmıyor";

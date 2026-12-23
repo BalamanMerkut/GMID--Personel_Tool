@@ -340,6 +340,9 @@ export const api = {
     rename: (id: string, name: string) => call<void>("games_rename", { id, name }),
     remove: (id: string) => call<void>("games_remove", { id }),
     refreshMeta: (id: string) => call<void>("games_refresh_meta", { id }),
+    /** Künyeyi elle düzeltir. */
+    setCredits: (id: string, kunye: { tasarimci: string[]; yonetmen: string[]; gelistirici: string[]; yayimci: string[] }) =>
+      call<void>("games_set_credits", { id, kunye }),
     sessions: (since: number) => call<PlaySession[]>("games_sessions", { since }),
     launch: (id: string) => call<void>("games_launch", { id }),
     reveal: (id: string) => call<void>("games_reveal", { id }),

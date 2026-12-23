@@ -131,7 +131,8 @@ pub fn search(db: &Db, query: &str) -> Vec<Hit> {
 
     // Oyunlar (kütüphane ve arşiv)
     if let Ok(mut st) =
-        conn.prepare("SELECT id, name, developer, cover, in_library FROM games WHERE hidden = 0")
+        conn.prepare("SELECT id, name, developer, cover, in_library,
+         developers || ' ' || publishers || ' ' || designers || ' ' || directors FROM games WHERE hidden = 0")
     {
         let rows = st
             .query_map([], |r| {
@@ -141,15 +142,18 @@ pub fn search(db: &Db, query: &str) -> Vec<Hit> {
                     r.get::<_, Option<String>>(2)?,
                     r.get::<_, Option<String>>(3)?,
                     r.get::<_, i64>(4)?,
+                    r.get::<_, String>(5)?,
                 ))
             })
             .map(|r| r.filter_map(Result::ok).collect::<Vec<_>>())
             .unwrap_or_default();
         push(
             rows.into_iter()
-                .filter_map(|(id, name, dev, cover, lib)| {
+                .filter_map(|(id, name, dev, cover, lib, kunye)| {
+                    // Tasarımcı ve yayımcı adıyla da bulunur ("Miyazaki" → Elden Ring).
+                    let kunye = kunye.replace(['[', ']', '"', ','], " ");
                     let s = score(
-                        &format!("{name} {}", dev.clone().unwrap_or_default()),
+                        &format!("{name} {} {kunye}", dev.clone().unwrap_or_default()),
                         &words,
                     );
                     (s > 0).then(|| Hit {

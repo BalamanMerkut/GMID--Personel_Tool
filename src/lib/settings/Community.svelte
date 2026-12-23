@@ -82,7 +82,7 @@
     <Switch label="Oyun puanlarım" checked={sosyal.paylas.oyunPuan} onchange={(v) => paylasimDegistir({ oyunPuan: v })} />
   </div>
   <div class="line">
-    <div><b>Film ve dizi puanlarım</b><span class="sub small">Film & Dizi'deki puanların ve yorumların; profilde film ve dizi vitrini</span></div>
+    <div><b>Film ve dizi puanlarım</b><span class="sub small">Film ve Dizi'deki puanların ve yorumların; profilde film ve dizi vitrini</span></div>
     <Switch label="Film ve dizi puanlarım" checked={sosyal.paylas.filmPuan} onchange={(v) => paylasimDegistir({ filmPuan: v })} />
   </div>
   <div class="line">

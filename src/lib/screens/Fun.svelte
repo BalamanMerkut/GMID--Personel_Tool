@@ -158,7 +158,7 @@
     const ids = new Set(reviews.filter((r) => r.status === "watchlist").map((r) => r.subjectId));
     fill(
       titles.filter((t) => ids.has(t.id)).map((t) => t.name),
-      "Film & Dizi'de \"İzlenecek\" durumunda bir şey yok",
+      "Film ve Dizi'de \"İzlenecek\" durumunda bir şey yok",
     );
   }
 
@@ -607,11 +607,31 @@
 <svelte:window onkeydown={onkey} />
 
 <div class="fun" class:big={big || focused}>
+  <div class="ust">
+    <div class="top">
+      <div class="tabs modes" role="group" aria-label="Mod">
+        {#each MODES as m (m.id)}
+          <button class="tab" aria-pressed={mode === m.id} disabled={busy} onclick={() => setMode(m.id)}>
+            <Icon name={m.icon} size={15} />{m.label}
+            <span class="inf" aria-hidden="true">i<span class="bubble">{m.info}</span></span>
+          </button>
+        {/each}
+      </div>
+      <div class="row">
+        <button class="btn ghost sm" onclick={toggleSound} title={sound ? "Sesi kapat" : "Sesi aç"}><Icon name={sound ? "speaker" : "mute"} size={15} /></button>
+        <button class="btn ghost sm" onclick={() => (big = !big)} title={big ? "Küçült (Esc)" : "Büyük göster: Discord'da ekran paylaşırken"}>
+          <Icon name={big ? "shrink" : "expand"} size={15} />{big ? "Küçült" : "Büyük göster"}
+        </button>
+      </div>
+    </div>
+  </div>
   {#if !big && !focused}
-    <aside class="side">
-      <section class="panel list">
+    <!-- Küçük pencere: listesi olan modlarda liste + son sonuçlar, zarda yalnız son sonuçlar. -->
+    <aside class="panel side">
+      {#if mode !== "dice"}
+      <section class="list">
         <div class="head">
-          <h3 class="h2"><Icon name="list" />Liste <span class="count tnum">{items.length}</span></h3>
+          <h3 class="h2"><Icon name="list" />Liste <span class="count tnum">{items.length}</span><Bilgi>Birden çok satır ya da virgüllü liste yapıştırırsan hepsi birden eklenir.</Bilgi></h3>
           <div class="hbtns">
             <button class="ico" disabled={busy || items.length < 2} onclick={shuffleList} title="Listeyi karıştır"><Icon name="shuffle" size={15} /></button>
             <button class="ico" disabled={!items.length} onclick={() => (saving = !saving)} title="Listeyi kaydet"><Icon name="pin" size={15} /></button>
@@ -620,10 +640,9 @@
         </div>
 
         <form class="adder" onsubmit={(e) => (e.preventDefault(), addDraft())}>
-          <input bind:value={draft} placeholder="İsim, film, oyun… yaz, Enter" maxlength="80" disabled={busy} onpaste={onPaste} />
+          <input bind:value={draft} placeholder="Yaz, Enter'a bas" maxlength="80" disabled={busy} onpaste={onPaste} />
           <button class="addb" disabled={busy || !draft.trim()} title="Ekle" aria-label="Ekle"><Icon name="plus" size={17} /></button>
         </form>
-        <span class="hint">Birden çok satır (ya da virgüllü liste) yapıştırırsan hepsi birden eklenir.</span>
 
         {#if saving}
           <form class="adder" onsubmit={(e) => (e.preventDefault(), saveList())}>
@@ -634,11 +653,10 @@
         {/if}
 
         <div class="fill">
-          <span class="flabel">Hızlı doldur</span>
           <div class="ftiles">
-            <button disabled={busy} onclick={fillWatchlist}><Icon name="film" size={18} /><span>İzlenecek<br />filmler</span></button>
-            <button disabled={busy} onclick={fillWishlist}><Icon name="star" size={18} /><span>İstediğim<br />oyunlar</span></button>
-            <button disabled={busy} onclick={fillInstalled}><Icon name="library" size={18} /><span>Kurulu<br />oyunlar</span></button>
+            <button disabled={busy} onclick={fillWatchlist} title="İzlenecek filmlerinle doldur"><Icon name="film" size={15} /><span>Filmler</span></button>
+            <button disabled={busy} onclick={fillWishlist} title="İstiyorum dediğin oyunlarla doldur"><Icon name="star" size={15} /><span>İsteklerim</span></button>
+            <button disabled={busy} onclick={fillInstalled} title="Kurulu oyunlarınla doldur"><Icon name="library" size={15} /><span>Kurulu</span></button>
           </div>
         </div>
 
@@ -677,7 +695,8 @@
         {/if}
       </section>
 
-      <section class="panel hist">
+      {/if}
+      <section class="hist">
         <div class="head">
           <h3 class="h2"><Icon name="clock" />Son sonuçlar</h3>
           {#if history.length}<button class="link" onclick={() => ((history = []), void setJson("fun.history", []))}>Temizle</button>{/if}
@@ -700,52 +719,38 @@
   {/if}
 
   <section class="panel stage">
-    <div class="top">
-      <div class="tabs modes" role="group" aria-label="Mod">
-        {#each MODES as m (m.id)}
-          <button class="tab" aria-pressed={mode === m.id} disabled={busy} onclick={() => setMode(m.id)}>
-            <Icon name={m.icon} size={15} />{m.label}
-            <span class="inf" aria-hidden="true">i<span class="bubble">{m.info}</span></span>
-          </button>
-        {/each}
-      </div>
-      <div class="row">
-        <button class="btn ghost sm" onclick={toggleSound} title={sound ? "Sesi kapat" : "Sesi aç"}><Icon name={sound ? "speaker" : "mute"} size={15} /></button>
-        <button class="btn ghost sm" onclick={() => (big = !big)} title={big ? "Küçült (Esc)" : "Büyük göster: Discord'da ekran paylaşırken"}>
-          <Icon name={big ? "shrink" : "expand"} size={15} />{big ? "Küçült" : "Büyük göster"}
-        </button>
-      </div>
-    </div>
     <p class="sub small hint">{hint}</p>
 
     {#if mode === "wheel" || mode === "elim"}
       <div class="wheelbox">
         <div class="wheelwrap">
           <Wheel bind:this={wheel} items={slices} {busy} ontick={tick} onhub={() => void spin()} />
+          <!-- Sonuç çarkın üstüne biner: çark küçülmez, düğmeler yerinden oynamaz. -->
+          <div class="sonuc" aria-live="polite">
+            {#if result}
+              <div class="result gold">
+                <span class="kind"><Icon name="trophy" size={16} />{result.title}</span>
+                <b class="win">{result.lines[0]}</b>
+                <div class="row">
+                  <button class="btn sm" onclick={() => copy(result!.text)}><Icon name="discord" size={15} />Discord'a kopyala</button>
+                  {#if mode === "wheel" && pendingRemove && !removeWinner}
+                    <button class="btn ghost sm" onclick={removeHit}>Listeden çıkar</button>
+                  {/if}
+                  {#if mode === "elim"}
+                    <button class="btn ghost sm" onclick={restartElim}><Icon name="replay" size={14} />Baştan</button>
+                  {/if}
+                </div>
+              </div>
+            {:else if mode === "elim" && lastOut}
+              <div class="result out">
+                <span class="kind">Elendi</span>
+                <b class="win small">{lastOut}</b>
+                <span class="sub small tnum">{live.length} kaldı</span>
+              </div>
+            {/if}
+          </div>
         </div>
         <div class="info">
-          {#if result}
-            <div class="result gold">
-              <span class="kind"><Icon name="trophy" size={16} />{result.title}</span>
-              <b class="win">{result.lines[0]}</b>
-              <div class="row">
-                <button class="btn sm" onclick={() => copy(result!.text)}><Icon name="discord" size={15} />Discord'a kopyala</button>
-                {#if mode === "wheel" && pendingRemove && !removeWinner}
-                  <button class="btn ghost sm" onclick={removeHit}>Listeden çıkar</button>
-                {/if}
-                {#if mode === "elim"}
-                  <button class="btn ghost sm" onclick={restartElim}><Icon name="replay" size={14} />Baştan</button>
-                {/if}
-              </div>
-            </div>
-          {:else if mode === "elim" && lastOut}
-            <div class="result out">
-              <span class="kind">Elendi</span>
-              <b class="win small">{lastOut}</b>
-              <span class="sub small tnum">{live.length} kaldı</span>
-            </div>
-          {/if}
-
           {#if !live.length}
             <p class="sub">Önce soldaki listeye en az iki şey ekle.</p>
           {:else if mode === "elim" && live.length === 1}
@@ -983,10 +988,15 @@
 {/snippet}
 
 <style>
-  /* İki sütun aynı boyda: liste solda, sahne sağda; ikisi de pencere yüksekliğini doldurur. */
-  .fun { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 16px; max-width: 1500px; margin: 0 auto; align-items: stretch; min-height: calc(100vh - 150px); }
+  /* Üstte modlar, solda küçük liste penceresi, kalan bütün yer çarkın. */
+  .fun { display: grid; grid-template-columns: 268px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 14px 16px; max-width: 1700px; margin: 0 auto; min-height: calc(100vh - 146px); }
   .fun.big { grid-template-columns: minmax(0, 1fr); }
-  .side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .ust { grid-column: 1 / -1; position: relative; z-index: 5; container-type: inline-size; }
+  .side { gap: 14px; min-width: 0; padding: 14px; }
+  .list, .hist { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .hist { padding-top: 12px; border-top: 1px solid var(--line); }
+  .hist:first-child { padding-top: 0; border-top: 0; }
+  .side h3 { font-size: 15px; }
   .side .list { flex: 1; min-height: 0; }
   .panel { display: flex; flex-direction: column; gap: 12px; }
   .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -1006,8 +1016,8 @@
   .hint { font-size: 12px; color: var(--dim); margin-top: -6px; }
   .flabel { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
   .fill { display: flex; flex-direction: column; gap: 6px; }
-  .ftiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .ftiles button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 6px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.025); color: var(--muted); font-size: 12px; line-height: 1.25; text-align: center; transition: border-color 0.15s, color 0.15s, background 0.15s; }
+  .ftiles { display: grid; grid-template-columns: repeat(3, auto); gap: 6px; }
+  .ftiles button { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 6px 4px; border-radius: 9px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.025); color: var(--muted); font-size: 12px; white-space: nowrap; }
   .ftiles button :global(svg) { color: var(--gold-dim); }
   .ftiles button:hover:not(:disabled) { border-color: var(--gold-dim); color: var(--text); background: rgba(227, 194, 112, 0.06); }
   .ftiles button:hover:not(:disabled) :global(svg) { color: var(--gold); }
@@ -1017,8 +1027,8 @@
   .chip:hover:not(:disabled) { color: var(--gold-glow); border-color: var(--gold-dim); }
   .lst { padding: 0 4px 0 0; gap: 0; }
   .lst .ln { background: none; border: 0; color: inherit; padding: 4px 6px 4px 10px; font-size: 12px; }
-  .items { list-style: none; margin: 0; padding: 6px 0 0; display: flex; flex-direction: column; gap: 1px; flex: 1 1 0; min-height: 140px; max-height: 520px; overflow: auto; border-top: 1px solid var(--line); }
-  .items li { display: flex; align-items: center; gap: 9px; padding: 6px 6px 6px 4px; border-radius: 8px; font-size: 13.5px; }
+  .items { list-style: none; margin: 0; padding: 6px 0 0; display: flex; flex-direction: column; gap: 1px; flex: 1 1 0; min-height: 140px; overflow: auto; border-top: 1px solid var(--line); }
+  .items li { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 0; border-radius: 8px; font-size: 13.5px; }
   .items li:hover { background: rgba(255, 255, 255, 0.04); }
   .items li.out { opacity: 0.45; }
   .items li.out .nm { text-decoration: line-through; }
@@ -1033,22 +1043,17 @@
   .link { border: 0; background: none; padding: 0; color: var(--teal); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
   .link:hover:not(:disabled) { color: var(--neon); }
   .link:disabled { opacity: 0.4; }
-  .hist ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow: auto; }
+  .hist ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 124px; overflow: auto; }
   .hist li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 4px 0; border-top: 1px solid rgba(68, 74, 81, 0.4); }
   .hist li:first-child { border-top: 0; }
   .hist .t { color: var(--dim); flex: none; }
   .ht { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  .stage { gap: 10px; min-height: 520px; container-type: inline-size; }
-  /* Üst satır simetrik: mod sekmeleri ortada, ses ve Büyük göster sağda; dar sahnede alt alta, ortalı. */
-  .top { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; }
-  .top::before { content: ""; }
-  .top > .row { justify-self: end; }
-  .stage > .hint { text-align: center; }
-  @container (max-width: 980px) {
-    .top { grid-template-columns: minmax(0, 1fr); justify-items: center; }
-    .top::before { display: none; }
-    .top > .row { justify-self: center; }
+  .stage { gap: 8px; min-height: 480px; padding: 14px 18px; container-type: inline-size; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .stage > .hint { text-align: center; margin: 0; }
+  @container (max-width: 860px) {
+    .top { flex-wrap: wrap; justify-content: center; }
   }
   /* Sekmeler: koyu bir ray üzerinde; seçili olan altın. Her sekmede "i": üzerine gelince açıklama balonu. */
   .tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(0, 0, 0, 0.28); border: 1px solid var(--line); }
@@ -1080,18 +1085,17 @@
   .cupname { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
   .cupname input { width: 220px; }
   .hint { margin-top: -2px; }
-  /* Çark ortada, boyu pencere yüksekliğine göre; düğme, seçenek ve sonuç altında ortalı. */
-  .wheelbox { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 4px 0 8px; }
-  .wheelwrap { width: min(100%, max(300px, calc(100vh - 450px)), 560px); padding-top: 6px; }
-  .big .wheelwrap { width: min(100%, max(320px, calc(100vh - 330px)), 820px); }
-  .big .wheelwrap :global(.wheel) { max-width: none; }
+  /* Çarkın boyu pencerenin yüksekliğinden: düğmeler hep ekranda kalır, gerisi çarkın. */
+  .wheelbox { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+  .wheelwrap { position: relative; width: min(100%, max(320px, calc(100vh - 322px))); padding-top: 4px; }
+  .wheelwrap :global(.wheel) { max-width: none; }
+  .sonuc { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); width: min(92%, 460px); z-index: 3; }
+  .sonuc .result { align-items: center; text-align: center; gap: 6px; padding: 14px 18px; background: #14161a; box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6); }
+  .sonuc .result.gold { background: linear-gradient(180deg, #2c2717, #14161a 70%); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6), 0 0 34px rgba(227, 194, 112, 0.22); }
+  .sonuc .row { justify-content: center; }
   .info { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 18px; text-align: center; width: min(100%, 680px); }
-  .info > .result, .info > .outs, .info > p { flex-basis: 100%; }
+  .info > .outs, .info > p { flex-basis: 100%; }
   .ctrl { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
-  /* Sonuç tek satır: çark küçülmeden düğme ekranda kalır. */
-  .info .result { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 16px; padding: 10px 16px; }
-  .info .result .win { font-size: clamp(20px, 2.2vw, 28px); }
-  .info .result .row { justify-content: center; }
   .go { padding: 12px 22px; font-size: 16px; }
   .opt { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
   .opt input { accent-color: var(--gold); width: 16px; height: 16px; }
@@ -1126,7 +1130,7 @@
   .team { border-radius: 12px; padding: 10px 12px; border: 1px solid var(--line); border-top: 3px solid var(--c); background: rgba(255, 255, 255, 0.03); animation: pop 0.3s ease-out both; }
   .team ul { margin: 6px 0 0; padding-left: 18px; font-size: 14px; display: flex; flex-direction: column; gap: 3px; }
 
-  .picker { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); align-content: center; gap: 14px; padding: 6px 0; }
+  .picker { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); align-content: center; gap: 14px; padding: 6px 0; }
   .pick {
     display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 26px 18px 22px; text-align: center;
     border-radius: var(--r-lg); border: 1px solid var(--line); background: rgba(255, 255, 255, 0.02); color: var(--text);
@@ -1242,5 +1246,5 @@
   .confetti i { position: absolute; top: -12px; border-radius: 2px; animation: fall linear forwards; }
   @keyframes fall { to { transform: translateY(105vh) rotate(var(--spin)); opacity: 0.9; } }
   @keyframes pop { from { opacity: 0; transform: scale(0.94); } }
-  @media (max-width: 900px) { .fun { grid-template-columns: minmax(0, 1fr); min-height: 0; } }
+  @media (max-width: 900px) { .fun { grid-template-columns: minmax(0, 1fr); min-height: 0; } .items { flex: none; max-height: 220px; } }
 </style>

@@ -6,6 +6,7 @@
   //    filmde nerede/kiminle izlendi, dizide nerede kaldın. Aynı şeyi yeniden puanlamak öncekini günceller.
   import { untrack } from "svelte";
   import { api } from "../api";
+  import { gelistiriciler } from "../kunye";
   import Icon from "../Icon.svelte";
   import {
     GUIDE, RECOMMEND, WHERE, autoScore, fmtScore, overallOf, questionsOf, recommendLabel, scoreTone, statusesOf, unratedOf,
@@ -47,7 +48,7 @@
             name: game.name,
             cover: game.cover,
             line1: [...game.genres, ...game.tags.filter((t) => !game.genres.includes(t))].slice(0, 5).join(" · "),
-            line2: [game.year, game.developer].filter(Boolean).join(" · "),
+            line2: [game.year, gelistiriciler(game).join(", "), (game.designers ?? []).slice(0, 2).join(", ")].filter(Boolean).join(" · "),
           }
         : { id: "", name: "", cover: null }),
   );

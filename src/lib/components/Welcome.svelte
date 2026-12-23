@@ -18,7 +18,7 @@
   const SECIM: [string, string, string, string[]][] = [
     ["oyun", "Oyun", "Kütüphanen, sunucular, fırsatlar, klipler", ["games", "clips"]],
     ["arkadas", "Arkadaşlar", "Akış, sohbet, birlikte oynanan masalar", ["friends", "masa"]],
-    ["medya", "Müzik ve video", "Şarkılar, filmler, video indirme", ["media"]],
+    ["medya", "Müzik ve video", "Şarkılar, filmler, video indirme", ["media", "films"]],
     ["futbol", "Futbol", "Canlı skor, goller, puan durumu", ["football"]],
     ["ders", "Ders ve notlar", "Notlar, hatırlatıcı, sayaç, ders kaydı", ["agenda"]],
     ["dosya", "Dosya ve bilgisayar", "PDF, fotoğraf, dönüştürme, oyun modu", ["tools"]],

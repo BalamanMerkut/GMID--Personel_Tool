@@ -10,8 +10,9 @@ use std::time::Duration;
 pub struct Meta {
     pub name: Option<String>,
     pub description: Option<String>,
-    pub developer: Option<String>,
-    pub publisher: Option<String>,
+    /// Bütün geliştiriciler ve yayımcılar (mağazadaki sırayla).
+    pub developers: Vec<String>,
+    pub publishers: Vec<String>,
     pub year: Option<i64>,
     pub genres: Vec<String>,
     pub categories: Vec<String>,
@@ -84,11 +85,14 @@ pub fn parse_details(appid: i64, json: &serde_json::Value) -> Option<Meta> {
             .trim()
             .to_string()
     };
+    let temiz = |v: Vec<String>| -> Vec<String> {
+        v.into_iter().map(clean).filter(|x| !x.is_empty()).collect()
+    };
     Some(Meta {
         name: d.name,
         description: d.short_description.map(clean).filter(|s| !s.is_empty()),
-        developer: d.developers.into_iter().next(),
-        publisher: d.publishers.into_iter().next(),
+        developers: temiz(d.developers),
+        publishers: temiz(d.publishers),
         year: d
             .release_date
             .as_ref()
@@ -576,7 +580,7 @@ mod tests {
     fn store_details_are_parsed() {
         let json: serde_json::Value = serde_json::from_str(
             r#"{"1145350":{"success":true,"data":{"name":"Hades II","short_description":"Yeraltı dünyasının ötesine &quot;savaş&quot;.",
-            "developers":["Supergiant Games"],"publishers":["Supergiant Games"],"release_date":{"coming_soon":false,"date":"25 Eyl 2025"},
+            "developers":["Supergiant Games"],"publishers":["Supergiant Games","Bir &amp; İki"],"release_date":{"coming_soon":false,"date":"25 Eyl 2025"},
             "genres":[{"id":"1","description":"Aksiyon"},{"id":"25","description":"Macera"}],
             "categories":[{"id":2,"description":"Tek oyunculu"}],"header_image":"https://x/h.jpg"}}}"#,
         )
@@ -588,7 +592,8 @@ mod tests {
             m.description.as_deref(),
             Some("Yeraltı dünyasının ötesine \"savaş\".")
         );
-        assert_eq!(m.developer.as_deref(), Some("Supergiant Games"));
+        assert_eq!(m.developers, ["Supergiant Games"]);
+        assert_eq!(m.publishers, ["Supergiant Games", "Bir & İki"]);
         let fail: serde_json::Value = serde_json::from_str(r#"{"1":{"success":false}}"#).unwrap();
         assert!(parse_details(1, &fail).is_none());
         assert_eq!(year_of("Oct 17, 2024"), Some(2024));

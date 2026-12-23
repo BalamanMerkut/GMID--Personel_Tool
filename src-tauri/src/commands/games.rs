@@ -183,6 +183,19 @@ pub async fn games_store_search(
     blocking(app, move |_| crate::games::meta::store_search(&term)).await?
 }
 
+/// Oyunun künyesini elle düzeltir.
+#[tauri::command]
+pub fn games_set_credits(
+    app: AppHandle,
+    id: String,
+    kunye: crate::games::kunye::Kunye,
+) -> CmdResult<()> {
+    app.state::<Games>()
+        .set_credits(&app.state::<Db>(), &id, &kunye)?;
+    let _ = app.emit("games-changed", ());
+    Ok(())
+}
+
 /// Arşive oyun ekler (Steam kimliğiyle ya da yalnızca adıyla); oyunun kimliği.
 #[tauri::command]
 pub fn games_add_archive(app: AppHandle, appid: Option<i64>, name: String) -> CmdResult<String> {

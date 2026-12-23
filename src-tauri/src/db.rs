@@ -274,6 +274,12 @@ const MIGRATIONS: &[&str] = &[
     "ALTER TABLE servers ADD COLUMN password TEXT NOT NULL DEFAULT '';",
     // 18: sunucu kartının kapak resmi (topluluk listesinden ya da oyunun Steam/Wikipedia kapağı; adres).
     "ALTER TABLE servers ADD COLUMN cover TEXT;",
+    // 19: oyun künyesi (hepsi JSON liste); künyesi olmayan oyunlar arka planda sırayla tamamlanır.
+    "ALTER TABLE games ADD COLUMN developers TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE games ADD COLUMN publishers TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE games ADD COLUMN designers TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE games ADD COLUMN directors TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE games ADD COLUMN credits_at INTEGER;",
 ];
 
 pub struct Db(Mutex<Connection>);

@@ -504,6 +504,7 @@ pub fn run() {
             commands::games::games_rename,
             commands::games::games_remove,
             commands::games::games_refresh_meta,
+            commands::games::games_set_credits,
             commands::games::games_sessions,
             commands::games::games_launch,
             commands::games::games_reveal,

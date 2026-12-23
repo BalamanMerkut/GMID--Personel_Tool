@@ -9,6 +9,8 @@
   import { api } from "../api";
   import { focus, takeFocus } from "../focus.svelte";
   import { on } from "../bus";
+  import Kunye from "../components/Kunye.svelte";
+  import { kunyeAdlari } from "../kunye";
   import RatingCard from "../components/RatingCard.svelte";
   import Icon from "../Icon.svelte";
   import { fmtScore, scoreTone } from "../review";
@@ -86,7 +88,7 @@
   const shown = $derived.by(() => {
     const q = search.trim().toLocaleLowerCase("tr-TR");
     const list = visible.filter(
-      (g) => (source === "all" || g.source === source) && (!q || `${g.name} ${g.developer ?? ""}`.toLocaleLowerCase("tr-TR").includes(q)),
+      (g) => (source === "all" || g.source === source) && (!q || `${g.name} ${kunyeAdlari(g).join(" ")}`.toLocaleLowerCase("tr-TR").includes(q)),
     );
     const by: Record<Sort, (a: Game, b: Game) => number> = {
       recent: (a, b) => (b.runningSince ? 1 : 0) - (a.runningSince ? 1 : 0) || (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0),
@@ -358,7 +360,7 @@
             <h3>{g.name}</h3>
             <button class="x" onclick={() => (detail = null)} title="Kapat"><Icon name="x" size={18} /></button>
           </div>
-          <span class="sub small">{[g.developer, g.year, sourceLabel(g.source, g.auto)].filter(Boolean).join(" · ")}</span>
+          <span class="sub small">{[g.year, sourceLabel(g.source, g.auto)].filter(Boolean).join(" · ")}</span>
           {#if g.genres.length}<div class="tags">{#each g.genres as t (t)}<span class="chip">{t}</span>{/each}</div>{/if}
           {#if g.description}<p class="desc small">{g.description}</p>{/if}
           <div class="row">
@@ -375,6 +377,7 @@
           </div>
         </div>
       </div>
+      <Kunye oyun={g} />
       <div class="tiles">
         <div class="tile"><span class="sub small">Gerçek oynama</span><b class="tnum">{playtime(g.playedSeconds)}</b><span class="sub small">GMID'in ölçtüğü</span></div>
         <div class="tile"><span class="sub small">Steam'deki süre</span><b class="tnum">{g.platformMinutes ? playtime(g.platformMinutes * 60) : "—"}</b><span class="sub small">kart programlarıyla şişebilir</span></div>

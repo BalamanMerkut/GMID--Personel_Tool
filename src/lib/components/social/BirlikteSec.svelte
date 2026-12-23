@@ -108,7 +108,7 @@
           <div class="bos"><Icon name="users" size={34} /><b>Önce giriş yap</b><span>Arkadaşlarını görebilmek için Discord hesabın gerekiyor.</span>
             <button class="btn" disabled={sosyal.giriliyor} onclick={() => void girisYap().catch((e) => notify(e instanceof Error ? e.message : String(e), "info"))}><Icon name="discord" size={16} />Discord ile giriş yap</button></div>
         {:else if !arkadaslar.length}
-          <div class="bos"><Icon name="users" size={34} /><b>Henüz arkadaşın yok</b><span>Topluluktan birini ekle, sonra birlikte seçin.</span>
+          <div class="bos"><Icon name="users" size={34} /><b>Henüz arkadaşın yok</b><span>Üyeler'den birini ekle, sonra birlikte seçin.</span>
             <button class="btn" onclick={() => (secKapat(), nav.go("social"))}><Icon name="plus" size={16} />Arkadaş ekle</button></div>
         {:else}
           <div class="kisiler">
@@ -179,8 +179,8 @@
         {/if}
         {#if !s.adaylar.length}
           <div class="bos"><Icon name={film ? "film" : "library"} size={34} />
-            {#if bilinmeyen.length}<b>{bilinmeyen.map((k) => (k.kisi.id === benimId ? "Senin" : k.kisi.ad)).join(", ")} {film ? "listesi boş görünüyor" : "oyunları görünmüyor"}</b><span>{film ? "Film & Dizi'de “İzlenecek” olanlar buraya gelir." : "Katılınca oyunları kendiliğinden gelir."}</span>
-            {:else}<b>Ortak {film ? "film" : "oyun"} çıkmadı</b><span>{film ? "Film & Dizi'de “İzlenecek” ekleyin." : "Kütüphanelerinizde aynı oyun yok."}</span>{/if}
+            {#if bilinmeyen.length}<b>{bilinmeyen.map((k) => (k.kisi.id === benimId ? "Senin" : k.kisi.ad)).join(", ")} {film ? "listesi boş görünüyor" : "oyunları görünmüyor"}</b><span>{film ? "Film ve Dizi'de “İzlenecek” olanlar buraya gelir." : "Katılınca oyunları kendiliğinden gelir."}</span>
+            {:else}<b>Ortak {film ? "film" : "oyun"} çıkmadı</b><span>{film ? "Film ve Dizi'de “İzlenecek” ekleyin." : "Kütüphanelerinizde aynı oyun yok."}</span>{/if}
           </div>
         {:else if !hepsi.length && !digerleri.length}<p class="sub yok">“{ara}” listede yok.</p>{/if}
       </div>

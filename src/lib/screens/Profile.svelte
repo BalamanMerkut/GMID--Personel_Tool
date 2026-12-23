@@ -285,7 +285,7 @@
             {#each vitrinSecenek as ad (ad)}
               <button class="cip" class:secili={dVitrin.includes(ad)} disabled={!dVitrin.includes(ad) && dVitrin.length >= 3} onclick={() => vitrinDegistir(ad)}>{ad}</button>
             {:else}
-              <span class="sub small">Oyunların Topluluk ayarlarından paylaşılınca burada seçebilirsin.</span>
+              <span class="sub small">Oyunların Ayarlar → Hesap'tan paylaşılınca burada seçebilirsin.</span>
             {/each}
           </div>
         </div>

@@ -197,7 +197,7 @@ impl Bot {
             let aranan = secenek("ad").unwrap_or("");
             match puanlar::bul(&m, aranan) {
                 None => self.rest.iste("PATCH", &yol, Some(&json!({ "content": format!(
-                    "\"{aranan}\" için toplulukta henüz puan yok, efendim. GMID Tool'da Oyun ya da Film & Dizi Arşivi'nden puanlayıp paylaşan ilk kişi siz olun."
+                    "\"{aranan}\" için toplulukta henüz puan yok, efendim. GMID Tool'da Puanlarım ya da Film ve Dizi ekranından puanlayıp paylaşan ilk kişi siz olun."
                 ) }))),
                 Some(t) => {
                     let kapak = t.kapak.as_deref().and_then(cizim::resim_indir);

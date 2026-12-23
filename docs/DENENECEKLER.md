@@ -656,7 +656,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] /p ardından Spotify şarkı bağlantısı yapıştır: şarkı çalıyor mu?
 - [ ] Klipler → klibe sağ tık → Sesi düzenle: Tüm ses, Yalnız Discord, Yalnız Mikrofon çıkıyor mu? (GMID ile kaydedilmiş klipte)
 - [ ] Ajanda → Sayaç: dakika ve saniye boş mu? Saniyeye 5 yazıp başlat.
-- [ ] YouTube'da altyazısı olmayan yabancı videoda CC'yi aç, 10 dakika izle: yazı kesilmeden sürüyor mu? (Önce chrome://extensions sayfasında eklentiyi yenile, sürüm 1.13.0 olmalı)
+- [ ] YouTube'da altyazısı olmayan yabancı videoda CC'yi aç, 10 dakika izle: yazı kesilmeden sürüyor mu? (Önce chrome://extensions sayfasında eklentiyi yenile, sürüm 1.13.1 olmalı)
 - [ ] Canlı altyazı açıkken eklentiden çeviri dilini değiştir: birkaç saniyede yeni dilde mi?
 
 ## v0.307 · YENİDEN DENE · Discord düzeni, duyurular ve müzik (v0.307)
@@ -679,3 +679,14 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Okey: taşı tutup ıstakada iki taşın arasına bırak; araya giriyor mu?
 - [ ] Okey: ortadaki desteden ve solundaki taştan tutup ıstakana sürükle; taş bıraktığın yere geliyor mu?
 - [ ] Okey: taşı sağ alttaki köşeye sürükleyip atabiliyor musun? Bitirirken ortaya bırakmak çalışıyor mu?
+
+## v0.309 · Çark, Puanlarım ve isimler (v0.309)
+
+- [ ] Altın Salonu → Çark ve Kura: çark büyük mü, soldaki küçük pencere rahat mı?
+- [ ] Çarkı çevir: sonuç çarkın üstünde çıkıyor, düğmeler yerinde kalıyor mu?
+- [ ] Menüde Film ve Dizi'yi hemen buluyor musun? Ctrl+K ile 'dizi' yazınca geliyor mu?
+- [ ] Oyunlar → Puanlarım: yeni görünüm hoşuna gitti mi? Kapaklar, Liste ve Stüdyolar arasında geç.
+- [ ] Bir oyuna bas: tasarımcı, geliştirici ve yayımcı doğru mu? (İlk açılışta oyunlar sırayla dolar, birkaç dakika sürebilir.)
+- [ ] Künyedeki bir ada bas: o kişinin ya da firmanın puanladığın oyunları geliyor mu?
+- [ ] Bilinmiyor yazan bir oyunda kalemle künyeyi yazıp kaydet: kalıyor mu?
+- [ ] Tarayıcı eklentisini yenile (sürüm 1.13.1): penceresinde yeni adlar yazıyor mu?

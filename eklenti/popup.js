@@ -59,7 +59,7 @@ function pairView() {
   show(
     el("p", {}, "Eklentiyi GMID Tool'a bir kez bağlaman gerekiyor:"),
     el("ol", {},
-      el("li", {}, "GMID Tool → Video İndirici → Tarayıcı eklentisi"),
+      el("li", {}, "GMID Tool → Müzik ve Video → İndirici → Tarayıcı eklentisi"),
       el("li", {}, "“Eşleştir”e bas, çıkan 6 haneli kodu buraya yaz")),
     input, btn, msg,
   );

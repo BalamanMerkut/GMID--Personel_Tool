@@ -255,7 +255,7 @@
     <section class="panel wide warn">
       <Icon name="info" />
       <span>Windows'un ses çıkışı <b>CABLE Input</b> olmuş; bilgisayardan hiçbir şey duymazsın. Kulaklığını yeniden varsayılan yap.</span>
-      <button class="btn ghost" onclick={() => onnavigate("settings/ses")}>Ses & Mikrofon</button>
+      <button class="btn ghost" onclick={() => onnavigate("settings/ses")}>Ses ve mikrofon</button>
     </section>
   {/if}
   {#if devices?.defaultInputIsCable}
@@ -279,7 +279,7 @@
       <div class="spread">
         <h3 class="h2"><Icon name="grid" />Seslerin <span class="sub small">· tuşa ya da karta bas: çalar, yine bas: durur</span></h3>
         <div class="row">
-          <button class="btn ghost" class:open={mediaOpen} onclick={openMedia}><Icon name="headphones" size={15} />Medyamdan</button>
+          <button class="btn ghost" class:open={mediaOpen} onclick={openMedia}><Icon name="headphones" size={15} />İndirdiklerimden</button>
           <button class="btn" onclick={addFiles}><Icon name="plus" size={15} />Ses ekle</button>
         </div>
       </div>
@@ -359,7 +359,7 @@
       {:else}
         <div class="empty">
           <Icon name="mic" size={26} />
-          <p class="sub">Henüz ses yok. <b>Ses ekle</b>'ye bas ya da <b>Medyamdan</b> seç; ilk ses <kbd>Num 1</kbd>'e, sonraki <kbd>Num 2</kbd>'ye atanır.</p>
+          <p class="sub">Henüz ses yok. <b>Ses ekle</b>'ye bas ya da <b>İndirdiklerimden</b> seç; ilk ses <kbd>Num 1</kbd>'e, sonraki <kbd>Num 2</kbd>'ye atanır.</p>
         </div>
       {/if}
     </section>

@@ -40,7 +40,7 @@ const DERIN: Yer[] = [
   y("feed", "Oyun gecesi planla", "Arkadaşlar → Akış", "bell", "oyun gecesi plan akşam buluşma"),
   y("sec-oyun", "Bu akşam ne oynasak?", "Arkadaşlarla oylayın", "library", "ne oynasak ne oynayalım ortak oyun oylama oy ver birlikte seç"),
   y("sec-film", "Birlikte ne izlesek?", "Arkadaşlarla oylayın", "film", "ne izlesek birlikte film seç oylama ortak izlenecek"),
-  y("films", "Bu akşam ne izlesek?", "Müzik ve Video → Film & Dizi", "film", "film öner ne izlesem ne izlesek rastgele film dizi öner"),
+  y("films", "Bu akşam ne izlesek?", "Film ve Dizi", "film", "film öner ne izlesem ne izlesek rastgele film dizi öner"),
 ];
 
 const AYAR: Yer[] = [

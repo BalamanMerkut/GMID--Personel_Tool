@@ -314,7 +314,7 @@
     <section class="panel main">
       <div class="spread bar">
         <div class="row">
-          <h2 class="h2"><Icon name="film" />Film & Dizi</h2>
+          <h2 class="h2"><Icon name="film" />Film ve Dizi</h2>
           <span class="sub tnum">{shown.length} kayıt</span>
         </div>
         <div class="row">

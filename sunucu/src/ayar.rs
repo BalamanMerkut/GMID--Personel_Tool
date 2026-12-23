@@ -92,7 +92,7 @@ GMID_BOT_TOKEN=\r\n\
 \r\n\
 # Muzik botunu denemek icin (GMID Tool'dan \"Discord'da cal\"): ayni uygulamanin OAuth2 sayfasindaki\r\n\
 # Client ID ve Client Secret; ayrica OAuth2 -> Redirects'e http://127.0.0.1:53682/giris ekle.\r\n\
-# GMID Tool'da: Kontrol Odasi -> Topluluk -> Gelismis: sunucu adresi = http://127.0.0.1:8780\r\n\
+# GMID Tool'da: Ayarlar -> Hesap -> Gelismis: sunucu adresi = http://127.0.0.1:8780\r\n\
 DISCORD_CLIENT_ID=\r\n\
 DISCORD_CLIENT_SECRET=\r\n\
 \r\n\

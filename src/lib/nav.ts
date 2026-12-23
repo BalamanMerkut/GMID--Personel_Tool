@@ -22,13 +22,13 @@ export const SCREENS: Screen[] = [
   e("servers", "Sunucular", "server", "Hangi oyun sunucusu açık, kaç kişi var; Bağlan'a bas, gir.", "server cs rust valheim minecraft ark bağlan ip adres oyun sunucusu"),
   e("deals", "Fırsatlar", "gift", "Ücretsiz oyunlar ve istek listendeki indirimler.", "ücretsiz oyun bedava indirim kampanya epic steam ucuz fiyat istek listesi"),
   e("follow", "Oyun Haberleri", "news", "Takip ettiğin oyunların son resmi duyuruları.", "takip ettiğim oyunlar yama notu güncelleme duyuru drops sezon haber patch valorant fortnite lol league of legends rust cs2"),
-  e("archive", "Puanlarım", "star", "Oyunlarını 5 kısa soruyla puanla, yorum yaz.", "oyun arşivi oyun puanla puan ver yorum inceleme istiyorum bitirdim"),
+  e("archive", "Puanlarım", "star", "Oyunlarını 5 kısa soruyla puanla, yorum yaz.", "oyun arşivi oyun arşivim arşiv oyun puanları tasarımcı geliştirici yapımcı yayımcı stüdyo firma oyun puanla puan ver yorum inceleme istiyorum bitirdim"),
   e("sessions", "Oturumlar", "clock", "Hangi gün hangi oyunu ne kadar oynadın.", "oturum geçmişi kaç saat oynadım süre oynama süresi istatistik günlük haftalık"),
   e("wrapped", "Wrapped", "chart", "Ayın ya da yılın paylaşılabilir oyun özeti.", "gmid wrapped yıl özeti ay özeti recap istatistik kaç saat"),
   e("clips", "Klipler", "clip", "Kayıtların ve ekran görüntülerin, oyuna göre.", "kliplerim discorda at paylaş klip kaydet kayıt ekran görüntüsü screenshot video kırp son dakika replay instant replay shadowplay medal"),
   e("media", "Müzik", "headphones", "İndirdiğin şarkılar, listeler ve sözler.", "müzikler müzik odası şarkı çal playlist liste söz karaoke spotify mp3 oynatıcı medya"),
-  e("mvideos", "Video", "play", "İndirdiğin videolar: altyazıyla izle, kırp.", "videolar video izle oynatıcı altyazı film izle dizi izle medya"),
-  e("films", "Film & Dizi", "film", "Film ve dizi arşivin, puanların, izleneceklerin.", "film ve dizi arşivi sinema odası film öner ne izlesem ne izlesek izlenecek puan ver imdb letterboxd"),
+  e("mvideos", "Videolarım", "play", "İndirdiğin videolar: altyazıyla izle, kırp.", "videolar video izle oynatıcı altyazı film izle dizi izle medya"),
+  e("films", "Film ve Dizi", "film", "İzlediklerin, puanların, izleneceklerin; ne izlesek önerisi.", "film & dizi film ve dizi arşivi filmler diziler dizi puanla film puanla netflix sinema odası film öner ne izlesem ne izlesek izlenecek puan ver imdb letterboxd"),
   e("videos", "İndirici", "download", "Bağlantıyı yapıştır, kaliteyi seç, indir.", "video indirici indir youtube tiktok instagram twitter mp3 indir şarkı indir müzik indir link bağlantı download tarayıcı eklentisi eklenti chrome opera uzantı"),
   e("football", "Futbol", "trophy", "Canlı skor, goller, puan durumu.", "futbol kulübü maç süper lig şampiyonlar ligi skor gol puan durumu fenerbahçe galatasaray beşiktaş trabzonspor fikstür milli takım türkiye euro uluslar ligi"),
   e("feed", "Akış", "flame", "Arkadaşların ne oynuyor, ne izliyor; dinleme odaları ve turnuvalar.", "sosyal şömine başı paylaş gönderi beğeni yorum anket birlikte izle birlikte dinle dinleme odası turnuva oyun gecesi oyuncu ara lfg takım arkadaşı"),
@@ -90,12 +90,13 @@ const tt = (label: string, icon: IconName, ...ids: string[]): NavTab => ({ id: i
 const g = (id: string, label: string, icon: IconName, ...tabs: NavTab[]): NavGroup => ({ id, label, icon, tabs });
 const one = (id: string): NavGroup => ({ ...parca(id), tabs: [t(id)] });
 
-/** Kısa menü: dokuz giriş; sekmeler sayfanın üstünde. Adresler (#ping, #timer…) hep aynı kalır. */
+/** Kısa menü: on giriş; sekmeler sayfanın üstünde. Adresler (#ping, #timer…) hep aynı kalır. */
 export const NAV: NavGroup[] = [
   one("home"),
   g("games", "Oyunlar", "library", t("library"), t("servers"), tt("Fırsatlar ve Haberler", "gift", "deals", "follow"), t("archive"), tt("İstatistik", "chart", "sessions", "wrapped")),
   one("clips"),
-  g("media", "Müzik ve Video", "headphones", t("media"), t("mvideos"), t("films"), t("videos")),
+  g("media", "Müzik ve Video", "headphones", t("media"), t("mvideos"), t("videos")),
+  one("films"),
   one("football"),
   g("friends", "Arkadaşlar", "users", t("feed"), t("social"), t("profile")),
   g("masa", "Altın Salonu", "dice", t("salon"), t("fun"), t("draw")),

@@ -468,6 +468,11 @@ export interface Game {
   header: string | null;
   developer: string | null;
   publisher: string | null;
+  /** Künye (hepsi olabilir, boş olabilir). */
+  developers: string[];
+  publishers: string[];
+  designers: string[];
+  directors: string[];
   year: number | null;
   description: string | null;
   genres: string[];

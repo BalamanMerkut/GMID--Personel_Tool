@@ -17,6 +17,16 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 309, tarih: "2026-12-23", baslik: "Büyük çark, oyun künyeleri ve derli toplu adlar", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Puanlarım baştan tasarlandı: en yüksek puanın vitrinde; Kapaklar, Liste ve Stüdyolar görünümleri var.", git: "archive" },
+      { yazi: "Her oyunda künye: tasarımcı, yönetmen, geliştirici, yayımcı. Ada basınca o adın puanladığın bütün oyunları gelir.", git: "archive" },
+      { yazi: "Çark normal görünümde de büyük; liste ve son sonuçlar solunda küçük bir pencerede.", git: "fun" },
+      { yazi: "Film ve Dizi menüde kendi yerinde, artık aramadan da kolay bulunuyor.", git: "films" },
+      { yazi: "Eski adlar bütün uygulamada, eklentide ve botta yenileriyle değişti." },
+    ],
+  },
+  {
     v: 308, tarih: "2026-12-23", baslik: "Masalar yan panelde, Okey'de taş sürükleme", nerede: "uygulama",
     maddeler: [
       { yazi: "Poker, Okey, Rulet ve Emlak'ta açık masalar sağda hep görünür; + Masa aç ile kendi masanı kur, herkes görsün", git: "salon:poker" },

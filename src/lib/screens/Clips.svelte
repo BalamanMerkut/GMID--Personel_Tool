@@ -244,7 +244,7 @@
   /** Akış'ta paylaş: önce pencere (kırp, ad, açıklama). 7 gün sonra silinir; beğeniler profilde kalır. */
   function paylas(c: Clip) {
     if (!sosyal.anahtar) {
-      notify("Akış'ta paylaşmak için önce Topluluk'tan Discord ile giriş yap", "info");
+      notify("Akış'ta paylaşmak için önce Discord ile giriş yap: Arkadaşlar → Üyeler", "info");
       onnavigate("social");
       return;
     }

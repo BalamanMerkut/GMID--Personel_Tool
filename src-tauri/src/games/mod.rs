@@ -8,6 +8,7 @@
 //! Her oyunda iki süre görünür: **gerçek oynama** (GMID'in ölçtüğü) ve **Steam'deki süre** (kart toplama
 //! programlarıyla şişebilir).
 
+pub mod kunye;
 pub mod meta;
 pub mod procs;
 pub mod scan;
@@ -47,6 +48,11 @@ pub struct Game {
     pub header: Option<String>,
     pub developer: Option<String>,
     pub publisher: Option<String>,
+    /// Künye: bütün geliştiriciler, yayımcılar, tasarımcılar ve yönetmenler.
+    pub developers: Vec<String>,
+    pub publishers: Vec<String>,
+    pub designers: Vec<String>,
+    pub directors: Vec<String>,
     pub year: Option<i64>,
     pub description: Option<String>,
     pub genres: Vec<String>,
@@ -141,7 +147,8 @@ const COLUMNS: &str = "g.id, g.name, g.source, g.source_id, g.install_dir, g.exe
     g.categories, g.platform_minutes, g.platform_last_played, g.hidden, g.added_at,
     COALESCE(SUM(s.seconds), 0), COUNT(s.id), MAX(COALESCE(s.ended_at, s.started_at)),
     g.tags, g.in_library,
-    EXISTS(SELECT 1 FROM game_suggestions gs WHERE g.source = 'manual' AND gs.path = g.source_id)";
+    EXISTS(SELECT 1 FROM game_suggestions gs WHERE g.source = 'manual' AND gs.path = g.source_id),
+    g.developers, g.publishers, g.designers, g.directors";
 
 fn from_row(r: &Row) -> rusqlite::Result<Game> {
     let platform_last: Option<i64> = r.get(17)?;
@@ -159,6 +166,10 @@ fn from_row(r: &Row) -> rusqlite::Result<Game> {
         header: r.get(9)?,
         developer: r.get(10)?,
         publisher: r.get(11)?,
+        developers: json_list(r.get(26)?),
+        publishers: json_list(r.get(27)?),
+        designers: json_list(r.get(28)?),
+        directors: json_list(r.get(29)?),
         year: r.get(12)?,
         description: r.get(13)?,
         genres: json_list(r.get(14)?),
@@ -720,6 +731,7 @@ impl Games {
                 }
                 std::thread::sleep(Duration::from_millis(1200));
             }
+            fetch_credits(&app, &db);
             // Bilgisi gelince Steam kimliği belli olur: aynı oyunun elle eklenmiş kopyası artık birleştirilebilir.
             if dedupe(&db.conn()) > 0 {
                 games.invalidate();
@@ -734,12 +746,43 @@ impl Games {
         app.state::<Db>()
             .conn()
             .execute(
-                "UPDATE games SET meta_at = NULL, steam_appid = CASE WHEN source = 'steam'
+                "UPDATE games SET meta_at = NULL, credits_at = NULL, steam_appid = CASE WHEN source = 'steam'
                     THEN steam_appid ELSE NULL END WHERE id = ?1",
                 [id],
             )
             .map_err(|e| e.to_string())?;
         self.fetch_meta(app);
+        Ok(())
+    }
+
+    /// Künyeyi elle düzeltir (kaynaklarda olmayan bağımsız oyunlar için).
+    pub fn set_credits(&self, db: &Db, id: &str, k: &kunye::Kunye) -> Result<(), String> {
+        let temiz = |v: &[String]| -> Vec<String> {
+            let mut out: Vec<String> = Vec::new();
+            for x in v.iter().map(|x| x.trim()).filter(|x| !x.is_empty()) {
+                if out.len() < 12 && !out.iter().any(|o| o == x) {
+                    out.push(x.chars().take(80).collect());
+                }
+            }
+            out
+        };
+        let (g, y) = (temiz(&k.gelistirici), temiz(&k.yayimci));
+        db.conn()
+            .execute(
+                "UPDATE games SET designers = ?2, directors = ?3, developers = ?4, publishers = ?5,
+                    developer = ?6, publisher = ?7, credits_at = ?8 WHERE id = ?1",
+                params![
+                    id,
+                    liste_yaz(&temiz(&k.tasarimci)),
+                    liste_yaz(&temiz(&k.yonetmen)),
+                    liste_yaz(&g),
+                    liste_yaz(&y),
+                    g.first(),
+                    y.first(),
+                    now_ms()
+                ],
+            )
+            .map_err(|e| e.to_string())?;
         Ok(())
     }
 
@@ -1228,6 +1271,85 @@ fn finish(db: &Db, r: &Running, now: i64) {
     }
 }
 
+fn liste_yaz(v: &[String]) -> String {
+    serde_json::to_string(v).unwrap_or_else(|_| "[]".into())
+}
+
+/// Künyesi olmayan oyunları sırayla tamamlar. Bağlantı yoksa kalanlar sonraki açılışa kalır.
+fn fetch_credits(app: &AppHandle, db: &Db) {
+    type Sira = (String, String, Option<i64>, Option<i64>, String);
+    loop {
+        // Puanlananlar önce: künye en çok orada görünür.
+        let next: Option<Sira> = db
+            .conn()
+            .query_row(
+                "SELECT id, name, steam_appid, year, developers FROM games
+                 WHERE credits_at IS NULL AND meta_at IS NOT NULL AND hidden = 0
+                 ORDER BY EXISTS(SELECT 1 FROM reviews r WHERE r.subject_id = games.id) DESC, added_at
+                 LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            )
+            .optional()
+            .ok()
+            .flatten();
+        let Some((id, name, appid, year, firmalar)) = next else {
+            return;
+        };
+        // Eski kayıtlarda yalnızca ilk firma vardı: hepsi Steam'den bir kez daha sorulur.
+        let steam = match appid {
+            Some(a) if json_list(Some(firmalar)).is_empty() => {
+                meta::details(a).ok().flatten().unwrap_or_default()
+            }
+            _ => meta::Meta::default(),
+        };
+        let k = match kunye::getir(&name, appid, year) {
+            Ok(k) => k,
+            Err(e) => {
+                crate::log!("Künye alınamadı ({name}): {e}");
+                return;
+            }
+        };
+        if write_credits(&db.conn(), &id, &steam, &k, now_ms()).is_err() {
+            return;
+        }
+        let _ = app.emit("games-changed", ());
+        std::thread::sleep(Duration::from_millis(1200));
+    }
+}
+
+/// Firmalarda Steam önceliklidir; Steam'de yoksa künyedekiler yazılır. Kişiler hep künyeden.
+fn write_credits(
+    conn: &rusqlite::Connection,
+    id: &str,
+    steam: &meta::Meta,
+    k: &kunye::Kunye,
+    now: i64,
+) -> rusqlite::Result<usize> {
+    let sec = |a: &[String], b: &[String]| liste_yaz(if a.is_empty() { b } else { a });
+    conn.execute(
+        "UPDATE games SET credits_at = ?2,
+            designers = CASE WHEN ?3 = '[]' THEN designers ELSE ?3 END,
+            directors = CASE WHEN ?4 = '[]' THEN directors ELSE ?4 END,
+            developers = CASE WHEN developers = '[]' THEN ?5 ELSE developers END,
+            publishers = CASE WHEN publishers = '[]' THEN ?6 ELSE publishers END WHERE id = ?1",
+        params![
+            id,
+            now,
+            liste_yaz(&k.tasarimci),
+            liste_yaz(&k.yonetmen),
+            sec(&steam.developers, &k.gelistirici),
+            sec(&steam.publishers, &k.yayimci)
+        ],
+    )?;
+    // Tek adlık eski alanlar (arama) da dolsun.
+    conn.execute(
+        "UPDATE games SET developer = COALESCE(developer, json_extract(developers, '$[0]')),
+            publisher = COALESCE(publisher, json_extract(publishers, '$[0]')) WHERE id = ?1",
+        [id],
+    )
+}
+
 fn fill_meta(
     db: &Db,
     covers: &Path,
@@ -1301,20 +1423,23 @@ fn fill_meta(
         .execute(
             "UPDATE games SET steam_appid = ?2, cover = COALESCE(?3, cover), header = ?4,
                 developer = ?5, publisher = ?6, year = ?7, description = ?8, genres = ?9,
-                categories = ?10, meta_at = ?11, tags = ?12 WHERE id = ?1",
+                categories = ?10, meta_at = ?11, tags = ?12, developers = ?13, publishers = ?14
+                WHERE id = ?1",
             params![
                 id,
                 appid,
                 cover,
                 m.header,
-                m.developer,
-                m.publisher,
+                m.developers.first(),
+                m.publishers.first(),
                 m.year,
                 m.description,
                 serde_json::to_string(&m.genres).unwrap_or_else(|_| "[]".into()),
                 serde_json::to_string(&m.categories).unwrap_or_else(|_| "[]".into()),
                 now_ms(),
-                serde_json::to_string(&tags).unwrap_or_else(|_| "[]".into())
+                liste_yaz(&tags),
+                liste_yaz(&m.developers),
+                liste_yaz(&m.publishers)
             ],
         )
         .map_err(|e| e.to_string())?;
@@ -1377,6 +1502,64 @@ pub fn start(app: &AppHandle) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn credits_keep_store_studios_and_fill_missing_ones() {
+        let dir = std::env::temp_dir().join(format!("gmid-kunye-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = Db::open(&dir.join("gmid.db")).unwrap();
+        db.conn()
+            .execute_batch(
+                "INSERT INTO games (id, name, source, source_id, developer, added_at) VALUES
+                   ('s', 'Elden Ring', 'steam', '1245620', 'FromSoftware', 1),
+                   ('v', 'VALORANT', 'riot', 'v', NULL, 2);",
+            )
+            .unwrap();
+        let k = |t: &str, g: &str| kunye::Kunye {
+            tasarimci: vec![t.into()],
+            gelistirici: vec![g.into()],
+            yayimci: vec![g.into()],
+            ..Default::default()
+        };
+        let steam = meta::Meta {
+            developers: vec!["FromSoftware, Inc.".into()],
+            ..Default::default()
+        };
+        write_credits(&db.conn(), "s", &steam, &k("Miyazaki", "FromSoftware"), 5).unwrap();
+        write_credits(
+            &db.conn(),
+            "v",
+            &meta::Meta::default(),
+            &k("Trevor", "Riot"),
+            5,
+        )
+        .unwrap();
+        let games = Games::default().list(&db).unwrap();
+        let g = |id: &str| games.iter().find(|g| g.id == id).unwrap().clone();
+        assert_eq!(g("s").developers, ["FromSoftware, Inc."]);
+        assert_eq!(g("s").publishers, ["FromSoftware"]);
+        assert_eq!(g("s").developer.as_deref(), Some("FromSoftware"));
+        assert_eq!(g("s").designers, ["Miyazaki"]);
+        assert_eq!(g("v").developer.as_deref(), Some("Riot"));
+        assert!(g("v").directors.is_empty());
+        // Elle yazılan künye, kaynakta kimse yoksa yenilemede silinmez.
+        let elle = kunye::Kunye {
+            tasarimci: vec![" Ayşe ".into(), "Ayşe".into(), "".into()],
+            gelistirici: vec!["Ev".into()],
+            ..Default::default()
+        };
+        Games::default().set_credits(&db, "v", &elle).unwrap();
+        let bos = kunye::Kunye::default();
+        write_credits(&db.conn(), "v", &meta::Meta::default(), &bos, 9).unwrap();
+        let games = Games::default().list(&db).unwrap();
+        let v = games.iter().find(|g| g.id == "v").unwrap();
+        assert_eq!(v.designers, ["Ayşe"]);
+        assert_eq!(v.developer.as_deref(), Some("Ev"));
+        assert!(v.publishers.is_empty());
+        drop(db);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn duplicate_games_are_merged() {
         let dir = std::env::temp_dir().join(format!("gmid-dedupe-{}", std::process::id()));

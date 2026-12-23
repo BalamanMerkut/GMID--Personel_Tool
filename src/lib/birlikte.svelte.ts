@@ -257,7 +257,7 @@ export interface OdaAyar {
 
 export async function odaAc(a: OdaAyar = {}) {
   if (!inTauri) return notify("Dinleme odaları yalnız GMID Tool'da çalışır", "info");
-  if (!sosyal.anahtar) return notify("Önce Topluluk'tan Discord ile giriş yap", "info");
+  if (!sosyal.anahtar) return notify("Önce Discord ile giriş yap: Arkadaşlar → Üyeler", "info");
   try {
     const r = await istek<{ oda: Oda; simdi: number }>("POST", "/api/oda", a);
     saat(r.simdi);

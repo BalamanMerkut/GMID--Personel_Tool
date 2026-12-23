@@ -847,7 +847,7 @@ export async function klipPaylas(p: {
   start: number | null;
   end: number | null;
 }) {
-  if (!sosyal.anahtar) throw new Error("Önce Topluluk'tan Discord ile giriş yap");
+  if (!sosyal.anahtar) throw new Error("Önce Discord ile giriş yap: Arkadaşlar → Üyeler");
   const r = await api.clips.shareSocial({
     id: p.id,
     server: sosyal.sunucu,
