@@ -470,15 +470,22 @@ impl Soundpad {
                 }
             }
         } else {
-            self.shutdown();
+            if self.shutdown() {
+                mikrofonu_geri_al(app);
+            }
             self.lock().error = None;
         }
         let _ = app.emit("soundpad-changed", ());
     }
 
-    pub fn shutdown(&self) {
-        if let Some(e) = self.lock().engine.take() {
-            let _ = e.tx.send(Cmd::Quit);
+    /// Motoru durdurur; çalışan bir motor vardıysa `true`.
+    pub fn shutdown(&self) -> bool {
+        match self.lock().engine.take() {
+            Some(e) => {
+                let _ = e.tx.send(Cmd::Quit);
+                true
+            }
+            None => false,
         }
     }
 
@@ -846,6 +853,31 @@ pub fn devices() -> Devices {
     win::devices().unwrap_or_default()
 }
 
+/// Varsayılan mikrofon sanal kabloysa yerine konacak gerçek mikrofon: panelde seçilen, yoksa ilk gerçek aygıt.
+pub fn gercek_mikrofon(d: &Devices, secili: &str) -> Option<String> {
+    if !d.default_input_is_cable {
+        return None;
+    }
+    let gercek = || d.inputs.iter().filter(|i| !i.virtual_cable);
+    gercek()
+        .find(|i| i.id == secili)
+        .or_else(|| gercek().next())
+        .map(|i| i.id.clone())
+}
+
+/// Panel ya da uygulama kapanınca kablodan ses gelmez: Windows'un varsayılan mikrofonu kabloysa gerçek
+/// mikrofona döner, diğer programlar sessiz kalmasın.
+pub fn mikrofonu_geri_al(app: &AppHandle) {
+    if let Some(id) = gercek_mikrofon(&devices(), &config(app).mic_id) {
+        match app.state::<crate::audio::Audio>().set_default(id) {
+            Ok(()) => {
+                crate::log!("Ses Paneli kapandı: varsayılan mikrofon gerçek mikrofona alındı")
+            }
+            Err(e) => crate::log!("Varsayılan mikrofon geri alınamadı: {e}"),
+        }
+    }
+}
+
 #[cfg(not(windows))]
 pub fn devices() -> Devices {
     Devices::default()
@@ -870,6 +902,30 @@ mod tests {
             key: key.into(),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn varsayilan_mikrofon_kablodan_geri_alinir() {
+        let e = |id: &str, kablo: bool, var: bool| Endpoint {
+            id: id.into(),
+            name: id.into(),
+            is_default: var,
+            virtual_cable: kablo,
+        };
+        let mut d = Devices {
+            inputs: vec![
+                e("k", true, true),
+                e("a", false, false),
+                e("b", false, false),
+            ],
+            default_input_is_cable: true,
+            ..Default::default()
+        };
+        assert_eq!(gercek_mikrofon(&d, "b").as_deref(), Some("b"));
+        assert_eq!(gercek_mikrofon(&d, "").as_deref(), Some("a"));
+        assert_eq!(gercek_mikrofon(&d, "k").as_deref(), Some("a"));
+        d.default_input_is_cable = false;
+        assert_eq!(gercek_mikrofon(&d, "b"), None);
     }
 
     #[test]

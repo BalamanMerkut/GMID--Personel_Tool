@@ -1118,6 +1118,7 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
         { id: "4", league: "eng.1", date: at("11:30", 1), state: "post", status: "MS", home: side(t("7", "Arsenal"), 2, true), away: side(t("8", "Chelsea"), 0),
           events: [{ kind: "goal", minute: "45'+2'", player: "B. Saka", side: "home" }, { kind: "own", minute: "77'", player: "L. Colwill", side: "away" }] },
         { id: "5", league: "esp.1", date: at("19:00"), state: "pre", status: "", home: side(t("9", "Real Madrid"), null), away: side(t("10", "Barcelona"), null), events: [] },
+        { id: "6", league: "uefa.euroq", date: at("17:00", 3), state: "pre", status: "", home: side(t("465", "Türkiye"), null), away: side(t("468", "Slovakya"), null), events: [] },
       ];
       const want = a.leagues as string[];
       return all.filter((m) => want.includes(m.league));

@@ -589,7 +589,9 @@ pub fn run() {
                         d.engine.shutdown();
                     }
                     if let Some(s) = app.try_state::<soundpad::Soundpad>() {
-                        s.shutdown();
+                        if s.shutdown() {
+                            soundpad::mikrofonu_geri_al(app);
+                        }
                     }
                     // Ders kaydı sürüyorsa buraya kadarki yazı not olarak saklanır.
                     if let Some(l) = app.try_state::<lecture::Lecture>() {

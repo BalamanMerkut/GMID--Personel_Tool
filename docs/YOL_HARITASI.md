@@ -56,9 +56,9 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [x] **Yapay zekâsız sesler:** Kalın, İnce, Sincap, Dev, Robot, Telsiz, Telefon, Mağara, Uzaylı; gerçek zamanlı, Ses Paneli'nin mikrofon yolunda (v0.213). Yapay zekâ ile karakter sesleri yukarıdaki motor denemesinden sonra kartlara eklenecek.
 
 ## Faz 0 — Tasarım araştırması ve örnekler
-- [ ] İyi bilinen uygulamaların (Discord, Steam, Medal, Spotify, Plex/Jellyfin, Notion, Arc) sekme, menü ve oynatıcı tasarımlarını incele.
-- [ ] Örnek görseller hazırla: sekme bileşeni, sekmeler arası geçiş animasyonu, sol menü (açık/daraltılmış), Arkadaşlar balonu, video oynatıcı, Medya, Kliplerim, Fırsatlar kartı, Film arşivi filtresi, Futbol takvimi, Çark.
-- [ ] Kullanıcı her birine revizyon verir.
+- [x] İyi bilinen uygulamaların (Discord, Steam, Medal, Spotify, Plex/Jellyfin, Notion, Arc) sekme, menü ve oynatıcı tasarımlarını incele.
+- [x] Örnek görseller hazırla: sekme bileşeni, sekmeler arası geçiş animasyonu, sol menü (açık/daraltılmış), Arkadaşlar balonu, video oynatıcı, Medya, Kliplerim, Fırsatlar kartı, Film arşivi filtresi, Futbol takvimi, Çark.
+- [x] Kullanıcı her birine revizyon verir.
 
 ## Faz 1 — Uygulama kabuğu (her ekranı etkiler)
 - [x] Sol menü sürüklenerek daraltılıp genişletilebilsin; daralınca yalnız ikonlar kalsın (durum hatırlansın).
@@ -102,7 +102,7 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 
 ## Faz 6 — Oyun takibi ve Oyun modu
 - [x] **Takip ettiğim oyunlar**: kullanıcı oyun ekler (Rust, CS2…). Her oyun için son **3** resmi duyuru; 4. gelince en eskisi silinir; yenisinde Windows bildirimi. (v0.214; Steam'deki oyunlar)
-- [ ] Steam dışı oyunlar (Valorant, Fortnite, LoL) için duyuru kaynağı.
+- [x] Steam dışı oyunlar (Valorant, Fortnite, LoL) için duyuru kaynağı. (v0.287)
 - [x] Rust için Twitch Drops ve Kick Drops haberleri; diğer oyunlarda battle pass, sezon gibi önemli duyurular: geliştiricinin duyurularında "Drops" / "Sezon" etiketiyle öne çıkar. (v0.214)
 - [x] Oyun modu **profilleri**: kullanıcı adını verir (ör. "Valorant"); her profilin kapatılacak uygulama listesi ve oyunları ayrı (ör. Steam oyununda Steam kapanmaz). (v0.214)
 

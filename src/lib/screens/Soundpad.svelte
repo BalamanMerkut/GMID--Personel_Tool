@@ -169,6 +169,16 @@
   const pct = (v: number) => `%${Math.round(v * 100)}`;
   const devices = $derived(st?.devices);
   const realMics = $derived(devices?.inputs.filter((d) => !d.virtualCable) ?? []);
+  async function mikrofonGeri() {
+    const m = realMics.find((d) => d.id === cfg?.micId) ?? realMics[0];
+    try {
+      await api.audio.setDefault(m.id);
+      notify(`Varsayılan mikrofon: ${m.name}`);
+      await refresh();
+    } catch (e) {
+      notify(String(e), "info");
+    }
+  }
   const playingAny = $derived((st?.playing.length ?? 0) > 0);
 
   const PAD_RENK = ["#e3c270", "#4fb6b0", "#a889e8", "#ff9a4a", "#6f9fe8", "#e8708f", "#5cc08a", "#d9d36a"];
@@ -189,7 +199,7 @@
         <h2 class="h2">Ses Paneli</h2>
         <p class="sub small">
           {#if st?.running}
-            Açık. Tuşa basınca ses mikrofondan çalar. Discord'da mikrofon olarak <b>{devices?.cableMic || "CABLE Output"}</b> seçili olmalı.
+            Açık. Tuşa basınca ses mikrofondan çalar. Discord'da mikrofon olarak <b>{devices?.cableMic || "CABLE Output"}</b> seçili olmalı.<Bilgi>Aynı şey oyunun içindeki sesli sohbet için de geçerli. VALORANT'ta: Ayarlar → Ses → Sesli Sohbet → Giriş Aygıtı.</Bilgi>
           {:else if st?.error && cfg?.enabled}
             <span class="bad">{st.error}</span>
           {:else}
@@ -251,7 +261,8 @@
   {#if devices?.defaultInputIsCable}
     <section class="panel wide note">
       <Icon name="info" />
-      <span>Windows'un varsayılan mikrofonu <b>CABLE Output</b> olmuş.<Bilgi>Ses Paneli gerçek mikrofonunu kendisi seçer; ama diğer programlar için Ayarlar → Ses ve mikrofon'dan gerçek mikrofonunu varsayılan yap.</Bilgi></span>
+      <span>Windows'un varsayılan mikrofonu <b>CABLE Output</b> olmuş.<Bilgi>Ses Paneli açıkken sorun olmaz: gerçek mikrofonun kablodan geçer. Panel ya da GMID kapanınca kablo susar; o zaman GMID varsayılan mikrofonu gerçek mikrofonuna kendisi geri alır.</Bilgi></span>
+      {#if realMics.length}<button class="btn ghost" onclick={mikrofonGeri}>Gerçek mikrofonumu seç</button>{/if}
     </section>
   {/if}
   {#if st && !st.ffmpeg}

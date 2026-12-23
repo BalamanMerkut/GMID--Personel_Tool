@@ -31,8 +31,8 @@ pub const LEAGUES: [(&str, &str); 11] = [
 
 /// Takım sayfasında ligin yanında bakılan kupalar (ESPN kısa adı, Türkçe adı). Kenar menüde yoklar;
 /// takımın Avrupa ve kupa maçları da "Maçlar"da görünsün diye.
-pub const CUPS: [(&str, &str); 10] = [
-    ("tur.cup", "Türkiye Kupası"),
+/// (Türkiye Kupası ESPN'de yok.)
+pub const CUPS: [(&str, &str); 12] = [
     ("eng.fa", "FA Cup"),
     ("eng.league_cup", "Lig Kupası"),
     ("esp.copa_del_rey", "Kral Kupası"),
@@ -42,10 +42,30 @@ pub const CUPS: [(&str, &str); 10] = [
     ("ned.cup", "Hollanda Kupası"),
     ("por.taca.portugal", "Portekiz Kupası"),
     ("uefa.super_cup", "UEFA Süper Kupa"),
+    ("uefa.champions_qual", "Şampiyonlar Ligi elemeleri"),
+    ("uefa.europa_qual", "Avrupa Ligi elemeleri"),
+    ("uefa.europa.conf_qual", "Konferans Ligi elemeleri"),
 ];
+
+/// Milli takımların turnuvaları.
+pub const MILLI: [(&str, &str); 6] = [
+    ("uefa.euroq", "EURO elemeleri"),
+    ("uefa.nations", "Uluslar Ligi"),
+    ("fifa.friendly", "Hazırlık maçı"),
+    ("fifa.worldq.uefa", "Dünya Kupası elemeleri"),
+    ("fifa.world", "Dünya Kupası"),
+    ("uefa.euro", "Avrupa Şampiyonası"),
+];
+
+fn milli(league: &str) -> bool {
+    MILLI.iter().any(|(s, _)| *s == league)
+}
 
 /// Bir takımın maçlarına bakılacak turnuvalar: kendi ligi, Avrupa kupaları, ülkesinin kupası.
 pub fn competitions(league: &str) -> Vec<&'static str> {
+    if milli(league) {
+        return MILLI.iter().map(|(s, _)| *s).collect();
+    }
     let country = league.split('.').next().unwrap_or_default();
     let mut v: Vec<&'static str> = LEAGUES
         .iter()
@@ -139,9 +159,19 @@ fn text(v: &Value) -> String {
     }
 }
 
+/// ESPN'in İngilizce yazdığı takım ve ülke adı → Türkçe (sunucu da aynı listeyi kullanır).
+pub fn turkce(ad: String) -> String {
+    include_str!("../assets/takim-adlari.txt")
+        .lines()
+        .filter_map(|l| l.split_once('='))
+        .find(|(e, _)| *e == ad)
+        .map(|(_, t)| t.to_string())
+        .unwrap_or(ad)
+}
+
 fn team(v: &Value) -> Team {
-    let name = text(&v["displayName"]);
-    let short = text(&v["shortDisplayName"]);
+    let name = turkce(text(&v["displayName"]));
+    let short = turkce(text(&v["shortDisplayName"]));
     Team {
         id: text(&v["id"]),
         short: if short.is_empty() {
@@ -537,7 +567,7 @@ fn transfer_team(v: &Value) -> Team {
             }
         });
     Team {
-        name: v["displayName"].as_str().unwrap_or("").to_string(),
+        name: turkce(text(&v["displayName"])),
         short: v["abbreviation"].as_str().unwrap_or("").to_string(),
         id,
         logo,
@@ -590,9 +620,14 @@ const SHORT: Duration = Duration::from_secs(30);
 /// Geçmiş ve ileri günler, puan durumu.
 const LONG: Duration = Duration::from_secs(600);
 
+/// Alındığı an ve o ayın maçları.
+type Ay = (Instant, Vec<Match>);
+
 #[derive(Default)]
 pub struct Football {
     cache: Mutex<HashMap<String, (Instant, Duration, Value)>>,
+    /// Ay ay maçlar (lig, "202612"): ayrıştırılmış hâliyle, bellekte az yer tutsun.
+    aylar: Mutex<HashMap<(String, String), Ay>>,
     /// Favori takımların izlenen maçlarının son hâli (bildirim için karşılaştırılır).
     seen: Mutex<HashMap<String, Snap>>,
     /// Favorilerin canlı / bugünkü maçları (oyun içi panel için).
@@ -691,14 +726,24 @@ pub fn kickoff(date: &str) -> Option<i64> {
         })
 }
 
-/// Favori takımın maçı mı.
+/// Favori takımın maçı mı. Takım kimliği ESPN'de her turnuvada aynıdır: Süper Lig'den eklenen favorinin
+/// Avrupa maçı da sayılır.
 pub fn is_fav(favs: &[Fav], m: &Match) -> bool {
     favs.iter()
-        .any(|f| f.league == m.league && (m.home.team.id == f.id || m.away.team.id == f.id))
+        .any(|f| m.home.team.id == f.id || m.away.team.id == f.id)
 }
 
 fn known(league: &str) -> bool {
     LEAGUES.iter().any(|(s, _)| *s == league)
+}
+
+/// Kenar menüde olmayan ama maçlarına bakılan turnuvalar.
+fn gecerli(league: &str) -> bool {
+    known(league) || izlenir(league)
+}
+
+fn izlenir(league: &str) -> bool {
+    milli(league) || CUPS.iter().any(|(s, _)| *s == league)
 }
 
 fn fetch(url: &str) -> Result<Value, String> {
@@ -758,7 +803,7 @@ impl Football {
     pub fn matches(&self, leagues: &[String], days: &[String]) -> Result<Vec<Match>, String> {
         let jobs: Vec<(&str, &str)> = leagues
             .iter()
-            .filter(|l| known(l))
+            .filter(|l| gecerli(l))
             .flat_map(|l| {
                 days.iter()
                     .filter(|d| d.len() == 8 && d.chars().all(|c| c.is_ascii_digit()))
@@ -808,7 +853,7 @@ impl Football {
     }
 
     pub fn standings(&self, league: &str) -> Result<Vec<Group>, String> {
-        if !known(league) {
+        if !gecerli(league) {
             return Err("Bilinmeyen lig".into());
         }
         let url = format!("{V2}/{league}/standings");
@@ -826,7 +871,7 @@ impl Football {
     /// Ligin en yeni transferleri (en çok 200). Liste eskiden yeniye sayfalı geldiği için son iki sayfa alınır.
     /// Bu yılın listesi boşsa (site henüz doldurmadıysa) geçen yılınki.
     pub fn transfers(&self, league: &str) -> Result<(i32, Vec<Transfer>), String> {
-        if !known(league) {
+        if !gecerli(league) {
             return Err("Bilinmeyen lig".into());
         }
         let year = chrono::Utc::now()
@@ -892,8 +937,7 @@ impl Football {
 
     /// Takım sayfası: kadro, son maçlar ve fikstür aynı anda istenir; gelmeyen bölüm boş kalır.
     pub fn team(&self, league: &str, id: &str) -> Result<TeamPage, String> {
-        let cup = CUPS.iter().any(|(s, _)| *s == league);
-        if !(known(league) || cup) || id.is_empty() || !id.chars().all(|c| c.is_ascii_digit()) {
+        if !gecerli(league) || id.is_empty() || !id.chars().all(|c| c.is_ascii_digit()) {
             return Err("Bilinmeyen takım".into());
         }
         let base = format!("{SITE}/{league}/teams/{id}");
@@ -909,7 +953,9 @@ impl Football {
         let info = &val(0)["team"];
         // Kupa sayfasından açıldıysa takımın kendi ligi bilgiden bulunur (Fenerbahçe: tur.1).
         let home = text(&info["defaultLeague"]["slug"]);
-        let league = if !known(league) || league.starts_with("uefa.") {
+        let league = if milli(league) {
+            league
+        } else if !known(league) || league.starts_with("uefa.") {
             if known(&home) && !home.starts_with("uefa.") {
                 home.as_str()
             } else {
@@ -966,7 +1012,7 @@ impl Football {
     /// Gol ve asist krallığı (ilk 10). Önce ESPN'in krallık servisi (birkaç adres biçimi; bazı ligler sezon
     /// yılı ya da dil istiyor); olmazsa gol krallığı sezonun maçlarındaki gollerden sayılır.
     pub fn leaders(&self, league: &str) -> Result<Leaders, String> {
-        if !known(league) {
+        if !gecerli(league) {
             return Err("Bilinmeyen lig".into());
         }
         let y = season_year();
@@ -989,7 +1035,7 @@ impl Football {
         }
         // Yedek: sezonun bütün maçlarındaki goller (asist bilgisi bu yoldan gelmez).
         let today = chrono::Utc::now().format("%Y%m%d").to_string();
-        match self.range(league, &format!("{y}0701"), &today, LONG) {
+        match self.range(league, &format!("{y}0701"), &today) {
             Ok(list) => Ok(Leaders {
                 goals: scorers(&list, 15),
                 assists: Vec::new(),
@@ -1042,26 +1088,82 @@ impl Football {
         }
     }
 
-    /// Ligin iki tarih (YYYYMMDD, dahil) arasındaki maçları: tek istekle aralık; site aralığı kabul etmezse ve
-    /// aralık kısaysa gün gün.
-    fn range(
-        &self,
-        league: &str,
-        from: &str,
-        to: &str,
-        ttl: Duration,
-    ) -> Result<Vec<Match>, String> {
-        let url = format!("{SITE}/{league}/scoreboard?dates={from}-{to}&limit=1000");
-        match self.get_cached(&url, ttl) {
-            Ok(v) => Ok(parse_scoreboard(league, &v)),
-            Err(e) => {
-                let days = days_between(from, to);
-                if days.is_empty() || days.len() > 10 {
-                    return Err(e);
-                }
-                self.matches(&[league.to_string()], &days)
+    /// Bir ayın maçları (en çok 10 dk'lık; geçmiş aylar 6 saatlik).
+    fn month(&self, league: &str, month: &str) -> Result<Vec<Match>, String> {
+        let key = (league.to_string(), month.to_string());
+        let ttl = if month < chrono::Utc::now().format("%Y%m").to_string().as_str() {
+            LONG * 36
+        } else {
+            LONG
+        };
+        {
+            let mut c = self.aylar.lock().unwrap_or_else(|e| e.into_inner());
+            c.retain(|_, (t, _)| t.elapsed() < LONG * 36);
+            if let Some((_, l)) = c.get(&key).filter(|(t, _)| t.elapsed() < ttl) {
+                return Ok(l.clone());
             }
         }
+        let v = fetch(&format!(
+            "{SITE}/{league}/scoreboard?dates={month}&limit=1000"
+        ))?;
+        let l = parse_scoreboard(league, &v);
+        self.aylar
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(key, (Instant::now(), l.clone()));
+        Ok(l)
+    }
+
+    /// Ligin iki tarih (YYYYMMDD, dahil) arasındaki maçları. Site tarih aralığı kabul etmiyor: ay ay alınır;
+    /// dün, bugün ve yarının maçları (varsa) günlük listeden tazelenir ki skorlar canlı olsun.
+    fn range(&self, league: &str, from: &str, to: &str) -> Result<Vec<Match>, String> {
+        let days = days_between(from, to);
+        let mut months: Vec<&str> = days.iter().map(|d| &d[..6]).collect();
+        months.dedup();
+        let got: Vec<Result<Vec<Match>, String>> = std::thread::scope(|s| {
+            let hs: Vec<_> = months
+                .iter()
+                .map(|m| s.spawn(move || self.month(league, m)))
+                .collect();
+            hs.into_iter()
+                .map(|h| {
+                    h.join()
+                        .unwrap_or_else(|_| Err("İstek yarıda kaldı".into()))
+                })
+                .collect()
+        });
+        let mut out = Vec::new();
+        for r in got {
+            match r {
+                Ok(l) => out.extend(l),
+                Err(e) if days.is_empty() || days.len() > 10 => return Err(e),
+                Err(_) => return self.matches(&[league.to_string()], &days),
+            }
+        }
+        // Sitenin günü Amerika saatiyle: aralığın bir gün sonrasına taşan UTC tarihleri de içeride.
+        let son = chrono::NaiveDate::parse_from_str(to, "%Y%m%d")
+            .ok()
+            .and_then(|d| d.succ_opt())
+            .map(|d| d.format("%Y%m%d").to_string())
+            .unwrap_or_else(|| to.to_string());
+        let gun = |m: &Match| m.date.get(..10).unwrap_or("").replace('-', "");
+        out.retain(|m| (from..=son.as_str()).contains(&gun(m).as_str()));
+        let canli: Vec<String> = days
+            .into_iter()
+            .filter(|d| near_today(d) && out.iter().any(|m| gun(m) == *d))
+            .collect();
+        if !canli.is_empty() {
+            for taze in self
+                .matches(&[league.to_string()], &canli)
+                .unwrap_or_default()
+            {
+                match out.iter_mut().find(|m| m.id == taze.id) {
+                    Some(m) => *m = taze,
+                    None => out.push(taze),
+                }
+            }
+        }
+        Ok(out)
     }
 
     /// Hafta görünümü: seçilen ligler, iki tarih arası (en çok 10 gün). Ligler aynı anda istenir.
@@ -1070,16 +1172,11 @@ impl Football {
         if days.is_empty() || days.len() > 10 {
             return Err("Geçersiz tarih aralığı".into());
         }
-        let ttl = if days.iter().any(|d| near_today(d)) {
-            SHORT
-        } else {
-            LONG
-        };
-        let list: Vec<&String> = leagues.iter().filter(|l| known(l)).collect();
+        let list: Vec<&String> = leagues.iter().filter(|l| gecerli(l)).collect();
         let results: Vec<Result<Vec<Match>, String>> = std::thread::scope(|s| {
             let hs: Vec<_> = list
                 .iter()
-                .map(|l| s.spawn(move || self.range(l, from, to, ttl)))
+                .map(|l| s.spawn(move || self.range(l, from, to)))
                 .collect();
             hs.into_iter()
                 .map(|h| {
@@ -1179,8 +1276,8 @@ impl Football {
     /// bakışa kadar beklenecek süreyi (sn) döner.
     fn tick(&self, app: &tauri::AppHandle, favs: &[Fav]) -> u64 {
         use tauri::{Emitter, Manager};
-        let leagues = watch_leagues(favs);
         let now = chrono::Utc::now();
+        let leagues = watch_leagues(favs, chrono::Datelike::month(&now));
         let days = [
             (now - chrono::Duration::days(1))
                 .format("%Y%m%d")
@@ -1238,21 +1335,21 @@ impl Football {
     }
 }
 
-/// Favorilerin maç oynayabileceği ligler. Takım kendi liginin yanında Avrupa kupalarında da oynar
-/// (Fenerbahçe: Süper Lig + Avrupa Ligi); favori bir kupa sayfasından eklendiyse ligi bilinmediğinden hepsine bakılır.
-fn watch_leagues(favs: &[Fav]) -> Vec<String> {
-    let cups = ["uefa.champions", "uefa.europa", "uefa.europa.conf"];
-    let mut v: Vec<String> = if favs.iter().any(|f| f.league.starts_with("uefa.")) {
-        LEAGUES.iter().map(|(s, _)| s.to_string()).collect()
-    } else {
-        favs.iter()
-            .map(|f| f.league.clone())
-            .chain(cups.iter().map(|c| c.to_string()))
-            .collect()
-    };
+/// Favorilerin maç oynayabileceği turnuvalar: kendi ligi, ülkesinin kupası, Avrupa kupaları; milli takımda milli
+/// turnuvalar. Favori bir Avrupa kupası sayfasından eklendiyse ligi bilinmediğinden bütün liglere de bakılır.
+/// Elemeler ve süper kupa yalnız temmuz–ağustosta (`ay`).
+fn watch_leagues(favs: &[Fav], ay: u32) -> Vec<String> {
+    let mut v: Vec<&str> = favs.iter().flat_map(|f| competitions(&f.league)).collect();
+    if favs
+        .iter()
+        .any(|f| f.league.starts_with("uefa.") && !milli(&f.league))
+    {
+        v.extend(LEAGUES.iter().map(|(s, _)| *s));
+    }
+    v.retain(|s| (7..=8).contains(&ay) || !(s.ends_with("_qual") || *s == "uefa.super_cup"));
     v.sort();
     v.dedup();
-    v
+    v.into_iter().map(str::to_string).collect()
 }
 
 /// Bildirimi gösterir: oyun ön plandaysa ekran göstergesi (oyunun üstünde), değilse Windows bildirimi.
@@ -1384,10 +1481,17 @@ mod tests {
             name: "Fenerbahçe".into(),
             logo: String::new(),
         };
-        let l = watch_leagues(&[f("tur.1")]);
+        let l = watch_leagues(&[f("tur.1")], 11);
+        assert!(!l.iter().any(|x| x.ends_with("_qual")));
+        assert!(watch_leagues(&[f("tur.1")], 8).contains(&"uefa.champions_qual".to_string()));
+        assert_eq!(watch_leagues(&[f("uefa.nations")], 11).len(), MILLI.len());
+        // Süper Lig'den eklenen favorinin Avrupa maçı da bildirilir (kimlik her turnuvada aynı).
+        let mut m = parse_scoreboard("uefa.champions", &sample()).remove(0);
+        m.home.team.id = "436".into();
+        assert!(is_fav(&[f("tur.1")], &m));
         assert!(l.contains(&"tur.1".to_string()) && l.contains(&"uefa.europa".to_string()));
         assert!(!l.contains(&"eng.1".to_string()));
-        assert_eq!(watch_leagues(&[f("uefa.europa")]).len(), LEAGUES.len());
+        assert!(watch_leagues(&[f("uefa.europa")], 11).len() == LEAGUES.len());
     }
 
     #[test]
@@ -1528,7 +1632,7 @@ mod tests {
         let c = competitions("tur.1");
         for want in [
             "tur.1",
-            "tur.cup",
+            "uefa.europa_qual",
             "uefa.champions",
             "uefa.europa",
             "uefa.europa.conf",
@@ -1541,6 +1645,52 @@ mod tests {
         assert!(competitions("uefa.europa")
             .iter()
             .all(|s| s.starts_with("uefa.")));
+    }
+
+    /// Gerçek ESPN (ağ ister): `cargo test futbol_canli -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn futbol_canli() {
+        let f = Football::default();
+        let now = chrono::Utc::now();
+        let g = |n: i64| {
+            (now + chrono::Duration::days(n))
+                .format("%Y%m%d")
+                .to_string()
+        };
+        let hepsi: Vec<String> = LEAGUES.iter().map(|(s, _)| s.to_string()).collect();
+        for (a, b) in [(-9, -2), (-6, 1), (-6, 1), (2, 9)] {
+            let t = Instant::now();
+            let l = f.week(&hepsi, &g(a), &g(b)).unwrap();
+            println!("{a}..{b}: {} maç, {} ms", l.len(), t.elapsed().as_millis());
+        }
+        for (lig, id) in [("tur.1", "432"), ("uefa.nations", "465")] {
+            let p = f.team(lig, id).unwrap();
+            println!("{} ({}) kadro {}", p.team.name, p.league, p.players.len());
+            for m in p.results.iter().take(4).chain(p.fixtures.iter().take(4)) {
+                println!(
+                    "  {} {} {:?} {}-{}",
+                    m.date, m.league, m.state, m.home.team.name, m.away.team.name
+                );
+            }
+            assert!(p.results.len() > 3 && !p.fixtures.is_empty());
+        }
+        for (l, _) in LEAGUES {
+            let s = f
+                .standings(l)
+                .map(|g| g.iter().map(|x| x.rows.len()).sum::<usize>());
+            let k = f.leaders(l).map(|k| {
+                (
+                    k.goals.len(),
+                    k.assists.len(),
+                    k.goals.first().map(|x| x.name.clone()),
+                )
+            });
+            println!(
+                "{l}: puan {s:?} krallık {k:?} transfer {:?}",
+                f.transfers(l).map(|(y, t)| (y, t.len()))
+            );
+        }
     }
 
     #[test]
@@ -1605,7 +1755,7 @@ mod tests {
             .collect();
         assert_eq!(
             names,
-            [("Dzeko", 1, "Fenerbahce"), ("Icardi", 1, "Galatasaray")]
+            [("Dzeko", 1, "Fenerbahçe"), ("Icardi", 1, "Galatasaray")]
         );
         let twice = [m.clone(), m].concat();
         assert_eq!(scorers(&twice, 1)[0].value, 2);
@@ -1626,13 +1776,13 @@ mod tests {
             away: None,
         };
         let c = changes(Some(&pre), m0);
-        assert_eq!(c[0], "Maç başladı: Galatasaray – Fenerbahce");
+        assert_eq!(c[0], "Maç başladı: Galatasaray – Fenerbahçe");
         assert!(
-            c[1].starts_with("GOL! Galatasaray 2–1 Fenerbahce · Kim"),
+            c[1].starts_with("GOL! Galatasaray 2–1 Fenerbahçe · Kim"),
             "{c:?}"
         );
         assert!(
-            c[2].starts_with("GOL! Galatasaray 2–1 Fenerbahce · Dzeko 45'+2'"),
+            c[2].starts_with("GOL! Galatasaray 2–1 Fenerbahçe · Dzeko 45'+2'"),
             "{c:?}"
         );
         // Aynı hâl: bildirim yok.
@@ -1642,7 +1792,7 @@ mod tests {
         end.state = "post".into();
         assert_eq!(
             changes(Some(&Snap::of(m0)), &end),
-            ["Maç bitti: Galatasaray 2–1 Fenerbahce"]
+            ["Maç bitti: Galatasaray 2–1 Fenerbahçe"]
         );
         assert_eq!(kickoff("2026-10-18T17:00Z"), Some(1_792_342_800));
         assert_eq!(kickoff("2026-10-18T17:00:00Z"), Some(1_792_342_800));
@@ -1654,7 +1804,7 @@ mod tests {
         assert!(is_fav(&favs, m0));
         let other = [Fav {
             league: "eng.1".into(),
-            id: "2".into(),
+            id: "99".into(),
             ..Default::default()
         }];
         assert!(!is_fav(&other, m0));

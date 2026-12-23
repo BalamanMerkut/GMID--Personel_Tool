@@ -1,5 +1,5 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-//! Süper Lig bildirimleri (ESPN'in herkese açık skor verisi; anahtar gerekmez). Adında "futbol", "süper-lig",
+//! Süper Lig, Türk takımlarının Avrupa maçları ve Milli Takım bildirimleri (ESPN'in herkese açık skor verisi; anahtar gerekmez). Adında "futbol", "süper-lig",
 //! ya da "maç-sonuç" geçen yazı kanalına:
 //!
 //! - **Maç başladı** (kısa kart), **GOL!** ve **kırmızı kart** (canlı, 2 dakikada bir bakılır),
@@ -16,6 +16,21 @@ use image::{Rgba, RgbaImage};
 use serde_json::{json, Value};
 
 const LIG: &str = "https://site.api.espn.com/apis/site/v2/sports/soccer/tur.1";
+const KOK: &str = "https://site.api.espn.com/apis/site/v2/sports/soccer";
+/// Bakılan turnuvalar: (ESPN kodu, görünen ad). İlki dışındakilerde yalnız Süper Lig takımlarının ve
+/// Türkiye'nin maçları.
+const TURNUVALAR: [(&str, &str); 9] = [
+    ("tur.1", "Trendyol Süper Lig"),
+    ("uefa.champions", "Şampiyonlar Ligi"),
+    ("uefa.europa", "Avrupa Ligi"),
+    ("uefa.europa.conf", "Konferans Ligi"),
+    ("uefa.euroq", "EURO elemeleri"),
+    ("uefa.nations", "Uluslar Ligi"),
+    ("fifa.friendly", "Hazırlık maçı"),
+    ("fifa.worldq.uefa", "Dünya Kupası elemeleri"),
+    ("fifa.world", "Dünya Kupası"),
+];
+const TURKIYE: (&str, &str) = ("465", "Türkiye");
 const TABLO: &str = "https://site.api.espn.com/apis/v2/sports/soccer/tur.1/standings";
 pub const TAKIM_TABLOSU: &str =
     "CREATE TABLE IF NOT EXISTS bot_futbol_takim (sunucu TEXT NOT NULL, takim TEXT NOT NULL, ad TEXT NOT NULL, PRIMARY KEY (sunucu, takim));";
@@ -37,26 +52,11 @@ pub fn kanal_mi(ad: &str, tur: u64) -> bool {
         .any(|x| ad.contains(x))
 }
 
-/// ESPN'in İngilizce yazdığı takım adları → Türkçe.
+/// ESPN'in İngilizce yazdığı takım ve ülke adları → Türkçe (uygulamayla ortak liste).
 pub fn turkce(ad: &str) -> String {
-    let t = [
-        ("Besiktas", "Beşiktaş"),
-        ("Fenerbahce", "Fenerbahçe"),
-        ("Istanbul Basaksehir", "Başakşehir"),
-        ("Basaksehir", "Başakşehir"),
-        ("Kasimpasa", "Kasımpaşa"),
-        ("Caykur Rizespor", "Çaykur Rizespor"),
-        ("Goztepe", "Göztepe"),
-        ("Genclerbirligi", "Gençlerbirliği"),
-        ("Eyupspor", "Eyüpspor"),
-        ("Erzurum BB", "Erzurumspor FK"),
-        ("Fatih Karagumruk", "Fatih Karagümrük"),
-        ("Istanbulspor", "İstanbulspor"),
-        ("Ankaragucu", "Ankaragücü"),
-        ("Adana Demirspor", "Adana Demirspor"),
-        ("Amed SFK", "Amed SFK"),
-    ];
-    t.iter()
+    include_str!("../../../src-tauri/assets/takim-adlari.txt")
+        .lines()
+        .filter_map(|l| l.split_once('='))
         .find(|(e, _)| *e == ad)
         .map(|(_, y)| y.to_string())
         .unwrap_or_else(|| ad.to_string())
@@ -104,6 +104,8 @@ pub struct Mac {
     pub dep: Takim,
     pub olaylar: Vec<Olay>,
     pub stat: Option<String>,
+    /// Turnuvanın adı.
+    pub lig: &'static str,
 }
 
 impl Mac {
@@ -206,6 +208,7 @@ pub fn maclar(v: &Value) -> Vec<Mac> {
             dep,
             olaylar,
             stat: c["venue"]["fullName"].as_str().map(String::from),
+            lig: TURNUVALAR[0].1,
         });
     }
     v2
@@ -249,6 +252,11 @@ fn saha(gen: u32, yuk: u32) -> RgbaImage {
 }
 
 /// Skor kartı resmi. `etiket` üstteki şerit ("MAÇ SONU", "GOL!"), `alt` alttaki satır, `vurgu` gol atan takım.
+/// Türkçe büyük harf (i → İ).
+fn buyuk(s: &str) -> String {
+    s.replace('i', "İ").to_uppercase()
+}
+
 pub fn mac_resmi(
     m: &Mac,
     etiket: &str,
@@ -259,7 +267,7 @@ pub fn mac_resmi(
     let (gen, yuk) = (960u32, 380u32);
     let mut t = saha(gen, yuk);
     // Üst şerit.
-    let et = format!("TRENDYOL SÜPER LİG  ·  {etiket}");
+    let et = format!("{}  ·  {etiket}", buyuk(m.lig));
     let eg = cizim::genislik(&et, Yazi::Yari, 18.0) as u32 + 40;
     cizim::kutu_renk(
         &mut t,
@@ -365,6 +373,8 @@ pub fn mac_resmi(
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sira {
+    /// Takımın ESPN kimliği.
+    pub id: String,
     pub sira: i64,
     pub ad: String,
     pub logo: Option<String>,
@@ -395,6 +405,7 @@ pub fn puan_durumu(v: &Value) -> Vec<Sira> {
             };
             let n = |ad: &str| st(ad).parse::<i64>().unwrap_or(0);
             Sira {
+                id: e["team"]["id"].as_str().unwrap_or("").to_string(),
                 sira: n("rank"),
                 ad: turkce(e["team"]["displayName"].as_str().unwrap_or("?")),
                 logo: e["team"]["logos"][0]["href"].as_str().map(String::from),
@@ -540,7 +551,7 @@ pub fn komut() -> Value {
     json!({
         "name": "futbol",
         "type": 1,
-        "description": "Süper Lig: fikstür, puan durumu, takip edilen takımlar",
+        "description": "Süper Lig, Avrupa ve Milli Takım: fikstür, puan durumu, takip",
         "contexts": [0],
         "options": [
             { "type": 1, "name": "fikstür", "description": "Sıradaki maçlar (saatler kendi saatinizle)" },
@@ -628,20 +639,78 @@ impl Bot {
         }
     }
 
-    /// 2 dakikada bir: bugünün (Türkiye saati) maçlarına bakar.
+    /// Süper Lig takımlarının ve Türkiye'nin ESPN kimlikleri (günde bir tazelenir).
+    fn bizim_takimlar(&self) -> Vec<String> {
+        static ELDE: std::sync::Mutex<(i64, Vec<String>)> = std::sync::Mutex::new((0, Vec::new()));
+        let simdi = crate::db::simdi();
+        {
+            let e = ELDE.lock().unwrap_or_else(|e| e.into_inner());
+            if simdi - e.0 < 24 * 3_600_000 {
+                return e.1.clone();
+            }
+        }
+        let mut l: Vec<String> = al(TABLO)
+            .map(|v| puan_durumu(&v))
+            .unwrap_or_default()
+            .into_iter()
+            .map(|s| s.id)
+            .collect();
+        let tamam = !l.is_empty();
+        l.push(TURKIYE.0.into());
+        let mut e = ELDE.lock().unwrap_or_else(|e| e.into_inner());
+        // Tablo alınamadıysa on dakika sonra yeniden denenir.
+        let an = if tamam {
+            simdi
+        } else {
+            simdi - 24 * 3_600_000 + 600_000
+        };
+        *e = (an, l.clone());
+        l
+    }
+
+    /// 2 dakikada bir: Süper Lig. Diğer turnuvalara, bizimkilerden birinin maçı yakınsa ya da oynanıyorsa
+    /// yine 2 dakikada bir, değilse 10 dakikada bir bakılır.
     pub(super) fn futbol_tara(&self) {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static TUR: AtomicU32 = AtomicU32::new(0);
+        static YAKIN: std::sync::Mutex<[bool; TURNUVALAR.len()]> =
+            std::sync::Mutex::new([true; TURNUVALAR.len()]);
         let kanallar = self.futbol_kanallari();
         if kanallar.is_empty() {
             return;
         }
+        let tur = TUR.fetch_add(1, Ordering::Relaxed);
         let simdi = crate::db::simdi();
-        let Ok(v) = al(&format!("{LIG}/scoreboard?dates={}", tarih(simdi))) else {
-            return;
-        };
-        let liste = maclar(&v);
+        for (i, (kod, ad)) in TURNUVALAR.iter().enumerate() {
+            let sik = i == 0 || YAKIN.lock().unwrap_or_else(|e| e.into_inner())[i];
+            if !sik && !tur.is_multiple_of(5) {
+                continue;
+            }
+            // Gece yarısını geçen maç yarıda kalmasın: gün Türkiye saatiyle 04.00'te değişir.
+            let gun = tarih(simdi - 4 * 3_600_000);
+            let Ok(v) = al(&format!("{KOK}/{kod}/scoreboard?dates={gun}")) else {
+                continue;
+            };
+            let mut liste = maclar(&v);
+            if i > 0 {
+                let bizim = self.bizim_takimlar();
+                liste.retain(|m| bizim.contains(&m.ev.id) || bizim.contains(&m.dep.id));
+            }
+            for m in &mut liste {
+                m.lig = ad;
+            }
+            YAKIN.lock().unwrap_or_else(|e| e.into_inner())[i] = liste.iter().any(|m| {
+                m.hal == Hal::Canli
+                    || (m.zaman - 12 * 60_000..m.zaman + 4 * 3_600_000).contains(&simdi)
+            });
+            self.maclari_bildir(&kanallar, &liste, if i == 0 { "fb:" } else { "fb2:" });
+        }
+    }
+
+    fn maclari_bildir(&self, kanallar: &[(String, String)], liste: &[Mac], onek: &str) {
         // İlk bakışta bugünün olayları yağmasın.
-        let ilk = self.ilk_bakis("fb:");
-        for m in &liste {
+        let ilk = self.ilk_bakis(onek);
+        for m in liste {
             let mut yeni = Vec::new();
             let anahtar = |k: String| {
                 let var = self.goruldu(&k);
@@ -650,26 +719,26 @@ impl Bot {
                 }
                 !var && !ilk
             };
-            if m.hal != Hal::Once && anahtar(format!("fb:bas:{}", m.id)) {
+            if m.hal != Hal::Once && anahtar(format!("{onek}bas:{}", m.id)) {
                 yeni.push(0usize);
             }
             for (i, o) in m.olaylar.iter().enumerate() {
                 if anahtar(format!(
-                    "fb:o:{}:{}:{}:{}",
+                    "{onek}o:{}:{}:{}:{}",
                     m.id, o.takim, o.dakika, o.oyuncu
                 )) {
                     yeni.push(i + 1);
                 }
             }
-            let bitti = m.hal == Hal::Bitti && anahtar(format!("fb:son:{}", m.id));
+            let bitti = m.hal == Hal::Bitti && anahtar(format!("{onek}son:{}", m.id));
             for n in yeni {
                 if n == 0 {
                     // Maç başladı: kısa kart.
                     let g = json!({ "embeds": [{ "color": 0x2E7D32,
-                        "author": { "name": "Trendyol Süper Lig · Maç başladı" },
+                        "author": { "name": format!("{} · Maç başladı", m.lig) },
                         "title": format!("🟢 {} – {}", m.ev.ad, m.dep.ad),
                         "footer": { "text": m.stat.clone().unwrap_or_default() } }] });
-                    self.mac_gonder(&kanallar, m, g, None);
+                    self.mac_gonder(kanallar, m, g, None);
                     continue;
                 }
                 let o = &m.olaylar[n - 1];
@@ -697,13 +766,13 @@ impl Bot {
                                 "image": { "url": "attachment://mac.png" } }],
                             "attachments": [{ "id": 0, "filename": "mac.png" }],
                         });
-                        self.mac_gonder(&kanallar, m, g, Some(png));
+                        self.mac_gonder(kanallar, m, g, Some(png));
                     }
                     OlayTuru::Kirmizi => {
                         let g = json!({ "embeds": [{ "color": 0xD32F2F,
                             "title": format!("🟥 Kırmızı kart · {}", takim.ad),
                             "description": format!("{} {}\n{}", o.dakika, o.oyuncu, m.baslik()) }] });
-                        self.mac_gonder(&kanallar, m, g, None);
+                        self.mac_gonder(kanallar, m, g, None);
                     }
                 }
             }
@@ -750,9 +819,11 @@ impl Bot {
                         "image": { "url": "attachment://mac.png" } }],
                     "attachments": [{ "id": 0, "filename": "mac.png" }],
                 });
-                self.mac_gonder(&kanallar, m, g, Some(png));
+                self.mac_gonder(kanallar, m, g, Some(png));
             }
         }
+        // Bakıldığı işaretlenir: ilk gerçek olay "ilk bakış" sanılıp atlanmasın.
+        self.gor(&format!("{onek}+"));
     }
 
     /// `/futbol …` (önce "düşünüyor", sonra yanıt).
@@ -810,7 +881,7 @@ impl Bot {
         if ad.trim().is_empty() {
             let l = self.futbol_takipte(sunucu);
             return if l.is_empty() {
-                "Şu an bütün Süper Lig maçları bildiriliyor, efendim. Yalnız bazı takımlar için `/futbol takım ad:Galatasaray`.".into()
+                "Süper Lig'in bütün maçları, Türk takımlarının Avrupa maçları ve Milli Takım bildiriliyor, efendim. Yalnız bazıları için `/futbol takım ad:Galatasaray` ya da `ad:Türkiye`.".into()
             } else {
                 format!(
                     "Bildirilen takımlar: {}. Çıkarmak için adını yeniden yazın.",
@@ -836,6 +907,11 @@ impl Bot {
                 (sade(&ad).contains(&aranan)
                     || sade(t["abbreviation"].as_str().unwrap_or("")) == aranan)
                     .then_some((id, ad))
+            })
+            .or_else(|| {
+                ["turkiye", "milli", "millitakim"]
+                    .contains(&aranan.as_str())
+                    .then(|| (TURKIYE.0.to_string(), TURKIYE.1.to_string()))
             });
         let Some((tid, tad)) = bulunan else {
             return format!("\"{ad}\" adında bir Süper Lig takımı bulamadım, efendim.");
@@ -892,10 +968,42 @@ impl Bot {
                 });
             }
         }
+        // Türk takımlarının Avrupa maçları ve Milli Takım: bu ay ve sonraki ay.
+        let bizim = self.bizim_takimlar();
+        let bu_ay = bugun[..6].to_string();
+        let sonraki = tarih(simdi + 31 * 86_400_000)[..6].to_string();
+        let mut dis: Vec<Mac> = Vec::new();
+        for (kod, ad) in &TURNUVALAR[1..] {
+            for ay in [&bu_ay, &sonraki] {
+                let Ok(v) = al(&format!("{KOK}/{kod}/scoreboard?dates={ay}&limit=1000")) else {
+                    continue;
+                };
+                for mut m in maclar(&v) {
+                    if m.zaman > simdi && (bizim.contains(&m.ev.id) || bizim.contains(&m.dep.id)) {
+                        m.lig = ad;
+                        dis.push(m);
+                    }
+                }
+            }
+        }
+        dis.sort_by_key(|m| m.zaman);
+        dis.dedup_by(|a, b| a.id == b.id);
+        if !dis.is_empty() {
+            satirlar.push("\n**Avrupa ve Milli Takım**".into());
+            for m in dis.iter().take(8) {
+                satirlar.push(format!(
+                    "<t:{}:f> · {} – {} · *{}*",
+                    m.zaman / 1000,
+                    m.ev.ad,
+                    m.dep.ad,
+                    m.lig
+                ));
+            }
+        }
         if satirlar.is_empty() {
             return json!({ "content": "Yakın tarihte Süper Lig maçı görünmüyor, efendim." });
         }
-        json!({ "embeds": [{ "color": 0x2E7D32, "author": { "name": "Trendyol Süper Lig · Fikstür" },
+        json!({ "embeds": [{ "color": 0x2E7D32, "author": { "name": "Fikstür" },
                               "description": satirlar.join("\n").trim().to_string(),
                               "footer": { "text": "Saatler sizin saatinizle gösterilir" } }] })
     }
@@ -930,6 +1038,8 @@ mod tests {
         assert_eq!(m.olaylar[0].oyuncu, "Tobias Gulliksen");
         assert_eq!(m.takim("995").ad, "Kocaelispor");
         assert_eq!(turkce("Besiktas"), "Beşiktaş");
+        assert_eq!(turkce("Belgium"), "Belçika");
+        assert_eq!(buyuk("Şampiyonlar Ligi"), "ŞAMPİYONLAR LİGİ");
         assert_eq!(sade("Fenerbahçe"), "fenerbahce");
         assert_eq!(gun_adi(1_797_872_400_000), "Pzt 21 Ara");
         assert_eq!(tarih(1_797_872_400_000 + 4 * 3_600_000), "20261222");
@@ -948,6 +1058,31 @@ mod tests {
                 [l.clone(), l],
             );
             std::fs::write(yol, png).unwrap();
+        }
+    }
+
+    /// Gerçek ESPN (ağ ister): bizimkilerin Avrupa ve milli maçları okunuyor mu.
+    #[test]
+    #[ignore]
+    fn avrupa_canli() {
+        let bizim: Vec<String> = puan_durumu(&al(TABLO).unwrap())
+            .into_iter()
+            .map(|s| s.id)
+            .chain([TURKIYE.0.to_string()])
+            .collect();
+        assert!(bizim.len() > 15);
+        for (kod, ay) in [
+            ("uefa.champions", "202612"),
+            ("uefa.europa", "202612"),
+            ("uefa.nations", "202611"),
+            ("uefa.euroq", "202703"),
+        ] {
+            let v = al(&format!("{KOK}/{kod}/scoreboard?dates={ay}&limit=1000")).unwrap();
+            for m in maclar(&v) {
+                if bizim.contains(&m.ev.id) || bizim.contains(&m.dep.id) {
+                    println!("{kod} {} {}", super::super::kayit::iso(m.zaman), m.baslik());
+                }
+            }
         }
     }
 

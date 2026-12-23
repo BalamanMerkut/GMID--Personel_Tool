@@ -17,14 +17,14 @@ Son güncelleme: 31 Ekim 2026.
 - Kaldırıcı kuralı geçerli: GMID kabloyu kaldırmaz, sadece kendi indirdiği kurulum dosyalarını siler.
 
 ### 1.2 Diğer notlar
-- Ses Paneli sayfasına not: Valorant'ta da kullanılabilir (ses ayarlarında giriş aygıtı CABLE Output).
-- **İsteğe bağlı önlem:** CABLE Output Windows'ta varsayılan mikrofon yapılmışsa, GMID kapanırken ya da panel kapatılınca varsayılan mikrofon gerçek mikrofona geri alınsın.
+- ✅ (v0.288) Ses Paneli sayfasında not: oyun içi sesli sohbette (VALORANT) giriş aygıtı CABLE Output.
+- ✅ (v0.288) Panel ya da GMID kapanınca varsayılan mikrofon CABLE Output ise gerçek mikrofona döner.
 
 ## 2. Bekleyen (öncekilerden)
 
 - **FPS göstergesi:** Panelde FPS neden çıkmıyor, teşhis ve çözüm (PresentMon).
 - **Ses Paneli:** VB-CABLE ile ilk gerçek deneme. Sorun çıkarsa geri bildirime göre düzeltme.
-- **Futbol:** Takım sayfasında Avrupa/kupa maçlarının ESPN'den geldiğinin doğrulanması; Türkiye Kupası adı (tur.cup) tutmazsa düzeltilecek.
+- ✅ (v0.288) **Futbol:** Avrupa ve milli maçlar gerçek ESPN verisiyle denendi. Türkiye Kupası ESPN'de yok, kaldırıldı.
 - **Windows'ta denenecekler (v0.73):**
   - Whisper sunucusunun sözcük güveni verdiği (`verbose_json`): günlükte "net duyuldu, sözlük … uygulanmadı" satırları görünmeli.
   - Fırsatlar'ın Steam/Epic uygulamasında açılması.
@@ -36,16 +36,7 @@ Son güncelleme: 31 Ekim 2026.
 - **Yapılmayacak:** Mola hatırlatıcısı, mikrofon testi.
 - **VDS yol haritasında:** Discord botu özellikleri (botlar tek botta birleştirilecek; mevcut botlar taşınmıyor).
 
-## 3. GMID sunucusu (VDS alındı, 2026-11-01)
+## 3. GMID sunucusu
 
-- **Kullanıcı:** DuckDNS adı al, `docs/SUNUCU.md` §3'teki tek komutla kur, `https://<ad>/saglik` açılıyor mu bak.
-- **Kullanıcı:** Discord uygulaması (birleşik bot ile aynı): Client ID/Secret, Redirect `http://127.0.0.1:53682/giris`,
-  `/etc/gmid/sunucu.env`.
-- **GMID Tool:** Kontrol Odası → "Discord ile giriş" (tarayıcıda Discord, 53682'de geçici dinleyici, kod sunucuya;
-  `identify guilds` kapsamı), yan menüde Arkadaşlar (çevrim içi + oynadığı oyun), oyun algılanınca durum gönderimi
-  (ayardan kapatılabilir), sunucu adresi ayarı.
-- ✅ (v0.86) Topluluk: akış, beğeni/yorum, profiller, özel mesajlar, paylaşım ayarları.
-- **Kullanıcı:** Discord uygulaması açılıp sunucuya yazılmadan "Discord ile giriş" çalışmaz (SUNUCU.md §4).
-- Sırada: **ortak şarkı çalma** (biri çalar, diğerleri aynı anda dinler; YouTube bağlantısıyla eşzamanlı),
-  oyun gecesi planlayıcı, ortak puan arşivi ("Ben 9 · Ali 7").
-- Fikir: VDS'te **oyun sunucuları** (Minecraft, CS2…): sunucunun işlemci/belleğine ve Mola projesine göre karar.
+VDS yok: sunucu ve bot kullanıcının kendi Windows bilgisayarında çalışır (`gmid-sunucu-windows-x64.exe`, ayarlar yanındaki
+`gmid-sunucu.env`), kendini günceller. Topluluk, ortak dinleme, oyun gecesi ve puanlar yayında.

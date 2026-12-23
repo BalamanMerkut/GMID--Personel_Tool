@@ -525,3 +525,11 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Oyunlar → Fırsatlar ve Haberler → Oyun Haberleri: VALORANT'ın Takip et düğmesine bas; Türkçe haberler ve görsel gelmeli.
 - [ ] Bir habere tıkla: Riot'un sayfasında haberin tamamı açılmalı.
 - [ ] Discord'da /yama ekle oyun:valorant, sonra /yama dene oyun:valorant yaz: yama-notları kanalına görselli kart düşmeli. Sunucu 0.65.0 olmalı (kendini günceller).
+
+## v0.288 · Futbol: Milli Takım ve Avrupa
+
+- [ ] Futbol → Milli takımlar → Türkiye: son maçlar, sıradaki maçlar ve kadro geliyor mu?
+- [ ] Favori takımının Avrupa maçı başlayınca ve gol olunca bildirim geliyor mu?
+- [ ] Discord'da /futbol fikstür: altta "Avrupa ve Milli Takım" bölümü görünüyor mu?
+- [ ] Discord'da /futbol takım ad:Türkiye: Milli Takım listeye ekleniyor mu?
+- [ ] Ses Paneli açıkken Windows'ta varsayılan mikrofonu CABLE Output yap, paneli kapat: gerçek mikrofonun yeniden varsayılan oluyor mu?

@@ -18,8 +18,13 @@
   const CATS: [string, string[]][] = [
     ["Türkiye", ["tur.1"]],
     ["Avrupa kupaları", ["uefa.champions", "uefa.europa", "uefa.europa.conf"]],
+    ["Milli takımlar", ["uefa.euroq", "uefa.nations"]],
     ["Avrupa ligleri", ["eng.1", "esp.1", "ita.1", "ger.1", "fra.1", "ned.1", "por.1"]],
   ];
+
+  /** Milli turnuvalar: "Tüm maçlar"da da görünür (hazırlık maçlarından yalnız Türkiye'ninki). */
+  const MILLI = ["uefa.euroq", "uefa.nations", "fifa.worldq.uefa", "fifa.world", "uefa.euro", "fifa.friendly"];
+  const TURKIYE: FootballTeam = { id: "465", name: "Türkiye", short: "Türkiye", logo: "https://a.espncdn.com/i/teamlogos/countries/500/tur.png" };
 
   let tab = $state<Tab>(getJson<Tab>("football.tab", "matches"));
   let leagues = $state<[string, string][]>([]);
@@ -118,7 +123,15 @@
   };
   /** Kenar menüde olmayan, takım sayfasında görünen kupalar. */
   const CUPS: Record<string, string> = {
-    "tur.cup": "Türkiye Kupası",
+    "uefa.champions_qual": "Şampiyonlar Ligi elemeleri",
+    "uefa.europa_qual": "Avrupa Ligi elemeleri",
+    "uefa.europa.conf_qual": "Konferans Ligi elemeleri",
+    "uefa.euroq": "EURO elemeleri",
+    "uefa.nations": "Uluslar Ligi",
+    "fifa.worldq.uefa": "Dünya Kupası elemeleri",
+    "fifa.world": "Dünya Kupası",
+    "uefa.euro": "Avrupa Şampiyonası",
+    "fifa.friendly": "Hazırlık maçı",
     "eng.fa": "FA Cup",
     "eng.league_cup": "Lig Kupası",
     "esp.copa_del_rey": "Kral Kupası",
@@ -173,10 +186,11 @@
     }
   }
 
+  const hepsi = () => [...leagues.map(([s]) => s), ...MILLI];
   /** Haftanın istek bilgisi (önbellek anahtarı, aralık). */
   function weekReq(w: number) {
     const mon = monday(w);
-    const want = league === "all" ? leagues.map(([s]) => s) : [league];
+    const want = league === "all" ? hepsi() : [league];
     const from = ymd(plus(mon, -1));
     return { key: `w:${want.join(",")}:${from}`, want, from, to: ymd(plus(mon, 6)) };
   }
@@ -192,7 +206,7 @@
     const mon = monday(week);
     const keys = new Set(Array.from({ length: 7 }, (_, i) => ymd(plus(mon, i))));
     // Yerel gün, sitenin gün sınırıyla tam örtüşmeyebilir: bir gün öncesi de istenir, yerel haftaya göre süzülür.
-    const want = league === "all" ? leagues.map(([s]) => s) : [league];
+    const want = league === "all" ? hepsi() : [league];
     const from = ymd(plus(mon, -1));
     const to = ymd(plus(mon, 6));
     const w = week;
@@ -201,7 +215,7 @@
       (list: FootballMatch[]) =>
         w < 0 ? FRESH.past : w > 0 ? FRESH.future : list.some((m) => m.state === "in") ? FRESH.live : FRESH.today,
       () => api.football.week(want, from, to),
-      (list) => (matches = list.filter((m) => keys.has(localKey(m.date)))),
+      (list) => (matches = list.filter((m) => keys.has(localKey(m.date)) && (m.league !== "fifa.friendly" || m.home.team.id === TURKIYE.id || m.away.team.id === TURKIYE.id))),
       quiet,
       () => (matches = []),
     ).then((): Promise<void> | void => {
@@ -278,7 +292,7 @@
     leagues = await api.football.leagues().catch(() => []);
     // Panelden × ile kapatılmış olabilir: anahtarın gerçek hâli.
     void api.football.live().then((r) => (inPanel = r.show)).catch(() => {});
-    if (league !== "all" && !leagues.some(([s]) => s === league)) league = "all";
+    if (league !== "all" && !leagues.some(([s]) => s === league) && !MILLI.includes(league)) league = "all";
     if (league === "all" && tab !== "transfers") tab = "matches";
     reload();
   });
@@ -346,7 +360,7 @@
   const liveCount = $derived(matches.filter((m) => m.state === "in").length);
   /** Gün gün, her günde lig lig. */
   const byDay = $derived.by(() => {
-    const order = leagues.map(([s]) => s);
+    const order = hepsi();
     const days: [string, [string, FootballMatch[]][]][] = [];
     for (const m of shown) {
       const k = localKey(m.date);
@@ -415,7 +429,7 @@
   /** "1st in Turkish Super Lig" → "Ligde 1. sırada". */
   const standingTr = (s: string) => {
     const m = s.match(/^(\d+)(?:st|nd|rd|th)\b/i);
-    return m ? `Ligde ${m[1]}. sırada` : s;
+    return m ? `${/group/i.test(s) ? "Grupta" : "Ligde"} ${m[1]}. sırada` : s;
   };
   /** Takımın gözünden sonuç: G / B / M. */
   function outcome(m: FootballMatch, teamId: string): "G" | "B" | "M" | "" {
@@ -433,13 +447,14 @@
 <div class="fb">
   <aside class="panel side">
     <div class="brand"><Icon name="trophy" size={18} /><b>Futbol</b></div>
-    <button class="lg-btn" class:on={league === "all"} onclick={() => setLeague("all")}><Icon name="clock" size={15} />Tüm maçlar</button>
+    <button class="lg-btn" class:on={!teamOpen && league === "all"} onclick={() => setLeague("all")}><Icon name="clock" size={15} />Tüm maçlar</button>
     {#each CATS as [cat, ids] (cat)}
-      {@const avail = ids.filter((id) => leagues.some(([s]) => s === id))}
+      {@const avail = ids.filter((id) => MILLI.includes(id) || leagues.some(([s]) => s === id))}
       {#if avail.length}
         <div class="cat">{cat}</div>
+        {#if ids[0] === MILLI[0]}<button class="lg-btn" class:on={teamOpen?.team.id === TURKIYE.id} onclick={() => { openTeam("uefa.nations", TURKIYE); teamTab = "games"; }}>Türkiye</button>{/if}
         {#each avail as id (id)}
-          <button class="lg-btn" class:on={league === id} onclick={() => setLeague(id)}>{leagueName(id)}</button>
+          <button class="lg-btn" class:on={!teamOpen && league === id} onclick={() => setLeague(id)}>{leagueName(id)}</button>
         {/each}
       {/if}
     {/each}

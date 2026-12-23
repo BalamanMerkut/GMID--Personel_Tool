@@ -17,6 +17,15 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 288, tarih: "2026-12-23", baslik: "Futbol: Milli Takım ve Avrupa maçları", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Futbol'da Milli takımlar bölümü: Türkiye'nin maçları ve kadrosu, EURO elemeleri, Uluslar Ligi.", git: "football" },
+      { yazi: "Favori takımının Avrupa maçları da artık bildirilir; takım ve ülke adları Türkçe." },
+      { yazi: "Discord futbol kanalı Türk takımlarının Avrupa maçlarını ve Milli Takım'ı da duyurur." },
+      { yazi: "Ses Paneli kapanınca Windows'un varsayılan mikrofonu kabloda kalmışsa gerçek mikrofonuna döner.", git: "soundpad" },
+    ],
+  },
+  {
     v: 287, tarih: "2026-12-23", baslik: "Valorant, LoL ve Fortnite haberleri", nerede: "uygulama",
     maddeler: [
       { yazi: "Oyun Haberleri'nde artık Valorant, League of Legends ve Fortnite da takip edilebiliyor; Riot haberleri Türkçe gelir.", git: "follow" },
