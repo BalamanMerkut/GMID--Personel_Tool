@@ -2,6 +2,7 @@
 <script lang="ts">
   // Film & Dizi: izlediğin film ve dizileri 5 kısa soruyla puanla (Puanlarım ile aynı düzen).
   // Bilgiler (Türkçe ad, afiş, özet, yönetmen, oyuncular, tür) Wikipedia ve Wikidata'dan kendiliğinden gelir.
+  import Bilgi from "../components/Bilgi.svelte";
   import { onMount, untrack } from "svelte";
   import { focus, takeFocus } from "../focus.svelte";
   import { api } from "../api";
@@ -351,9 +352,7 @@
           <Icon name="film" size={40} />
           <h3>Arşivin boş</h3>
           <p class="sub">
-            İzlediğin bir filmi ya da diziyi <b>5 kısa soruyla</b> puanla: hikâye, oyunculuk, yönetmenlik, tempo, keyif.
-            Afiş, Türkçe özet, yönetmen ve oyuncular kendiliğinden gelir. İzlemek istediklerini de "İzlenecek" olarak ekleyebilirsin.
-          </p>
+            İzlediğin bir filmi ya da diziyi <b>5 kısa soruyla</b> puanla: hikâye, oyunculuk, yönetmenlik, tempo, keyif.<Bilgi>Afiş, Türkçe özet, yönetmen ve oyuncular kendiliğinden gelir. İzlemek istediklerini de "İzlenecek" olarak ekleyebilirsin.</Bilgi></p>
           <button class="btn" onclick={() => ((adding = true), (addSearch = ""), (hits = []))}><Icon name="plus" size={17} />İlk filmini ekle</button>
         </div>
       {:else}
@@ -643,17 +642,17 @@
   .ampul i { width: 6px; height: 6px; border-radius: 50%; background: #ffe3a0; box-shadow: 0 0 6px #ffcf6b; animation: ampul 1.6s calc(var(--i) * 0.11s) ease-in-out infinite; }
   @keyframes ampul { 50% { opacity: 0.35; box-shadow: none; } }
   .bilet { display: flex; gap: 0; border-radius: 12px; border: 1px dashed rgba(227, 194, 112, 0.4); background: rgba(227, 194, 112, 0.05); }
-  .bilet span { display: flex; flex-direction: column; align-items: center; padding: 8px 14px; font-size: 11.5px; color: var(--muted); border-left: 1px dashed rgba(227, 194, 112, 0.3); }
+  .bilet span { display: flex; flex-direction: column; align-items: center; padding: 8px 14px; font-size: 12px; color: var(--muted); border-left: 1px dashed rgba(227, 194, 112, 0.3); }
   .bilet span:first-child { border-left: 0; }
   .bilet b { font-family: var(--f-display); font-size: 19px; color: var(--text); }
   .simdi { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .simdi small { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+  .simdi small { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
   .simdi button { display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.04); color: var(--text); font-size: 12.5px; cursor: pointer; max-width: 200px; }
   .simdi button:hover { border-color: var(--gold-dim); }
   .simdi img, .ph-k { width: 26px; height: 38px; border-radius: 5px; object-fit: cover; flex: none; }
   .ph-k { display: grid; place-items: center; background: #3a2030; font-weight: 800; }
   .simdi button > span { display: flex; flex-direction: column; text-align: left; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .simdi em { font-style: normal; font-size: 11px; color: var(--gold); }
+  .simdi em { font-style: normal; font-size: 12px; color: var(--gold); }
   @media (max-width: 900px) { .sinema { padding: 18px 60px; } .perde { width: 48px; } }
   @media (prefers-reduced-motion: reduce) { .ampul i { animation: none; } }
   .layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 16px; align-items: start; }
@@ -666,7 +665,7 @@
   .gtabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
   .gtabs button { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--coal-2); color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
   .gtabs button:hover { color: var(--text); }
-  .gtabs button span { font-size: 11px; color: var(--dim); font-weight: 700; }
+  .gtabs button span { font-size: 12px; color: var(--dim); font-weight: 700; }
   .gtabs button[aria-selected="true"] { border-color: var(--gold); color: var(--gold-glow); background: rgba(227, 194, 112, 0.12); }
   .gtabs button[aria-selected="true"] span { color: var(--gold-dim); }
   .active { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -684,7 +683,7 @@
     background: rgba(12, 14, 17, 0.86); border: 1px solid rgba(227, 194, 112, 0.45); color: var(--gold); font-family: var(--f-display); font-weight: 700; font-size: 12.5px; }
   .score { position: absolute; top: 8px; right: 8px; min-width: 38px; text-align: center; padding: 3px 8px; border-radius: 10px; background: rgba(12, 14, 17, 0.9); font-family: var(--f-display); font-weight: 800; font-size: 17px; border: 1px solid currentColor; }
   .rec { position: absolute; left: 8px; bottom: 8px; font-size: 18px; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8)); }
-  .st { position: absolute; right: 6px; bottom: 6px; background: rgba(12, 14, 17, 0.82); color: var(--muted); font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 5px; }
+  .st { position: absolute; right: 6px; bottom: 6px; background: rgba(12, 14, 17, 0.82); color: var(--muted); font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 5px; }
   .nm { font-weight: 600; font-size: 14px; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .one { font-style: italic; color: var(--muted); font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .tone-gold { color: var(--gold-glow); }
@@ -704,19 +703,19 @@
   .fhead { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
   .fh { margin: 0; font-family: var(--f-display); font-size: 17px; display: inline-flex; align-items: center; gap: 8px; }
   .grp { display: flex; flex-direction: column; gap: 8px; }
-  .gl { font-size: 11.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--dim); }
+  .gl { font-size: 12px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--dim); }
   .gl em { font-style: normal; text-transform: none; letter-spacing: 0; font-weight: 500; margin-left: 4px; }
   .hint { font-size: 12px; color: var(--dim); line-height: 1.4; }
   .seg { display: flex; padding: 3px; gap: 2px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); }
   .seg button { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; padding: 6px 4px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
-  .seg button span { font-size: 11px; color: var(--dim); }
+  .seg button span { font-size: 12px; color: var(--dim); }
   .seg button:hover:not(:disabled) { color: var(--text); }
   .seg button[aria-checked="true"] { background: var(--gold); color: #1a1408; }
   .seg button[aria-checked="true"] span { color: rgba(26, 20, 8, 0.65); }
   .seg button:disabled { opacity: 0.35; cursor: default; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--coal-2); color: var(--muted); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chip span { font-size: 11px; color: var(--dim); font-weight: 700; }
+  .chip span { font-size: 12px; color: var(--dim); font-weight: 700; }
   .chip:hover:not(:disabled) { color: var(--text); border-color: var(--gold-dim); }
   .chip[aria-pressed="true"] { border-color: var(--gold); color: var(--gold-glow); background: rgba(227, 194, 112, 0.12); }
   .chip[aria-pressed="true"] span { color: var(--gold-dim); }
@@ -774,7 +773,7 @@
   .hit.manual .htx { flex: 1; }
   .hit.manual select { max-width: 90px; }
   .summary { margin: 0; line-height: 1.55; color: var(--muted); }
-  .credit { margin: 0; text-align: right; font-size: 11px; }
+  .credit { margin: 0; text-align: right; font-size: 12px; }
 
   @media (max-width: 1000px) {
     .layout { grid-template-columns: 1fr; }

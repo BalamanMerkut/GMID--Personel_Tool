@@ -2,6 +2,7 @@
 <script lang="ts">
   // Puanlarım: puanladığın oyunlar. Alışveriş sitesi düzeni: solda kartlar, sağda filtre kutusu
   // (tür ve etiket, puan, durum, tavsiye, mağaza; her seçeneğin yanında kaç oyun kalacağı), "Bana bir oyun seç".
+  import Bilgi from "../components/Bilgi.svelte";
   import { onMount, untrack } from "svelte";
   import { focus, takeFocus } from "../focus.svelte";
   import { api } from "../api";
@@ -299,9 +300,8 @@
           <Icon name="star" size={40} />
           <h3>Arşivin boş</h3>
           <p class="sub">
-            Oynadığın bir oyunu <b>5 kısa soruyla</b> puanla: oynanış, hikâye, keyif, görsellik, performans. Genel puan
-            kendiliğinden hesaplanır. Kütüphanende olmayan (konsolda oynadığın, sildiğin) oyunları Steam'den aratıp ekleyebilirsin.
-          </p>
+            Oynadığın bir oyunu <b>5 kısa soruyla</b> puanla: oynanış, hikâye, keyif, görsellik, performans.<Bilgi>Genel puan
+            kendiliğinden hesaplanır. Kütüphanende olmayan (konsolda oynadığın, sildiğin) oyunları Steam'den aratıp ekleyebilirsin.</Bilgi></p>
           <button class="btn" onclick={openAdd}><Icon name="plus" size={17} />İlk oyununu puanla</button>
         </div>
       {:else}
@@ -545,7 +545,7 @@
   .wlist { display: flex; gap: 10px; flex-wrap: wrap; flex: 1; }
   .wg { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); color: var(--text); border-radius: 10px; padding: 4px 10px 4px 4px; max-width: 220px; }
   .wg:hover { border-color: var(--gold); }
-  .wg img, .wph { width: 28px; height: 42px; object-fit: cover; border-radius: 6px; flex: none; background: var(--coal-2); display: grid; place-items: center; font-size: 11px; color: var(--muted); }
+  .wg img, .wph { width: 28px; height: 42px; object-fit: cover; border-radius: 6px; flex: none; background: var(--coal-2); display: grid; place-items: center; font-size: 12px; color: var(--muted); }
   .wg .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 
   .layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 16px; align-items: start; }
@@ -570,7 +570,7 @@
     background: rgba(12, 14, 17, 0.86); border: 1px solid rgba(227, 194, 112, 0.45); color: var(--gold); font-family: var(--f-display); font-weight: 700; font-size: 12.5px; }
   .score { position: absolute; top: 8px; right: 8px; min-width: 38px; text-align: center; padding: 3px 8px; border-radius: 10px; background: rgba(12, 14, 17, 0.9); font-family: var(--f-display); font-weight: 800; font-size: 17px; border: 1px solid currentColor; }
   .rec { position: absolute; left: 8px; bottom: 8px; font-size: 18px; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8)); }
-  .st { position: absolute; right: 6px; bottom: 6px; background: rgba(12, 14, 17, 0.82); color: var(--muted); font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 5px; }
+  .st { position: absolute; right: 6px; bottom: 6px; background: rgba(12, 14, 17, 0.82); color: var(--muted); font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 5px; }
   .nm { font-weight: 600; font-size: 14px; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .one { font-style: italic; color: var(--muted); font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .tone-gold { color: var(--gold-glow); }
@@ -590,7 +590,7 @@
   .fhead { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
   .fh { margin: 0; font-family: var(--f-display); font-size: 17px; display: inline-flex; align-items: center; gap: 8px; }
   .grp { display: flex; flex-direction: column; gap: 8px; }
-  .gl { font-size: 11.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--dim); }
+  .gl { font-size: 12px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--dim); }
   .gl em { font-style: normal; text-transform: none; letter-spacing: 0; font-weight: 500; margin-left: 4px; }
   .hint { font-size: 12px; color: var(--dim); line-height: 1.4; }
   .seg { display: flex; padding: 3px; gap: 2px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); }
@@ -600,7 +600,7 @@
   .seg button:disabled { opacity: 0.35; cursor: default; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--coal-2); color: var(--muted); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chip span { font-size: 11px; color: var(--dim); font-weight: 700; }
+  .chip span { font-size: 12px; color: var(--dim); font-weight: 700; }
   .chip:hover:not(:disabled) { color: var(--text); border-color: var(--gold-dim); }
   .chip[aria-pressed="true"] { border-color: var(--gold); color: var(--gold-glow); background: rgba(227, 194, 112, 0.12); }
   .chip[aria-pressed="true"] span { color: var(--gold-dim); }

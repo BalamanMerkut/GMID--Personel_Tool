@@ -82,7 +82,7 @@
   <section class="panel">
     <h3 class="h2"><Icon name="flag" />Gelen sorun raporları{#if acik}<span class="sayi tnum">{acik}</span>{/if}</h3>
     {#if !liste.length}
-      <p class="sub small">Henüz rapor yok. Arkadaşların Ayarlar → Hakkında → Sorun bildir'den yollayınca burada görünür ve sana bildirim gelir.</p>
+      <p class="sub small">Henüz rapor yok. Arkadaşların Ayarlar → Bilgisayar ve yedek → Sorun bildir'den yollayınca burada görünür ve sana bildirim gelir.</p>
     {:else}
       <ul>
         {#each liste as r (r.id)}
@@ -122,5 +122,5 @@
   .tamam { display: inline-flex; align-items: center; gap: 4px; color: var(--good); font-size: 12.5px; font-weight: 600; }
   .sm { padding: 5px 10px; font-size: 12.5px; }
   .onay { border-color: #e5484d; color: #ff9a8c; }
-  pre { margin: 0; max-height: 280px; overflow: auto; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--coal-2); font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+  pre { margin: 0; max-height: 280px; overflow: auto; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--coal-2); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 </style>

@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import Bilgi from "../components/Bilgi.svelte";
   import { api, formatSize, type AppInfo, type BackupEvery, type BackupInfo } from "../api";
   import Icon from "../Icon.svelte";
   import { notify } from "../toast.svelte";
@@ -106,9 +107,9 @@
     <div class="field">
       <span class="label">Otomatik yedek</span>
       <span class="sub small">
-        Yalnız GMID'in kendi bilgileri yedeklenir: ayarlar, notlar, hatırlatıcılar, oyun kütüphanesi listesi, oturum
-        geçmişi, sunucular, indirme kayıtları. <b>Videolar, şarkılar, klipler ve resimler yedeğe girmez</b>; onlar yerinde
-        durur. Bu yüzden bir yedek birkaç yüz KB tutar.
+        Ayarların, notların ve geçmişin yedeklenir. <b>Video, şarkı, klip ve resimler yedeğe girmez.</b><Bilgi>Yedekte: ayarlar,
+        notlar, hatırlatıcılar, oyun listesi, oturum geçmişi, sunucular, indirme kayıtları. Dosyaların yerinde durur; bu
+        yüzden bir yedek birkaç yüz KB tutar.</Bilgi>
       </span>
       <div class="pol">
         <div class="pr">
@@ -164,7 +165,7 @@
     </div>
     <div class="field">
       <span class="label">Sorun giderme</span>
-      <span class="sub small">Bir şey ters giderse ne olduğu <code>gmid.log</code> dosyasına yazılır. Bana sorun bildirirken bu dosyanın içeriği çok işe yarar.</span>
+      <span class="sub small">Bir şey ters giderse ne olduğu <code>gmid.log</code> dosyasına yazılır.<Bilgi>Bana sorun bildirirken bu dosyanın içeriği çok işe yarar.</Bilgi></span>
       <div class="row">
         <button class="btn ghost" onclick={openLog}><Icon name="note" />Günlük dosyasını aç</button>
       </div>

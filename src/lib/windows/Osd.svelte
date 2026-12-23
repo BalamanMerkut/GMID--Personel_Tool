@@ -108,7 +108,7 @@
   .txt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
   .top { display: flex; align-items: baseline; gap: 8px; }
   .top b { font-family: var(--f-display); font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .app { margin-left: auto; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; color: var(--dim); }
+  .app { margin-left: auto; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; color: var(--dim); }
   p { margin: 0; font-size: 13px; line-height: 1.35; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   /* Kalan süre: altta incecik, vurgu renginde azalan çizgi. */
   .life { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--a); opacity: 0.55; transform-origin: left; animation: life linear forwards; }

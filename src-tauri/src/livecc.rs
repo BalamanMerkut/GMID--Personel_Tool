@@ -620,7 +620,7 @@ fn run(app: &AppHandle, s: &Session) {
             Ok(v) => v,
             Err(e) if e == "WHISPER_MISSING" => {
                 return fail(
-                    "Sesle yazma (Whisper) kurulu değil: GMID → Ayarlar → Sesle yazma".into(),
+                    "Sesle yazma (Whisper) kurulu değil: GMID → Ayarlar → Ses ve mikrofon → Sesle yazma".into(),
                 )
             }
             Err(e) => return fail(e),

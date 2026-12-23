@@ -161,7 +161,7 @@
   .kadran line.ibre { stroke: rgba(227, 194, 112, 0.45); stroke-width: 2; }
   .kadran .gobek { fill: var(--gold); }
   .kadran .digits { position: relative; font-size: clamp(30px, 3.4vw, 42px); padding: 6px 12px; border-radius: 12px; background: rgba(21, 23, 28, 0.82); }
-  .kadran .dk { position: absolute; bottom: 24%; font-size: 11.5px; color: var(--dim); letter-spacing: 0.08em; text-transform: uppercase; }
+  .kadran .dk { position: absolute; bottom: 24%; font-size: 12px; color: var(--dim); letter-spacing: 0.08em; text-transform: uppercase; }
   .digits { font-family: var(--f-display); font-weight: 800; font-size: clamp(40px, 6vw, 64px); text-align: center; letter-spacing: 0.02em; color: var(--muted); padding: 10px 0; }
   .digits.running { color: var(--text); text-shadow: 0 0 24px rgba(96, 216, 216, 0.18); }
   .center { justify-content: center; }

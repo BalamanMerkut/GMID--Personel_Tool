@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Takip ettiğim oyunlar: her oyunun son 3 resmi duyurusu (Steam). Yenisi gelince bildirim.
+  import Bilgi from "../components/Bilgi.svelte";
   import { onMount } from "svelte";
   import { api } from "../api";
   import { debounce, on } from "../bus";
@@ -130,10 +131,9 @@
       </div>
     {/if}
     <p class="sub small">
-      Her oyunun yalnız geliştiricisinin kendi duyuruları gelir: yama notları, Twitch/Kick Drops, sezon ve battle pass. Oyun
+      Her oyunun yalnız geliştiricisinin kendi duyuruları gelir: yama notları, Twitch/Kick Drops, sezon ve battle pass.<Bilgi>Oyun
       başına son 3 duyuru tutulur; yenisi gelince Windows bildirimi çıkar (4 saatte bir denetlenir). Şimdilik yalnız Steam'de
-      sayfası olan oyunlar (Valorant, Fortnite, LoL gibi Steam dışı oyunlar sonraki adımda).
-    </p>
+      sayfası olan oyunlar (Valorant, Fortnite, LoL gibi Steam dışı oyunlar sonraki adımda).</Bilgi></p>
   </section>
 
   {#if loaded && !list.length}
@@ -203,7 +203,7 @@
   .up:hover { background: rgba(255, 255, 255, 0.04); }
   .up + .up { border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; }
   .uh { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .kind { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); color: var(--muted); }
+  .kind { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); color: var(--muted); }
   .kind.patch { color: #8fb8ff; background: rgba(143, 184, 255, 0.12); }
   .kind.drops { color: #c79bff; background: rgba(169, 112, 255, 0.14); }
   .kind.season { color: var(--gold-glow); background: rgba(227, 194, 112, 0.14); }

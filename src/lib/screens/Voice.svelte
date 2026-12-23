@@ -193,7 +193,7 @@
   @media (prefers-reduced-motion: reduce) { .cubuk i { animation: none; transform: scaleY(0.6); } }
   .ci { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--r) 14%, transparent); color: var(--r); }
   .keys { display: flex; gap: 3px; margin-top: 2px; }
-  kbd { font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--coal); color: var(--muted); }
+  kbd { font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--coal); color: var(--muted); }
 
   .field { display: flex; flex-direction: column; gap: 6px; }
   .field > span { display: flex; align-items: baseline; gap: 6px; }

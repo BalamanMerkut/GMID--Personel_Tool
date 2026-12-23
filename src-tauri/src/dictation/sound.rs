@@ -103,7 +103,9 @@ pub fn mic_hint(samples: &[i16]) -> Option<&'static str> {
     loud.sort_by(|a, b| a.total_cmp(b));
     let speech = loud[loud.len() / 2];
     if speech < 260.0 {
-        return Some("Mikrofon çok kısık: yaklaş ya da Ses & Mikrofon'dan seviyesini yükselt.");
+        return Some(
+            "Mikrofon çok kısık: yaklaş ya da Ayarlar → Ses ve mikrofon'dan seviyesini yükselt.",
+        );
     }
     // Gürültü: kaydın en sessiz yerleri bile yüksek ve konuşmaya yakın. Arada belirgin bir seviye farkı
     // yoksa (kesintisiz ses) gürültü ölçülemez, bir şey söylenmez.

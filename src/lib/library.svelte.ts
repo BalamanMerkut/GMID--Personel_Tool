@@ -23,4 +23,6 @@ export function countPlay(id: string) {
   loadStats();
   stats.plays = { ...stats.plays, [id]: (stats.plays[id] ?? 0) + 1 };
   void setJson("media.plays", stats.plays);
+  // Giriş Salonu "Kaldığın yer".
+  void setJson("media.son", { id, zaman: Date.now() });
 }

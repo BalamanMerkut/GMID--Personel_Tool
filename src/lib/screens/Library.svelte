@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import Bilgi from "../components/Bilgi.svelte";
   import Sekmeler from "../components/Sekmeler.svelte";
   // Kütüphane: Steam ve Epic'ten içe aktarılan, elle eklenen oyunlar. Açık oyun 5 sn içinde yakalanır,
   // gerçek oynama süresi tutulur (Steam'in tuttuğu süre ayrıca görünür).
@@ -245,8 +246,7 @@
         <h3>Kütüphanen boş</h3>
         <p class="sub">
           <b>Oyunları tara</b> Steam, Epic ve Riot'ta (League of Legends, VALORANT) kurulu oyunlarını bulur (Steam'deki
-          oynama sürelerinle birlikte). Battle.net gibi başka yerlerdeki oyunları <b>Oyun ekle</b> ile ekleyebilirsin: oyun açıkken listede çıkar.
-        </p>
+          oynama sürelerinle birlikte).<Bilgi>Battle.net gibi başka yerlerdeki oyunları <b>Oyun ekle</b> ile ekleyebilirsin: oyun açıkken listede çıkar.</Bilgi></p>
         <button class="btn" onclick={scan} disabled={scanning}><Icon name="search" size={17} />Oyunları tara</button>
       </div>
     {:else}
@@ -285,7 +285,7 @@
         <h3 class="h2"><Icon name="search" />Bulunan oyunlar</h3>
         <button class="x" onclick={() => (found = null)} title="Kapat"><Icon name="x" size={18} /></button>
       </div>
-      <p class="sub small">İstemediklerinin işaretini kaldır. Kütüphanede olanlar yeniden eklenirse kurulum bilgisi ve Steam süresi güncellenir.</p>
+      <p class="sub small">İstemediklerinin işaretini kaldır.<Bilgi>Kütüphanede olanlar yeniden eklenirse kurulum bilgisi ve Steam süresi güncellenir.</Bilgi></p>
       <div class="row">
         <button class="link" onclick={() => (picked = found?.map(key) ?? [])}>Tümünü seç</button>
         <button class="link" onclick={() => (picked = [])}>Hiçbiri</button>
@@ -427,8 +427,8 @@
   .card.hid { opacity: 0.45; }
   .cv img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ph { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; text-align: center; font-family: var(--f-display); font-weight: 700; color: var(--muted); }
-  .badge { position: absolute; left: 8px; top: 8px; display: inline-flex; align-items: center; gap: 5px; background: rgba(12, 14, 17, 0.88); color: var(--good); font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
-  .src { position: absolute; right: 6px; bottom: 6px; background: rgba(12, 14, 17, 0.8); color: var(--muted); font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 5px; }
+  .badge { position: absolute; left: 8px; top: 8px; display: inline-flex; align-items: center; gap: 5px; background: rgba(12, 14, 17, 0.88); color: var(--good); font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+  .src { position: absolute; right: 6px; bottom: 6px; background: rgba(12, 14, 17, 0.8); color: var(--muted); font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 5px; }
   .score { position: absolute; top: 8px; right: 8px; padding: 2px 7px; border-radius: 8px; background: rgba(12, 14, 17, 0.9); font-family: var(--f-display); font-weight: 800; font-size: 14px; border: 1px solid currentColor; }
   .tone-gold { color: var(--gold-glow); }
   .tone-good { color: var(--good); }

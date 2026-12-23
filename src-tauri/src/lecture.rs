@@ -551,7 +551,7 @@ fn transcribe(app: &AppHandle, sh: &Shared, at: u64, samples: &[i16]) {
         }
         Err(e) => {
             let msg = if e == "WHISPER_MISSING" {
-                "Whisper modeli kurulu değil (Ayarlar → Sesle yazma).".to_string()
+                "Whisper modeli kurulu değil (Ayarlar → Ses ve mikrofon → Sesle yazma).".to_string()
             } else {
                 e
             };

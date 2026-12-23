@@ -631,7 +631,7 @@
   /* Müzik: solda listeler, sağda içerik */
   .mus { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 16px; align-items: start; }
   .side { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; padding: 12px 10px; border-radius: 16px; border: 1px solid var(--line); background: rgba(23, 26, 30, 0.72); max-height: calc(100vh - 140px); overflow: auto; }
-  .glabel { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); padding: 10px 8px 6px; }
+  .glabel { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); padding: 10px 8px 6px; }
   .glabel:first-child { padding-top: 2px; }
   .gadd { border: 0; background: transparent; color: var(--gold); border-radius: 6px; padding: 2px; display: inline-grid; }
   .gadd:hover { background: rgba(227, 194, 112, 0.14); }
@@ -666,7 +666,7 @@
   @media (prefers-reduced-motion: reduce) { .plakli.doner .plak { animation: none; } }
   .mosaic { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
   .htx { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-  .kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
+  .kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
   .htx h2 { margin: 0; font-family: var(--f-display); font-size: 26px; line-height: 1.2; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lyric { margin: 6px 0 0; min-height: 1.4em; font-size: 15px; font-style: italic; color: var(--gold-glow); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: lyricIn 0.35s ease-out; }
   .lyric.none { animation: none; }
@@ -688,7 +688,7 @@
   /* Şarkı satırları */
   .tracks { display: flex; flex-direction: column; gap: 2px; }
   .thead, .track { display: grid; grid-template-columns: 30px 46px minmax(0, 1fr) 34px 56px 104px; gap: 12px; align-items: center; }
-  .thead { padding: 0 10px 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px; }
+  .thead { padding: 0 10px 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.06em; font-size: 12px; }
   .thead span:first-child { text-align: center; }
   .track { padding: 6px 10px; border-radius: 10px; transition: background 0.12s; cursor: pointer; }
   .track:hover { background: rgba(255, 255, 255, 0.045); }
@@ -724,7 +724,7 @@
   /* Listeye ekle menüsü */
   .addwrap { position: relative; display: inline-flex; }
   .addmenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 220px; padding: 8px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--coal-2); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; gap: 2px; }
-  .addmenu .mlabel { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); padding: 2px 6px 6px; }
+  .addmenu .mlabel { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); padding: 2px 6px 6px; }
   .addmenu button { display: flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--text); text-align: left; padding: 7px 8px; border-radius: 8px; font-size: 13px; }
   .addmenu button:hover { background: rgba(255, 255, 255, 0.06); }
   .addmenu button.on { color: var(--gold); }
@@ -765,7 +765,7 @@
   .card:hover .cthumb { border-color: var(--gold-dim); transform: translateY(-2px); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4); }
   .card.on .cthumb { border-color: var(--gold); box-shadow: 0 0 18px rgba(227, 194, 112, 0.25); }
   .ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); }
-  .qual { position: absolute; left: 8px; top: 8px; background: rgba(18, 20, 23, 0.85); color: var(--gold); font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; }
+  .qual { position: absolute; left: 8px; top: 8px; background: rgba(18, 20, 23, 0.85); color: var(--gold); font-size: 12px; font-weight: 700; padding: 1px 6px; border-radius: 5px; }
   .dur { position: absolute; right: 8px; bottom: 8px; background: rgba(0, 0, 0, 0.8); font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 6px; }
   .hover { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transition: opacity 0.15s; background: rgba(0, 0, 0, 0.2); }
   .card:hover .hover { opacity: 1; }

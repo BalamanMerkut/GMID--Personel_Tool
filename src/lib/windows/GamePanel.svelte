@@ -2,6 +2,7 @@
 <script lang="ts">
   // Oyun İçi Panel (Ctrl+Shift+G): oyunun üstünde yarı saydam katman. Ses, mikrofon, Oyun Modu, sayaç,
   // bu oyuna not, son klip, yaklaşan hatırlatıcılar. Esc ya da aynı tuş kapatır; odak oyuna döner.
+  import Bilgi from "../components/Bilgi.svelte";
   import { onMount } from "svelte";
   import { api, inTauri } from "../api";
   import { emitAll, on } from "../bus";
@@ -459,9 +460,8 @@
         <Icon name="info" size={16} />
         <span>
           Oyun <b>tam ekran (özel)</b> modda: Windows bu modda hiçbir pencereyi oyunun üstünde göstermez, odak gidince oyun
-          küçülür. Oyunun görüntü ayarından <b>Pencereli (Windowed)</b> seç: GMID onu kendiliğinden <b>kenarlıksız tam
-          ekrana</b> çevirir, panel Steam'deki Shift+Tab gibi açılır.
-        </span>
+          küçülür.<Bilgi>Oyunun görüntü ayarından <b>Pencereli (Windowed)</b> seç: GMID onu kendiliğinden <b>kenarlıksız tam
+          ekrana</b> çevirir, panel Steam'deki Shift+Tab gibi açılır.</Bilgi></span>
         {#if openInfo.exe && !openInfo.borderless}
           <button class="btn sm" onclick={makeBorderless}>Kenarlıksız yap</button>
         {:else if openInfo.borderless}
@@ -675,7 +675,7 @@
   .perf { display: flex; gap: 16px; padding: 4px 14px; border-left: 1px solid var(--line-2); border-right: 1px solid var(--line-2); }
   .perf span { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
   .perf b { font-family: var(--f-display); font-size: 18px; color: var(--text); }
-  .perf i { font-style: normal; font-size: 10.5px; color: var(--muted); letter-spacing: 0.04em; }
+  .perf i { font-style: normal; font-size: 12px; color: var(--muted); letter-spacing: 0.04em; }
   .perf .dim b { color: var(--dim); }
   .clock { font-family: var(--f-display); font-size: 22px; font-weight: 700; color: var(--gold-glow); }
   .x { border: 0; background: rgba(255, 255, 255, 0.06); color: var(--muted); padding: 8px; border-radius: 10px; display: grid; }
@@ -701,7 +701,7 @@
   .alarm .dev.ic { width: 34px; padding: 0; }
   .alarm .ring { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--gold); background: rgba(227, 194, 112, 0.14); flex: none; }
   .atx { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .atx .kind { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold-dim); }
+  .atx .kind { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold-dim); }
   .atx b { font-size: 17px; }
   .hint.warn { border-color: rgba(227, 194, 112, 0.45); }
   .hint.warn > :global(svg), .fpsbar > :global(svg) { color: var(--gold); flex: none; }
@@ -754,8 +754,8 @@
   .mctl .ib.sm { color: var(--muted); background: transparent; position: relative; }
   .mctl .ib.sm.on { color: var(--gold); }
   .mctl .ib.sm:disabled { opacity: 0.3; }
-  .mctl .rep i { position: absolute; right: 1px; bottom: 0; font: 700 9px var(--f-body); font-style: normal; color: var(--gold); }
-  .mprog { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 11.5px; color: var(--muted); }
+  .mctl .rep i { position: absolute; right: 1px; bottom: 0; font: 700 12px var(--f-body); font-style: normal; color: var(--gold); }
+  .mprog { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
   .mprog input { accent-color: var(--gold); width: 100%; }
   .mctl .ib.big { place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--gold); color: #1b1608; }
   .ping h3 .mini { margin-left: auto; padding: 4px 10px; font-size: 12px; }

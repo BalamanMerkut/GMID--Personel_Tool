@@ -2,6 +2,7 @@
 <script lang="ts">
   // Ders kaydı: hoca konuşurken kayıt; söylenenler ~25 saniyelik parçalar halinde canlı yazıya dökülür,
   // bitince dakika işaretleriyle Notlar'a kaydedilir.
+  import Bilgi from "../components/Bilgi.svelte";
   import { onMount, tick } from "svelte";
   import { api } from "../api";
   import { on } from "../bus";
@@ -115,9 +116,8 @@
           <h2 class="h2">Ders kaydı</h2>
           <p class="sub small">
             Ders başlarken başlat: hocanın söyledikleri <b>burada, arka planda</b> canlı yazıya dökülür (imlecin olduğu yere
-            yazmaz; DEBSIS, Zoom, Teams ya da tarayıcıda ders açıkken rahatça başka şey yapabilirsin). Bitince dakika
-            işaretleriyle <b>Notlar</b>'a kaydedilir. Ses bu bilgisayardan çıkmaz.
-          </p>
+            yazmaz; DEBSIS, Zoom, Teams ya da tarayıcıda ders açıkken rahatça başka şey yapabilirsin). Ses bu bilgisayardan çıkmaz.<Bilgi>Bitince dakika
+            işaretleriyle <b>Notlar</b>'a kaydedilir.</Bilgi></p>
         </div>
       </div>
       {#if !whisperReady}
@@ -165,9 +165,8 @@
         <span class="rec"></span>{starting ? "Başlıyor…" : "Kaydı başlat"}
       </button>
       <p class="sub small tip">
-        Uzun derste bilgisayar yorulmasın diye NVIDIA kuruluysa ekran kartı kullanılır. Kayıt sürerken başka ekranlara geçebilirsin;
-        GMID'i kapatırsan o ana kadar yazılan kısım yine not olarak saklanır.
-      </p>
+        Uzun derste bilgisayar yorulmasın diye NVIDIA kuruluysa ekran kartı kullanılır.<Bilgi>Kayıt sürerken başka ekranlara geçebilirsin;
+        GMID'i kapatırsan o ana kadar yazılan kısım yine not olarak saklanır.</Bilgi></p>
     </section>
   {:else if st}
     <!-- Kayıt sürüyor ya da bitti -->

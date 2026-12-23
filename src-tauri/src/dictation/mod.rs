@@ -832,7 +832,7 @@ fn run(
         )
         .map_err(|e| {
             if e == "WHISPER_MISSING" {
-                "Whisper modeli kurulu değil (Ayarlar → Sesle yazma).".to_string()
+                "Whisper modeli kurulu değil (Ayarlar → Ses ve mikrofon → Sesle yazma).".to_string()
             } else {
                 e
             }

@@ -65,7 +65,7 @@ impl Bot {
             return lfg::gizli(if self.s.tunel.istenen() {
                 "Sunucu şu an dışarı açılıyor, efendim. Yarım dakika sonra yeniden **Bağlan**'a basın."
             } else {
-                "Sunucu şu an dışarıya kapalı, efendim. Sunucu sahibi GMID Tool → Ayarlar → Topluluk'tan açabilir."
+                "Sunucu şu an dışarıya kapalı, efendim. Sunucu sahibi GMID Tool → Ayarlar → Hesap ve paylaşım'dan açabilir."
             });
         };
         let kod = discord::kullanici_oku(u)
@@ -80,7 +80,7 @@ impl Bot {
         };
         let url = baglanti(&adres, &kod);
         let mut v = lfg::gizli(&format!(
-            "Bağlantınız hazır, efendim. Yalnız sizin için, 15 dakika ve bir kez geçerli; başkasıyla paylaşmayın.\n\nSayfa GMID Tool'u açmazsa şunu kopyalayıp GMID Tool → Ayarlar → Topluluk → **Davetle bağlan** kutusuna yapıştırın:\n```\n{url}\n```"
+            "Bağlantınız hazır, efendim. Yalnız sizin için, 15 dakika ve bir kez geçerli; başkasıyla paylaşmayın.\n\nSayfa GMID Tool'u açmazsa şunu kopyalayıp GMID Tool → Ayarlar → Hesap ve paylaşım → **Davetle bağlan** kutusuna yapıştırın:\n```\n{url}\n```"
         ));
         v["data"]["components"] = json!([{ "type": 1, "components": [
             { "type": 2, "style": 5, "label": "GMID Tool'da aç", "url": url },

@@ -8,7 +8,7 @@
 
 <section class="draw">
   <div class="top">
-    <span class="sub small">Ctrl+C ile kopyala, Discord'da Ctrl+V. Sesle: "çizim tahtası" (Ayarlar → Sesle yazma'dan açılır).</span>
+    <span class="sub small">Ctrl+C ile kopyala, Discord'da Ctrl+V. Sesle: "çizim tahtası" (Ayarlar → Ses ve mikrofon → Sesle yazma'dan açılır).</span>
     <button class="btn ghost sm" onclick={() => api.notes.openDraw()}><Icon name="expand" size={14} />Ayrı pencerede aç</button>
   </div>
   <div class="area"><DrawBoard embedded /></div>

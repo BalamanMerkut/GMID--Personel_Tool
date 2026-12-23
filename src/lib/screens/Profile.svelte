@@ -382,7 +382,7 @@
         </section>
 
         {#if !p.oyunlar.length && !p.puanlar.length}
-          <section class="vitrin bos-v"><span class="sub">{benim ? "Henüz bir şey paylaşmadın. Ayarlar → Topluluk'tan neyin görüneceğini seçebilirsin." : "Henüz bir şey paylaşmamış."}</span></section>
+          <section class="vitrin bos-v"><span class="sub">{benim ? "Henüz bir şey paylaşmadın. Ayarlar → Hesap ve paylaşım'dan neyin görüneceğini seçebilirsin." : "Henüz bir şey paylaşmamış."}</span></section>
         {/if}
       </div>
 
@@ -446,14 +446,14 @@
   .sm { padding: 6px 12px; font-size: 13px; }
   .kirmizi { color: #ff7a7e; }
   .seviye { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 16px; border-radius: 14px; background: rgba(0, 0, 0, 0.35); border: 1px solid color-mix(in srgb, var(--vurgu) 45%, transparent); }
-  .seviye span { font-size: 10.5px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--vurgu); }
+  .seviye span { font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--vurgu); }
   .seviye b { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; font-family: var(--f-display); border: 2px solid var(--vurgu); color: color-mix(in srgb, var(--vurgu) 70%, #fff); }
   .ust.kapakli { min-height: 260px; }
   .ust.kapakli .ust-arka { inset: 0; filter: none; background-position: center; }
   .bio { margin: 0; max-width: 560px; color: var(--text); font-size: 14.5px; line-height: 1.45; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7); }
   .duzenle { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 16px; border: 1px solid rgba(227, 194, 112, 0.35); background: rgba(26, 28, 33, 0.92); }
   .d-satir { display: flex; flex-direction: column; gap: 8px; }
-  .d-etiket { font-size: 11.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+  .d-etiket { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
   .d-etiket em { font-style: normal; text-transform: none; letter-spacing: 0; font-weight: 400; }
   .d-kapak { height: 110px; border-radius: 12px; border: 1px dashed var(--line-2); background-size: cover; background-position: center; display: grid; place-items: center; }
   .d-dugmeler, .d-alt { display: flex; gap: 8px; }
@@ -518,7 +518,7 @@
 
   .yan { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 0; }
   .kutu { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line); background: rgba(26, 28, 33, 0.85); }
-  .kutu-baslik { font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); margin-bottom: 4px; }
+  .kutu-baslik { font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); margin-bottom: 4px; }
   .sayi { display: flex; justify-content: space-between; align-items: baseline; font-size: 13.5px; padding: 3px 0; }
   .sayi span { color: var(--muted); }
   .sayi b { font-size: 15px; }

@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Zamanlı kapatma: "10 dk sonra bilgisayarı kapat". Son bir dakikada ekranın ortasında geri sayım çıkar.
+  import Bilgi from "./Bilgi.svelte";
   import { onMount } from "svelte";
   import { api } from "../api";
   import { on } from "../bus";
@@ -92,8 +93,7 @@
       </div>
     {/if}
     <span class="sub small">
-      Zamanı gelince açık programlar kapatılır; kaydedilmemiş işin varsa kaybolabilir. GMID kapanırsa plan da iptal olur.
-    </span>
+      Zamanı gelince açık programlar kapatılır; kaydedilmemiş işin varsa kaybolabilir.<Bilgi>GMID kapanırsa plan da iptal olur.</Bilgi></span>
   {/if}
 </section>
 

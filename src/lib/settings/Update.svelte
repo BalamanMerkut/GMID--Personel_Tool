@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Uygulama içinden güncelleme: GitHub'daki en son derlemeye bakar, tek tıkla indirip kurar.
+  import Bilgi from "../components/Bilgi.svelte";
   import { onMount } from "svelte";
   import { api, formatSize } from "../api";
   import { on } from "../bus";
@@ -73,7 +74,7 @@
         <button class="btn" disabled={installing} onclick={install}>
           <Icon name="download" size={15} />{installing ? "Güncelleniyor…" : `Güncelle (${formatSize(status.latest.size)})`}
         </button>
-        <span class="sub small">GMID kapanır, kurulum ilerleme penceresiyle çalışır ve bitince GMID yeniden açılır. Verilerin olduğu gibi kalır.</span>
+        <span class="sub small">GMID kapanır, kurulum ilerleme penceresiyle çalışır ve bitince GMID yeniden açılır.<Bilgi>Verilerin olduğu gibi kalır.</Bilgi></span>
       </div>
     </div>
   {:else}

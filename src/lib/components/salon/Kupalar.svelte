@@ -123,7 +123,7 @@
   @keyframes sallan { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
   .ad { font-size: 14px; line-height: 1.25; }
   .goz:not(.hazir):not(.alindi) .ad { color: #b7ab98; }
-  .ad i { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-style: normal; font-size: 10px; font-weight: 700; color: var(--gold); border: 1px solid rgba(227, 194, 112, 0.4); vertical-align: 1px; }
+  .ad i { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-style: normal; font-size: 12px; font-weight: 700; color: var(--gold); border: 1px solid rgba(227, 194, 112, 0.4); vertical-align: 1px; }
   .ac { color: #a2978a; min-height: 34px; }
   .alt { margin-top: auto; width: 100%; min-height: 36px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; }
   .cubuk { width: 100%; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }

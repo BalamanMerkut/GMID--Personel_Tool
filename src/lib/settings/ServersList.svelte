@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import Bilgi from "../components/Bilgi.svelte";
   import { onMount } from "svelte";
   import { api } from "../api";
   import Icon from "../Icon.svelte";
@@ -35,9 +36,8 @@
 <section class="panel">
   <h3 class="h2"><Icon name="server" />Topluluk sunucu listesi</h3>
   <p class="sub small">
-    Sunucular ekranındaki "GMID" sunucuları bu adresteki listeden gelir. Liste değişince herkesin uygulamasında birkaç
-    dakika içinde güncellenir. Boş bırakıp kaydedersen topluluk listesi kapanır; sadece kendi eklediklerin kalır.
-  </p>
+    Sunucular ekranındaki "GMID" sunucuları bu adresteki listeden gelir.<Bilgi>Liste değişince herkesin uygulamasında birkaç
+    dakika içinde güncellenir. Boş bırakıp kaydedersen topluluk listesi kapanır; sadece kendi eklediklerin kalır.</Bilgi></p>
   <input type="url" class="url" bind:value={draft} placeholder="https://…/sunucular.json" aria-label="Liste adresi" />
   {#if error}<p class="err small">Son deneme: {error}</p>{/if}
   <div class="row">

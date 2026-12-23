@@ -1,6 +1,8 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import Gelismis from "../components/Gelismis.svelte";
   // Sesle yazma: Ctrl + Alt basılı tut, konuş, bırak; yazı odaktaki programa yazılır.
+  import Bilgi from "../components/Bilgi.svelte";
   import { onMount } from "svelte";
   import { api } from "../api";
   import { on } from "../bus";
@@ -196,8 +198,7 @@
         <h3 class="h2"><Icon name="mic" />Sesle yazma</h3>
         <span class="sub small">
           <kbd>Ctrl</kbd> + <kbd>Alt</kbd> (sol Alt) basılı tut, konuş, bırak: söylediğin, o an hangi programdaysan oraya
-          yazılır. Her şey bu bilgisayarda olur; ses hiçbir yere gönderilmez.
-        </span>
+          yazılır. Ses bu bilgisayardan çıkmaz.</span>
       </div>
       <Switch label="Sesle yazma" checked={status.enabled} onchange={toggle} disabled={!status.whisperReady} />
     </div>
@@ -220,9 +221,8 @@
       <div>
         <b>Oyundayken kapalı olsun</b>
         <span class="sub small">
-          Açıksa bir oyun çalışırken Ctrl + Alt dinlenmez; oyun kapanınca kendiliğinden geri gelir. Hızlıca açıp kapatmak için
-          üst çubuktaki <b>Sesle yazma</b> düğmesi ya da <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Y</kbd>.
-        </span>
+          Açıksa bir oyun çalışırken Ctrl + Alt dinlenmez; oyun kapanınca kendiliğinden geri gelir.<Bilgi>Hızlıca açıp kapatmak için
+          üst çubuktaki <b>Sesle yazma</b> düğmesi ya da <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Y</kbd>.</Bilgi></span>
       </div>
       <Switch label="Oyundayken kapalı olsun" checked={offInGame} onchange={(v) => ((offInGame = v), void setJson("dictation.offInGame", v))} />
     </div>
@@ -230,10 +230,9 @@
       <div>
         <b><Icon name="calc" size={15} /> Tuşsuz hesap makinesi</b>
         <span class="sub small">
-          Tuşa basmadan, konuşurken <b>"hesapla yirmi artı yirmi"</b> de; sonuç sağ altta çıkar. Ctrl + Alt ile söylenen
-          "hesapla" her zamanki gibi yazılır. "Bana haset getir…" klip komutu gibi mikrofonu bu bilgisayarda dinler, sesi hiçbir yere göndermez; ilk
-          açılışta küçük bir Türkçe model (~35 MB) indirilir.
-        </span>
+          Tuşa basmadan, konuşurken <b>"hesapla yirmi artı yirmi"</b> de; sonuç sağ altta çıkar. Mikrofonu bu
+          bilgisayarda dinler, sesi hiçbir yere göndermez.<Bilgi>Ctrl + Alt ile söylenen "hesapla" her zamanki gibi yazılır. İlk
+          açılışta küçük bir Türkçe model (~35 MB) indirilir.</Bilgi></span>
         {#if (voiceCalc || voiceDraw) && calcState}<span class="sub small calc">{calcState}</span>{/if}
       </div>
       <Switch label="Tuşsuz hesap makinesi" checked={voiceCalc} onchange={setCalc} />
@@ -257,20 +256,18 @@
       <div>
         <b>Açılışta hazırla</b>
         <span class="sub small">
-          GMID açıldıktan biraz sonra model arka planda yüklenir; ilk dikte beklemez. Oyun açıkken 15 dakika,
-          oyun yokken 2 saat kullanılmazsa ekran kartı belleği boşaltılır (sonraki dikte birkaç saniye "Hazırlanıyor" gösterir).
-        </span>
+          GMID açıldıktan biraz sonra model arka planda yüklenir; ilk dikte beklemez.<Bilgi>Oyun açıkken 15 dakika,
+          oyun yokken 2 saat kullanılmazsa ekran kartı belleği boşaltılır (sonraki dikte birkaç saniye "Hazırlanıyor" gösterir).</Bilgi></span>
       </div>
       <Switch label="Açılışta hazırla" checked={preload} onchange={(v) => ((preload = v), void setJson("dictation.preload", v))} />
     </div>
     <p class="sub small">
-      Türkçe klavyede <b>AltGr</b> (@, €, {"{"}…) dikteyi başlatmaz. Ctrl+Alt+N gibi kısayollar da çalışmaya devam eder:
-      araya başka bir tuş girerse dikte iptal olur.
-    </p>
+      Türkçe klavyede <b>AltGr</b> (@, €, {"{"}…) dikteyi başlatmaz.<Bilgi>Ctrl+Alt+N gibi kısayollar da çalışmaya devam eder:
+      araya başka bir tuş girerse dikte iptal olur.</Bilgi></p>
   </section>
 
   <section class="panel">
-    <h3 class="h2"><Icon name="note" />1 · Yazıya dökme (Whisper)</h3>
+    <h3 class="h2"><Icon name="note" />Yazıya dökme (Whisper)</h3>
     {#if whisper}
       {#each whisper.models as m (m.id)}
         <div class="line tool">
@@ -341,24 +338,6 @@
     </div>
   </section>
 
-  <section class="panel">
-    <div class="line">
-      <div>
-        <h3 class="h2"><Icon name="sparkle" />2 · Toparlama (deneme)</h3>
-        <span class="sub small">
-          Yerel bir yapay zekâ (Gemma 3 4B) yazıyı temize çeker: noktalama, paragraflar, "ıı, şey" gibi dolgular,
-          "yarın, yok yok cuma" gibi düzeltmeler ve devrik cümleler. Ekran kartında birkaç saniye sürer; şüpheli bir
-          sonuç çıkarsa ham yazı yapıştırılır.
-        </span>
-      </div>
-      {#if status.llmInstalled}
-        <Switch label="Toparla" checked={tidy} onchange={(v) => ((tidy = v), void setOpt("dictation.tidy", v))} />
-      {:else}
-        <button class="btn" disabled={busy !== null} onclick={() => install("llm")}><Icon name="download" size={17} />{busy === "llm" ? "İndiriliyor…" : "Kur (~3 GB)"}</button>
-      {/if}
-    </div>
-  </section>
-
   {#if busy && progress && progress.stage !== "done"}
     <section class="panel">
       <b>{progress.name}</b>
@@ -368,12 +347,65 @@
   {/if}
 
   <section class="panel">
+    <h3 class="h2"><Icon name="edit" />Dene</h3>
+    <textarea class="try" rows="4" placeholder="Buraya tıkla, Ctrl + Alt basılı tutup konuş, bırak…"></textarea>
+    {#if status.history.length}
+      <h4 class="sub small up">Son dikteler</h4>
+      {#each status.history as h, i (h.at)}
+        <div class="hist">
+          <div class="htext">
+            {#if editing === h.at}
+              <textarea rows="3" bind:value={draft} aria-label="Düzelt"></textarea>
+              <div class="erow">
+                <button class="btn sm" onclick={() => saveEdit(h)}><Icon name="check" size={14} />Kaydet ve öğren</button>
+                <button class="btn ghost sm" onclick={() => ((editing = null), (proposals = []))}>Kapat</button>
+              </div>
+              {#each proposals as [f, t] (f + t)}
+                <div class="prop">
+                  <span>Duyunca <s>{f}</s> yerine <b>{t}</b> yazayım mı?</span>
+                  <button class="btn sm" onclick={() => addRule(f, t)}>Evet, öğren</button>
+                </div>
+              {/each}
+            {:else}
+              <p>{showRaw === i ? h.raw : h.text}</p>
+            {/if}
+            <span class="sub small tnum">
+              {ago(h.at)} · {(h.ms / 1000).toFixed(1)} sn{#if h.engine} · {h.engine}{/if}{#if h.tidied}{" · toparlandı · "}<button class="link" onclick={() => (showRaw = showRaw === i ? null : i)}>{showRaw === i ? "toparlanmışı göster" : "hamını göster"}</button>{/if}
+            </span>
+            {#if h.hint}<span class="err small">{h.hint}</span>{/if}
+          </div>
+          <button class="mini" title="Düzelt (sözlük öğrenir)" onclick={() => startEdit(h)}><Icon name="edit" size={16} /></button>
+          <button class="mini" title="Kopyala" onclick={() => copy(showRaw === i ? h.raw : h.text)}><Icon name="copy" size={16} /></button>
+        </div>
+      {/each}
+      <span class="sub small">Yazı bir yere yapışmadıysa (yönetici olarak açılmış programlar gibi) buradan kopyalayabilirsin.</span>
+    {/if}
+  </section>
+
+  <Gelismis alt="Toparlama ve sözlük">
+  <section class="panel">
+    <div class="line">
+      <div>
+        <h3 class="h2"><Icon name="sparkle" />Toparlama (deneme)</h3>
+        <span class="sub small">
+          Yerel bir yapay zekâ (Gemma 3 4B) yazıyı temize çeker: noktalama, paragraflar, "ıı, şey" gibi dolgular,
+          "yarın, yok yok cuma" gibi düzeltmeler ve devrik cümleler.<Bilgi>Ekran kartında birkaç saniye sürer; şüpheli bir
+          sonuç çıkarsa ham yazı yapıştırılır.</Bilgi></span>
+      </div>
+      {#if status.llmInstalled}
+        <Switch label="Toparla" checked={tidy} onchange={(v) => ((tidy = v), void setOpt("dictation.tidy", v))} />
+      {:else}
+        <button class="btn" disabled={busy !== null} onclick={() => install("llm")}><Icon name="download" size={17} />{busy === "llm" ? "İndiriliyor…" : "Kur (~3 GB)"}</button>
+      {/if}
+    </div>
+  </section>
+
+  <section class="panel">
     <div>
-      <h3 class="h2"><Icon name="book" />3 · Sözlük (kullandıkça öğrenir)</h3>
+      <h3 class="h2"><Icon name="book" />Sözlük (kullandıkça öğrenir)</h3>
       <span class="sub small">
-        Whisper bazı sözcükleri hep yanlış yazıyorsa (“GMID” yerine “GMD”, “VDS” yerine “videoyu”) sözlük düzeltir. En kolayı:
-        yazı yapıştırıldıktan sonra yanlış sözcüğü sil, doğrusunu yaz, mesajı gönder. GMID farkı görür.
-      </span>
+        Whisper bazı sözcükleri hep yanlış yazıyorsa (“GMID” yerine “GMD”, “VDS” yerine “videoyu”) sözlük düzeltir.<Bilgi>En kolayı:
+        yazı yapıştırıldıktan sonra yanlış sözcüğü sil, doğrusunu yaz, mesajı gönder. GMID farkı görür.</Bilgi></span>
     </div>
     <div class="learnrow">
       <div>
@@ -440,42 +472,7 @@
     </div>
     <span class="sub small">Gerçek bir sözcüğü (“videoyu”) değiştiren kural her yerde uygulanır; o sözcüğü başka anlamda da kullanıyorsan yalnız ipucu yeterli olabilir: doğrusunu yukarıdaki “Özel sözcükler”e yaz.</span>
   </section>
-
-  <section class="panel">
-    <h3 class="h2"><Icon name="edit" />Dene</h3>
-    <textarea class="try" rows="4" placeholder="Buraya tıkla, Ctrl + Alt basılı tutup konuş, bırak…"></textarea>
-    {#if status.history.length}
-      <h4 class="sub small up">Son dikteler</h4>
-      {#each status.history as h, i (h.at)}
-        <div class="hist">
-          <div class="htext">
-            {#if editing === h.at}
-              <textarea rows="3" bind:value={draft} aria-label="Düzelt"></textarea>
-              <div class="erow">
-                <button class="btn sm" onclick={() => saveEdit(h)}><Icon name="check" size={14} />Kaydet ve öğren</button>
-                <button class="btn ghost sm" onclick={() => ((editing = null), (proposals = []))}>Kapat</button>
-              </div>
-              {#each proposals as [f, t] (f + t)}
-                <div class="prop">
-                  <span>Duyunca <s>{f}</s> yerine <b>{t}</b> yazayım mı?</span>
-                  <button class="btn sm" onclick={() => addRule(f, t)}>Evet, öğren</button>
-                </div>
-              {/each}
-            {:else}
-              <p>{showRaw === i ? h.raw : h.text}</p>
-            {/if}
-            <span class="sub small tnum">
-              {ago(h.at)} · {(h.ms / 1000).toFixed(1)} sn{#if h.engine} · {h.engine}{/if}{#if h.tidied}{" · toparlandı · "}<button class="link" onclick={() => (showRaw = showRaw === i ? null : i)}>{showRaw === i ? "toparlanmışı göster" : "hamını göster"}</button>{/if}
-            </span>
-            {#if h.hint}<span class="err small">{h.hint}</span>{/if}
-          </div>
-          <button class="mini" title="Düzelt (sözlük öğrenir)" onclick={() => startEdit(h)}><Icon name="edit" size={16} /></button>
-          <button class="mini" title="Kopyala" onclick={() => copy(showRaw === i ? h.raw : h.text)}><Icon name="copy" size={16} /></button>
-        </div>
-      {/each}
-      <span class="sub small">Yazı bir yere yapışmadıysa (yönetici olarak açılmış programlar gibi) buradan kopyalayabilirsin.</span>
-    {/if}
-  </section>
+  </Gelismis>
 {/if}
 
 <style>
@@ -497,7 +494,7 @@
   @keyframes pulse { 50% { opacity: 0.4; } }
   .err { color: var(--bad); }
   .warn { color: var(--gold); margin: 0; }
-  kbd { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 6px; padding: 0 6px; color: var(--text); background: var(--coal-2); }
+  kbd { font-family: ui-monospace, Consolas, monospace; font-size: 12px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 6px; padding: 0 6px; color: var(--text); background: var(--coal-2); }
   .field { display: flex; flex-direction: column; gap: 6px; }
   .field > span:first-child { font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--dim); }
   textarea { background: var(--coal-2); border: 1px solid var(--line-2); border-radius: 10px; padding: 9px 12px; color: var(--text); font: inherit; resize: vertical; }
@@ -515,7 +512,7 @@
   .rule { display: inline-flex; align-items: center; gap: 6px; padding: 5px 6px 5px 10px; border-radius: 999px; background: var(--coal-2); border: 1px solid var(--line-2); font-size: 13px; }
   .rule s, .prop s { color: var(--bad); }
   .rule b, .prop b { color: var(--gold-glow); }
-  .rule i { font-style: normal; font-size: 11px; color: var(--dim); }
+  .rule i { font-style: normal; font-size: 12px; color: var(--dim); }
   .rule button { border: 0; background: none; color: var(--dim); padding: 2px; display: grid; border-radius: 50%; }
   .rule button:hover { color: var(--bad); }
   .addrule { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--dim); }

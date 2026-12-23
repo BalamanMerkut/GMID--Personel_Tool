@@ -261,10 +261,10 @@
   .name { flex: 1; min-width: 0; }
   .dc.dar { display: none; }
   .baslik { display: flex; align-items: center; gap: 8px; }
-  .brand span { display: block; font-size: 10px; color: var(--dim); letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
+  .brand span { display: block; font-size: 12px; color: var(--dim); white-space: nowrap; }
   nav { overflow: auto; padding: 6px 10px 16px; display: flex; flex-direction: column; gap: 2px; }
   .room {
-    font-family: var(--f-display); font-size: 11px; font-weight: 700;
+    font-family: var(--f-display); font-size: 12px; font-weight: 700;
     letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold-dim);
     padding: 14px 10px 6px;
   }
@@ -284,7 +284,7 @@
   .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .badge.new { background: #e5484d; color: #fff; box-shadow: 0 0 0 3px rgba(229, 72, 77, 0.18); animation: pop-badge 0.3s ease-out; }
   @keyframes pop-badge { from { transform: scale(0.4); } }
-  .badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--teal); color: #071415; font-size: 11px; font-weight: 800; display: grid; place-items: center; }
+  .badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--teal); color: #071415; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
   .eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 12px; }
   .eq i { width: 3px; background: var(--gold); border-radius: 1px; animation: eq 0.9s ease-in-out infinite; }
   .eq i:nth-child(2) { animation-delay: 0.2s; }
@@ -298,7 +298,7 @@
   .ben[aria-current="page"] { border-color: rgba(227, 194, 112, 0.6); background: linear-gradient(90deg, rgba(227, 194, 112, 0.16), rgba(227, 194, 112, 0.04)); }
   .ben-yazi { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
   .ben-yazi b { font-size: 13.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ben-yazi span { font-size: 11.5px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ben-yazi span { font-size: 12px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ben-yazi .acik { color: var(--good); }
   .ben-yazi .oyun { color: #a99cff; }
   .ben-ok { color: var(--dim); display: grid; }
@@ -318,7 +318,7 @@
   /* Alt bölüm: güncelleme, imza ve en altta kendi kartın. */
   .alt { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); background: rgba(0, 0, 0, 0.16); }
   .alt .ben { margin-bottom: 10px; }
-  .foot { padding: 2px 18px 8px; font-size: 11px; color: var(--dim); display: flex; justify-content: space-between; gap: 8px; }
+  .foot { padding: 2px 18px 8px; font-size: 12px; color: var(--dim); display: flex; justify-content: space-between; gap: 8px; }
 
   /* Menüyü daraltıp açan kenar düğmesi */
   .edge {
@@ -372,7 +372,7 @@
   .mini button.nav, .mini .sub { justify-content: center; padding: 11px; }
   .mini .dc.dar { display: grid; width: 32px; height: 32px; padding: 0; }
   .mini .ben { padding: 6px; justify-content: center; }
-  .mini .badge { position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; font-size: 10px; padding: 0 4px; }
+  .mini .badge { position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; font-size: 12px; padding: 0 4px; }
   .mini .nav { position: relative; }
   .mini .grp:not(.open) .subs { display: none; }
   .mini .open .subs { margin: 2px 2px 4px; border-radius: 10px; background: rgba(255, 255, 255, 0.035); }

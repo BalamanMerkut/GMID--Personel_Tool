@@ -80,7 +80,7 @@
   .sutun i { width: 100%; max-width: 22px; border-radius: 4px; background: rgba(227, 194, 112, 0.16); }
   .sutun i.dolu { background: rgba(227, 194, 112, 0.5); }
   .sutun i.en { background: var(--gold); box-shadow: 0 0 12px rgba(227, 194, 112, 0.35); }
-  .sutun small { font-size: 10px; color: var(--muted); line-height: 1; }
+  .sutun small { font-size: 12px; color: var(--muted); line-height: 1; }
   .kisiler { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow: auto; }
   li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); }
   .ky { display: flex; flex-direction: column; min-width: 0; flex: 1; }

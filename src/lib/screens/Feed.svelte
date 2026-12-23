@@ -576,7 +576,7 @@
   .yaz-ust { display: flex; align-items: center; gap: 10px; }
   .yaz-baslik { display: flex; flex-direction: column; line-height: 1.25; }
   .yaz-baslik b { font-size: 14px; }
-  .yaz-baslik span { font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold-dim); font-weight: 700; }
+  .yaz-baslik span { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold-dim); font-weight: 700; }
   textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--line-2); border-radius: 12px; background: var(--coal-2); color: var(--text); font: inherit; font-size: 15px; line-height: 1.5; resize: none; outline: none; padding: 10px 12px; field-sizing: content; min-height: 64px; max-height: 300px; }
   textarea:focus { border-color: var(--gold-dim); }
   textarea::placeholder { color: var(--dim); }

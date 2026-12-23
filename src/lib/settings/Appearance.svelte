@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import Bilgi from "../components/Bilgi.svelte";
   // Görünüm: arka plan (Malikâne / düz renk / kendi resmin, GIF'in ya da videon), canlı önizleme, eski arka
   // planlara tek tıkla dönüş, kalite ve açılış animasyonu.
   import { onMount } from "svelte";
@@ -9,6 +10,7 @@
   import { eskiMenu, menu, menuSifirla } from "../menu.svelte";
   import { save, settings, type BgFocus, type BgKind, type Quality } from "../settings.svelte";
   import { notify } from "../toast.svelte";
+  import { mevsim, yilbasi, yilbasiAc } from "../yilbasi.svelte";
   import type { Download } from "../types";
   import ornekKucuk from "../../assets/ornek-pop-art-kucuk.webp";
 
@@ -132,7 +134,7 @@
 </script>
 
 <section class="panel menu-ayar">
-  <h3 class="h2"><Icon name="list" />Menü</h3>
+  <h3 class="h2"><Icon name="list" />Menü ve süsler</h3>
   <div class="msatir">
     <div><b>Menüyü düzenle</b><span class="sub small">Sırala, istemediğini gizle. Gizlenen yer aramada (Ctrl+K) yine bulunur.</span></div>
     <button class="btn ghost" disabled={menu.eski} onclick={menuSifirla}>Sıfırla</button>
@@ -142,6 +144,12 @@
     <div><b>Eski uzun menü</b><span class="sub small">Bölümler yan menüde açılıp kapanır.</span></div>
     <Switch label="Eski uzun menü" checked={menu.eski} onchange={eskiMenu} />
   </div>
+  {#if mevsim()}
+    <div class="msatir">
+      <div><b>Yılbaşı süsleri</b><span class="sub small">Giriş'te kar ve ışıklar, şöminede çoraplar. 7 Ocak'ta kendiliğinden kalkar.</span></div>
+      <Switch label="Yılbaşı süsleri" checked={yilbasi.acik} onchange={yilbasiAc} />
+    </div>
+  {/if}
 </section>
 
 <section class="panel">
@@ -276,9 +284,9 @@
         </div>
       {/if}
       <span class="sub small">
-        Seçtiğin dosya GMID'in <code>Arkaplanlar</code> klasörüne kopyalanır; orijinalini silsen de bozulmaz. Hareketli
+        Seçtiğin dosya GMID'in <code>Arkaplanlar</code> klasörüne kopyalanır; orijinalini silsen de bozulmaz.<Bilgi>Hareketli
         arka plan için <b>MP4 video</b>, GIF'ten çok daha küçük ve akıcıdır; GIF'e çevirmene gerek yok. GIF ve videolar
-        pencere arkada kalınca ya da oyundayken kendiliğinden durur.
+        pencere arkada kalınca ya da oyundayken kendiliğinden durur.</Bilgi>
       </span>
     </div>
 
@@ -373,7 +381,7 @@
   .mcards i, .mwide { border-radius: 7px; background: rgba(28, 31, 36, 0.72); border: 1px solid rgba(255, 255, 255, 0.07); backdrop-filter: blur(6px); }
   .mcards i { height: 46px; }
   .mwide { flex: 1; min-height: 40px; }
-  .mock figcaption { position: absolute; right: 8px; bottom: 6px; padding: 1px 7px; border-radius: 6px; background: rgba(0, 0, 0, 0.5); font-size: 10.5px; }
+  .mock figcaption { position: absolute; right: 8px; bottom: 6px; padding: 1px 7px; border-radius: 6px; background: rgba(0, 0, 0, 0.5); font-size: 12px; }
 
   .swatch { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line-2); }
   .swatch[aria-pressed="true"] { outline: 2px solid var(--gold); outline-offset: 2px; }
@@ -395,10 +403,10 @@
   .mt { position: absolute; left: 0; right: 0; top: 0; padding: 6px 8px 14px; font-size: 12px; font-weight: 600; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: linear-gradient(rgba(0, 0, 0, 0.7), transparent); }
   .pick { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; }
   .pick img, .pick video { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .tag { position: absolute; left: 6px; bottom: 6px; padding: 1px 6px; border-radius: 6px; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 10.5px; }
+  .tag { position: absolute; left: 6px; bottom: 6px; padding: 1px 6px; border-radius: 6px; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 12px; }
   .cur, .del { position: absolute; top: 6px; right: 6px; height: 22px; min-width: 22px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
   .cur { background: var(--gold); color: #1b1608; }
-  .del { border: 0; padding: 0 5px; background: rgba(0, 0, 0, 0.6); color: #fff; opacity: 0; transition: opacity 0.15s; font-size: 11px; font-weight: 700; }
+  .del { border: 0; padding: 0 5px; background: rgba(0, 0, 0, 0.6); color: #fff; opacity: 0; transition: opacity 0.15s; font-size: 12px; font-weight: 700; }
   .tile:hover .del, .del.armed { opacity: 1; }
   .del.armed { background: var(--bad); }
   .field code { padding: 1px 6px; }

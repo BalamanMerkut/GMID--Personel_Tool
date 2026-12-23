@@ -252,7 +252,7 @@
   .check { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; color: var(--muted); }
   .check li { display: flex; gap: 10px; align-items: flex-start; }
   .check li :global(svg) { color: var(--teal); margin-top: 2px; }
-  kbd { font-family: var(--f-body); font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 5px; background: var(--coal); border: 1px solid var(--line-2); }
+  kbd { font-family: var(--f-body); font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 5px; background: var(--coal); border: 1px solid var(--line-2); }
   @media (max-width: 1000px) { .audio { grid-template-columns: minmax(0, 1fr); } }
   .keys { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   .keys li { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--muted); }

@@ -2,6 +2,7 @@
 <script lang="ts">
   // Dönüştürücü: dosyaları sürükle ya da seç, biçimi seç, Dönüştür. FFmpeg arka planda, sırayla çalışır.
   // Çıktı kaynağın yanına yazılır; mümkünse yeniden kodlamadan (kalite kaybı olmadan) yalnız kap değişir.
+  import Bilgi from "../components/Bilgi.svelte";
   import { onMount } from "svelte";
   import { takeHandoff } from "../handoff";
   import { api, inTauri } from "../api";
@@ -269,9 +270,8 @@
 
   <p class="sub small foot">
     Biçim zaten uygunsa (ör. MP4 → MKV, videodaki AAC sesi → M4A) dosya yeniden kodlanmaz, yalnız kabı değişir:
-    saniyeler sürer ve kalite hiç düşmez. Diğer durumlarda seçtiğin kaliteyle yeniden kodlanır. GIF en fazla 480 px
-    yükseklikte ve saniyede 10–15 karedir. Dönüştürücü, İndirici'nin kurduğu FFmpeg'i kullanır.
-  </p>
+    saniyeler sürer ve kalite hiç düşmez.<Bilgi>Diğer durumlarda seçtiğin kaliteyle yeniden kodlanır. GIF en fazla 480 px
+    yükseklikte ve saniyede 10–15 karedir. Dönüştürücü, İndirici'nin kurduğu FFmpeg'i kullanır.</Bilgi></p>
 </div>
 
 <style>

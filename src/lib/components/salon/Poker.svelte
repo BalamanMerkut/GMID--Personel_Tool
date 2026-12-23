@@ -415,7 +415,7 @@
   .kim-tx { display: flex; flex-direction: column; line-height: 1.25; }
   .kim-tx b { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f6f1e4; font-size: 14px; }
   .kim-tx span { font-size: 12px; color: var(--gold-glow); }
-  .d { position: absolute; right: -4px; bottom: -2px; display: grid; place-items: center; width: 19px; height: 19px; background: #f6f3ea !important; color: #1d1f22; font-size: 10px; font-weight: 800; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5); }
+  .d { position: absolute; right: -4px; bottom: -2px; display: grid; place-items: center; width: 19px; height: 19px; background: #f6f3ea !important; color: #1d1f22; font-size: 12px; font-weight: 800; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5); }
   .balon { position: absolute; top: calc(100% + 5px); white-space: nowrap; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: #f6efdc; color: #2a2114; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4); }
   .ben .balon { top: auto; bottom: 8px; left: calc(100% + 8px); }
   .fis { position: absolute; z-index: 1; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 6px; padding: 2px 10px 2px 2px; border-radius: 999px; font-size: 13px; font-weight: 800; color: #fff; background: rgba(0, 0, 0, 0.45); animation: kay 0.3s ease-out; }

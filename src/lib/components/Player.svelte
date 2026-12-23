@@ -7,6 +7,7 @@
   // O an söylenen satır altınla işaretlenir; kelime zamanları varsa kelime kelime (karaoke gibi).
   // Küçültülünce (mini) uygulamanın altında çalmaya devam eder; video köşede küçük oynar.
   // Filmlerde videonun yanındaki altyazılar (.tr.vtt…) seçilip görüntünün üstünde gösterilir.
+  import Bilgi from "./Bilgi.svelte";
   import { onMount, tick, untrack } from "svelte";
   import { api, inTauri } from "../api";
   import { emitAll, on } from "../bus";
@@ -977,7 +978,7 @@
             {#if (creating.stage === "whisper" || creating.stage === "audio") && gpuMissing}
               <p class="tip small">
                 Yavaş mı? NVIDIA ekran kartın varsa Whisper'ı ekran kartıyla çalıştır; birkaç dakika yerine saniyeler sürer.
-                <button class="link" onclick={() => ((player.open = false), nav.go("settings/dikte"))}>Ayarlar → Sesle yazma → NVIDIA ile hızlandır</button>
+                <button class="link" onclick={() => ((player.open = false), nav.go("settings/dikte"))}>Ayarlar → Ses ve mikrofon → Sesle yazma → NVIDIA ile hızlandır</button>
               </p>
             {/if}
           </div>
@@ -985,10 +986,9 @@
           <div class="make">
             <h3 class="h2"><Icon name="note" />Yazıya dök</h3>
             <p class="sub small">
-              Şarkı sözleri ya da konuşmalar burada zamanla akar; o an söylenen satır işaretlenir. Önce şarkı sözü
+              Şarkı sözleri ya da konuşmalar burada zamanla akar; o an söylenen satır işaretlenir.<Bilgi>Önce şarkı sözü
               veritabanına (LRCLIB) bakılır, sonra sitenin kendi altyazısına; ikisi de yoksa Whisper tamamen bu
-              bilgisayarda dinleyip yazar.
-            </p>
+              bilgisayarda dinleyip yazar.</Bilgi></p>
             <div class="field">
               <span>Dil</span>
               <div class="seg">
@@ -1194,7 +1194,7 @@
   .icon:hover:not(:disabled) { color: var(--text); background: rgba(255, 255, 255, 0.07); }
   .icon:disabled { opacity: 0.3; cursor: default; }
   .icon.lit { color: var(--gold); }
-  .rep .one { position: absolute; right: 2px; bottom: 2px; font-size: 9px; font-weight: 800; color: var(--night); background: var(--gold); border-radius: 999px; min-width: 12px; height: 12px; line-height: 12px; text-align: center; }
+  .rep .one { position: absolute; right: 2px; bottom: 2px; font-size: 12px; font-weight: 800; color: var(--night); background: var(--gold); border-radius: 999px; min-width: 12px; height: 12px; line-height: 12px; text-align: center; }
   .sm { padding: 6px 11px; font-size: 13px; }
 
   /* Görünümler */
@@ -1256,7 +1256,7 @@
   .line.past { color: var(--dim); }
   .line.active { color: var(--text); background: rgba(227, 194, 112, 0.1); box-shadow: inset 3px 0 0 var(--gold); }
   .line.active .tx { color: var(--gold-glow); font-weight: 600; }
-  .ts { font-size: 11px; color: var(--dim); padding-top: 3px; }
+  .ts { font-size: 12px; color: var(--dim); padding-top: 3px; }
   /* Kelime dolumu: --p (0…1) her karede güncellenir; yumuşak kenarlı altın, soldan sağa. */
   .w {
     --p: 0;
@@ -1313,7 +1313,7 @@
   .pill:hover, .pill.lit { color: var(--gold); border-color: rgba(227, 194, 112, 0.5); }
   .menuwrap { position: relative; }
   .menu { position: absolute; bottom: calc(100% + 10px); right: 0; z-index: 5; width: 230px; padding: 12px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--coal-2); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; gap: 10px; }
-  .mlabel { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+  .mlabel { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
   .speeds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
   .speeds button { border: 1px solid var(--line-2); background: transparent; color: var(--text); border-radius: 8px; padding: 6px 0; font-size: 12.5px; }
   .speeds button:hover { border-color: var(--gold); }

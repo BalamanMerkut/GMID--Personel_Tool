@@ -38,7 +38,7 @@
   .sub { font-size: 12.5px; color: rgba(255, 255, 255, 0.72); }
   .dugmeler { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
   .otur { box-shadow: 0 0 0 0 rgba(227, 194, 112, 0.6); animation: davet 2.2s ease-out infinite; }
-  .masalar i { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; font-style: normal; font-size: 11px; font-weight: 800; color: #1b1608; background: var(--gold); }
+  .masalar i { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; font-style: normal; font-size: 12px; font-weight: 800; color: #1b1608; background: var(--gold); }
   .ayar { display: flex; flex-direction: column; align-items: center; gap: 8px; }
   .kapi.kart { flex-direction: column; padding: 18px 22px; gap: 12px; border-radius: 22px; }
   .kart .yazi { align-items: center; text-align: center; }

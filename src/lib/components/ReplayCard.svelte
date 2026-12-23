@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Klip kaydı (son X dakikayı kaydet). Tam görünüm: Ayarlar → Klip kaydı. `compact`: Oyun İçi Panel.
+  import Bilgi from "./Bilgi.svelte";
   import { onMount } from "svelte";
   import { api, inTauri } from "../api";
   import { on } from "../bus";
@@ -181,7 +182,7 @@
       <div class="opt">
         <div class="ol">
           <b>Kare hızı</b>
-          <span class="sub small">Otomatik: her ekran kendi yenileme hızında (240 Hz → 240, 60 Hz → 60). Seçilen değer ekranın Hz'ini geçmez.</span>
+          <span class="sub small">Otomatik: her ekran kendi yenileme hızında (240 Hz → 240, 60 Hz → 60).<Bilgi>Seçilen değer ekranın Hz'ini geçmez.</Bilgi></span>
         </div>
         <div class="seg">
           {#each FPS as [v, l] (v)}
@@ -296,7 +297,7 @@
   .buf span { color: var(--muted); white-space: nowrap; }
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; position: relative; }
   .stats div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--coal-2); border: 1px solid var(--line); min-width: 0; }
-  .stats span { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--dim); }
+  .stats span { font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--dim); }
   .stats b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .grp { display: flex; flex-direction: column; }
   .grp .h2 { margin-bottom: 6px; }
@@ -306,7 +307,7 @@
   .ol { display: flex; flex-direction: column; gap: 2px; flex: 1 1 260px; min-width: 0; }
   .note { margin: 8px 0 0; line-height: 1.5; color: var(--dim); }
   .err { display: flex; align-items: center; gap: 6px; color: var(--bad); position: relative; }
-  kbd { font-family: var(--f-body); font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 5px; background: var(--coal); border: 1px solid var(--line-2); color: var(--text); }
+  kbd { font-family: var(--f-body); font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 5px; background: var(--coal); border: 1px solid var(--line-2); color: var(--text); }
   kbd.big { font-size: 13px; padding: 6px 10px; }
   /* Oyun İçi Panel */
   .mini { display: flex; flex-direction: column; gap: 8px; }

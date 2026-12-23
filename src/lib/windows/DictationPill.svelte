@@ -92,12 +92,12 @@
   .rec { width: 7px; height: 7px; border-radius: 50%; background: #e06a6a; box-shadow: 0 0 10px rgba(224, 106, 106, 0.9); animation: blink 1.2s ease-in-out infinite; }
   .wave { display: flex; align-items: center; gap: 2px; height: 22px; }
   .wave i { display: block; width: 3px; border-radius: 4px; background: linear-gradient(var(--gold-glow), var(--gold)); transition: height 0.06s linear; }
-  .t { font-size: 11.5px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 28px; }
+  .t { font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 28px; }
   .dots { display: flex; gap: 5px; }
   .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); animation: bounce 0.9s ease-in-out infinite; }
   .dots i:nth-child(2) { animation-delay: 0.15s; }
   .dots i:nth-child(3) { animation-delay: 0.3s; }
-  .bang { width: 16px; height: 16px; font-size: 11px; border-radius: 50%; display: grid; place-items: center; background: #e06a6a; color: #fff; font-weight: 800; }
+  .bang { width: 16px; height: 16px; font-size: 12px; border-radius: 50%; display: grid; place-items: center; background: #e06a6a; color: #fff; font-weight: 800; }
   @keyframes pop { from { opacity: 0; transform: translate(-50%, -40%) scale(0.92); } }
   @keyframes blink { 50% { opacity: 0.35; } }
   @keyframes bounce { 0%, 100% { transform: translateY(0); opacity: 0.5; } 50% { transform: translateY(-4px); opacity: 1; } }

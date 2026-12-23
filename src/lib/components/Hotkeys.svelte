@@ -127,7 +127,7 @@
 
 <style>
   .keys { width: 100%; border-collapse: collapse; }
-  .ghead th { text-align: left; padding: 16px 4px 6px; font-family: var(--f-display); font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold-dim); border-bottom: 1px solid var(--line); }
+  .ghead th { text-align: left; padding: 16px 4px 6px; font-family: var(--f-display); font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold-dim); border-bottom: 1px solid var(--line); }
   tbody:first-child .ghead th { padding-top: 4px; }
   .reset { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; background: rgba(227, 194, 112, 0.06); border: 1px solid rgba(227, 194, 112, 0.25); }
   .link { border: 0; background: none; padding: 0; color: var(--teal); font-weight: 600; display: inline-flex; gap: 5px; align-items: center; }

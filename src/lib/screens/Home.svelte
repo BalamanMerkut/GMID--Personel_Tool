@@ -1,251 +1,255 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  // Giriş Salonu: şu an ne oluyor? İçeride kim var, nerede kaldın, sırada ne var, yeni ne var.
+  // Boş bölüm yer kaplamaz; her satır doğrudan ilgili yere götürür.
   import { onMount } from "svelte";
-  import { api, formatSize, type AppInfo } from "../api";
+  import { api, type AppInfo } from "../api";
   import { on } from "../bus";
-  import Icon from "../Icon.svelte";
+  import KaleSahnesi from "../components/giris/KaleSahnesi.svelte";
+  import Avatar from "../components/social/Avatar.svelte";
   import { community, joinDiscord } from "../community.svelte";
-  import type { IconName } from "../icons";
-  import { ago, relative, when } from "../time";
-  import type { NoteSummary, Reminder, Server, ServerStatus } from "../types";
   import { downloads, isActive } from "../downloads.svelte";
+  import { requestFocus } from "../focus.svelte";
+  import Icon from "../Icon.svelte";
+  import type { IconName } from "../icons";
+  import { play } from "../player.svelte";
+  import { effectiveQuality, getJson, settings } from "../settings.svelte";
+  import { gecelerYukle, sohbetAc, sosyal } from "../social.svelte";
+  import { ago, clock, relative, span, when } from "../time";
+  import { notify } from "../toast.svelte";
+  import type { Clip, Countdown, DealsSnapshot, FootballMatch, Game, NoteSummary, Reminder, Server, ServerStatus } from "../types";
+  import { hediyeGunu, kalanGun, suslu, yeniYil } from "../yilbasi.svelte";
+  import { SON } from "../yenilikler";
 
-  let { info, onnavigate }: { info: AppInfo | null; onnavigate: (id: string) => void } = $props();
+  let { onnavigate }: { info: AppInfo | null; onnavigate: (id: string) => void } = $props();
 
-  const now = new Date();
-  const hour = now.getHours();
-  const greeting = hour < 6 ? "İyi geceler" : hour < 12 ? "Günaydın" : hour < 18 ? "İyi günler" : "İyi akşamlar";
-  const today = now.toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" });
+  let simdi = $state(Date.now());
+  const saat = $derived(new Date(simdi).getHours());
+  const selam = $derived(saat < 6 ? "İyi geceler" : saat < 12 ? "Günaydın" : saat < 18 ? "İyi günler" : "İyi akşamlar");
+  const bugun = $derived(new Date(simdi).toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" }));
+  const ad = $derived(sosyal.ben?.ad ?? "malikâne sakini");
+  const sus = $derived(suslu());
+  const hareket = $derived(effectiveQuality(settings.quality) === "high");
 
-  // Malikânenin odaları: uygulamanın keyif bölümlerine büyük kapılar (her biri bir oda gibi).
-  const ODALAR: { id: string; ad: string; alt: string; simge: IconName; renk: string }[] = [
-    { id: "salon", ad: "Altın Salonu", alt: "Poker, okey, emlak, Malikânem", simge: "dice", renk: "#1f6b46" },
-    { id: "films", ad: "Film & Dizi", alt: "İzlediklerin, izleyeceklerin, puanların", simge: "film", renk: "#7a2433" },
-    { id: "media", ad: "Müzik", alt: "Şarkıların ve listelerin", simge: "headphones", renk: "#4b3a8c" },
-    { id: "feed", ad: "Akış", alt: "Arkadaşlar ne oynuyor, ne izliyor", simge: "flame", renk: "#9a5a1c" },
-    { id: "library", ad: "Kütüphane", alt: "Oyunların, oturumların", simge: "library", renk: "#2b4f86" },
-    { id: "football", ad: "Futbol", alt: "Maçlar, canlı skor", simge: "trophy", renk: "#1d7a72" },
-  ];
-  const lastBackup = $derived(info?.backups[0]);
+  let hatirlatici = $state<Reminder[]>([]);
+  let notlar = $state<NoteSummary[]>([]);
+  let oyunlar = $state<Game[]>([]);
+  let klipler = $state<Clip[]>([]);
+  let sayaclar = $state<Countdown[]>([]);
+  let maclar = $state<FootballMatch[]>([]);
+  let firsat = $state<DealsSnapshot | null>(null);
+  let sunucular = $state<Server[]>([]);
+  let durumlar = $state<Record<string, ServerStatus>>({});
 
-  let reminders: Reminder[] = $state([]);
-  let notes: NoteSummary[] = $state([]);
-  let servers: Server[] = $state([]);
-  let statuses: Record<string, ServerStatus> = $state({});
-  const dlRecent = $derived(
-    downloads.list.filter((d) => isActive(d) || (d.status === "done" && d.finishedAt && Date.now() - d.finishedAt < 86_400_000)).slice(0, 4),
+  // --- Şu an içeride ---
+  const icerde = $derived(sosyal.arkadaslar.map((k) => sosyal.cevrimici[k.id]).filter((k) => !!k).sort((a, b) => Number(!!b.oyun) - Number(!!a.oyun)));
+  const baskalari = $derived(Object.values(sosyal.cevrimici).filter((k) => k.id !== sosyal.ben?.id && !sosyal.arkadaslar.some((a) => a.id === k.id)).length);
+  const acikSunucu = $derived(
+    sunucular.filter((s) => (durumlar[s.id]?.info?.players ?? 0) > 0).sort((a, b) => (durumlar[b.id]?.info?.players ?? 0) - (durumlar[a.id]?.info?.players ?? 0)).slice(0, 3),
   );
-  const liveServers = $derived(
-    servers
-      .filter((s) => s.remote || statuses[s.id]?.state === "online")
-      .sort((a, b) => (statuses[b.id]?.info?.players ?? -1) - (statuses[a.id]?.info?.players ?? -1))
-      .slice(0, 4),
-  );
 
-  async function load() {
-    const [r, n] = await Promise.all([api.reminders.list(), api.notes.list(false)]);
-    reminders = r.filter((x) => !x.done).slice(0, 3);
-    notes = n.slice(0, 3);
+  interface Satir {
+    id: string;
+    simge: IconName;
+    ad: string;
+    alt: string;
+    resim?: string | null;
+    dik?: boolean;
+    sag?: string;
+    vurgu?: boolean;
+    yap: () => void;
+    dugme?: [string, () => void];
   }
 
-  async function loadServers() {
-    servers = await api.servers.list();
+  // --- Kaldığın yer ---
+  const kaldigin = $derived.by((): Satir[] => {
+    const l: Satir[] = [];
+    const acik = oyunlar.find((g) => g.runningSince);
+    const son = acik ?? [...oyunlar].filter((g) => g.lastPlayed && !g.hidden).sort((a, b) => b.lastPlayed! - a.lastPlayed!)[0];
+    const git = (tur: string, id: string, ekran: string) => () => (requestFocus(tur, id), onnavigate(ekran));
+    if (son)
+      l.push({
+        id: "oyun", simge: "library", ad: son.name, resim: son.cover, dik: true, vurgu: !!acik,
+        alt: acik ? `Şu an oynuyorsun · ${span(simdi - acik.runningSince!)}` : `Son oynadığın · ${ago(son.lastPlayed!, simdi)}`,
+        yap: git("game", son.id, "library"),
+        dugme: !acik && son.launch ? ["Oyna", () => void api.games.launch(son.id).catch((e) => notify(String(e), "info"))] : undefined,
+      });
+    const m = getJson<{ id: string; zaman: number } | null>("media.son", null);
+    const d = m && downloads.list.find((x) => x.id === m.id && x.status === "done");
+    if (d && m)
+      l.push({
+        id: "medya", simge: d.audioOnly ? "headphones" : "play", ad: d.title, resim: d.thumbnail, alt: `Son ${d.audioOnly ? "dinlediğin" : "izlediğin"} · ${ago(m.zaman, simdi)}`,
+        yap: () => play(d, downloads.list.filter((x) => x.status === "done" && x.audioOnly === d.audioOnly)),
+      });
+    const suren = downloads.list.filter(isActive)[0];
+    if (suren) l.push({ id: "indirme", simge: "download", ad: suren.title, resim: suren.thumbnail, alt: "İniyor", sag: `%${Math.round((downloads.live[suren.id]?.progress ?? suren.progress) * 100)}`, yap: () => onnavigate("videos") });
+    const n = notlar[0];
+    if (n) l.push({ id: "not", simge: "note", ad: n.title || "Başlıksız not", alt: `Son notun · ${ago(n.updatedAt, simdi)}`, yap: git("note", n.id, "notes") });
+    const k = klipler[0];
+    if (k) l.push({ id: "klip", simge: k.kind === "clip" ? "clip" : "camera", ad: k.title ?? k.name, resim: k.thumb ? api.fileSrc(k.thumb) : null, alt: `Son ${k.kind === "clip" ? "klibin" : "ekran görüntün"} · ${ago(k.createdAt, simdi)}`, yap: git("clip", k.id, "clips") });
+    return l.slice(0, 5);
+  });
+
+  // --- Sırada ---
+  const sirada = $derived.by((): Satir[] => {
+    const l: (Satir & { t: number })[] = [];
+    for (const r of hatirlatici) l.push({ t: r.dueAt, id: `h${r.id}`, simge: "bell", ad: r.title, alt: when(r.dueAt, simdi), sag: relative(r.dueAt, simdi), vurgu: r.dueAt <= simdi, yap: () => onnavigate("reminders") });
+    for (const c of sayaclar) if (c.endsAt && !c.finished) l.push({ t: c.endsAt, id: `s${c.id}`, simge: "timer", ad: c.label || "Geri sayım", alt: "Sayaç çalışıyor", sag: clock(c.endsAt - simdi), yap: () => onnavigate("timer") });
+    for (const g of Object.values(sosyal.geceler)) if (!g.hemen && g.zaman > simdi - 3_600_000) l.push({ t: g.zaman, id: `g${g.id}`, simge: "users", ad: `Oyun gecesi: ${g.oyun}`, alt: `${when(g.zaman, simdi)} · ${g.katilanlar.filter((k) => k.durum === "geliyor").length} kişi geliyor`, sag: relative(g.zaman, simdi), yap: () => onnavigate("feed") });
+    for (const m of maclar) if (m.state !== "post") {
+      const t = Date.parse(m.date);
+      const canli = m.state === "in";
+      l.push({ t: canli ? 0 : t, id: `m${m.id}`, simge: "trophy", ad: canli ? `${m.home.team.name} ${m.home.score ?? 0} - ${m.away.score ?? 0} ${m.away.team.name}` : `${m.home.team.name} - ${m.away.team.name}`, alt: canli ? "Canlı maç" : when(t, simdi), sag: canli ? m.status : relative(t, simdi), vurgu: canli, yap: () => onnavigate("football") });
+    }
+    return l.sort((a, b) => a.t - b.t).slice(0, 5);
+  });
+
+  // --- Yeni ---
+  const yeni = $derived.by((): Satir[] => {
+    const l: Satir[] = [];
+    if (hediyeGunu() && sus) l.push({ id: "hediye", simge: "gift", ad: `Yılbaşı hediyen: ${yeniYil().toLocaleString("tr-TR")} altın`, alt: "Altın Salonu'ndan bugün al", vurgu: true, yap: () => onnavigate("salon") });
+    for (const g of (firsat?.free ?? []).filter((g) => g.store !== "mobile").slice(0, 2)) l.push({ id: `f${g.id}`, simge: "gift", ad: g.title, resim: g.image, alt: `Şu an ücretsiz · ${g.platforms}`, yap: () => onnavigate("deals") });
+    const biten = downloads.list.filter((d) => d.status === "done" && d.finishedAt && simdi - d.finishedAt < 86_400_000);
+    if (biten.length) l.push({ id: "biten", simge: "download", ad: biten.length === 1 ? biten[0].title : `${biten.length} indirme bitti`, alt: "Bugün indi", yap: () => (biten.length === 1 ? play(biten[0], biten) : onnavigate("media")) });
+    if (sosyal.yeniGonderi) l.push({ id: "akis", simge: "flame", ad: `${sosyal.yeniGonderi} yeni paylaşım`, alt: "Akış", yap: () => onnavigate("feed") });
+    l.push({ id: "surum", simge: "sparkle", ad: SON.baslik, alt: `Son güncelleme · ${new Date(`${SON.tarih}T12:00`).toLocaleDateString("tr-TR", { day: "numeric", month: "long" })}`, yap: () => onnavigate("yenilikler") });
+    return l.slice(0, 5);
+  });
+
+  const yukleHatirlatici = async () => (hatirlatici = (await api.reminders.list()).filter((x) => !x.done).sort((a, b) => a.dueAt - b.dueAt).slice(0, 4));
+  const yukleNot = async () => (notlar = (await api.notes.list(false)).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 1));
+  const yukleSayac = async () => (sayaclar = (await api.timers.state()).countdowns);
+  const yukleOyun = async () => (oyunlar = await api.games.list());
+  async function yukleSunucu() {
+    sunucular = await api.servers.list();
     // Topluluk listesi ilk açılışta da gelsin (kısa sürede tekrar indirilmez).
-    servers = (await api.servers.sync(false)).servers;
-    let list = await api.servers.cached();
+    sunucular = (await api.servers.sync(false)).servers;
+    let l = await api.servers.cached();
     // Sunucular ekranına hiç girilmediyse bir kez sor.
-    if (!list.length && servers.length) list = await api.servers.query();
-    statuses = Object.fromEntries(list.map((s) => [s.id, s]));
+    if (!l.length && sunucular.length) l = await api.servers.query();
+    durumlar = Object.fromEntries(l.map((s) => [s.id, s]));
   }
+
+  $effect(() => {
+    if (sosyal.anahtar) void gecelerYukle().catch(() => {});
+  });
 
   onMount(() => {
-    void load();
-    void loadServers().catch(console.error);
-    const stops = [on("reminders-changed", load), on("notes-changed", load)];
-    return () => stops.forEach((s) => void s.then((f) => f()));
+    const yut = (p: Promise<unknown>) => void p.catch(() => {});
+    yut(yukleHatirlatici());
+    yut(yukleNot());
+    yut(yukleSayac());
+    yut(yukleOyun());
+    yut(yukleSunucu());
+    yut(api.clips.list().then((l) => (klipler = [...l].sort((a, b) => b.createdAt - a.createdAt).slice(0, 1))));
+    yut(api.deals.get().then((d) => (firsat = d)));
+    yut(api.football.live().then((r) => (maclar = r.matches)));
+    // Çalışan sayaç varsa saniyede, yoksa yarım dakikada bir yenilenir.
+    let gecen = 0;
+    const tik = setInterval(() => {
+      if (++gecen % 30 === 0 || sayaclar.some((c) => c.endsAt && !c.finished)) simdi = Date.now();
+    }, 1000);
+    const birak = [on("reminders-changed", yukleHatirlatici), on("notes-changed", yukleNot), on("timers-changed", yukleSayac), on("games-changed", yukleOyun)];
+    return () => {
+      clearInterval(tik);
+      birak.forEach((s) => void s.then((f) => f()));
+    };
   });
 </script>
 
-<div class="home">
-  <div class="hello">
-    <svg class="kale" viewBox="0 0 240 120" aria-hidden="true"><path d="M10 118V62h14V50h10v12h12V34h10V22h10v12h10v28h12V50h10v12h12V26l14-16 14 16v36h12V50h10v12h12V34h10V22h10v12h10v28h12V50h10v12h14v56Z" /><path class="kapi" d="M108 118V92a12 12 0 0 1 24 0v26Z" /></svg>
-    <div class="selam">
-      <p class="sub date">{today}</p>
-      <h2>{greeting}, <em>malikâne sakini</em>.</h2>
-      <p class="sub small">Kapılar açık, şömine yanıyor. Bugün ne yapalım?</p>
-    </div>
-    <div class="row">
-      {#if community.discord}<button class="btn ghost" onclick={joinDiscord}><Icon name="discord" />GMID Discord</button>{/if}
-      <button class="btn ghost" onclick={() => api.notes.openQuick()}><Icon name="note" />Hızlı not</button>
-      <button class="btn" onclick={() => onnavigate("reminders")}><Icon name="bell" />Hatırlatıcı kur</button>
-    </div>
+{#snippet satir(s: Satir)}
+  <div class="li" class:vurgu={s.vurgu}>
+    <button class="govde" onclick={s.yap}>
+      <span class="gorsel" class:dik={s.dik}>{#if s.resim}<img src={s.resim} alt="" loading="lazy" />{:else}<Icon name={s.simge} size={18} />{/if}</span>
+      <span class="tx"><b>{s.ad}</b><span>{s.alt}</span></span>
+      {#if s.sag}<span class="sag tnum">{s.sag}</span>{/if}
+    </button>
+    {#if s.dugme}<button class="btn sm" onclick={s.dugme[1]}><Icon name="play" size={14} />{s.dugme[0]}</button>{/if}
   </div>
+{/snippet}
 
-  <nav class="odalar" aria-label="Malikânenin odaları">
-    {#each ODALAR as o (o.id)}
-      <button class="oda" style:--renk={o.renk} onclick={() => onnavigate(o.id)}>
-        <span class="simge"><Icon name={o.simge} size={26} /></span>
-        <span class="tx"><b>{o.ad}</b><span>{o.alt}</span></span>
-        <span class="ok"><Icon name="chevr" size={16} /></span>
-      </button>
-    {/each}
-  </nav>
+<div class="home">
+  <section class="hello" class:sus>
+    <KaleSahnesi {saat} {sus} {hareket} />
+    <div class="selam">
+      <p class="date">{bugun}{#if sus}{" · "}{kalanGun() ? (kalanGun() === 1 ? "bu gece yılbaşı" : `yılbaşına ${kalanGun()} gün`) : `${yeniYil()} kutlu olsun`}{/if}</p>
+      <h2>{selam}, <em>{ad}</em>.</h2>
+      <div class="row">
+        <button class="btn" onclick={() => onnavigate("ara")}><Icon name="search" size={16} />Ne yapalım?</button>
+        <button class="btn ghost" onclick={() => api.notes.openQuick()}><Icon name="note" size={16} />Hızlı not</button>
+        <button class="btn ghost" onclick={() => onnavigate("reminders")}><Icon name="bell" size={16} />Hatırlatıcı</button>
+        {#if community.discord}<button class="btn ghost" onclick={joinDiscord}><Icon name="discord" size={16} />Discord</button>{/if}
+      </div>
+    </div>
+  </section>
 
   <div class="grid">
-    <div class="col">
-      <section class="panel">
-        <div class="spread">
-          <h3 class="h2"><Icon name="bell" />Yaklaşan hatırlatıcılar</h3>
-          <button class="link" onclick={() => onnavigate("reminders")}>Tümü</button>
+    <section class="panel">
+      <div class="spread"><h3 class="h2"><i class="canli" class:var={icerde.length > 0}></i>Şu an içeride</h3><button class="link" onclick={() => onnavigate(sosyal.anahtar ? "social" : "servers")}>{sosyal.anahtar ? "Üyeler" : "Sunucular"}</button></div>
+      {#each icerde.slice(0, 5) as k (k.id)}
+        <div class="li">
+          <button class="govde" onclick={() => sohbetAc(k)} title="Mesaj yaz"><Avatar kisi={k} boy={36} /><span class="tx"><b>{k.ad}</b><span>{k.oyun ? `${k.oyun} oynuyor` : "Çevrim içi"}</span></span><span class="sag"><Icon name="chat" size={16} /></span></button>
         </div>
-        {#each reminders as r (r.id)}
-          <div class="li" class:hot={r.notified}>
-            <span class="t">{r.title}</span>
-            <span class="m tnum">{when(r.dueAt)} · {relative(r.dueAt)}</span>
-          </div>
-        {:else}
-          <p class="sub small">Yaklaşan hatırlatıcı yok.</p>
-        {/each}
-      </section>
-
-      <section class="panel">
-        <div class="spread">
-          <h3 class="h2"><Icon name="note" />Son notlar</h3>
-          <button class="link" onclick={() => onnavigate("notes")}>Tümü</button>
-        </div>
-        {#each notes as n (n.id)}
-          <button class="li note" onclick={() => onnavigate("notes")}>
-            <span class="t">{n.title || "Başlıksız not"}</span>
-            <span class="m">{ago(n.updatedAt)}</span>
-          </button>
-        {:else}
-          <p class="sub small">Henüz not yok. <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>N</kbd> ile her yerden yazabilirsin.</p>
-        {/each}
-      </section>
-    </div>
-
-    <div class="col">
-      <section class="panel">
-        <div class="spread">
-          <h3 class="h2"><Icon name="download" />İndirmeler</h3>
-          <button class="link" onclick={() => onnavigate("videos")}>İndirici</button>
-        </div>
-        {#each dlRecent as d (d.id)}
-          {@const pct = Math.round((downloads.live[d.id]?.progress ?? d.progress) * 100)}
-          <button class="li note" onclick={() => onnavigate("videos")}>
-            <span class="t">{d.title}</span>
-            <span class="m tnum">{d.status === "done" ? "indi ✓" : d.status === "queued" ? "sırada" : d.status === "error" ? "hata" : d.status === "paused" ? "duraklatıldı" : `%${pct}`}</span>
-          </button>
-        {:else}
-          <p class="sub small">Devam eden indirme yok. Bir video bağlantısını <button class="link inl" onclick={() => onnavigate("videos")}>İndirici</button>'ye yapıştır.</p>
-        {/each}
-      </section>
-
-      {#if servers.length}
-        <section class="panel">
-          <div class="spread">
-            <h3 class="h2"><Icon name="server" />Sunucular</h3>
-            <button class="link" onclick={() => onnavigate("servers")}>Tümü</button>
-          </div>
-          {#each liveServers as s (s.id)}
-            {@const st = statuses[s.id]}
-            <button class="li note" onclick={() => onnavigate("servers")}>
-              <span class="dot {st?.state ?? ''}"></span>
-              <span class="t">{s.name}</span>
-              <span class="m tnum">
-                {#if st?.state === "online" && st.info}{st.info.players}/{st.info.maxPlayers} oyuncu{:else if st?.state === "offline"}kapalı{:else}…{/if}
-              </span>
-            </button>
-          {:else}
-            <p class="sub small">Şu an açık sunucu yok.</p>
-          {/each}
-        </section>
+      {/each}
+      {#if icerde.length > 5}<p class="sub small">ve {icerde.length - 5} arkadaşın daha</p>{/if}
+      {#if !sosyal.anahtar}
+        <div class="bos"><p>Arkadaşların ne oynuyor, kim çevrim içi: Discord ile girince burada görünür.</p><button class="btn ghost sm" onclick={() => onnavigate("social")}><Icon name="discord" size={15} />Giriş yap</button></div>
+      {:else if !icerde.length}
+        <div class="bos"><p>Şu an içeride arkadaşın yok{baskalari ? `, ama ${baskalari} üye çevrim içi` : ""}.</p><button class="btn ghost sm" onclick={() => onnavigate("feed")}><Icon name="users" size={15} />Oyuncu ara</button></div>
       {/if}
+      {#each acikSunucu as s (s.id)}
+        <div class="li"><button class="govde" onclick={() => onnavigate("servers")}><span class="gorsel"><Icon name="server" size={18} /></span><span class="tx"><b>{s.name}</b><span>Sunucuda {durumlar[s.id]!.info!.players} kişi oynuyor</span></span><span class="sag tnum">{durumlar[s.id]!.info!.players}/{durumlar[s.id]!.info!.maxPlayers}</span></button></div>
+      {/each}
+    </section>
 
-      <section class="panel">
-        <h3 class="h2"><Icon name="keyboard" />Her yerden çalışan kısayollar</h3>
-        <ul class="keys">
-          <li><span>Kulaklık ↔ hoparlör</span><span><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>A</kbd></span></li>
-          <li><span>Mikrofonu sessize al</span><span><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>M</kbd></span></li>
-          <li><span>Mikrofon kilidi</span><span><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>L</kbd></span></li>
-          <li><span>Hızlı not</span><span><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>N</kbd></span></li>
-        </ul>
-        <button class="link" onclick={() => onnavigate("settings/kisayollar")}>Kısayolları değiştir →</button>
-      </section>
+    <section class="panel">
+      <h3 class="h2"><Icon name="clock" />Kaldığın yer</h3>
+      {#each kaldigin as s (s.id)}{@render satir(s)}{:else}<p class="sub">Oynadığın oyun, dinlediğin şarkı ve son notun burada görünecek.</p>{/each}
+    </section>
 
-      <section class="panel">
-        <h3 class="h2"><Icon name="folder" />Veri klasörün</h3>
-        <div class="path">{info?.dataDir ?? "…"}</div>
-        <div class="spread">
-          <span class="sub small tnum">
-            Veritabanı {info ? formatSize(info.dbSize) : "…"}{#if lastBackup} · son yedek {lastBackup.created}{/if}
-          </span>
-          <button class="btn ghost" onclick={() => api.openDataFolder()}><Icon name="folder" />Aç</button>
-        </div>
-      </section>
+    <section class="panel">
+      <div class="spread"><h3 class="h2"><Icon name="bell" />Sırada</h3><button class="link" onclick={() => onnavigate("reminders")}>Hatırlatıcı kur</button></div>
+      {#each sirada as s (s.id)}{@render satir(s)}{:else}<p class="sub">Yaklaşan bir şey yok. Aramaya “çay demle 20 dk sonra hatırlat” yazabilirsin.</p>{/each}
+    </section>
 
-      <section class="panel">
-        <h3 class="h2"><Icon name="info" />Bilmekte fayda var</h3>
-        <ul class="tips">
-          <li>Pencereyi kapatınca GMID Tool <b>tepside</b> (saatin yanında) çalışmaya devam eder; hatırlatıcılar ve sayaçlar yine çalar.</li>
-          <li>Bir notu <b>masaüstüne yapıştırabilirsin</b>: her zaman üstte duran küçük bir not olur.</li>
-          <li>Windows açılınca kendiliğinden başlaması için: <button class="link" onclick={() => onnavigate("settings")}>Ayarlar → Başlangıç</button></li>
-        </ul>
-      </section>
-    </div>
+    <section class="panel">
+      <h3 class="h2"><Icon name="sparkle" />Yeni</h3>
+      {#each yeni as s (s.id)}{@render satir(s)}{/each}
+    </section>
   </div>
 </div>
 
 <style>
-  .home { display: flex; flex-direction: column; gap: 20px; max-width: 1400px; margin: 0 auto; }
-  .hello {
-    position: relative; overflow: hidden; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap;
-    padding: 26px 28px; border-radius: 20px; border: 1px solid rgba(227, 194, 112, 0.28);
-    background: radial-gradient(ellipse at 12% 120%, rgba(227, 150, 60, 0.22), transparent 55%), linear-gradient(120deg, #1a2742, #15181e 60%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 14px 34px rgba(0, 0, 0, 0.35);
-  }
-  .hello .kale { position: absolute; right: 30%; bottom: -6px; width: min(300px, 32%); fill: rgba(227, 194, 112, 0.05); pointer-events: none; }
-  .hello .kale .kapi { fill: rgba(240, 180, 90, 0.09); }
-  .selam, .hello .row { position: relative; }
-  .selam { display: flex; flex-direction: column; gap: 4px; }
-  .odalar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  @media (max-width: 1000px) { .odalar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .oda {
-    position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 16px; text-align: left; cursor: pointer;
-    border: 1px solid rgba(255, 255, 255, 0.07); color: var(--text);
-    background: linear-gradient(135deg, color-mix(in srgb, var(--renk) 55%, #14161a), #16181d 75%);
-    transition: transform 0.16s, border-color 0.16s, box-shadow 0.16s;
-  }
-  .oda::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 0% 0%, rgba(255, 255, 255, 0.09), transparent 55%); pointer-events: none; }
-  .oda:hover { transform: translateY(-2px); border-color: rgba(227, 194, 112, 0.55); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(227, 194, 112, 0.2); }
-  .oda .simge { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 14px; color: var(--gold-glow); background: rgba(0, 0, 0, 0.28); box-shadow: inset 0 0 0 1px rgba(227, 194, 112, 0.25); }
-  .oda .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .oda b { font-family: var(--f-display); font-size: 15.5px; }
-  .oda .tx span { font-size: 12.5px; color: rgba(233, 236, 241, 0.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .oda .ok { color: var(--muted); opacity: 0; transform: translateX(-4px); transition: opacity 0.16s, transform 0.16s; }
-  .oda:hover .ok { opacity: 1; transform: none; color: var(--gold); }
-  .date { text-transform: capitalize; }
+  .home { display: flex; flex-direction: column; gap: 16px; max-width: 1400px; margin: 0 auto; }
+  .hello { position: relative; overflow: hidden; display: flex; align-items: center; min-height: 176px; padding: 24px 28px; border-radius: 20px; border: 1px solid rgba(227, 194, 112, 0.28); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35); }
+  .hello.sus { min-height: 200px; }
+  .selam { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 6px; max-width: 640px; }
+  .row { margin-top: 8px; }
+  .date { margin: 0; color: rgba(233, 236, 241, 0.75); font-size: 14px; }
+  .date::first-letter { text-transform: capitalize; }
   h2 { font-family: var(--f-display); font-weight: 800; font-size: clamp(22px, 2.6vw, 30px); margin: 0; text-wrap: balance; }
   h2 em { font-style: normal; color: var(--gold); }
-  .grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
-  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-  .panel { display: flex; flex-direction: column; gap: 10px; }
-  .li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid transparent; text-align: left; width: 100%; }
-  .li.note:hover { border-color: var(--gold-dim); }
-  .li.hot { border-color: rgba(227, 194, 112, 0.45); background: rgba(227, 194, 112, 0.07); }
-  .li .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); align-self: center; flex: none; }
-  .dot.online { background: var(--good); box-shadow: 0 0 8px rgba(92, 192, 138, 0.6); }
-  .dot.offline { background: var(--bad); }
-  .li .m { color: var(--muted); font-size: 12px; white-space: nowrap; }
-  .keys { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-  .keys li { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--muted); }
-  .keys li span:last-child { display: flex; gap: 3px; }
-  kbd { font-family: var(--f-body); font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 5px; background: var(--coal); border: 1px solid var(--line-2); color: var(--text); }
-  .tips { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; color: var(--muted); }
-  .tips b { color: var(--text); font-weight: 600; }
-  .link { border: 0; background: none; padding: 0; color: var(--teal); font-weight: 600; align-self: flex-start; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .panel { display: flex; flex-direction: column; gap: 8px; min-height: 150px; }
+  .panel p { margin: 0; }
+  .li { display: flex; align-items: center; gap: 8px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid transparent; padding-right: 8px; transition: border-color 0.15s, background 0.15s; }
+  .li:hover { border-color: var(--gold-dim); }
+  .li.vurgu { border-color: rgba(227, 194, 112, 0.45); background: rgba(227, 194, 112, 0.08); }
+  .govde { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px 4px 8px 10px; border: 0; background: none; color: var(--text); text-align: left; }
+  .gorsel { flex: none; width: 52px; height: 36px; border-radius: 8px; overflow: hidden; display: grid; place-items: center; background: rgba(227, 194, 112, 0.09); color: var(--gold); }
+  .gorsel.dik { height: 48px; width: 36px; margin: 0 8px; }
+  .gorsel img { width: 100%; height: 100%; object-fit: cover; }
+  .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .tx b, .tx span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tx b { font-weight: 600; font-size: 14.5px; }
+  .tx span { font-size: 13px; color: var(--muted); }
+  .sag { flex: none; color: var(--muted); font-size: 13px; }
+  .vurgu .sag { color: var(--gold-glow); font-weight: 700; }
+  .canli { width: 9px; height: 9px; border-radius: 50%; background: var(--dim); }
+  .canli.var { background: var(--good); box-shadow: 0 0 8px rgba(92, 192, 138, 0.7); }
+  .bos { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px dashed var(--line-2); border-radius: 12px; color: var(--muted); }
+  .bos p { flex: 1; }
+  .link { border: 0; background: none; padding: 0; color: var(--teal); font-weight: 600; }
   .link:hover { color: var(--neon); }
-  .link.inl { display: inline; }
-  @media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 1000px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 </style>

@@ -351,7 +351,7 @@ function bildirimYazisi(tur: string, ad: string, v: Record<string, unknown>): [s
     case "sikayet":
       return [`${ad} bir paylaşımı şikâyet etti${v.metin ? `: ${v.metin}` : ""} · Akış'ta bak`, "flag"];
     case "rapor":
-      return [`${ad} sorun bildirdi${v.metin ? `: ${v.metin}` : ""} · Ayarlar → Topluluk'ta bak`, "flag"];
+      return [`${ad} sorun bildirdi${v.metin ? `: ${v.metin}` : ""} · Ayarlar → Hesap ve paylaşım'da bak`, "flag"];
     case "rapor-cozuldu":
       return [`Bildirdiğin sorun çözüldü olarak işaretlendi · ${ad}`, "star"];
     case "anma":

@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Fırsatlar: her platformda şu an ücretsiz oyunlar, Epic'in sıradaki ücretsizi ve istek listendeki indirimler.
+  import Bilgi from "../components/Bilgi.svelte";
   import { onMount } from "svelte";
   import { api } from "../api";
   import { dealsBadge, enterDeals, freeKey, leaveDeals, wishKey } from "../dealsBadge.svelte";
@@ -135,9 +136,8 @@
     <div class="htx">
       <h2>Fırsatlar</h2>
       <p class="sub">
-        Her platformda şu an <b>ücretsiz</b> oyunlar ve istek listendeki oyunların indirimleri. Yenisi çıkınca Windows bildirimiyle haber
-        veririm.
-      </p>
+        Her platformda şu an <b>ücretsiz</b> oyunlar ve istek listendeki oyunların indirimleri.<Bilgi>Yenisi çıkınca Windows bildirimiyle haber
+        veririm.</Bilgi></p>
       <span class="sub small">
         {snap?.fetchedAt ? `Son bakış ${ago(snap.fetchedAt, now)}` : "Henüz bakılmadı"} · GamerPower, Epic, Steam, CheapShark
       </span>
@@ -302,8 +302,8 @@
   .card:hover { border-color: var(--gold-dim); transform: translateY(-2px); }
   .card.fresh { border: 2px solid var(--bad); box-shadow: 0 0 0 3px rgba(224, 106, 106, 0.16), 0 8px 24px rgba(224, 106, 106, 0.12); }
   .card.fresh:hover { border-color: #f08080; }
-  .newtag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 6px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; }
-  .newtag.sm { font-size: 10px; padding: 1px 6px; margin-left: 8px; vertical-align: 2px; }
+  .newtag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 6px; background: var(--bad); color: #fff; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; }
+  .newtag.sm { font-size: 12px; padding: 1px 6px; margin-left: 8px; vertical-align: 2px; }
   .newtag.corner { position: absolute; right: 8px; top: 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
   .newhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .sep { display: flex; align-items: center; gap: 10px; margin: 6px 0 2px; color: var(--dim); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
@@ -315,7 +315,7 @@
   .img img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ph { display: grid; place-items: center; height: 100%; padding: 10px; color: var(--muted); font-weight: 700; }
   /* Kart rengi oyunu veren siteden (--c): üstte renk şeridi, adı rozet olarak. */
-  .badge { position: absolute; left: 8px; top: 8px; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 800; background: rgba(10, 11, 13, 0.82); color: var(--c); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); }
+  .badge { position: absolute; left: 8px; top: 8px; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 800; background: rgba(10, 11, 13, 0.82); color: var(--c); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); }
   .card:not(.fresh) { border-top: 3px solid var(--c); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 9%, transparent), rgba(255, 255, 255, 0.02) 45%); }
   .card:not(.fresh):hover { border-color: color-mix(in srgb, var(--c) 60%, transparent); border-top-color: var(--c); }
   .plat { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 6px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--c) 45%, var(--line)); background: rgba(255, 255, 255, 0.04); color: var(--text); font-size: 12.5px; font-weight: 700; cursor: pointer; }

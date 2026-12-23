@@ -243,7 +243,7 @@
   .ic:disabled { opacity: 0.35; }
   .ic.kucuk { width: 24px; height: 24px; }
   .ayarlar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; border-radius: 12px; background: rgba(0, 0, 0, 0.25); }
-  .ayarlar label { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--dim); }
+  .ayarlar label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--dim); }
   .ayarlar .genis { grid-column: 1 / -1; }
   .ayarlar .sag { display: flex; justify-content: flex-end; }
   .ayarlar input, .ayarlar select, .ekle input { background: var(--coal-2); border: 1px solid var(--line-2); border-radius: 9px; padding: 7px 9px; color: var(--text); font: inherit; font-size: 13px; outline: none; color-scheme: dark; }
@@ -256,13 +256,13 @@
   .kapak img { width: 100%; height: 100%; object-fit: cover; opacity: 0.85; }
   .simdi { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .simdi b { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ilerle { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--dim); margin-top: 4px; }
+  .ilerle { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--dim); margin-top: 4px; }
   .ilerle input { flex: 1; accent-color: var(--gold); }
   .bos { margin: 0; }
   .ic.acik { color: var(--gold); }
   .ic.acik:disabled { opacity: 1; }
   .ic.tekrar { position: relative; }
-  .bir { position: absolute; right: 3px; bottom: 2px; font-size: 9px; font-weight: 900; color: var(--gold); }
+  .bir { position: absolute; right: 3px; bottom: 2px; font-size: 12px; font-weight: 900; color: var(--gold); }
   .panel-oda.genis { width: min(760px, calc(100vw - 120px)); }
   .tam-dugme { position: absolute; right: 8px; bottom: 8px; z-index: 2; width: 34px; height: 34px; border-radius: 9px; border: 0; background: rgba(0, 0, 0, 0.55); color: #fff; display: grid; place-items: center; cursor: pointer; opacity: 0; transition: opacity 0.15s; }
   .sahne:hover .tam-dugme, .tam .tam-dugme { opacity: 1; }
@@ -284,16 +284,16 @@
   .ekle { display: flex; gap: 6px; align-items: center; }
   .ekle input:not([type="checkbox"]) { flex: 1; min-width: 0; }
   .liste { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 2px; }
-  .ara-baslik { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold-dim); margin-top: 6px; }
+  .ara-baslik { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold-dim); margin-top: 6px; }
   .satir { display: flex; align-items: center; gap: 8px; padding: 4px 2px; }
   .no { width: 18px; text-align: right; color: var(--dim); font-size: 12px; }
   .satir-yazi { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
   .satir-yazi b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .kisi { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; cursor: pointer; padding: 0; text-align: left; }
-  .rozet { font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
+  .rozet { font-size: 12px; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
   .rozet.sahip { background: rgba(227, 194, 112, 0.18); color: var(--gold-glow); }
   .rozet.dj { background: rgba(108, 182, 255, 0.16); color: #8cc6ff; }
-  .mini { border: 1px solid var(--line-2); background: none; color: var(--muted); border-radius: 7px; padding: 2px 7px; font: inherit; font-size: 11.5px; cursor: pointer; white-space: nowrap; }
+  .mini { border: 1px solid var(--line-2); background: none; color: var(--muted); border-radius: 7px; padding: 2px 7px; font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
   .mini:hover { color: var(--text); }
   .mini.kirmizi:hover { color: #ff8a8d; border-color: rgba(229, 72, 77, 0.5); }
   footer { display: flex; align-items: center; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }

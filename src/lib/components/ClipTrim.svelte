@@ -4,6 +4,7 @@
   // MB ve netlik yanında yazar), hazırla, sonucu burada izle; beğenmezsen başka seçenekle dene. Kısa seçim = daha
   // net görüntü (aynı boyuta daha az saniye düşer).
   // "sosyal" kipi: aynı kırpma, ama seçenekler yerine ad ve açıklama; GMID Akış'ta paylaşılır (7 gün durur).
+  import Bilgi from "./Bilgi.svelte";
   import { onMount } from "svelte";
   import { api } from "../api";
   import { on } from "../bus";
@@ -501,7 +502,7 @@
       {:else if progress !== null}
         <div class="prog"><span class="small">Hazırlanıyor · %{Math.round(progress * 100)}</span><span class="pbar"><i style:width="{progress * 100}%"></i></span></div>
       {:else if sosyalKip}
-        <span class="sub small">Akışta 7 gün görünür, sonra video da paylaşım da silinir; aldığı beğeniler profilinde kalır. Klibin kendisine dokunulmaz.</span>
+        <span class="sub small">Akışta 7 gün görünür, sonra video da paylaşım da silinir; aldığı beğeniler profilinde kalır.<Bilgi>Klibin kendisine dokunulmaz.</Bilgi></span>
       {:else}
         <span class="sub small">
           {choice?.options.limitMb === null ? "Kopya klibin yanına kaydedilir; orijinale dokunulmaz." : "Kopya panoya gelir: Discord'da Ctrl+V. Beğenmezsen başka seçenekle yeniden dene; orijinale dokunulmaz."}
@@ -547,7 +548,7 @@
   .h:hover { background: var(--gold-glow); }
   .head { position: absolute; top: -6px; bottom: -6px; width: 2px; background: #fff; transform: translateX(-1px); pointer-events: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); }
   .head::before { content: ""; position: absolute; top: -4px; left: -4px; width: 10px; height: 10px; border-radius: 50%; background: #fff; }
-  .bub { position: absolute; top: -21px; transform: translateX(-100%); font-size: 11px; font-weight: 700; color: var(--gold-glow); pointer-events: none; white-space: nowrap; padding-right: 4px; }
+  .bub { position: absolute; top: -21px; transform: translateX(-100%); font-size: 12px; font-weight: 700; color: var(--gold-glow); pointer-events: none; white-space: nowrap; padding-right: 4px; }
   .bub.end { transform: none; padding: 0 0 0 4px; }
   .ctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .play { width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--gold); color: #1b1608; display: grid; place-items: center; flex: none; }
@@ -558,7 +559,7 @@
   .ib.on { color: var(--gold); border-color: var(--gold-dim); background: rgba(227, 194, 112, 0.1); }
   .len { margin: 0 auto 0 6px; font-size: 13px; color: var(--muted); }
   .len b { color: var(--text); }
-  .keys { font-size: 11.5px; color: var(--dim); }
+  .keys { font-size: 12px; color: var(--dim); }
   .stage { position: relative; }
   .pv { position: absolute; left: 10px; right: 10px; top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px 6px 12px; border-radius: 10px; background: rgba(18, 20, 23, 0.86); font-size: 13px; }
   .tip { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(227, 194, 112, 0.08); border: 1px solid rgba(227, 194, 112, 0.35); font-size: 13px; color: var(--muted); flex-wrap: wrap; }
@@ -570,14 +571,14 @@
   .ch:hover { border-color: var(--gold-dim); }
   .ch[aria-pressed="true"] { border-color: var(--gold); background: rgba(227, 194, 112, 0.12); }
   .ch .top { display: flex; align-items: center; gap: 6px; width: 100%; }
-  .ch em { margin-left: auto; font-style: normal; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--gold); color: #1b1608; }
+  .ch em { margin-left: auto; font-style: normal; font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--gold); color: #1b1608; }
   .ch .size { font-family: var(--f-display); font-size: 20px; font-weight: 700; }
   .ch .meta { font-size: 12.5px; color: var(--muted); }
-  .ch .q { font-size: 11.5px; font-weight: 700; }
+  .ch .q { font-size: 12px; font-weight: 700; }
   .ch .q.good { color: var(--good); }
   .ch .q.warn { color: var(--gold-glow); }
   .ch .q.bad { color: var(--bad); }
-  .ch .note { font-size: 11.5px; color: var(--dim); line-height: 1.4; }
+  .ch .note { font-size: 12px; color: var(--dim); line-height: 1.4; }
   .results { display: flex; flex-direction: column; gap: 6px; }
   .res { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); font-size: 13px; flex-wrap: wrap; }
   .res span { flex: 1 1 220px; }

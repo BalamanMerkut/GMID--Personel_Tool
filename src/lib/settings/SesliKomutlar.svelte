@@ -2,6 +2,7 @@
 <script lang="ts">
   // Kendi sesli komutların: bir cümle ve duyunca açılacak bağlantı ya da program. Tuşsuz dinleyici (Vosk,
   // tamamen bu bilgisayarda) cümleyi duyunca hedefi açar. Hangi cümle, neyi açacağı tamamen kullanıcının seçimi.
+  import Bilgi from "../components/Bilgi.svelte";
   import { api } from "../api";
   import Switch from "../components/Switch.svelte";
   import Icon from "../Icon.svelte";
@@ -100,11 +101,9 @@
     <div>
       <b><Icon name="mic" size={15} /> Kendi sesli komutların</b>
       <span class="sub small">
-        Bir cümle yaz, duyunca neyin açılacağını seç: bir bağlantı (ör. bir site) ya da bilgisayarındaki bir program.
-        Açıkken mikrofon, öteki tuşsuz komutlar gibi sürekli <b>bu bilgisayarda</b> dinlenir; ses hiçbir yere gitmez.
-        Cümleyi duyunca seçtiğin şey kendiliğinden açılır. Küçük dinleyici emin olamazsa ve Whisper kuruluysa (Sesle yazma), son birkaç saniye
-        Whisper'la doğrulanır (yine bu bilgisayarda); böylece hızlı ya da kısık söylenen cümle de kaçmaz.
-      </span>
+        Bir cümle yaz; duyunca seçtiğin site ya da program açılsın. Açıkken mikrofon sürekli <b>bu bilgisayarda</b> dinlenir, ses
+        hiçbir yere gitmez.<Bilgi>Küçük dinleyici emin olamazsa ve Whisper kuruluysa (Sesle yazma), son birkaç saniye
+        Whisper'la doğrulanır (yine bu bilgisayarda); böylece hızlı ya da kısık söylenen cümle de kaçmaz.</Bilgi></span>
       {#if acik && durum}<span class="sub small durum">{durum}</span>{/if}
     </div>
     <Switch label="Kendi sesli komutların" checked={acik} onchange={ac} />

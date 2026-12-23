@@ -61,7 +61,7 @@ const BAGLAN: &str = r##"<!doctype html>
   </div>
   <p id="yok" hidden>Bu bağlantıda davet kodu yok. Discord'daki karttan <b>Bağlan</b>'a basıp yeniden dene.</p>
   <small>GMID Tool yok ya da eski mi? <a href="{KURULUM}">İndir</a>, kur (eskisinin üstüne kurulur, ayarların kalır), sonra bu sayfadaki düğmeye bas.<br>
-  Düğme çalışmazsa daveti kopyala, GMID Tool → Ayarlar → Topluluk → Davetle bağlan kutusuna yapıştır.</small>
+  Düğme çalışmazsa daveti kopyala, GMID Tool → Ayarlar → Hesap ve paylaşım → Davetle bağlan kutusuna yapıştır.</small>
 </main>
 <script>
   const kod = /[#&]k=([0-9a-f]{64})/.exec(location.hash)?.[1];

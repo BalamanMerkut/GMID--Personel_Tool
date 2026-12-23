@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import Bilgi from "../components/Bilgi.svelte";
   // Bağlantı Testi: modem, internet, GMID sunucuları ve Steam'e aynı anda ping; en üstte tek cümlelik teşhis
   // ("sorun ev ağında / sağlayıcıda / sunucuda"). Her satırda ortalama, en iyi/kötü, titreme, kayıp ve
   // her ping'in küçük çubuğu (kırmızı çizgi: yanıt gelmedi).
@@ -105,9 +106,9 @@
 
 
   <p class="sub small foot">
-    50 ms altı çok iyi, 50–100 ms oynanır, 100 ms üstü gecikme hissedilir. <b>Titreme</b> (ping'in oynaması) ve <b>kayıp</b>,
-    ping'in kendisinden bile önemlidir: takılma ve ışınlanma bunlardan olur. Oyundayken Oyun İçi Panel'deki
-    <b>Ping</b> kartından tek tıkla ölçebilirsin. DNS seçimi Ayarlar → İnternet & DNS'te.
+    50 ms altı çok iyi, 50–100 ms oynanır, 100 ms üstü gecikme hissedilir.<Bilgi><b>Titreme</b> (ping'in oynaması) ve <b>kayıp</b>
+    ping'in kendisinden bile önemlidir: takılma ve ışınlanma bunlardan olur. Oyundayken oyun içi paneldeki
+    <b>Ping</b> kartından ölçebilirsin. DNS: Ayarlar → İndirme ve internet.</Bilgi>
   </p>
 </div>
 
@@ -150,7 +151,7 @@
   .big.bad { color: var(--bad); }
   .big.none { color: var(--dim); }
   .loss { display: flex; flex-direction: column; align-items: flex-end; font-weight: 700; color: var(--muted); }
-  .loss small { font-size: 10.5px; color: var(--dim); font-weight: 600; }
+  .loss small { font-size: 12px; color: var(--dim); font-weight: 600; }
   .loss.bad { color: var(--bad); }
   .foot { line-height: 1.55; }
   @keyframes pulse { 50% { transform: scale(1.12); opacity: 0.6; } }

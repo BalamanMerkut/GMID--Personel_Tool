@@ -2,6 +2,7 @@
 <script lang="ts">
   // Kolaj: şablon seç, fotoğrafları kutulara sürükle bırak (ya da kutuya tıkla), kutunun içinde kaydır
   // ve tekerlekle yakınlaştır, kutular arasında sürükleyerek yer değiştir; sonunda tek resim olarak kaydet.
+  import Bilgi from "../Bilgi.svelte";
   import Icon from "../../Icon.svelte";
   import { notify } from "../../toast.svelte";
   import { canvas } from "../../photo/pipeline";
@@ -503,9 +504,8 @@
   {/if}
   <p class="hint">
     Fotoğrafları pencereye sürükleyip istediğin kutunun üstüne bırak ya da boş kutuya tıklayıp <b>Ctrl+V</b> ile ekran
-    görüntüsünü yapıştır (kutu seçili değilse ilk boş kutuya girer). Kutunun içinde sürükleyerek
-    kaydır, fare tekerleğiyle yakınlaştır; bir fotoğrafı başka kutuya sürüklersen yer değiştirirler.
-  </p>
+    görüntüsünü yapıştır (kutu seçili değilse ilk boş kutuya girer).<Bilgi>Kutunun içinde sürükleyerek
+    kaydır, fare tekerleğiyle yakınlaştır; bir fotoğrafı başka kutuya sürüklersen yer değiştirirler.</Bilgi></p>
 </div>
 
 <script module lang="ts">
@@ -523,7 +523,7 @@
   .acts { display: flex; gap: 6px; flex-wrap: wrap; }
   .body { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 10px; height: calc(100vh - 250px); min-height: 500px; }
   .side { overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(34, 37, 42, 0.72); }
-  h4 { margin: 4px 0 0; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); font-weight: 600; }
+  h4 { margin: 4px 0 0; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); font-weight: 600; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip-b { padding: 6px 10px; border-radius: 9px; border: 1px solid var(--line-2); background: transparent; color: var(--text); font-size: 12.5px; cursor: pointer; }
   .chip-b.on { border-color: var(--gold); color: var(--gold); background: rgba(227, 194, 112, 0.12); }

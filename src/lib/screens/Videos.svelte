@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // İndirici: bağlantı → kalite (dublaj, altyazı) → indir. Bitenler Müzik'da.
+  import Bilgi from "../components/Bilgi.svelte";
   import { onMount } from "svelte";
   import { api, formatSize, inTauri } from "../api";
   import { on } from "../bus";
@@ -399,10 +400,8 @@
       </div>
     {:else if !probing && !probeError}
       <p class="sub small hint">
-        İpucu: Tarayıcıda her sitedeki videoyu (üstündeki <b>GMID ile indir</b> düğmesi ya da sağ tık) indirmek için eklentiyi kur (sağda).
-        YouTube çalma listesi bağlantısı yapıştırırsan videoları seçerek toplu indirebilirsin.
-        İndirilenler <b>Videolar</b> klasörüne, siteye göre ayrılarak iner.
-      </p>
+        İpucu: Tarayıcıda her sitedeki videoyu (üstündeki <b>GMID ile indir</b> düğmesi ya da sağ tık) indirmek için eklentiyi kur (sağda).<Bilgi>YouTube çalma listesi bağlantısı yapıştırırsan videoları seçerek toplu indirebilirsin.
+        İndirilenler <b>Videolar</b> klasörüne, siteye göre ayrılarak iner.</Bilgi></p>
     {/if}
   </section>
 
@@ -415,9 +414,8 @@
         </button>
       </div>
       <p class="sub small">
-        Video indirmek için üç ücretsiz araç gerekiyor. Uygulama küçük kalsın diye birlikte gelmediler; resmî
-        sayfalarından <b>GMID Tool\Araclar</b> klasörüne indirilir (toplam ~{tools.tools.filter((t) => !t.installed).reduce((s, t) => s + t.sizeMb, 0)} MB).
-      </p>
+        Video indirmek için üç ücretsiz araç gerekiyor.<Bilgi>Uygulama küçük kalsın diye birlikte gelmediler; resmî
+        sayfalarından <b>GMID Tool\Araclar</b> klasörüne indirilir (toplam ~{tools.tools.filter((t) => !t.installed).reduce((s, t) => s + t.sizeMb, 0)} MB).</Bilgi></p>
       {#each tools.tools as t (t.id)}
         {@const p = toolProgress[t.id]}
         <div class="tool">
@@ -512,9 +510,8 @@
             <span class="dot"></span>Bağlı{bridge.browser ? ` · ${bridge.browser}` : ""}{bridge.lastSeen ? ` · ${ago(bridge.lastSeen)} görüldü` : ""}
           </p>
           <p class="sub small">
-            Her sitede bir videonun üstüne gelince sağ üstte <b>GMID ile indir</b> düğmesi çıkar. Videoya sağ tıklayıp
-            <b>GMID Tool ile indir</b> menüsünden kalite seçebilir, eklenti simgesinden sayfadaki videoları görebilirsin.
-          </p>
+            Her sitede bir videonun üstüne gelince sağ üstte <b>GMID ile indir</b> düğmesi çıkar.<Bilgi>Videoya sağ tıklayıp
+            <b>GMID Tool ile indir</b> menüsünden kalite seçebilir, eklenti simgesinden sayfadaki videoları görebilirsin.</Bilgi></p>
           <p class="sub small">Uygulama güncellenince eklenti de güncellenir: <code>chrome://extensions</code> sayfasında GMID'in ⟳ (yenile) düğmesine bir kez bas.</p>
           <div class="row">
             <button class="link" onclick={() => (showSteps = !showSteps)}>{showSteps ? "Adımları gizle" : "Kurulum adımları"}</button>
@@ -609,7 +606,7 @@
   .probe { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); gap: 18px; align-items: start; }
   .pthumb, .jthumb { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--coal-2); }
   .pthumb img, .jthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .dur { position: absolute; right: 6px; bottom: 6px; background: rgba(0, 0, 0, 0.75); font-size: 11.5px; font-weight: 600; padding: 1px 6px; border-radius: 5px; }
+  .dur { position: absolute; right: 6px; bottom: 6px; background: rgba(0, 0, 0, 0.75); font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 5px; }
   .pinfo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .ptitle { font-family: var(--f-display); font-size: 16px; }
   .qgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
@@ -624,11 +621,11 @@
   .qd { grid-area: d; font-size: 12px; color: var(--muted); min-height: 16px; }
   .qs { grid-area: s; font-size: 12px; color: var(--muted); align-self: end; }
   .qgo { grid-area: g; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--gold); }
-  .tag { font-family: var(--f-body); font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); border: 1px solid var(--gold-dim); border-radius: 999px; padding: 0 6px; }
+  .tag { font-family: var(--f-body); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); border: 1px solid var(--gold-dim); border-radius: 999px; padding: 0 6px; }
 
   .listbtn { align-self: flex-start; margin-top: 8px; }
   .langrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
-  .lbl { font-size: 11.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--dim); min-width: 92px; }
+  .lbl { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--dim); min-width: 92px; }
   .subs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .subs .chipbtn { font-family: var(--f-body); }
   .chipbtn[aria-pressed="true"] { border-color: var(--gold); color: var(--gold-glow); background: rgba(227, 194, 112, 0.12); }

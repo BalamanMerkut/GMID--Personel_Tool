@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import Bilgi from "../components/Bilgi.svelte";
   import Sekmeler from "../components/Sekmeler.svelte";
   // Klipler: NVIDIA, Xbox Game Bar, AMD, OBS, Steam, Medal kayıtları oyuna göre. Dosyalar yerinde kalır.
   // Üzerine gelince sessiz önizleme, tıklayınca büyük görünüm, çift tıklayınca varsayılan programda açılır.
@@ -341,8 +342,7 @@
         <h3>Henüz klip yok</h3>
         <p class="sub">
           NVIDIA'da <b>Alt+F10</b>, Xbox Game Bar'da <b>Win+Alt+G</b> ya da Steam'de <b>F12</b> ile kaydettiğin klipler ve ekran
-          görüntüleri burada, oyuna göre görünür. Dosyalar taşınmaz; GMID yalnızca bulur ve gösterir.
-        </p>
+          görüntüleri burada, oyuna göre görünür.<Bilgi>Dosyalar taşınmaz; GMID yalnızca bulur ve gösterir.</Bilgi></p>
         {#if roots.length}
           <div class="roots">
             {#each roots as r (r.path)}
@@ -554,7 +554,7 @@
   .th img, .still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   .prev { background: #000; }
   .noth { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
-  .srcb { position: absolute; left: 6px; top: 6px; background: rgba(12, 14, 17, 0.82); color: var(--muted); font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 5px; }
+  .srcb { position: absolute; left: 6px; top: 6px; background: rgba(12, 14, 17, 0.82); color: var(--muted); font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 5px; }
   .dur { position: absolute; right: 6px; bottom: 6px; display: inline-flex; align-items: center; background: rgba(12, 14, 17, 0.85); color: var(--text); font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 6px; transition: opacity 0.15s; }
   .fav { position: absolute; right: 6px; top: 4px; border: 0; background: none; color: rgba(255, 255, 255, 0.8); font-size: 20px; line-height: 1; padding: 2px; opacity: 0; transition: opacity 0.12s; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); }
   .fav.on { color: var(--gold-glow); opacity: 1; }

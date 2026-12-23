@@ -483,3 +483,11 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Ayarlar → Görünüm → "Eski uzun menü" açılınca eski menü geliyor mu?
 - [ ] Ctrl+K'ye "15 dk sayaç", "çay demle 20 dk sonra hatırlat", "okey" yaz: doğru iş çıkıyor mu?
 - [ ] Araçlar → Dosya'ya bir video, bir fotoğraf, bir PDF bırak: doğru işler çıkıyor, seçince dosya araçta açılıyor mu?
+
+## v0.282 · Yılbaşı, Giriş Salonu, Ayarlar, yazılar
+
+- [ ] Giriş Salonu'nda kar yağıyor mu, ışıklar yanıyor mu? Ayarlar → Genel → Görünüm'den kapanıyor mu?
+- [ ] Giriş'teki dört kutuda doğru şeyler var mı: arkadaşlar, son oyun/video/not, hatırlatıcı ve maç, yeniler?
+- [ ] Ayarlar'da aradığını 7 başlıktan bulabiliyor musun? "Gelişmiş" satırları açılıyor mu?
+- [ ] "?" işaretine basınca açıklama çıkıyor, yazılar rahat okunuyor mu?
+- [ ] 31 Aralık–1 Ocak: Altın Salonu'nda yılbaşı hediyesi alınıyor mu? Gece yarısı akışta ve Discord'da kutlama çıktı mı?

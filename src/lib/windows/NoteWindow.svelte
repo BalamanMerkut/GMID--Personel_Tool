@@ -130,5 +130,5 @@
   .x:hover { color: var(--text); background: rgba(255, 255, 255, 0.08); }
   .title { background: none; border: 0; outline: 0; font-family: var(--f-display); font-weight: 700; font-size: 17px; padding: 2px 0 6px; }
   .title::placeholder { color: var(--dim); }
-  .foot { margin: 6px 0 0; font-size: 11px; color: var(--dim); }
+  .foot { margin: 6px 0 0; font-size: 12px; color: var(--dim); }
 </style>

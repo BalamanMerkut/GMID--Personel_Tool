@@ -139,10 +139,10 @@
   .gece.kucuk { padding: 10px; gap: 10px; border-radius: 12px; }
   .takvim { flex: none; width: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 8px 4px; border-radius: 12px; background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(227, 194, 112, 0.25); }
   .kucuk .takvim { width: 60px; padding: 6px 2px; align-self: flex-start; }
-  .gun { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); }
+  .gun { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); }
   .saat { font-family: var(--f-display); font-size: 22px; line-height: 1.1; }
   .kucuk .saat { font-size: 17px; }
-  .tarih { font-size: 11px; color: var(--dim); }
+  .tarih { font-size: 12px; color: var(--dim); }
   .bilgi { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
   .kucuk .bilgi { gap: 5px; }
   .ust { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }

@@ -3,6 +3,7 @@
   // Sticker yapıcı: fotoğrafın ya da videonun arka planını yapay zekâ ile siler (bilgisayarda çalışır),
   // istenirse yalnız çizilen kutunun içindeki nesneyi alır; silgi/geri getir fırçasıyla düzeltilir,
   // beyaz kontur, gölge, döndürme ve yazı eklenir; Discord/WhatsApp/Telegram boyutlarında kaydedilir.
+  import Bilgi from "../Bilgi.svelte";
   import { onMount } from "svelte";
   import { api, inTauri } from "../../api";
   import { on } from "../../bus";
@@ -687,7 +688,7 @@
           <div class="chips">
             {#each [[8, "Az"], [12, "Orta"], [15, "Çok"]] as [f, l] (f)}<button class="chip-b" class:on={fps === f} onclick={() => (fps = f as number)}>{l}</button>{/each}
           </div>
-          <p class="hint">Akıcılık arttıkça hareket yumuşar ama dosya büyür ve işlem uzar. {frames ? `Şu an ${frames.bmps.length} kare alındı (${frames.dur.toString().replace(".", ",")} sn).` : ""} Ayarı değiştirince kareler kendiliğinden yeniden alınır. Sticker sınırları: WhatsApp ve Discord en çok 10 sn, Telegram 3 sn.</p>
+          <p class="hint">Akıcılık arttıkça hareket yumuşar ama dosya büyür ve işlem uzar. {frames ? `Şu an ${frames.bmps.length} kare alındı (${frames.dur.toString().replace(".", ",")} sn).` : ""}<Bilgi>Ayarı değiştirince kareler kendiliğinden yeniden alınır. Sticker sınırları: WhatsApp ve Discord en çok 10 sn, Telegram 3 sn.</Bilgi></p>
 
         {/if}
 
@@ -702,7 +703,7 @@
             <button class="chip-b" class:on={boxing} onclick={() => ((boxing = !boxing), (boxDraft = false), (brush = "none"))}>Kutu içine al (kırp)</button>
             {#if box}<button class="chip-b" onclick={() => ((box = null), (boxDraft = false))}>Kutuyu kaldır</button>{/if}
           </div>
-          <p class="hint">Bulanık ya da düşük çözünürlüklü videolarda kesim yerine görüntü arka planıyla birlikte sticker olur. Kutu çizersen yalnız o bölge alınır.</p>
+          <p class="hint">Bulanık ya da düşük çözünürlüklü videolarda kesim yerine görüntü arka planıyla birlikte sticker olur.<Bilgi>Kutu çizersen yalnız o bölge alınır.</Bilgi></p>
         {:else}
         <div class="models">
           {#each Object.entries(MODELS) as [id, m] (id)}
@@ -789,11 +790,11 @@
   .tip.act { display: flex; align-items: center; gap: 8px; white-space: nowrap; padding: 6px 8px 6px 14px; color: var(--text); }
   .tip { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(20, 22, 26, 0.92); border: 1px solid rgba(227, 194, 112, 0.5); color: var(--gold); font-size: 13px; }
   .side { overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(34, 37, 42, 0.72); }
-  h4 { margin: 4px 0 0; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); font-weight: 600; }
+  h4 { margin: 4px 0 0; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); font-weight: 600; }
   .models { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .models button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line-2); background: transparent; color: var(--text); text-align: left; cursor: pointer; }
   .models button.on { border-color: var(--gold); background: rgba(227, 194, 112, 0.1); }
-  .models small { color: var(--muted); font-size: 11.5px; line-height: 1.35; }
+  .models small { color: var(--muted); font-size: 12px; line-height: 1.35; }
   .models .dl { color: var(--teal); }
   .chip-b { padding: 6px 10px; border-radius: 9px; border: 1px solid var(--line-2); background: transparent; color: var(--text); font-size: 12.5px; cursor: pointer; }
   .chip-b.on { border-color: var(--gold); color: var(--gold); background: rgba(227, 194, 112, 0.12); }
@@ -810,6 +811,6 @@
   .cap { width: 100%; }
   .tlist { display: flex; flex-direction: column; gap: 4px; }
   .tlist button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: var(--text); font-size: 13px; cursor: pointer; text-align: left; }
-  .tlist button small { color: var(--muted); font-size: 11.5px; }
+  .tlist button small { color: var(--muted); font-size: 12px; }
   .tlist button.on { border-color: var(--gold); background: rgba(227, 194, 112, 0.1); }
 </style>

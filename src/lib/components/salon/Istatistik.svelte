@@ -152,7 +152,7 @@
   .onde { background: rgba(79, 174, 125, 0.2); }
   .geride { background: rgba(194, 90, 80, 0.2); }
   .fark { min-width: 64px; text-align: right; font-weight: 600; }
-  .vs { font-size: 11px; color: #a2978a; }
+  .vs { font-size: 12px; color: #a2978a; }
   .zarlar { display: inline-flex; gap: 4px; }
   .zar { width: 26px; height: 26px; padding: 4px; border-radius: 6px; display: grid; grid-template-columns: repeat(3, 1fr); place-items: center; background: var(--z); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 2px 4px rgba(0, 0, 0, 0.35); }
   .zar i { width: 4.5px; height: 4.5px; border-radius: 50%; }

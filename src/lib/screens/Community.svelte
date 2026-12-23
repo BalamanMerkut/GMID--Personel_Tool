@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Topluluk: GMID'in tanıtımı, Discord sunucusuna katılma, Discord ile giriş, üyeler (arkadaş ekle, profil).
+  import Bilgi from "../components/Bilgi.svelte";
   import { onMount } from "svelte";
   import logo from "../../assets/gmid-logo.webp";
   import Neler, { type Nel } from "../components/Neler.svelte";
@@ -73,9 +74,8 @@
       <h2>Malikâneye hoş geldin</h2>
       <p>
         GMID, oyun oynayan, film ve dizi konuşan arkadaşların buluştuğu bir Discord malikânesi. Akşam kim hangi oyunda,
-        kim hangi diziyi bitirip kaç puan verdi, hepsi burada. Bir maça birlikte girmek, bir film önermek ya da sadece
-        sohbet etmek için kapımız açık.
-      </p>
+        kim hangi diziyi bitirip kaç puan verdi, hepsi burada.<Bilgi>Bir maça birlikte girmek, bir film önermek ya da sadece
+        sohbet etmek için kapımız açık.</Bilgi></p>
       <div class="hero-dugmeler">
         {#if community.discord}
           <button class="btn discord" onclick={joinDiscord}><Icon name="discord" size={18} />Discord sunucusuna katıl</button>
@@ -102,13 +102,13 @@
   {#if !sosyal.anahtar}
     <section class="panel davet">
       <h3 class="h2"><Icon name="link" />Arkadaşın mı çağırdı?</h3>
-      <p class="sub">Discord'daki <b>Malikâneye bağlan</b> kartında <b>Bağlan</b>'a bas: tarayıcıda açılan sayfa GMID Tool'u kendisi açar, ayrıca giriş yapman gerekmez. Açılmazsa sana gelen bağlantıyı buraya yapıştır.</p>
+      <p class="sub">Discord'daki <b>Malikâneye bağlan</b> kartında <b>Bağlan</b>'a bas: tarayıcıda açılan sayfa GMID Tool'u kendisi açar, ayrıca giriş yapman gerekmez.<Bilgi>Açılmazsa sana gelen bağlantıyı buraya yapıştır.</Bilgi></p>
       <DavetKutusu />
     </section>
     <section class="panel bilgi">
       <h3 class="h2"><Icon name="sparkle" />Giriş yapınca neler var?</h3>
       <div class="neler-yer"><Neler liste={NELER} /></div>
-      <p class="gizli-not"><Icon name="shield" size={16} /><span>Discord hesabınla girersin, şifre yok. Neyin paylaşılacağını Ayarlar → Topluluk'tan sen seçersin; notların ve dosyaların hiç paylaşılmaz.</span></p>
+      <p class="gizli-not"><Icon name="shield" size={16} /><span>Discord hesabınla girersin, şifre yok. Neyin paylaşılacağını Ayarlar → Hesap ve paylaşım'dan sen seçersin; notların ve dosyaların hiç paylaşılmaz.</span></p>
     </section>
   {:else}
     <section class="panel">
@@ -156,7 +156,7 @@
   .parilti { position: absolute; inset: -40% auto auto -10%; width: 420px; height: 420px; border-radius: 50%; background: radial-gradient(circle, rgba(227, 194, 112, 0.22), transparent 65%); pointer-events: none; }
   .logo { position: relative; width: 132px; height: 132px; flex: none; border-radius: 50%; filter: drop-shadow(0 10px 28px rgba(0, 0, 0, 0.5)); }
   .hero-yazi { position: relative; display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
-  .ust-baslik { font-size: 11px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); }
+  .ust-baslik { font-size: 12px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); }
   h2 { margin: 0; font-family: var(--f-display); font-size: 28px; }
   p { margin: 0; color: var(--muted); line-height: 1.55; max-width: 560px; }
   .davet { display: flex; flex-direction: column; gap: 12px; }

@@ -3,6 +3,7 @@
   // Malikâne Emlak: oyuna girince doğrudan tahta açılır. 28 kare parşömen kart (8×8 çerçeve), ortada lacivert keçede
   // büyük tapu / Kâhya kartı, zarlar ve hamle düğmeleri; sağda oyuncular ve mülkleri. Piyonlar kare kare yürür.
   // Kurallar sunucuda.
+  import Bilgi from "../Bilgi.svelte";
   import { onMount } from "svelte";
   import Icon from "../../Icon.svelte";
   import Avatar from "../social/Avatar.svelte";
@@ -194,7 +195,7 @@
   <section class="panel giris">
     <div class="tx">
       <h3 class="h2"><OyunSimge ad="emlak" boy={20} />Malikâne Emlak</h3>
-      <span class="sub">2-6 kişilik mülk oyunu, kendi tahtamız ve kurallarımızla. Semtleri topla, grubu tamamlayınca köşk dik, kirayı topla. Vergiler Şömine Başı'ndaki kumbarada birikir; oraya gelen hepsini alır. Tur sınırı dolunca en zengin kazanır.</span>
+      <span class="sub">2-6 kişilik mülk oyunu, kendi tahtamız ve kurallarımızla. Semtleri topla, grubu tamamlayınca köşk dik, kirayı topla.<Bilgi>Vergiler Şömine Başı'ndaki kumbarada birikir; oraya gelen hepsini alır. Tur sınırı dolunca en zengin kazanır.</Bilgi></span>
     </div>
   </section>
   <MasaLobisi odalar={m.odalar} baska={m.baska} {git} kalkti={() => m.liste()} kece="lacivert" simge="emlak" {mesgul} yeniYazi="Emlak masası aç" yeniAlt="Giriş ve oyun uzunluğu" yeni={m.yeni} katil={m.katil} izle={(id) => m.git(id)} geri={oda ? () => (m.lobide = false) : undefined} {ayarlar} />
@@ -547,7 +548,7 @@
   .o-tx span { font-size: 12px; color: var(--muted); }
   .para { font: 800 20px var(--f-display); color: var(--gold-glow); }
   .mulkler { display: flex; flex-wrap: wrap; gap: 4px; }
-  .mulkler button { width: 24px; height: 17px; padding: 0; border: 0; border-radius: 4px; font-size: 11px; font-weight: 800; line-height: 17px; color: #fff; background: var(--g); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); transition: transform 0.12s; }
+  .mulkler button { width: 24px; height: 17px; padding: 0; border: 0; border-radius: 4px; font-size: 12px; font-weight: 800; line-height: 17px; color: #fff; background: var(--g); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); transition: transform 0.12s; }
   .mulkler button:hover, .mulkler button.secili { transform: translateY(-2px) scale(1.15); box-shadow: 0 0 0 2px var(--gold-glow); }
   .sure { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold); transition: width 0.25s linear; }
   .olaylar { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--muted); max-height: 160px; overflow: auto; }

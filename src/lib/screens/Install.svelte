@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Format: katalogdan listeni yap, tek tıkla kur ya da USB'ye "Format Kiti" çıkar.
+  import Bilgi from "../components/Bilgi.svelte";
   import { onMount } from "svelte";
   import { api, formatSize } from "../api";
   import { on } from "../bus";
@@ -203,10 +204,9 @@
     <div class="htx">
       <h2>Format</h2>
       <p class="sub">
-        Formattan sonra programları tek tek indirme. Listeni yap; ister şimdi tek tıkla kur, ister USB'ye bir
+        Formattan sonra programları tek tek indirme.<Bilgi>Listeni yap; ister şimdi tek tıkla kur, ister USB'ye bir
         <b>Format Kiti</b> çıkar: formattan sonra <b>Kur.bat</b>'a çift tıklarsın, programlar kurulur, GMID de ayarları ve
-        geçmişiyle geri gelir.
-      </p>
+        geçmişiyle geri gelir.</Bilgi></p>
       {#if installedError}
         <p class="warn small"><Icon name="info" size={14} />{installedError}</p>
       {/if}
@@ -433,7 +433,7 @@
   .tile:hover { border-color: var(--line-2); background: rgba(255, 255, 255, 0.04); }
   .tile.sel { border-color: var(--gold-dim); background: rgba(227, 194, 112, 0.08); }
   .av { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; font-weight: 800; font-size: 12px; color: #fff; background: hsl(var(--h) 38% 34%); }
-  .av.sm { width: 28px; height: 28px; border-radius: 8px; font-size: 11px; }
+  .av.sm { width: 28px; height: 28px; border-radius: 8px; font-size: 12px; }
   .tx { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .tx b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tx .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

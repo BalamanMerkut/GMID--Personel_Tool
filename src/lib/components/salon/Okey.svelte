@@ -3,6 +3,7 @@
   // Okey: oyuna girince doğrudan masa açılır, oturup oturmamaya orada karar verilir. Masa: yeşil keçe, köşelerde atılan taşlar, ortada deste ve gösterge,
   // altta ahşap ıstaka (sürükle bırak, tıkla seç / çift tıkla at). "Seri diz" ve "Çift diz" eli otomatik dizer,
   // eli bitirebileceğin an "Bitir" parlar. Kurallar ve denetim sunucuda; masa açıkken saniyede bir yenilenir.
+  import Bilgi from "../Bilgi.svelte";
   import { onMount } from "svelte";
   import Icon from "../../Icon.svelte";
   import Avatar from "../social/Avatar.svelte";
@@ -211,7 +212,7 @@
   <section class="panel giris">
     <div class="tx">
       <h3 class="h2"><OyunSimge ad="okey" boy={20} />Okey</h3>
-      <span class="sub">4 kişilik klasik okey. Boş yerlere bilgisayar oturabilir. El başında masanın girişi alınır, biten hepsini alır; çiftten ya da okey atarak bitirmek iki kat öder. Elin otomatik dizilir, bitirebileceğin an haber verilir.</span>
+      <span class="sub">4 kişilik klasik okey. Boş yerlere bilgisayar oturabilir.<Bilgi>El başında masanın girişi alınır, biten hepsini alır; çiftten ya da okey atarak bitirmek iki kat öder. Elin otomatik dizilir, bitirebileceğin an haber verilir.</Bilgi></span>
     </div>
   </section>
   <MasaLobisi odalar={m.odalar} baska={m.baska} {git} kalkti={() => m.liste()} kece="yesil" simge="okey" {mesgul} yeniYazi="Okey masası aç" yeniAlt="El başına giriş" yeni={m.yeni} katil={m.katil} izle={(id) => m.git(id)} geri={oda ? () => (m.lobide = false) : undefined} {ayarlar} />
@@ -435,9 +436,9 @@
   .yigin.alinir { border-color: var(--gold-glow); cursor: pointer; animation: cagir 1.2s ease-in-out infinite; }
   .alt-tas { position: absolute; width: 37px; height: 50px; border-radius: 6px; background: #d9caa2; transform: translate(4px, 4px) rotate(4deg); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4); }
   .yigin :global(.tas) { position: relative; }
-  .adet { position: absolute; bottom: -8px; right: -8px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center; font-size: 11px; font-weight: 800; background: #1b1d22; color: var(--gold-glow); box-shadow: 0 0 0 2px var(--gold-dim); z-index: 2; }
-  .bos-yer { font-size: 11px; color: rgba(255, 255, 255, 0.55); text-align: center; padding: 4px; }
-  .etiket { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); padding: 2px 10px; border-radius: 999px; background: var(--gold); color: #1b1608; font-size: 11px; font-weight: 800; z-index: 3; }
+  .adet { position: absolute; bottom: -8px; right: -8px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: #1b1d22; color: var(--gold-glow); box-shadow: 0 0 0 2px var(--gold-dim); z-index: 2; }
+  .bos-yer { font-size: 12px; color: rgba(255, 255, 255, 0.55); text-align: center; padding: 4px; }
+  .etiket { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); padding: 2px 10px; border-radius: 999px; background: var(--gold); color: #1b1608; font-size: 12px; font-weight: 800; z-index: 3; }
 
   .orta {
     position: relative; display: flex; align-items: center; justify-content: center; gap: 26px; flex-wrap: wrap; border-radius: 20px;
@@ -450,10 +451,10 @@
   .katman.k3 { transform: translate(-5px, 6px); }
   .katman.k2 { transform: translate(-2.5px, 3px); background: #d6c69c; }
   .gosterge { display: flex; flex-direction: column; align-items: center; gap: 6px; transform: rotate(-6deg); }
-  .gosterge small, .okey-bilgi small { color: rgba(255, 255, 255, 0.7); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .gosterge small, .okey-bilgi small { color: rgba(255, 255, 255, 0.7); font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; }
   .okey-bilgi { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 14px; border-radius: 12px; background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(227, 194, 112, 0.4); }
   .okey-bilgi b { color: var(--gold-glow); font-family: var(--f-display); }
-  .orta-ipucu { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 11.5px; color: rgba(255, 255, 255, 0.6); }
+  .orta-ipucu { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 12px; color: rgba(255, 255, 255, 0.6); }
   .bekle { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #f6f1e4; text-align: center; }
 
   .sonuc-kart {

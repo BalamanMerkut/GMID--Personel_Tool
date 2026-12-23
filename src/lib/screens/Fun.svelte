@@ -6,6 +6,7 @@
   //  • Kura: N kazanan seç, sıraya diz ya da takımlara böl
   //  • Zar & yazı-tura: zar, yazı-tura, aralıktan sayı
   // Rastgelelik kriptografik ve eşit (fun.ts). Listeler ve son sonuçlar kayıtlı kalır.
+  import Bilgi from "../components/Bilgi.svelte";
   import { onMount } from "svelte";
   import { api } from "../api";
   import Icon from "../Icon.svelte";
@@ -784,7 +785,7 @@
           {#if items.length < 2}<span class="sub small">Önce listeye en az iki isim ekle.</span>{/if}
         </div>
         {#if cup.length}
-          <p class="sub small">Maçın kazananına tıkla; yanlış tıkladıysan aynı isme yeniden tıkla. 🎲: o maçı rastgele bitir. Kişi sayısı 2, 4, 8, 16 değilse ilk turda bazıları <b>bay</b> geçer.</p>
+          <p class="sub small">Maçın kazananına tıkla; yanlış tıkladıysan aynı isme yeniden tıkla.<Bilgi>🎲: o maçı rastgele bitir. Kişi sayısı 2, 4, 8, 16 değilse ilk turda bazıları <b>bay</b> geçer.</Bilgi></p>
           <!-- İki taraflı ağaç: ilk turlar iki kenarda, maçlar ortadaki finale doğru akar, şampiyon ortada. -->
           {@const last = cup.length - 1}
           <div class="bracket">
@@ -1002,8 +1003,8 @@
   .adder input { flex: 1; }
   .addb { flex: none; width: 42px; border: 0; border-radius: 12px; background: var(--gold); color: #1b1608; display: grid; place-items: center; }
   .addb:disabled { opacity: 0.35; }
-  .hint { font-size: 11.5px; color: var(--dim); margin-top: -6px; }
-  .flabel { font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+  .hint { font-size: 12px; color: var(--dim); margin-top: -6px; }
+  .flabel { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
   .fill { display: flex; flex-direction: column; gap: 6px; }
   .ftiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .ftiles button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 6px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.025); color: var(--muted); font-size: 12px; line-height: 1.25; text-align: center; transition: border-color 0.15s, color 0.15s, background 0.15s; }
@@ -1021,7 +1022,7 @@
   .items li:hover { background: rgba(255, 255, 255, 0.04); }
   .items li.out { opacity: 0.45; }
   .items li.out .nm { text-decoration: line-through; }
-  .ino { width: 18px; text-align: right; font-size: 11px; color: var(--dim); flex: none; }
+  .ino { width: 18px; text-align: right; font-size: 12px; color: var(--dim); flex: none; }
   .sw { width: 9px; height: 9px; border-radius: 50%; flex: none; }
   .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .x { background: none; border: 0; color: var(--dim); padding: 3px; border-radius: 6px; display: grid; place-items: center; }
@@ -1061,7 +1062,7 @@
   .tabs.sub .tab { padding: 6px 11px; font-size: 13px; }
   .inf {
     position: relative; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%;
-    border: 1.5px solid currentColor; font: 700 10px/1 var(--f-body); font-style: italic; opacity: 0.55; cursor: help;
+    border: 1.5px solid currentColor; font: 700 12px/1 var(--f-body); font-style: italic; opacity: 0.55; cursor: help;
   }
   .inf:hover { opacity: 1; }
   .bubble {
@@ -1100,7 +1101,7 @@
   }
   .result.gold { border-color: rgba(227, 194, 112, 0.7); background: linear-gradient(160deg, rgba(227, 194, 112, 0.16), rgba(34, 37, 42, 0.6)); box-shadow: 0 0 30px rgba(227, 194, 112, 0.12); }
   .result.out { border-color: rgba(224, 106, 106, 0.4); }
-  .kind { display: flex; align-items: center; gap: 6px; font-family: var(--f-display); font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
+  .kind { display: flex; align-items: center; gap: 6px; font-family: var(--f-display); font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
   .out .kind { color: var(--bad); }
   .win { font-family: var(--f-display); font-size: clamp(22px, 3vw, 34px); line-height: 1.15; overflow-wrap: anywhere; animation: pop 0.4s ease-out both; }
   .win.small { font-size: 20px; }
@@ -1185,14 +1186,14 @@
   .lvl button { background: none; border: 0; padding: 0 1px; font-size: 13px; line-height: 1; color: var(--line-2); }
   .lvl button.on { color: var(--gold); }
   .lvl button:hover { color: var(--gold-glow); }
-  .pow { margin-left: 8px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
+  .pow { margin-left: 8px; font-size: 12px; font-weight: 700; color: var(--muted); }
 
   .cup { display: flex; flex-direction: column; gap: 12px; padding: 6px 0; }
   /* Kolonlar arası 28 px; bağlantı çizgileri bu boşluğun yarısında (14 px) birleşir. */
   .bracket { --gap: 22px; --ln: rgba(227, 194, 112, 0.35); display: flex; gap: var(--gap); overflow-x: auto; padding: 4px 2px 10px; }
   .col { display: flex; flex-direction: column; min-width: 92px; flex: 1 1 0; }
   .col.bmid { min-width: 150px; flex: 1.3 1 0; }
-  .rname { font-family: var(--f-display); font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold-dim); margin-bottom: 8px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rname { font-family: var(--f-display); font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold-dim); margin-bottom: 8px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .matches { flex: 1; display: flex; flex-direction: column; }
   .pair { position: relative; flex: 1; display: flex; flex-direction: column; }
   .bslot { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 5px 0; }
@@ -1219,7 +1220,7 @@
   .crown { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 10px 10px; border-radius: 14px; text-align: center; border: 1px dashed var(--line-2); color: var(--dim); }
   .crown .medal { font-size: 30px; line-height: 1; filter: grayscale(1) opacity(0.5); }
   .crown b { font-family: var(--f-display); font-size: 18px; overflow-wrap: anywhere; }
-  .crown .place { font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+  .crown .place { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
   .crown.won { border: 1px solid var(--gold); background: linear-gradient(180deg, rgba(227, 194, 112, 0.24), rgba(227, 194, 112, 0.05)); color: var(--gold-glow); animation: pop 0.4s ease-out both; box-shadow: 0 0 30px rgba(227, 194, 112, 0.18); }
   .crown.won .medal { filter: none; font-size: 40px; }
   .crown.won b { font-size: 24px; }

@@ -115,7 +115,7 @@
   .alanlar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   label { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   label.genis { grid-column: 1 / -1; }
-  label > span { font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+  label > span { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
   label em { font-style: normal; text-transform: none; letter-spacing: 0; font-weight: 400; }
   input, select { background: var(--coal-2); border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 10px; color: var(--text); font: inherit; font-size: 14px; outline: none; color-scheme: dark; min-width: 0; }
   input:focus, select:focus { border-color: var(--gold-dim); }

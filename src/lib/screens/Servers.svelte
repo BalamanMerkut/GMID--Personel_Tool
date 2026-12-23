@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import Bilgi from "../components/Bilgi.svelte";
   import Sekmeler from "../components/Sekmeler.svelte";
   import { onMount } from "svelte";
   import { api } from "../api";
@@ -499,9 +500,7 @@
       {/if}
     </div>
     <p class="sub small">
-      GMID sunucuları tek bir listeden gelir; liste güncellenince herkesin uygulamasında birkaç dakika içinde değişir.
-      Listeyi yönetmek için GitHub'daki <b>topluluk/sunucular.json</b> dosyasını düzenlemek yeterli.
-    </p>
+      GMID sunucuları tek bir listeden gelir; liste güncellenince herkesin uygulamasında birkaç dakika içinde değişir.<Bilgi>Listeyi yönetmek için GitHub'daki <b>topluluk/sunucular.json</b> dosyasını düzenlemek yeterli.</Bilgi></p>
     {#if editingUrl}
       <div class="row">
         <input type="url" class="url" bind:value={urlDraft} placeholder="https://…/sunucular.json" aria-label="Liste adresi" />
@@ -595,7 +594,7 @@
 <style>
   .tip { margin: -4px 0 0; line-height: 1.6; }
   .tip :global(svg) { vertical-align: -2px; margin-right: 4px; }
-  .tip code { font-size: 11.5px; white-space: nowrap; }
+  .tip code { font-size: 12px; white-space: nowrap; }
   .srv { display: flex; flex-direction: column; gap: 16px; max-width: 1500px; margin: 0 auto; }
   .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
   .ozet { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -633,7 +632,7 @@
   .banner.kapakli::after { background: linear-gradient(180deg, rgba(10, 11, 14, 0.15) 0%, rgba(10, 11, 14, 0.35) 45%, rgba(24, 26, 31, 0.98) 100%); }
   .banner .bg { position: absolute; inset: -20px; width: calc(100% + 40px); height: calc(100% + 40px); object-fit: cover; filter: blur(22px) saturate(1.4); opacity: 0.45; }
   .banner .pill { position: absolute; top: 10px; right: 12px; z-index: 1; backdrop-filter: blur(6px); background: rgba(12, 13, 16, 0.55); }
-  .ping-rozet { position: absolute; top: 10px; left: 92px; z-index: 1; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(12, 13, 16, 0.55); backdrop-filter: blur(6px); }
+  .ping-rozet { position: absolute; top: 10px; left: 92px; z-index: 1; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(12, 13, 16, 0.55); backdrop-filter: blur(6px); }
   .ping-rozet.good { color: var(--good); }
   .ping-rozet.ok { color: #c8b25a; }
   .ping-rozet.slow { color: var(--bad); }
@@ -650,8 +649,8 @@
   .logo img.pixel { image-rendering: pixelated; }
   .title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding-bottom: 2px; }
   .title b { font-family: var(--f-display); font-size: 16.5px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .gmid { margin-left: 8px; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; color: #1b1608; background: var(--gold); border-radius: 999px; padding: 1px 7px; }
-  .pill { flex: none; font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+  .gmid { margin-left: 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #1b1608; background: var(--gold); border-radius: 999px; padding: 1px 7px; }
+  .pill { flex: none; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
   .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
   .pill.online { color: var(--good); border-color: rgba(92, 192, 138, 0.45); }
   .pill.online::before { box-shadow: 0 0 8px currentColor; }
@@ -669,7 +668,7 @@
   .bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 70%, var(--gold)), var(--gold-glow)); }
   .lock { color: var(--gold); display: inline-grid; align-self: center; }
   .meta { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--muted); padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .alt { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
   .addr { display: flex; align-items: center; gap: 4px; padding: 3px 4px 3px 0; border-radius: 10px; background: rgba(0, 0, 0, 0.25); border: 1px solid var(--line); }
   .addr code { flex: 1; min-width: 0; padding: 5px 10px; background: none; border: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

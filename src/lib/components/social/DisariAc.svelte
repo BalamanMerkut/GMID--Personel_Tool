@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Yönetici: sunucusunu arkadaşlarına açar (port açmadan, Cloudflare'in geçici adresiyle).
+  import Bilgi from "../Bilgi.svelte";
   import { onMount } from "svelte";
   import Icon from "../../Icon.svelte";
   import Switch from "../Switch.svelte";
@@ -59,7 +60,7 @@
   <div class="ust">
     <div>
       <h3 class="h2"><Icon name="server" />Sunucunu arkadaşlarına aç</h3>
-      <p class="sub small">Arkadaşların kendi GMID Tool'larıyla bu bilgisayardaki sunucuya bağlanır. Port açmak, Radmin ya da başka program gerekmez; CGNAT'ta da çalışır.</p>
+      <p class="sub small">Arkadaşların kendi GMID Tool'larıyla bu bilgisayardaki sunucuya bağlanır.<Bilgi>Port açmak, Radmin ya da başka program gerekmez; CGNAT'ta da çalışır.</Bilgi></p>
     </div>
     {#if d}<Switch label="Sunucumu arkadaşlarıma aç" checked={d.acik} disabled={mesgul} onchange={degistir} />{/if}
   </div>
@@ -74,7 +75,7 @@
       </ol>
       <div class="adres"><code>{d.adres.replace("https://", "")}</code><button class="btn ghost sm" onclick={kopyala}><Icon name="copy" size={14} />Adresi kopyala</button></div>
     {/if}
-    {#if d.acik}<p class="sub small">Bilgisayarın ve sunucu penceresi açık olduğu sürece çalışır. Arkadaşların bağlıyken bilgisayar kendiliğinden uykuya geçmez (ekran kapanabilir). Bilgisayarı kapatıp açınca adres değişir; arkadaşların aynı karttan yeniden Bağlan'a basar. Yalnız botun olduğu Discord sunucusunun üyeleri girebilir. Bağlantı Cloudflare üzerinden geçer.</p>{/if}
+    {#if d.acik}<p class="sub small">Bilgisayarın ve sunucu penceresi açık olduğu sürece çalışır.<Bilgi>Arkadaşların bağlıyken bilgisayar kendiliğinden uykuya geçmez (ekran kapanabilir). Bilgisayarı kapatıp açınca adres değişir; arkadaşların aynı karttan yeniden Bağlan'a basar.</Bilgi> Yalnız Discord sunucunun üyeleri girebilir; bağlantı Cloudflare üzerinden geçer.</p>{/if}
   {/if}
 </section>
 

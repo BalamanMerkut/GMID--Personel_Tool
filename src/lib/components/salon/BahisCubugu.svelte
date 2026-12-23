@@ -44,7 +44,7 @@
 
 <style>
   .cubuk { align-self: center; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px 26px; padding: 14px 22px; border-radius: 24px; border: 1px solid rgba(227, 194, 112, 0.4); background: linear-gradient(180deg, rgba(20, 21, 24, 0.94), rgba(10, 11, 13, 0.94)); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06); }
-  small { font-size: 10px; font-weight: 800; letter-spacing: 0.16em; color: var(--gold-dim); }
+  small { font-size: 12px; font-weight: 800; letter-spacing: 0.16em; color: var(--gold-dim); }
   .kasa { display: flex; align-items: center; gap: 10px; color: var(--gold); min-width: 118px; }
   .kasa span { display: flex; flex-direction: column; line-height: 1.15; }
   .kasa b { font-family: var(--f-display); font-size: 21px; color: var(--gold-glow); }
@@ -65,7 +65,7 @@
   .fis.secili { box-shadow: 0 0 0 3px var(--gold), 0 6px 14px rgba(0, 0, 0, 0.5); }
   .fis:disabled { opacity: 0.35; cursor: default; }
   .hizli { display: flex; flex-direction: column; gap: 4px; margin-left: 4px; }
-  .hizli button { border: 1px solid var(--line-2); background: transparent; border-radius: 8px; padding: 1px 10px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+  .hizli button { border: 1px solid var(--line-2); background: transparent; border-radius: 8px; padding: 1px 10px; font-size: 12px; font-weight: 600; color: var(--muted); }
   .hizli button:hover:not(:disabled) { color: var(--gold-glow); border-color: var(--gold-dim); }
   .hizli button:disabled { opacity: 0.4; cursor: default; }
   .eylem { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }

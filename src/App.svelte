@@ -15,6 +15,7 @@
   import { menu, menuYukle } from "./lib/menu.svelte";
   import { requestFocus } from "./lib/focus.svelte";
   import { yenilikYukle } from "./lib/yenilik.svelte";
+  import { yilbasiYukle } from "./lib/yilbasi.svelte";
   import { fly } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
   import { isMini, side } from "./lib/sidebar.svelte";
@@ -176,6 +177,7 @@
         console.error("Ayarlar okunamadı", e);
       }
       menuYukle();
+      yilbasiYukle();
       yenilikYukle(!getJson("ui.welcomed", false));
       const splash = await api.takeSplash().catch(() => false);
       showSplash = splash && settings.splash;
@@ -390,7 +392,7 @@
     border-radius: 999px; padding: 6px 8px 6px 12px; font-size: 13px;
   }
   .find:hover { border-color: var(--gold-dim); color: var(--text); }
-  .find kbd { font: 600 10.5px var(--f-body); padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line-2); color: var(--dim); }
+  .find kbd { font: 600 12px var(--f-body); padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line-2); color: var(--dim); }
   .dlind {
     display: inline-flex; align-items: center; gap: 8px; flex: none;
     border: 1px solid rgba(53, 160, 162, 0.55); background: rgba(53, 160, 162, 0.1); color: var(--neon);
@@ -400,7 +402,7 @@
   .ibar { width: 60px; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
   .ibar i { display: block; height: 100%; background: var(--neon); transition: width 0.4s; }
   .crumb {
-    font-family: var(--f-display); font-size: 10.5px; font-weight: 700;
+    font-family: var(--f-display); font-size: 12px; font-weight: 700;
     letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold-dim);
   }
   h1 { font-family: var(--f-display); font-size: 20px; font-weight: 700; margin: 0; }

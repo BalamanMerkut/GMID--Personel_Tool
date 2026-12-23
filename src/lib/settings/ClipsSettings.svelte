@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Ayarlar → Oyunlar → Klipler: izlenen klasörler, yeni klip göstergesi, disk koruması.
+  import Bilgi from "../components/Bilgi.svelte";
   import { onMount } from "svelte";
   import { api } from "../api";
   import Switch from "../components/Switch.svelte";
@@ -41,9 +42,8 @@
 <section class="panel">
   <h3 class="h2"><Icon name="clip" />Klip klasörleri</h3>
   <p class="sub small">
-    NVIDIA (Alt+F10), Xbox Game Bar, AMD, OBS, Steam ve Medal'ın varsayılan klasörleri kendiliğinden izlenir. Kayıtların
-    başka bir yere gidiyorsa (ör. NVIDIA'da D:\Klipler seçtiysen) o klasörü ekle. Dosyalar taşınmaz, yerinde kalır.
-  </p>
+    NVIDIA (Alt+F10), Xbox Game Bar, AMD, OBS, Steam ve Medal'ın varsayılan klasörleri kendiliğinden izlenir.<Bilgi>Kayıtların
+    başka bir yere gidiyorsa (ör. NVIDIA'da D:\Klipler seçtiysen) o klasörü ekle. Dosyalar taşınmaz, yerinde kalır.</Bilgi></p>
   <div class="roots">
     {#each roots as r (r.path)}
       <div class="root" class:missing={!r.exists}>
@@ -74,7 +74,7 @@
   <div class="line">
     <div>
       <b>Eski klipleri temizle</b>
-      <span class="sub small">Favori olmayan, seçilen süreden eski klipler Geri Dönüşüm Kutusu'na gider (geri alınabilir). Ekran görüntülerine dokunulmaz.</span>
+      <span class="sub small">Favori olmayan, seçilen süreden eski klipler Geri Dönüşüm Kutusu'na gider (geri alınabilir).<Bilgi>Ekran görüntülerine dokunulmaz.</Bilgi></span>
     </div>
     <select bind:value={cleanup} onchange={() => void setJson("clips.cleanupDays", Number(cleanup))} aria-label="Eski klipleri temizle">
       <option value={0}>Kapalı</option>

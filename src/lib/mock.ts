@@ -316,7 +316,7 @@ const dictation: DictationStatus = {
   history: [
     { text: "Yarın akşam 9'da Valorant turnuvası var, herkes Discord'da olsun.\n\nKazanan takıma Steam kartı veriyoruz.", raw: "yarın akşam dokuzda valorant turnuvası var herkes discordda olsun ee kazanan takıma steam kartı veriyoruz", at: now() - 120_000, ms: 1840, tidied: true, engine: "En doğru · NVIDIA GeForce RTX 4060" },
     { text: "Toplantı cuma günü saat 3'te.", raw: "toplantı perşembe yok yok cuma günü saat üçte", at: now() - 600_000, ms: 2210, tidied: true, engine: "En doğru · NVIDIA GeForce RTX 4060" },
-    { text: "Akşam GMD sunucusunda buluşalım, videoyu da kiraladım.", raw: "akşam gmd sunucusunda buluşalım videoyu da kiraladım", at: now() - 900_000, ms: 4500, tidied: false, engine: "En doğru · işlemci", hint: "Mikrofon çok kısık: yaklaş ya da Ses & Mikrofon'dan seviyesini yükselt." },
+    { text: "Akşam GMD sunucusunda buluşalım, videoyu da kiraladım.", raw: "akşam gmd sunucusunda buluşalım videoyu da kiraladım", at: now() - 900_000, ms: 4500, tidied: false, engine: "En doğru · işlemci", hint: "Mikrofon çok kısık: yaklaş ya da Ayarlar → Ses ve mikrofon'dan seviyesini yükselt." },
   ],
 };
 let dictRules = [{ from: "GMI", to: "GMID", hits: 4 }];

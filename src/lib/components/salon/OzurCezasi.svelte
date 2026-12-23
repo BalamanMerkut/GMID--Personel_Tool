@@ -6,6 +6,7 @@
   ekran sayacı beklemeden kapanır.
 -->
 <script lang="ts">
+  import Bilgi from "../Bilgi.svelte";
   import { onDestroy } from "svelte";
   import Icon from "../../Icon.svelte";
   import { api } from "../../api";
@@ -148,8 +149,7 @@
       <p class="mik"><Icon name="mic" size={15} /><span>{durum ?? "Mikrofon hazırlanıyor…"}</span></p>
       <p class="not">
         Her söyleyişte sayaç bir artar; acele etmek işe yaramaz, saniyede birden hızlı sayılmaz. Ses bilgisayarından
-        çıkmaz, tanıma tamamen burada yapılır. Yönetici yasağı kaldırırsa bu ekran kendiliğinden kapanır.
-      </p>
+        çıkmaz.<Bilgi>Yönetici yasağı kaldırırsa bu ekran kendiliğinden kapanır.</Bilgi></p>
     </div>
   </div>
 {/if}

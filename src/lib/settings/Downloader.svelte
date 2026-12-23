@@ -1,5 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import Gelismis from "../components/Gelismis.svelte";
+  import Bilgi from "../components/Bilgi.svelte";
   import { onMount } from "svelte";
   import { api } from "../api";
   import Icon from "../Icon.svelte";
@@ -77,7 +79,7 @@
       <b>Aynı anda indirme</b>
       <span class="sub small">Fazlası sırada bekler. İnternetin yavaşsa 1–2 iyi.</span>
     </div>
-    <div class="seg grid2">
+    <div class="seg dortlu">
       {#each [1, 2, 3, 4] as n (n)}
         <button aria-pressed={parallel === n} onclick={() => { parallel = n; void setJson("videos.parallel", n); }}>{n}</button>
       {/each}
@@ -93,40 +95,13 @@
 </section>
 
 <section class="panel">
-  <h3 class="h2"><Icon name="install" />Araçlar</h3>
-  {#if tools}
-    {#each tools.tools as t (t.id)}
-      <div class="line tool">
-        <div><b>{t.name}</b><span class="sub small">{t.purpose}</span></div>
-        {#if t.installed}<span class="ok"><Icon name="check" size={15} />Kurulu</span>{:else}<span class="sub small">Kurulu değil</span>{/if}
-      </div>
-    {/each}
-    {#if tools.ready}
-      <div class="line">
-        <div>
-          <b>yt-dlp {tools.version ?? ""}</b>
-          <span class="sub small">YouTube sık değiştiği için günde bir kez kendiliğinden güncellenir.</span>
-        </div>
-        <div class="row">
-          <button class="btn ghost" onclick={update} disabled={busy !== null}><Icon name="refresh" />{busy === "update" ? "Bakılıyor…" : "Şimdi güncelle"}</button>
-          <button class="btn ghost" onclick={reinstall} disabled={busy !== null}>{busy === "reinstall" ? "İndiriliyor…" : "Yeniden indir"}</button>
-        </div>
-      </div>
-    {:else}
-      <button class="btn" onclick={() => onnavigate("videos")}><Icon name="download" />İndirici'de kur</button>
-    {/if}
-  {/if}
-</section>
-
-<section class="panel">
   <h3 class="h2"><Icon name="film" />Ses dili (dublaj) ve altyazı</h3>
   <p class="sub small">
     Bazı videoların içinde birden çok <b>ses parçası</b> olur: dizi/film sitelerindeki dublajlar ya da YouTube'un
-    kendiliğinden yaptığı <b>yapay zekâ dublajları</b> (videoyu başka dile çevrilmiş sesle okur). Burada hangisinin
+    kendiliğinden yaptığı <b>yapay zekâ dublajları</b> (videoyu başka dile çevrilmiş sesle okur).<Bilgi>Burada hangisinin
     ineceğini seçersin. Bu, sitenin kendi ses parçalarından seçimdir; <b>Whisper ile ilgisi yoktur</b> (Whisper yalnız
     şarkı sözü ve konuşmaları yazıya döker, sesi değiştirmez). Seçtiğin dil videoda yoksa her zaman orijinal ses iner.
-    Uygulamada indirirken video başına değiştirebilirsin; tarayıcı eklentisi bu tercihi kullanır.
-  </p>
+    Uygulamada indirirken video başına değiştirebilirsin; tarayıcı eklentisi bu tercihi kullanır.</Bilgi></p>
   <div class="line">
     <div>
       <b>Ses dili</b>
@@ -155,42 +130,6 @@
 </section>
 
 <section class="panel">
-  <h3 class="h2"><Icon name="note" />Şarkı sözleri ve yazıya dökme</h3>
-  <div class="line">
-    <div>
-      <b>Şarkı sözü veritabanı (LRCLIB)</b>
-      <span class="sub small">
-        Şarkılarda önce lrclib.net'in satır satır zamanlanmış sözlerine bakılır; en doğru sonuç budur. Yalnızca şarkının
-        adı, sanatçısı ve süresi gönderilir.
-      </span>
-    </div>
-    <div class="seg">
-      {#each [[true, "Açık"], [false, "Kapalı"]] as const as [v, l] (l)}
-        <button aria-pressed={lyricsDb === v} onclick={() => ((lyricsDb = v), void setJson("transcript.lyricsDb", v))}>{l}</button>
-      {/each}
-    </div>
-  </div>
-  <p class="sub small">
-    <b>Whisper</b>: sözü ya da altyazısı bulunamayan videoların konuşmalarını ve şarkı sözlerini tamamen bu bilgisayarda
-    yazıya döker. Program ve model ilk kullanımda bir kez iner; ses hiçbir yere gönderilmez.
-  </p>
-  {#if whisper}
-    {#each whisper.models as m (m.id)}
-      <div class="line tool">
-        <div><b>{m.label}{#if whisper.selected === m.id && m.installed} · kullanılıyor{/if}</b><span class="sub small">{m.detail}</span></div>
-        {#if m.installed && whisper.program && whisper.selected === m.id}
-          <span class="ok"><Icon name="check" size={15} />Hazır</span>
-        {:else}
-          <button class="btn ghost" disabled={whisperBusy !== null} onclick={() => useModel(m.id)}>
-            {whisperBusy === m.id ? "İndiriliyor…" : m.installed ? "Bunu kullan" : `İndir (~${m.sizeMb} MB)`}
-          </button>
-        {/if}
-      </div>
-    {/each}
-  {/if}
-</section>
-
-<section class="panel">
   <h3 class="h2"><Icon name="sparkle" />Tarayıcı eklentisi</h3>
   <div class="line">
     <div>
@@ -210,10 +149,69 @@
   </div>
 </section>
 
+<Gelismis alt="Araçlar, şarkı sözleri ve yazıya dökme">
+<section class="panel">
+  <h3 class="h2"><Icon name="install" />Araçlar</h3>
+  {#if tools}
+    {#each tools.tools as t (t.id)}
+      <div class="line tool">
+        <div><b>{t.name}</b><span class="sub small">{t.purpose}</span></div>
+        {#if t.installed}<span class="ok"><Icon name="check" size={15} />Kurulu</span>{:else}<span class="sub small">Kurulu değil</span>{/if}
+      </div>
+    {/each}
+    {#if tools.ready}
+      <div class="line">
+        <div>
+          <b>yt-dlp {tools.version ?? ""}</b>
+          <span class="sub small">YouTube sık değiştiği için günde bir kez kendiliğinden güncellenir.</span>
+        </div>
+        <div class="row">
+          <button class="btn ghost" onclick={update} disabled={busy !== null}><Icon name="refresh" />{busy === "update" ? "Bakılıyor…" : "Şimdi güncelle"}</button>
+          <button class="btn ghost" onclick={reinstall} disabled={busy !== null}>{busy === "reinstall" ? "İndiriliyor…" : "Yeniden indir"}</button>
+        </div>
+      </div>
+    {:else}
+      <button class="btn" onclick={() => onnavigate("videos")}><Icon name="download" />İndirici'de kur</button>
+    {/if}
+  {/if}
+</section>
+
+<section class="panel">
+  <h3 class="h2"><Icon name="note" />Şarkı sözleri ve yazıya dökme</h3>
+  <div class="line">
+    <div>
+      <b>Şarkı sözü veritabanı (LRCLIB)</b>
+      <span class="sub small">
+        Sözler önce lrclib.net'te aranır; siteye yalnız şarkının adı, sanatçısı ve süresi gönderilir.</span>
+    </div>
+    <div class="seg">
+      {#each [[true, "Açık"], [false, "Kapalı"]] as const as [v, l] (l)}
+        <button aria-pressed={lyricsDb === v} onclick={() => ((lyricsDb = v), void setJson("transcript.lyricsDb", v))}>{l}</button>
+      {/each}
+    </div>
+  </div>
+  <p class="sub small">
+    <b>Whisper</b>: sözü ya da altyazısı bulunamayan videoların konuşmalarını ve şarkı sözlerini tamamen bu bilgisayarda
+    yazıya döker. Ses hiçbir yere gönderilmez.<Bilgi>Program ve model ilk kullanımda bir kez iner.</Bilgi></p>
+  {#if whisper}
+    {#each whisper.models as m (m.id)}
+      <div class="line tool">
+        <div><b>{m.label}{#if whisper.selected === m.id && m.installed} · kullanılıyor{/if}</b><span class="sub small">{m.detail}</span></div>
+        {#if m.installed && whisper.program && whisper.selected === m.id}
+          <span class="ok"><Icon name="check" size={15} />Hazır</span>
+        {:else}
+          <button class="btn ghost" disabled={whisperBusy !== null} onclick={() => useModel(m.id)}>
+            {whisperBusy === m.id ? "İndiriliyor…" : m.installed ? "Bunu kullan" : `İndir (~${m.sizeMb} MB)`}
+          </button>
+        {/if}
+      </div>
+    {/each}
+  {/if}
+</section>
+</Gelismis>
+
 <style>
   /* 1 2 / 3 4: toplu dursun. */
-  .grid2 { display: grid; grid-template-columns: repeat(2, 40px); gap: 6px; flex: none; }
-  .grid2 button { padding: 6px 0; border-radius: 10px; text-align: center; font-weight: 600; }
   .panel { display: flex; flex-direction: column; gap: 14px; }
   .line { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
   .line > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 240px; }
@@ -222,4 +220,5 @@
   .on { color: var(--good); display: inline-flex; align-items: center; gap: 8px; }
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--good); box-shadow: 0 0 8px rgba(92, 192, 138, 0.6); }
   code { padding: 1px 6px; }
+  .dortlu { display: grid; grid-template-columns: repeat(4, 42px); flex: none; }
 </style>

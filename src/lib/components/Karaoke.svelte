@@ -2,6 +2,7 @@
 <script lang="ts">
   // Karaoke: şarkının sesi ayrılmış müziği çalar, sözler ortada kelime kelime dolar; mikrofonla söyleneni kaydedip
   // müzikle karıştırır. Ayırma bir kez yapılır (Rust: Demucs), sonra hep hazırdır.
+  import Bilgi from "./Bilgi.svelte";
   import { onDestroy, onMount } from "svelte";
   import { api } from "../api";
   import { on } from "../bus";
@@ -397,7 +398,7 @@
         <h2>Müzik nereden gelsin?</h2>
         <button class="choice rec" onclick={() => openFinder()} disabled={preparing}>
           <span class="ctop"><Icon name="search" size={18} /><b>İnternetten temiz müzik bul</b><span class="tag">En temiz</span></span>
-          <span class="cdesc">Şarkının resmî enstrümantal ya da karaoke sürümü YouTube'da aranır; müzik stüdyodaki gibi temiz olur. Seçtiğin sürüm sözlere göre kendiliğinden hizalanır.</span>
+          <span class="cdesc">Şarkının resmî enstrümantal ya da karaoke sürümü YouTube'da aranır; müzik stüdyodaki gibi temiz olur.<Bilgi>Seçtiğin sürüm sözlere göre kendiliğinden hizalanır.</Bilgi></span>
         </button>
         <div class="choice">
           <span class="ctop"><Icon name="sparkle" size={18} /><b>Yapay zekâyla ayır</b></span>
@@ -545,7 +546,7 @@
         <h3><Icon name="check" size={18} />Kaydın hazır</h3>
         {#if quietMic}
           <p class="warnbox">
-            Mikrofondan neredeyse hiç ses gelmedi. Windows'ta doğru mikrofon seçili mi (Ses & Mikrofon ekranı ya da Windows ses
+            Mikrofondan neredeyse hiç ses gelmedi. Windows'ta doğru mikrofon seçili mi (Ayarlar → Ses ve mikrofon ya da Windows ses
             ayarları → Giriş)? Mikrofon kilidi açıksa seviyesine de bak.
           </p>
         {/if}
@@ -586,7 +587,7 @@
   .kbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 22px; }
   .kttl { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
   .kttl b { font-family: var(--f-display); font-size: 16px; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .kick { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); }
+  .kick { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); }
   .sm { padding: 6px 11px; font-size: 13px; }
 
   .center { display: grid; place-items: center; padding: 20px; grid-row: 2 / 4; }
@@ -649,7 +650,7 @@
   .choice.rec:hover:not(:disabled) { background: rgba(227, 194, 112, 0.13); }
   .ctop { display: flex; align-items: center; gap: 8px; color: var(--gold); }
   .ctop b { color: var(--text); font-size: 15px; }
-  .tag { font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #1b1608; background: var(--gold); border-radius: 999px; padding: 2px 8px; }
+  .tag { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #1b1608; background: var(--gold); border-radius: 999px; padding: 2px 8px; }
   .cdesc { font-size: 13px; color: var(--muted); line-height: 1.5; }
   .finder { width: min(680px, 100%); }
   .frow { display: flex; gap: 8px; }

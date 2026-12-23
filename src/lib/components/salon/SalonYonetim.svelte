@@ -2,6 +2,7 @@
 <script lang="ts">
   // Altın Salonu yönetimi (yalnız yöneticiler; yetki sunucuda denetlenir). Hile yapanı seç, yapılacakları
   // işaretle (salondan uzaklaştır, Discord'dan yasakla, masadan kaldır, altını sıfırla), "Uygula" hepsini yapar.
+  import Bilgi from "../Bilgi.svelte";
   import { onMount } from "svelte";
   import Icon from "../../Icon.svelte";
   import Avatar from "../social/Avatar.svelte";
@@ -86,7 +87,7 @@
 <div class="yonetim">
   <section class="panel bilgi">
     <Icon name="shield" size={20} />
-    <span class="sub">Bu bölümü yalnız yöneticiler görür. Yöneticiler, sunucu ayarındaki <code>GMID_YONETICILER</code> satırına yazılan Discord kimlikleridir; yetki sunucuda denetlenir.</span>
+    <span class="sub">Bu bölümü yalnız yöneticiler görür.<Bilgi>Yöneticiler, sunucu ayarındaki <code>GMID_YONETICILER</code> satırına yazılan Discord kimlikleridir; yetki sunucuda denetlenir.</Bilgi></span>
   </section>
 
   {#if o?.hizli.length}
@@ -140,7 +141,7 @@
               {/each}
             </div>
           </div>
-          <label class="tik ic2"><input type="checkbox" bind:checked={ozur} /><span><b>Hafif ceza: özür dileyince kalksın</b><small>Uygulamasında kapatılamayan bir ekran açılır; mikrofona bu kadar kez “özür dilerim” deyince yasak (Discord yasağı da) kendiliğinden kalkar. İstersen yine buradan elle kaldırırsın.</small></span></label>
+          <label class="tik ic2"><input type="checkbox" bind:checked={ozur} /><span><b>Hafif ceza: özür dileyince kalksın</b><small>Uygulamasında kapatılamayan bir ekran açılır; mikrofona bu kadar kez “özür dilerim” deyince yasak (Discord yasağı da) kendiliğinden kalkar.<Bilgi>İstersen yine buradan elle kaldırırsın.</Bilgi></small></span></label>
           {#if ozur}
             <div class="ic">
               <span class="sub small">Kaç kez</span>
@@ -188,7 +189,7 @@
   .satir { display: flex; align-items: center; gap: 10px; padding: 7px 6px; border: 0; border-top: 1px solid rgba(68, 74, 81, 0.45); background: none; color: var(--text); cursor: pointer; text-align: left; width: 100%; border-radius: 8px; }
   .satir:hover, .satir.secili { background: rgba(227, 194, 112, 0.08); }
   .ad { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rozet { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(224, 106, 106, 0.18); color: var(--bad); }
+  .rozet { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: rgba(224, 106, 106, 0.18); color: var(--bad); }
   .detay { display: flex; flex-direction: column; gap: 10px; }
   .kim { display: flex; align-items: center; gap: 12px; }
   .kim div { display: flex; flex-direction: column; }

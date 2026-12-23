@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import Bilgi from "../components/Bilgi.svelte";
   import { onMount } from "svelte";
   import { api, inTauri } from "../api";
   import { debounce, on } from "../bus";
@@ -192,9 +193,9 @@
     <section class="panel wide setup">
       <h3 class="h2"><Icon name="install" />Önce bir kez: sanal ses kablosu</h3>
       <p class="sub">
-        Windows, bir programın sesini doğrudan mikrofona koymaya izin vermez. Bu yüzden ücretsiz <b>VB-CABLE</b> kurulur: GMID
-        sesleri ve senin sesini bu kabloya gönderir, Discord da kabloyu mikrofon olarak dinler. Soundpad ve benzerleri de böyle
-        çalışır.
+        Arkadaşların sesleri duysun diye ücretsiz <b>VB-CABLE</b> kurulur.<Bilgi>Windows, bir programın sesini doğrudan mikrofona
+        koymaya izin vermez. GMID sesleri ve senin sesini bu kabloya gönderir, Discord da kabloyu mikrofon olarak dinler.
+        Soundpad ve benzerleri de böyle çalışır.</Bilgi>
       </p>
       <ol class="steps">
         <li>
@@ -219,7 +220,7 @@
   {#if devices?.defaultInputIsCable}
     <section class="panel wide note">
       <Icon name="info" />
-      <span>Windows'un varsayılan mikrofonu <b>CABLE Output</b> olmuş. Ses Paneli gerçek mikrofonunu kendisi seçer; ama diğer programlar için Ses & Mikrofon'dan gerçek mikrofonunu varsayılan yap.</span>
+      <span>Windows'un varsayılan mikrofonu <b>CABLE Output</b> olmuş.<Bilgi>Ses Paneli gerçek mikrofonunu kendisi seçer; ama diğer programlar için Ayarlar → Ses ve mikrofon'dan gerçek mikrofonunu varsayılan yap.</Bilgi></span>
     </section>
   {/if}
   {#if st && !st.ffmpeg}
@@ -388,8 +389,8 @@
     <section class="panel wide tips">
       <ul class="sub small">
         <li><Icon name="keyboard" size={14} /><span><b>Num Lock açık olmalı</b>; kapalıyken numpad tuşları ok tuşu gibi çalışır.</span></li>
-        <li><Icon name="info" size={14} /><span>Panel açıkken atadığın tuşlar başka programlara gitmez (oyunda numpad kullanıyorsan o tuşları değiştir). Panel kapanınca hepsi serbest kalır.</span></li>
-        <li><Icon name="shield" size={14} /><span>Ses dosyaları yerinde kalır, kopyalanmaz. Oyun içindeyken bastığında sağ altta çalan sesin adı kısaca görünür.</span></li>
+        <li><Icon name="info" size={14} /><span>Panel açıkken atadığın tuşlar başka programlara gitmez (oyunda numpad kullanıyorsan o tuşları değiştir).<Bilgi>Panel kapanınca hepsi serbest kalır.</Bilgi></span></li>
+        <li><Icon name="shield" size={14} /><span>Ses dosyaları yerinde kalır, kopyalanmaz.<Bilgi>Oyun içindeyken bastığında sağ altta çalan sesin adı kısaca görünür.</Bilgi></span></li>
       </ul>
     </section>
   {/if}
@@ -435,7 +436,7 @@
   .key.none { border-color: var(--line-2); }
   .key.wait { border-color: var(--gold); color: var(--gold-glow); animation: blink 1s ease-in-out infinite; }
   @keyframes blink { 50% { opacity: 0.55; } }
-  kbd { font-family: var(--f-body); font-size: 11.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: var(--coal); border: 1px solid var(--line-2); color: var(--text); }
+  kbd { font-family: var(--f-body); font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: var(--coal); border: 1px solid var(--line-2); color: var(--text); }
   .pad.playing kbd { border-color: var(--gold-dim); color: var(--gold-glow); }
   .del { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: var(--dim); padding: 5px; border-radius: 6px; font-size: 12px; opacity: 0.6; }
   .pad:hover .del, .del.armed { opacity: 1; }

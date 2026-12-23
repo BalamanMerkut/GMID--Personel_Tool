@@ -148,7 +148,7 @@
   .deste .kart:nth-child(2) { transform: translate(-3px, -3px); }
   .deste .kart:nth-child(3) { transform: translate(-6px, -6px); }
   .yazilar { gap: 2px; min-height: 58px; justify-content: center; font-family: var(--f-display); font-weight: 800; letter-spacing: 0.2em; color: rgba(227, 194, 112, 0.5); }
-  .yazilar small { font-size: 11px; letter-spacing: 0.12em; }
+  .yazilar small { font-size: 12px; letter-spacing: 0.12em; }
   .yazilar strong { display: flex; align-items: baseline; gap: 14px; padding: 8px 26px; border-radius: 16px; font-size: clamp(22px, 3.4vh, 32px); letter-spacing: 0.02em; background: rgba(0, 0, 0, 0.55); animation: bel 0.35s cubic-bezier(0.2, 1.4, 0.4, 1); }
   @keyframes bel { from { transform: scale(0.7); opacity: 0; } }
   .yazilar em { font-style: normal; }
@@ -159,9 +159,9 @@
   .b { display: inline-flex; align-items: center; gap: 9px; height: 50px; padding: 0 22px; border: 0; border-radius: 15px; font-family: var(--f-display); font-size: 15.5px; font-weight: 800; color: #fff; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
   .b:hover:not(:disabled) { filter: brightness(1.12); }
   .b:disabled { opacity: 0.5; cursor: default; }
-  .b kbd { font: 700 11px var(--f-body); padding: 1px 6px; border-radius: 5px; background: rgba(0, 0, 0, 0.28); }
+  .b kbd { font: 700 12px var(--f-body); padding: 1px 6px; border-radius: 5px; background: rgba(0, 0, 0, 0.28); }
   .onerilen { position: relative; outline: 3px solid var(--gold-glow); outline-offset: 3px; }
-  .onerilen::before { content: "öneri"; position: absolute; left: 50%; bottom: calc(100% + 8px); translate: -50% 0; padding: 1px 9px; border-radius: 999px; font: 700 11px var(--f-body); color: #1b1608; background: var(--gold-glow); }
+  .onerilen::before { content: "öneri"; position: absolute; left: 50%; bottom: calc(100% + 8px); translate: -50% 0; padding: 1px 9px; border-radius: 999px; font: 700 12px var(--f-body); color: #1b1608; background: var(--gold-glow); }
   .kose { position: absolute; left: 34px; top: 30px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; font-size: 13px; color: rgba(255, 255, 255, 0.8); }
   .kose label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
   .kose input { accent-color: var(--gold); }

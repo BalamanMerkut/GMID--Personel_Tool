@@ -190,9 +190,9 @@
   .pal { width: min(640px, 100%); max-height: 70vh; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: var(--night-2); border: 1px solid var(--line-2); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
   .field { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); color: var(--muted); }
   .field input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--text); font-size: 16px; }
-  kbd { font: 600 11px var(--f-body); padding: 2px 6px; border-radius: 5px; border: 1px solid var(--line-2); color: var(--dim); }
+  kbd { font: 600 12px var(--f-body); padding: 2px 6px; border-radius: 5px; border: 1px solid var(--line-2); color: var(--dim); }
   .list { overflow-y: auto; padding: 6px; }
-  .group { padding: 10px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+  .group { padding: 10px 10px 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
   .row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: none; color: var(--text); text-align: left; }
   .row.on { background: rgba(227, 194, 112, 0.12); }
   .row img, .ic { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; flex: none; background: var(--coal-2); }
@@ -204,5 +204,5 @@
   .ornek { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 10px 10px; }
   .ornek button { border: 1px solid var(--line-2); background: var(--coal-2); color: var(--muted); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
   .ornek button:hover { border-color: var(--gold-dim); color: var(--gold-glow); }
-  .foot { display: flex; gap: 14px; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--dim); }
+  .foot { display: flex; gap: 14px; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--dim); }
 </style>

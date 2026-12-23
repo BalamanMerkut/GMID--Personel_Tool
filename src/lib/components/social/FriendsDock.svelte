@@ -260,7 +260,7 @@
   .arkadaslar-dugme:hover .nokta, .arkadaslar-dugme.acik .nokta { opacity: 0; }
   .cev { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-weight: 500; }
   .cev i { width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
-  .say { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #e5484d; color: #fff; font-size: 10.5px; font-weight: 800; display: inline-grid; place-items: center; }
+  .say { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #e5484d; color: #fff; font-size: 12px; font-weight: 800; display: inline-grid; place-items: center; }
 
   .liste, .sohbet { display: flex; flex-direction: column; border-radius: 16px; border: 1px solid var(--line-2); background: rgba(22, 24, 29, 0.98); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55); overflow: hidden; animation: gel 0.18s ease-out; }
   @keyframes gel { from { opacity: 0; transform: translateY(10px); } }
@@ -270,9 +270,9 @@
   .ben { display: flex; align-items: center; gap: 10px; padding: 12px; background: linear-gradient(180deg, rgba(227, 194, 112, 0.1), transparent); border-bottom: 1px solid var(--line); }
   .ben-yazi { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .ben-yazi .small { color: var(--good); }
-  .small { font-size: 11.5px; color: var(--dim); }
+  .small { font-size: 12px; color: var(--dim); }
   .liste-ic { flex: 1; overflow-y: auto; padding: 6px 6px 10px; }
-  .grup { display: flex; align-items: center; gap: 6px; margin: 10px 8px 4px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+  .grup { display: flex; align-items: center; gap: 6px; margin: 10px 8px 4px; font-size: 12px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
   .grup span { color: var(--muted); }
   .satir { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border-radius: 10px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; }
   .satir.arkadas { cursor: pointer; }
@@ -286,7 +286,7 @@
   .ekle input, .yaz input { background: var(--coal-2); border: 1px solid var(--line-2); border-radius: 999px; padding: 7px 12px; color: var(--text); font: inherit; font-size: 13px; outline: none; }
   .ekle input { margin: 4px 4px 6px; }
   .ekle input:focus, .yaz input:focus { border-color: rgba(227, 194, 112, 0.5); }
-  .mini { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 8px; border: 1px solid var(--line-2); background: none; color: var(--muted); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .mini { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 8px; border: 1px solid var(--line-2); background: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
   .mini.altin { border-color: rgba(227, 194, 112, 0.5); color: var(--gold-glow); }
   .mini:hover { background: rgba(255, 255, 255, 0.05); }
   .ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; border: 0; background: none; color: var(--dim); cursor: pointer; flex: none; }
@@ -310,7 +310,7 @@
   .kim-btn { display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; color: var(--text); font: inherit; cursor: pointer; text-align: left; }
   .kim-yazi { display: flex; flex-direction: column; }
   .akis { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
-  .zaman { align-self: center; font-size: 11px; color: var(--dim); margin: 8px 0 2px; }
+  .zaman { align-self: center; font-size: 12px; color: var(--dim); margin: 8px 0 2px; }
   .balon { align-self: flex-start; max-width: 80%; padding: 7px 11px; border-radius: 14px 14px 14px 4px; background: rgba(255, 255, 255, 0.07); font-size: 13.5px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
   .balon.gidiyor { opacity: 0.65; }
   .balon.benim { align-self: flex-end; border-radius: 14px 14px 4px 14px; background: linear-gradient(160deg, rgba(227, 194, 112, 0.32), rgba(227, 194, 112, 0.2)); color: #fff4d8; }

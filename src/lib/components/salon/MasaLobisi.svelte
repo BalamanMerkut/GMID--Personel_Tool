@@ -128,7 +128,7 @@
   .masa.lacivert { background-color: #1d3a6b; }
   .masa.hayalet { opacity: 0.35; filter: grayscale(0.4); }
   .amblem { display: grid; place-items: center; color: #f6efd9; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5)); }
-  .doluluk { position: absolute; bottom: 14%; font-size: 11px; font-weight: 800; color: rgba(255, 255, 255, 0.85); letter-spacing: 0.04em; }
+  .doluluk { position: absolute; bottom: 14%; font-size: 12px; font-weight: 800; color: rgba(255, 255, 255, 0.85); letter-spacing: 0.04em; }
   .koltuk {
     position: absolute; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; display: grid; place-items: center;
     background: #1b1d22; box-shadow: 0 0 0 2px var(--gold-dim), 0 3px 8px rgba(0, 0, 0, 0.5);
@@ -148,7 +148,7 @@
   .alt b { font-family: var(--f-display); font-size: 14.5px; }
   .small { font-size: 12px; }
   .ayar { display: flex; flex-direction: column; gap: 8px; align-items: center; margin-top: 6px; width: 100%; }
-  .durum { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .durum { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-top: 2px; }
   .durum i { width: 7px; height: 7px; border-radius: 50%; background: #6b7077; }
   .durum.canli { color: var(--good); }
   .durum.canli i { background: var(--good); box-shadow: 0 0 8px var(--good); animation: nabiz 1.6s infinite; }

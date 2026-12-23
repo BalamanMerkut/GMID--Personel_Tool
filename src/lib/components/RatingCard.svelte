@@ -357,7 +357,7 @@
   .prog label { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--muted); }
   .prog input { width: 70px; }
   .st { display: flex; flex-direction: column; gap: 2px; text-align: left; border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.025); color: var(--text); border-radius: 12px; padding: 9px 11px; }
-  .st small { color: var(--dim); font-size: 11.5px; line-height: 1.25; }
+  .st small { color: var(--dim); font-size: 12px; line-height: 1.25; }
   .st:hover { border-color: var(--gold-dim); }
   .st[aria-pressed="true"] { background: rgba(227, 194, 112, 0.14); border-color: var(--gold); }
   .st[aria-pressed="true"] b { color: var(--gold-glow); }

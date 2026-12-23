@@ -121,7 +121,7 @@
   .mini { padding: 5px 10px; font-size: 12px; font-weight: 600; color: var(--muted); }
   .ok { margin-left: auto; border: 0; background: var(--gold); color: #1b1608; padding: 10px 20px; }
   .ok:hover { background: var(--gold-glow); }
-  .foot { font-size: 11.5px; color: var(--dim); }
+  .foot { font-size: 12px; color: var(--dim); }
   .foot.hide { display: none; }
   @keyframes in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
   @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(227, 194, 112, 0.45); } 70% { box-shadow: 0 0 0 16px rgba(227, 194, 112, 0); } 100% { box-shadow: 0 0 0 0 rgba(227, 194, 112, 0); } }

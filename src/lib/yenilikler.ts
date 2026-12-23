@@ -17,6 +17,15 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 282, tarih: "2026-12-23", baslik: "Malikânede yılbaşı", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Giriş'te kar ve ışıklar, şöminede çoraplar. 31 Aralık'ta sürpriz bir hediye var.", git: "home" },
+      { yazi: "Giriş Salonu artık “şu an”ı gösteriyor: kim içeride, nerede kaldın, sırada ne var.", git: "home" },
+      { yazi: "Ayarlar 7 başlığa indi; az kullanılanlar kapalı “Gelişmiş” bölümünde.", git: "settings/genel" },
+      { yazi: "Yazılar büyüdü ve kısaldı. Ayrıntı merak edersen “?” işaretine bas." },
+    ],
+  },
+  {
     v: 281, tarih: "2026-12-23", baslik: "Uygulama sadeleşti", nerede: "uygulama",
     maddeler: [
       { yazi: "Menü 16 satırdan 9'a indi; bölümler artık hep sayfanın üstünde. Hiçbir şey silinmedi." },

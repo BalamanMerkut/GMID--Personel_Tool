@@ -131,7 +131,7 @@
   .kartlar.mini { gap: 3px; }
   .small { font-size: 12px; }
   .akis { display: flex; flex-direction: column; gap: 8px; padding-left: 20px; }
-  .d { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #f6f3ea; color: #1d1f22; font-size: 11px; font-weight: 800; }
+  .d { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #f6f3ea; color: #1d1f22; font-size: 12px; font-weight: 800; }
   .hamleler { display: flex; flex-direction: column; gap: 8px; }
   .hamleler div { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); }
   .hamleler b { color: var(--gold-glow); }

@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // DNS seçici (Ayarlar → İnternet & DNS): hazır DNS'ler, hız ölçümü, tek tıkla uygula / otomatiğe dön.
+  import Bilgi from "./Bilgi.svelte";
   import { onMount } from "svelte";
   import { api } from "../api";
   import Icon from "../Icon.svelte";
@@ -70,10 +71,9 @@
   </div>
   <div class="dfoot">
     <span class="sub small">
-      Bütün bilgisayara uygulanır ve Windows yeniden açılınca da kalır; her seferinde açıp kapatmana gerek yok. Yönetici
-      izni ister. <b>Oyun açıkken değiştirilmez.</b> DNS yalnız site ve sunucu adlarının adrese çevrilmesini etkiler; oyun
-      sunucusuna giden bağlantıyı ve ping'i değiştirmez.
-    </span>
+      Bütün bilgisayara uygulanır ve Windows yeniden açılınca da kalır. Yönetici izni ister, oyun açıkken değiştirilmez.<Bilgi>Her
+      seferinde açıp kapatmana gerek yok. DNS yalnız site ve sunucu adlarının adrese çevrilmesini etkiler; oyun
+      sunucusuna giden bağlantıyı ve ping'i değiştirmez.</Bilgi></span>
     {#if dns?.preset}
       <button class="btn ghost sm" disabled={!!setting} onclick={() => useDns("auto")}>{setting === "auto" ? "Uygulanıyor…" : "Otomatiğe dön"}</button>
     {/if}
@@ -88,7 +88,7 @@
   .drow { display: grid; grid-template-columns: minmax(0, 1fr) 90px 130px; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid transparent; }
   .drow.on { border-color: var(--gold); background: rgba(227, 194, 112, 0.07); }
   .drow .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .best { margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; color: var(--good); background: rgba(92, 192, 138, 0.14); }
+  .best { margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--good); background: rgba(92, 192, 138, 0.14); }
   .dms { text-align: right; font-weight: 700; }
   .dms.none { color: var(--dim); font-weight: 500; font-size: 12px; }
   .drow .btn, .cur { justify-self: end; }

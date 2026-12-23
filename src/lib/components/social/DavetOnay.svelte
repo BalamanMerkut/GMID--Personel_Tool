@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Arkadaşının sunucusuna davet: adres gösterilir, onaylanınca bağlanır.
+  import Bilgi from "../Bilgi.svelte";
   import { onMount } from "svelte";
   import Icon from "../../Icon.svelte";
   import { davetleBaglan, gecici, sosyal, type Davet } from "../../social.svelte";
@@ -37,7 +38,7 @@
     <h3 id="davet-baslik">Malikâneye davet</h3>
     <p>{gecici(davet.adres) ? "Arkadaşının bilgisayarındaki GMID sunucusuna" : "Bu GMID sunucusuna"} bağlanılsın mı?</p>
     <code>{davet.adres.replace("https://", "")}</code>
-    <p class="sub small">Sohbet, akış, dinleme odaları ve Altın Salonu bu sunucudan yürür. Profilinde paylaşmayı seçtiklerin (oyunların, puanların) ona gider; ayarı Ayarlar → Topluluk'ta. Daveti tanımadığın birinden aldıysan bağlanma.</p>
+    <p class="sub small">Sohbet, akış, dinleme odaları ve Altın Salonu bu sunucudan yürür. Profilinde paylaşmayı seçtiklerin ona gider. Tanımadığın birinin davetine bağlanma.<Bilgi>Neyin gideceğini Ayarlar → Hesap ve paylaşım'dan seçersin: oyunların, puanların.</Bilgi></p>
     {#if hata}<p class="hata" role="alert">{hata}</p>{/if}
     <div class="dugmeler">
       <button class="btn ghost" onclick={kapat} disabled={baglaniyor}>Vazgeç</button>

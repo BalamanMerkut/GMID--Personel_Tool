@@ -3,6 +3,7 @@
   // Rulet: solda dönen ahşap çark ve son sayılar, sağda keçe bahis tablosu, altta fişler. Fiş sürüklenip bırakılır ya
   // da seçilip tıklanır; sayıların arasına konan fiş ikisine (köşede dördüne) birden oynar. Masadaki fiş de
   // sürüklenir, tablonun dışına bırakılınca geri alınır. Sonucu sunucu belirler; çark o sayıya döndürülür.
+  import Bilgi from "../Bilgi.svelte";
   import { onMount } from "svelte";
   import Icon from "../../Icon.svelte";
   import Avatar from "../social/Avatar.svelte";
@@ -261,7 +262,7 @@
   <section class="panel giris">
     <div class="tx">
       <h3 class="h2"><OyunSimge ad="rulet" boy={20} />Rulet</h3>
-      <span class="sub">Avrupa ruleti (tek sıfır). Aynı masadakiler birlikte bahis koyar, çark herkes için aynı anda döner. Sayı 36 kat, düzine ve sütun 3 kat, renk / tek-çift / yarı 2 kat öder.</span>
+      <span class="sub">Avrupa ruleti (tek sıfır). Aynı masadakiler birlikte bahis koyar, çark herkes için aynı anda döner.<Bilgi>Sayı 36 kat, düzine ve sütun 3 kat, renk / tek-çift / yarı 2 kat öder.</Bilgi></span>
     </div>
   </section>
   <MasaLobisi odalar={m.odalar} baska={m.baska} {git} kalkti={() => m.liste()} kece="bordo" simge="rulet" {mesgul} yeniAlt="8 kişilik çark masası" yeni={m.yeni} katil={m.katil} izle={(id) => m.git(id)} geri={oda ? () => (m.lobide = false) : undefined} />
@@ -453,12 +454,12 @@
   .kazananlar .arti { color: #8fe0b4; }
   .kazananlar .eksi { color: #f0a0a0; }
   .gecmis { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
-  .top-kucuk { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #fff; opacity: 0.8; }
+  .top-kucuk { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #fff; opacity: 0.8; }
   .top-kucuk.yeni { opacity: 1; box-shadow: 0 0 0 2px var(--gold); }
   .kirmizi { background: #b3202b; }
   .siyah { background: #1c1d21; }
   .yesil { background: #12814a; }
-  .istat { display: flex; width: 100%; height: 18px; border-radius: 999px; overflow: hidden; font-size: 10.5px; font-weight: 800; color: #fff; }
+  .istat { display: flex; width: 100%; height: 18px; border-radius: 999px; overflow: hidden; font-size: 12px; font-weight: 800; color: #fff; }
   .istat span { display: grid; place-items: center; min-width: 0; }
 
   .kece-alan {
@@ -492,7 +493,7 @@
     font-size: 12px; font-weight: 800; pointer-events: none;
   }
   .fis-ust.benim { top: 50%; left: 50%; transform: translate(-50%, -50%); color: var(--y); background: radial-gradient(circle, var(--r) 0 54%, transparent 55%), repeating-conic-gradient(var(--r) 0 20deg, #fff 20deg 40deg); box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.45), 0 2px 0 1px color-mix(in srgb, var(--r) 60%, #000), 0 6px 9px rgba(0, 0, 0, 0.6); animation: dus 0.25s ease-out; }
-  .fis-ust.baskasi { right: -4px; top: -6px; min-width: 0; height: 17px; padding: 0 6px; font-size: 9.5px; background: #e9e6df; color: #2a2a2a; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fis-ust.baskasi { right: -4px; top: -6px; min-width: 0; height: 17px; padding: 0 6px; font-size: 12px; background: #e9e6df; color: #2a2a2a; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .fis-satir { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .fis-sec { display: flex; gap: 8px; flex-wrap: wrap; }

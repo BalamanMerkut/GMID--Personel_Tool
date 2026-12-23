@@ -125,7 +125,7 @@
   .song { display: grid; grid-template-columns: 26px 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left; border: 0; background: transparent; padding: 6px 8px; border-radius: 9px; color: var(--text); }
   .song:hover { background: rgba(255, 255, 255, 0.05); }
   .song.on { background: rgba(227, 194, 112, 0.1); }
-  .box { width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid var(--line-2); display: grid; place-items: center; font-size: 11px; }
+  .box { width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid var(--line-2); display: grid; place-items: center; font-size: 12px; }
   .on .box { background: var(--gold); border-color: var(--gold); color: #1b1608; }
   .th { width: 40px; height: 40px; border-radius: 7px; overflow: hidden; background: var(--coal-2); }
   .th img { width: 100%; height: 100%; object-fit: cover; }

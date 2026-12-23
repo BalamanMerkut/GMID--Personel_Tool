@@ -423,7 +423,7 @@
   .menu > button:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); }
   .menu > button span { display: flex; flex-direction: column; }
   .menu > button b { color: var(--text); font-weight: 600; font-size: 13.5px; }
-  .menu > button em { font-style: normal; font-size: 11.5px; color: var(--dim); }
+  .menu > button em { font-style: normal; font-size: 12px; color: var(--dim); }
 
   .search { display: flex; align-items: center; gap: 8px; background: var(--coal-2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; color: var(--dim); }
   .search:focus-within { border-color: var(--gold-dim); }
@@ -432,12 +432,12 @@
   .filters button { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 999px; padding: 4px 9px; font-size: 12px; }
   .filters button:hover { color: var(--text); }
   .filters button[aria-selected="true"] { border-color: var(--gold); color: var(--gold-glow); background: rgba(227, 194, 112, 0.1); }
-  .filters i { font-style: normal; color: var(--dim); font-size: 11px; }
+  .filters i { font-style: normal; color: var(--dim); font-size: 12px; }
 
   .items { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 5px; margin: 0 -6px; padding: 0 6px; }
   /* Not çoksa kartlar sıkışmasın, liste kaysın. */
   .items > :global(*) { flex: none; }
-  .sec { margin: 8px 2px 2px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold-dim); }
+  .sec { margin: 8px 2px 2px; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold-dim); }
   .sec:first-child { margin-top: 2px; }
   .item { position: relative; display: flex; text-align: left; width: 100%; border: 1px solid transparent; background: rgba(255, 255, 255, 0.025); border-radius: 11px; padding: 9px 10px 9px 14px; overflow: hidden; }
   .item::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--c); opacity: 0.9; }
@@ -450,14 +450,14 @@
   .txt b .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .txt b :global(svg) { color: var(--gold); flex: none; }
   .pv { font-size: 12.5px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .meta { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--dim); margin-top: 1px; }
+  .meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--dim); margin-top: 1px; }
   .chip-t { display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.05); }
   .chip-t.done { color: var(--good); }
   .empty { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--dim); text-align: center; padding: 26px 0; }
   .empty p { margin: 0; }
   .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
-  .hint { font-size: 11.5px; color: var(--dim); white-space: nowrap; }
-  kbd { font-family: var(--f-body); font-size: 10.5px; font-weight: 600; padding: 0 5px; border-radius: 5px; background: var(--coal); border: 1px solid var(--line-2); }
+  .hint { font-size: 12px; color: var(--dim); white-space: nowrap; }
+  kbd { font-family: var(--f-body); font-size: 12px; font-weight: 600; padding: 0 5px; border-radius: 5px; background: var(--coal); border: 1px solid var(--line-2); }
   .link { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 2px 0; color: var(--teal); font-size: 12.5px; font-weight: 600; }
   .link.muted { color: var(--muted); font-weight: 500; }
   .link.muted:hover { color: var(--text); }
@@ -479,7 +479,7 @@
   .cdot { width: 17px; height: 17px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35); }
   .stylewrap { position: relative; }
   .menu.right { left: auto; right: 0; width: 250px; gap: 8px; padding: 12px; }
-  .mlabel { font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+  .mlabel { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
   .swatches { display: flex; gap: 7px; flex-wrap: wrap; }
   .sw { width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.12); padding: 0; }
   .sw[aria-pressed="true"] { border-color: var(--text); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.4); }

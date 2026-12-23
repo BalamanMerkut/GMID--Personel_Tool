@@ -223,7 +223,7 @@
   .oduller { display: flex; gap: 8px; flex-wrap: wrap; }
   .odul { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 92px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.03); color: var(--muted); cursor: pointer; }
   .odul b { color: var(--text); font-size: 16px; }
-  .odul small { font-size: 11.5px; }
+  .odul small { font-size: 12px; }
   .odul.hazir { border-color: var(--gold); color: var(--gold-glow); background: rgba(227, 194, 112, 0.12); }
   .odul.hazir small { font-weight: 700; }
   .odul:disabled { cursor: default; opacity: 0.75; }
@@ -234,7 +234,7 @@
   .satir.ben .ad { color: var(--gold-glow); font-weight: 700; }
   .sira { width: 18px; color: var(--dim); font-weight: 700; text-align: right; }
   .ad { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; flex-direction: column; }
-  .ad small { color: var(--dim); font-size: 11px; }
+  .ad small { color: var(--dim); font-size: 12px; }
   b.iyi { color: var(--good); }
   b.kotu { color: var(--bad); }
   @media (max-width: 860px) {

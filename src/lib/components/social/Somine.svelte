@@ -2,6 +2,7 @@
 <script lang="ts">
   // Şömine başı: taş şömine, yanan ateş ve önünde oturan çevrim içi arkadaşlar. Kimse yoksa ateş kısılır.
   import Avatar from "./Avatar.svelte";
+  import { suslu } from "../../yilbasi.svelte";
   import { profilGoster, type Kisi } from "../../social.svelte";
 
   let { kisiler }: { kisiler: Kisi[] } = $props();
@@ -25,6 +26,14 @@
     <rect x="84" y="20" width="6" height="14" rx="1" fill="#f0e6d0" /><path class="mum" d="M87 10q4 5 0 9q-4-4 0-9Z" fill="#ffd977" />
     <path d="M143 18h14v5a7 7 0 0 1-14 0Zm5 11h4v3h4v2h-12v-2h4Z" fill="#e3c270" />
     <g><rect x="200" y="18" width="5" height="16" fill="#7a2433" /><rect x="206" y="16" width="6" height="18" fill="#2b4f86" /><rect x="213" y="20" width="5" height="14" fill="#1d7a72" /></g>
+    {#if suslu()}
+      <!-- Yılbaşı: rafta çam dalı ve ışıklar, üç çorap -->
+      <path d="M66 46q28 13 56 2q28 13 56 0q28 12 56-2v5q-28 14-56 3q-28 13-56 1q-28 11-56-4Z" fill="#1f5b41" />
+      {#each Array(13) as _, i (i)}<circle class="ampul" cx={72 + i * 13} cy={52 + (i % 2) * 4} r="2" fill={["#ff6b5e", "#ffd166", "#5ad1a5", "#6fb6ff"][i % 4]} style:animation-delay="{-i * 0.4}s" />{/each}
+      {#each [[82, "#b3322e"], [204, "#1f6b46"], [100, "#2b4f86"]] as [x, r] (x)}
+        <g transform="translate({x} 56)"><path d="M0 4h13v18q0 4 4 5l5 1q4 1 4 5t-5 4H7q-7 0-7-8Z" fill={r as string} transform="scale(.82)" /><rect x="-1" y="0" width="13" height="6" rx="2.5" fill="#f3efe6" /></g>
+      {/each}
+    {/if}
     <!-- Ocak -->
     <path d="M106 150V98a44 34 0 0 1 88 0v52Z" fill="#100b09" />
     <g class="ates">
@@ -55,6 +64,8 @@
   .d { animation-duration: 0.6s; }
   @keyframes alev { from { transform: scale(1, 0.88) skewX(-3deg); } to { transform: scale(0.92, 1.08) skewX(4deg); } }
   .mum { transform-box: fill-box; transform-origin: 50% 100%; animation: alev 0.9s ease-in-out infinite alternate; }
+  .ampul { animation: ampul 2s ease-in-out infinite; }
+  @keyframes ampul { 50% { opacity: 0.35; } }
   .kivilcim { fill: #ffd977; animation: kivilcim 2.8s ease-out infinite; }
   @keyframes kivilcim { from { transform: translateY(0); opacity: 0.9; } to { transform: translate(5px, -44px); opacity: 0; } }
   .isik { animation: isik 2.2s ease-in-out infinite; pointer-events: none; }
@@ -66,5 +77,5 @@
   .fazla { font-size: 12px; font-weight: 700; color: var(--gold); padding: 6px 8px; border-radius: 999px; background: #2a2320; }
   p { margin: 0; padding: 4px 14px 12px; text-align: center; font-size: 12.5px; color: rgba(255, 226, 180, 0.8); }
   .sonuk p { padding-top: 14px; }
-  @media (prefers-reduced-motion: reduce) { .alev, .mum, .kivilcim, .isik { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .alev, .mum, .kivilcim, .isik, .ampul { animation: none; } }
 </style>

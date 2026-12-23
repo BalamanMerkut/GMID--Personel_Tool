@@ -276,7 +276,7 @@
   .oda-ad { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .oda-ad b { font-family: var(--f-display); font-size: 14.5px; }
   .lv { font-family: var(--f-display); font-weight: 800; font-size: 18px; color: var(--gold-glow); }
-  .lv small { font-size: 11px; color: var(--dim); }
+  .lv small { font-size: 12px; color: var(--dim); }
   .cubuk { height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
   .cubuk span { display: block; height: 100%; background: linear-gradient(90deg, #a87c22, #e3c270); border-radius: inherit; }
   .not { margin: 0; flex: 1; }
@@ -286,6 +286,6 @@
   .satir.ben .ad { color: var(--gold-glow); font-weight: 700; }
   .sira { width: 18px; color: var(--dim); font-weight: 700; text-align: right; }
   .ad { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; flex-direction: column; }
-  .ad small { color: var(--dim); font-size: 11px; }
+  .ad small { color: var(--dim); font-size: 12px; }
   @media (prefers-reduced-motion: reduce) { .yildiz, .duman, .bayrak, .ampul, .fener, .depo.dolu .dolum { animation: none; } }
 </style>

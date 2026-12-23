@@ -3,6 +3,7 @@
   // Ses düzenleyici: dalga formu, seç → kes / kırp / sessiz / ses düzeyi / yavaş açılış-kapanış / normalleştir /
   // ters çevir, ses inceltme-kalınlaştırma ve hız (ffmpeg), ekolayzer (canlı), geri al / ileri al,
   // MP3 / WAV / M4A / OGG kaydet, Ses Paneli'ne ekle. Videoların ve GMID kliplerinin sesi de açılır.
+  import Bilgi from "../components/Bilgi.svelte";
   import { onMount } from "svelte";
   import { api, inTauri } from "../api";
   import Icon from "../Icon.svelte";
@@ -595,7 +596,7 @@
       <span class="mark"><Icon name="wave" size={28} /></span>
       <div class="tx">
         <b class="title">{busy || (over ? "Bırak, açalım" : "Ses dosyasını buraya sürükle")}</b>
-        <span class="sub">MP3, WAV, M4A, OGG, FLAC… ya da bir videonun sesi. Kes, kırp, sesi aç/kıs, inceltip kalınlaştır, ekolayzer; MP3 olarak kaydet ya da Ses Paneli'ne ekle.</span>
+        <span class="sub">MP3, WAV, M4A, OGG, FLAC… ya da bir videonun sesi.<Bilgi>Kes, kırp, sesi aç/kıs, inceltip kalınlaştır, ekolayzer; MP3 olarak kaydet ya da Ses Paneli'ne ekle.</Bilgi></span>
       </div>
       <button class="btn" onclick={pick} disabled={!!busy}><Icon name="folder" size={15} />Dosya aç</button>
     </section>

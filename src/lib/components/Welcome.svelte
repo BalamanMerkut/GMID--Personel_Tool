@@ -207,8 +207,8 @@
   .keys li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 2px; border-bottom: 1px solid var(--line); font-size: 13.5px; }
   .keys li:last-child { border-bottom: 0; }
   .kb { display: inline-flex; align-items: center; gap: 3px; flex: none; }
-  .kb i { font-style: normal; color: var(--dim); font-size: 11px; }
-  kbd { font: 600 11.5px var(--f-body); padding: 2px 7px; border-radius: 6px; border: 1px solid var(--line-2); border-bottom-width: 2px; background: var(--coal-2); color: var(--text); white-space: nowrap; }
+  .kb i { font-style: normal; color: var(--dim); font-size: 12px; }
+  kbd { font: 600 12px var(--f-body); padding: 2px 7px; border-radius: 6px; border: 1px solid var(--line-2); border-bottom-width: 2px; background: var(--coal-2); color: var(--text); white-space: nowrap; }
   .tip { display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 10px 12px; border-radius: 12px; background: rgba(53, 160, 162, 0.08); border: 1px solid rgba(53, 160, 162, 0.3); font-size: 13px; line-height: 1.5; color: var(--muted); }
   .tip :global(svg) { color: var(--neon); flex: none; margin-top: 2px; }
   .tip b { color: var(--text); }

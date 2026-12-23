@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Oyun Modu: tek tıkla (ya da oyun açılınca kendiliğinden) oyuna hazırlan; kapanınca her şey geri alınır.
+  import Bilgi from "../components/Bilgi.svelte";
   import { onMount } from "svelte";
   import { api } from "../api";
   import { on } from "../bus";
@@ -228,7 +229,7 @@
         </div>
       </div>
     {:else}
-      <p class="sub small">Genel ayarlar: profili olmayan oyunlarda kullanılır. Bir oyunda farklı davranması için (ör. Steam oyununda Steam kapanmasın) yeni profil ekle.</p>
+      <p class="sub small">Genel ayarlar: profili olmayan oyunlarda kullanılır.<Bilgi>Bir oyunda farklı davranması için (ör. Steam oyununda Steam kapanmasın) yeni profil ekle.</Bilgi></p>
     {/if}
     <div class="line">
       <div><b>{selNamed ? "Bu oyunlar açılınca kendiliğinden" : "Oyun açılınca kendiliğinden"}</b><span class="sub small">{selNamed ? "Profildeki oyunlardan biri açılınca Oyun Modu bu profille açılır, oyun kapanınca kapanır." : "Kütüphanendeki bir oyun açılınca Oyun Modu açılır, son oyun kapanınca kapanır."}</span></div>
@@ -280,11 +281,10 @@
   <section class="panel">
     <h3 class="h2"><Icon name="stage" />Oyun İçi Panel</h3>
     <p class="sub">
-      Oyundayken <b>Ctrl+Shift+G</b>: Steam'deki Shift+Tab gibi oyunun üstünde yarı saydam bir panel açılır. FPS, ses,
+      Oyundayken <b>Ctrl+Shift+G</b>: Steam'deki Shift+Tab gibi oyunun üstünde yarı saydam bir panel açılır.<Bilgi>FPS, ses,
       uygulama sesleri, mikrofon, Oyun Modu, sayaç, oyuna not ve son klibin elinin altında. Oyuna hiçbir şey eklenmez
       (anti-cheat güvenli). Panelin oyunun üstünde görünmesi için oyun <b>kenarlıksız</b> ya da <b>pencereli</b>
-      olmalı: “Tam ekran (özel)” modunda Windows hiçbir pencereyi oyunun üstünde göstermez ve oyun odak gidince küçülür.
-    </p>
+      olmalı: “Tam ekran (özel)” modunda Windows hiçbir pencereyi oyunun üstünde göstermez ve oyun odak gidince küçülür.</Bilgi></p>
     <div class="line">
       <div>
         <b>Panel açılınca fare</b>
@@ -309,9 +309,8 @@
         <b>Kenarlıksız tam ekran</b>
         <span class="sub small">
           Kendi kenarlıksız ayarı olmayan oyunlar (ör. Call of Duty 2, CS 1.6) için: oyunu <b>Pencereli</b> modda aç, GMID
-          çerçevesini kaldırıp ekranı kaplatır. Görüntü tam ekran gibi olur, panel Steam'deki gibi açılır. Panel bir oyunda
-          açılamazsa o oyun buraya kendiliğinden eklenir.
-        </span>
+          çerçevesini kaldırıp ekranı kaplatır.<Bilgi>Görüntü tam ekran gibi olur, panel Steam'deki gibi açılır. Panel bir oyunda
+          açılamazsa o oyun buraya kendiliğinden eklenir.</Bilgi></span>
       </div>
       <div class="chips">
         {#each borderless as x (x)}
@@ -373,7 +372,7 @@
   .htx { flex: 1; display: flex; flex-direction: column; gap: 6px; }
   .htx h2 { margin: 0; font-family: var(--f-display); font-size: 26px; }
   .htx p { margin: 0; max-width: 620px; }
-  .badge { align-self: flex-start; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); color: var(--muted); }
+  .badge { align-self: flex-start; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); color: var(--muted); }
   .hero.on .badge { background: var(--gold); color: #1b1608; }
   .kadran { position: relative; width: 190px; height: 190px; flex: none; display: grid; place-items: center; }
   .kadran > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }

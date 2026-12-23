@@ -262,10 +262,10 @@
   .mini:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
   .hot { color: var(--gold-glow); }
   .yaprak { flex: none; width: 50px; border-radius: 9px; overflow: hidden; display: flex; flex-direction: column; align-items: center; line-height: 1.15; background: #ece5d6; color: #23201a; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4); }
-  .yaprak i { align-self: stretch; text-align: center; padding: 2px 0; font-style: normal; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; background: #a3473f; color: #fff; }
+  .yaprak i { align-self: stretch; text-align: center; padding: 2px 0; font-style: normal; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; background: #a3473f; color: #fff; }
   .yaprak.bugun i { background: var(--gold); color: #1b1608; }
   .yaprak b { font-family: var(--f-display); font-size: 20px; font-weight: 800; padding-top: 2px; }
-  .yaprak small { font-size: 10.5px; padding-bottom: 3px; color: #6a6152; }
+  .yaprak small { font-size: 12px; padding-bottom: 3px; color: #6a6152; }
   .bos { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 26px 16px; text-align: center; }
   .canli { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; color: var(--gold); background: rgba(227, 194, 112, 0.12); }
   .toggle { border: 0; background: none; padding: 0; display: flex; align-items: center; gap: 8px; font-family: var(--f-display); font-weight: 700; font-size: 15px; text-align: left; }

@@ -77,6 +77,6 @@
   li { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--text); }
   .ok { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; flex: none; color: var(--gold); background: rgba(227, 194, 112, 0.14); }
   .dugmeler { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
-  small { font-size: 11.5px; opacity: 0.8; }
+  small { font-size: 12px; opacity: 0.8; }
   @media (prefers-reduced-motion: reduce) { .isik, .kanat { animation: none; transition: none; } }
 </style>

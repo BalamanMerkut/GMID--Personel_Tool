@@ -1,6 +1,8 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // Ayarlar → Topluluk: hesap (Discord ile giriş/çıkış) ve neyin paylaşılacağı.
+  import Gelismis from "../components/Gelismis.svelte";
+  // Ayarlar → Hesap ve paylaşım: hesap (Discord ile giriş/çıkış) ve neyin paylaşılacağı.
+  import Bilgi from "../components/Bilgi.svelte";
   import Icon from "../Icon.svelte";
   import Switch from "../components/Switch.svelte";
   import DavetKutusu from "../components/social/DavetKutusu.svelte";
@@ -12,7 +14,6 @@
   import { notify } from "../toast.svelte";
 
   let esitleniyor = $state(false);
-  let gelismis = $state(false);
   let adres = $state(sosyal.sunucu);
   function adresKaydet() {
     const h = sunucuDegistir(adres);
@@ -61,7 +62,7 @@
 
 <section class="panel">
   <h3 class="h2"><Icon name="link" />Davetle bağlan</h3>
-  <p class="sub small">Arkadaşının bilgisayarındaki GMID sunucusuna bağlan: Discord'daki <b>Malikâneye bağlan</b> kartında <b>Bağlan</b>'a bas, GMID Tool kendiliğinden açılır. Açılmazsa gelen bağlantıyı buraya yapıştır.</p>
+  <p class="sub small">Arkadaşının bilgisayarındaki GMID sunucusuna bağlan: Discord'daki <b>Malikâneye bağlan</b> kartında <b>Bağlan</b>'a bas, GMID Tool kendiliğinden açılır.<Bilgi>Açılmazsa gelen bağlantıyı buraya yapıştır.</Bilgi></p>
   <DavetKutusu />
   {#if gecici(sosyal.sunucu)}
     <p class="sub small uyari">{sosyal.ulasilamiyor ? "Arkadaşının sunucusuna ulaşılamıyor: kapalı olabilir ya da adresi değişti. Discord'daki karttan yeniden Bağlan'a bas." : `Arkadaşının sunucusundasın: ${sosyal.sunucu.replace("https://", "")}`}</p>
@@ -70,7 +71,7 @@
 
 <section class="panel">
   <h3 class="h2"><Icon name="shield" />Ne paylaşılsın?</h3>
-  <p class="sub small">Kapalı olanlar sunucuya hiç gönderilmez; kapatınca profilinden de kalkar. Notların, ayarların ve dosyaların hiçbir zaman paylaşılmaz.</p>
+  <p class="sub small">Kapalı olanlar sunucuya hiç gönderilmez; kapatınca profilinden de kalkar. Notların ve dosyaların hiçbir zaman paylaşılmaz.</p>
   <div class="line">
     <div><b>Oyun kütüphanem</b><span class="sub small">Oyunların ve ne kadar oynadığın (Kütüphane'de gizlediklerin hariç); profilde "En çok oynananlar" ve "Ortak oyunlar"</span></div>
     <Switch label="Oyun kütüphanem" checked={sosyal.paylas.oyunlar} onchange={(v) => paylasimDegistir({ oyunlar: v })} />
@@ -101,20 +102,18 @@
   </div>
 </section>
 
+<Gelismis alt="Sunucu adresi">
 <section class="panel">
-  <button class="gel" onclick={() => (gelismis = !gelismis)}><Icon name="server" size={16} />Gelişmiş: sunucu adresi<Icon name={gelismis ? "up" : "chevr"} size={14} /></button>
-  {#if gelismis}
-    <p class="sub small">Yalnız Discord botunu kendi bilgisayarında denerken değiştir: <code>http://127.0.0.1:8780</code>. Boş bırakıp kaydedince asıl GMID sunucusuna döner. Değiştirince oturum kapanır, yeniden giriş yaparsın.</p>
+    <p class="sub small">Yalnız Discord botunu kendi bilgisayarında denerken değiştir: <code>http://127.0.0.1:8780</code>. Değiştirince oturum kapanır.<Bilgi>Boş bırakıp kaydedince asıl GMID sunucusuna döner.</Bilgi></p>
     <div class="row">
       <input class="adres" bind:value={adres} placeholder={VARSAYILAN_SUNUCU} spellcheck="false" />
       <button class="btn sm" onclick={adresKaydet}>Kaydet</button>
     </div>
     {#if sosyal.sunucu !== VARSAYILAN_SUNUCU}<p class="sub small uyari">Şu an deneme sunucusuna bağlısın: {sosyal.sunucu}</p>{/if}
-  {/if}
 </section>
+</Gelismis>
 
 <style>
-  .gel { display: flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--muted); padding: 0; font-size: 13.5px; font-weight: 600; }
   .adres { flex: 1; min-width: 0; background: var(--coal-2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; color: var(--text); font-family: inherit; }
   .uyari { color: var(--gold); }
   .panel { display: flex; flex-direction: column; gap: 12px; }

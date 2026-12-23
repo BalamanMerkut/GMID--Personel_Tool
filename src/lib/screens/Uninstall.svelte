@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Program Kaldırıcı: programın kendi kaldırıcısı, sonra katı kurallarla artık taraması ve geri alınabilir silme.
+  import Bilgi from "../components/Bilgi.svelte";
   import { onDestroy, onMount } from "svelte";
   import { api, formatSize } from "../api";
   import Icon from "../Icon.svelte";
@@ -180,8 +181,7 @@
         <h3 class="h2"><Icon name="trash" />Program Kaldırıcı</h3>
         <p class="sub small">
           Önce programın kendi kaldırıcısı açılır; bitince geride kalan klasörler ve kayıt defteri girdileri <b>katı kurallarla</b>
-          bulunur. Sen seçip onaylarsın: dosyalar <b>Geri Dönüşüm Kutusu</b>'na gider, kayıtlar silinmeden önce <b>yedeklenir</b>.
-        </p>
+          bulunur.<Bilgi>Sen seçip onaylarsın: dosyalar <b>Geri Dönüşüm Kutusu</b>'na gider, kayıtlar silinmeden önce <b>yedeklenir</b>.</Bilgi></p>
       </div>
       <button class="btn ghost sm" onclick={() => (showRules = !showRules)}><Icon name="shield" size={15} />Nasıl karar veriyoruz?</button>
     </div>
@@ -282,9 +282,8 @@
       </ul>
       {#if hidden}
         <p class="sub small hid">
-          <Icon name="shield" size={14} />{hidden} sistem bileşeni ve güncelleme listede yok: bunlar Windows'un ya da başka programların parçası;
-          ait oldukları programla birlikte kaldırılırlar, tek başına kaldırılmaları Windows'u bozabilir. Artık taramasında onların klasörlerine de dokunulmaz.
-        </p>
+          <Icon name="shield" size={14} />{hidden} sistem bileşeni ve güncelleme listede yok:<Bilgi>bunlar Windows'un ya da başka programların parçası;
+          ait oldukları programla birlikte kaldırılırlar, tek başına kaldırılmaları Windows'u bozabilir. Artık taramasında onların klasörlerine de dokunulmaz.</Bilgi></p>
       {/if}
     {/if}
   </section>
@@ -305,9 +304,8 @@
 
       {#if step === "confirm"}
         <p>
-          Programın kendi kaldırıcısı açılacak; adımları orada tamamla (Windows izin isteyebilir). Bitince GMID geride
-          kalanları tarar ve sana gösterir; sen onaylamadan hiçbir şey silinmez.
-        </p>
+          Programın kendi kaldırıcısı açılacak; adımları orada tamamla (Windows izin isteyebilir).<Bilgi>Bitince GMID geride
+          kalanları tarar ve sana gösterir; sen onaylamadan hiçbir şey silinmez.</Bilgi></p>
         {#if target.note}<p class="note big"><Icon name="info" size={16} />{target.note}</p>{/if}
         <div class="row">
           <button class="btn danger" onclick={start}><Icon name="trash" size={16} />Kaldırıcıyı aç</button>
@@ -318,9 +316,8 @@
         <button class="link" onclick={doScan}>Kaldırma bitti, artıkları şimdi tara</button>
       {:else if step === "stuck"}
         <p class="warn">
-          Program hâlâ kurulu görünüyor (kaldırma iptal edilmiş ya da kaldırıcı hata vermiş olabilir). Kurulu bir programın
-          dosyalarına dokunulmaz; önce programı kaldırman gerekiyor.
-        </p>
+          Program hâlâ kurulu görünüyor (kaldırma iptal edilmiş ya da kaldırıcı hata vermiş olabilir).<Bilgi>Kurulu bir programın
+          dosyalarına dokunulmaz; önce programı kaldırman gerekiyor.</Bilgi></p>
         <div class="row">
           <button class="btn" onclick={start}><Icon name="refresh" size={16} />Kaldırıcıyı yeniden aç</button>
           <button class="btn ghost" onclick={doScan}>Yeniden kontrol et</button>
@@ -403,7 +400,7 @@
   .prow { display: grid; grid-template-columns: 32px minmax(0, 1fr) 90px 90px auto; align-items: center; gap: 12px; padding: 8px 10px; cursor: pointer; }
   .meta { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  .tag { flex: none; font-size: 10.5px; font-weight: 700; letter-spacing: 0.02em; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--muted); }
+  .tag { flex: none; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--muted); }
   .tag.game { color: #8fe0c8; border-color: rgba(143, 224, 200, 0.4); background: rgba(143, 224, 200, 0.08); }
   .tag.driver { color: #9cc4ff; border-color: rgba(156, 196, 255, 0.4); background: rgba(156, 196, 255, 0.08); }
   .tag.runtime { color: var(--gold); border-color: rgba(227, 194, 112, 0.45); background: rgba(227, 194, 112, 0.1); }
@@ -442,7 +439,7 @@
   .warn { color: var(--gold); }
   .err { color: var(--bad); }
   .grp { display: flex; flex-direction: column; gap: 4px; }
-  .gl { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+  .gl { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
   .item { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); cursor: pointer; }
   .item input { margin-top: 3px; accent-color: var(--gold); }
   .item.weak { border: 1px dashed rgba(227, 194, 112, 0.35); }

@@ -171,7 +171,7 @@
   .kucuk .kupa { width: 32px; height: 32px; border-radius: 10px; }
   .baslik { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .baslik b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .durum { flex: none; font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; }
+  .durum { flex: none; font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 999px; }
   .durum.kayit { color: var(--good); background: rgba(92, 192, 138, 0.12); }
   .durum.suruyor { color: #ffd36e; background: rgba(255, 211, 110, 0.14); }
   .durum.bitti { color: var(--dim); background: rgba(255, 255, 255, 0.06); }
@@ -188,7 +188,7 @@
   .sil.onay { background: rgba(229, 72, 77, 0.18); color: #ff8a8d; }
   .agac { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 4px; }
   .sutun { flex: none; width: 160px; display: flex; flex-direction: column; gap: 6px; }
-  .tur-adi { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold-dim); }
+  .tur-adi { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold-dim); }
   .maclar { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 8px; }
   .mac { display: flex; flex-direction: column; border-radius: 10px; border: 1px solid var(--line-2); background: rgba(0, 0, 0, 0.25); overflow: hidden; }
   .mac.secilir { border-color: var(--gold-dim); }

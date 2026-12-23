@@ -3,6 +3,7 @@
   // Belge dönüştürücü: PDF ↔ Excel/Word/resim, Office → PDF, Excel ↔ CSV, Word ↔ Markdown/HTML ve PDF araçları.
   // Dosyalar sürüklenir ya da seçilir; her dosya için hedef seçilir; işler arka planda sırayla yürür.
   // Çıktı kaynağın yanına yazılır. Gereken parçalar (PDF motoru, pandoc) yalnız ilk gerektiğinde iner; ekranda yazar.
+  import Bilgi from "../components/Bilgi.svelte";
   import { onMount } from "svelte";
   import { flip } from "svelte/animate";
   import { api, inTauri } from "../api";
@@ -492,7 +493,7 @@
         {#if loadingThumbs}
           <p class="sub small">Sayfalar hazırlanıyor…</p>
         {:else}
-          <p class="sub small">Sayfayı tutup istediğin yere sürükle. Küçük oklarla da kaydırabilir, ✕ ile sayfayı çıkarabilirsin. Asıl dosya değişmez.</p>
+          <p class="sub small">Sayfayı tutup istediğin yere sürükle. Küçük oklarla da kaydırabilir, ✕ ile sayfayı çıkarabilirsin.<Bilgi>Asıl dosya değişmez.</Bilgi></p>
           <div class="thumbs" class:dragging={dragFrom !== null}>
             {#each order as pg, pos (pg)}
               <div
@@ -564,12 +565,11 @@
   {/if}
 
   <p class="sub small foot">
-    PDF → Excel: tablolar sütunlarına ayrılır, tutarlar Excel'de sayı olur (toplanabilir). Taranmış (resim) sayfalar
+    PDF → Excel: tablolar sütunlarına ayrılır, tutarlar Excel'de sayı olur (toplanabilir).<Bilgi>Taranmış (resim) sayfalar
     Windows'un metin tanımasıyla okunur; rakamları kontrol et. Fotoğraf gibi taranmış PDF'ler Word'e ya da düz yazıya
     metin tanımayla çevrilir; "Aranabilir PDF" ise görüntüyü bozmadan yazıyı seçilebilir ve aranabilir yapar. Yazılı
     (taranmamış) PDF → Word en iyi sonucu Microsoft Word ile verir. Word/Excel/PowerPoint → PDF için Office ya da LibreOffice kullanılır; hiçbir program
-    kendiliğinden kurulmaz. PDF motoru (~4 MB) ilk PDF işinde, pandoc (~38 MB) yalnız sorulup onay verilince iner.
-  </p>
+    kendiliğinden kurulmaz. PDF motoru (~4 MB) ilk PDF işinde, pandoc (~38 MB) yalnız sorulup onay verilince iner.</Bilgi></p>
 </div>
 
 <style>

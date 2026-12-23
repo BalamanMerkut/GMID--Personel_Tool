@@ -349,7 +349,7 @@
   }
   .label {
     display: flex; align-items: center; gap: 6px; color: var(--gold);
-    font-family: var(--f-display); font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
+    font-family: var(--f-display); font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
   }
   .big { font-family: var(--f-display); font-size: 17px; line-height: 1.25; overflow-wrap: anywhere; }
   .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12.5px; color: var(--muted); }

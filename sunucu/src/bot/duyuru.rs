@@ -452,8 +452,9 @@ pub fn gmid_mesaji(v: &Value) -> Option<(String, Value)> {
     let ayrinti = maddeler.into_iter().take(10).collect::<Vec<_>>().join("\n");
     let ayrinti = temizle_satir(&ayrinti, 1500);
     let derleme = etiket.trim_start_matches("build-");
-    let aciklama =
-        format!("{ayrinti}\n\n[⬇️ İndir]({GMID_INDIR}) · yüklüyse Ayarlar → **Güncelle**");
+    let aciklama = format!(
+        "{ayrinti}\n\n[⬇️ İndir]({GMID_INDIR}) · yüklüyse Ayarlar → **Bilgisayar ve yedek**"
+    );
     Some((
         etiket.clone(),
         json!({
