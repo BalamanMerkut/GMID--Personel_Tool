@@ -11,7 +11,7 @@
 //! odası atlanır. Silinenlerin ayarları saklanır: "Geri aç" kanalları ve rolleri boş olarak yeniden kurar
 //! (mesajlar geri gelmez).
 
-use super::duzen::{icerir, rol_uretici, KATEGORILER};
+use super::duzen::{icerir, konu, rol_uretici, KATEGORILER};
 use super::lfg::gizli;
 use super::temizlik::kimlik_zamani;
 use super::{destek, karsilama, Bot, BOT};
@@ -23,7 +23,14 @@ use std::sync::{Mutex, MutexGuard};
 /// Bir kartta en çok bu kadar öğe (Discord'un yazı ve seçim sınırı); kalanlar sonraki kartta.
 const EN_COK: usize = 50;
 /// Düzen değişince artırılır: bot bir kez daha kendiliğinden toparlar.
-const SURUM: &str = "2";
+const SURUM: &str = "3";
+/// Sonradan gelen kanallar: (geldiği sürüm, ad). Eski sunucuya yalnız bunlar eklenir; bilerek silinmiş ötekiler
+/// geri açılmaz.
+const SONRADAN: [(&str, &str); 3] = [
+    ("2", "kurallar"),
+    ("3", "➕ Sohbet Odası Kur"),
+    ("3", "oyun-sohbet"),
+];
 /// Aynı anda tek toparlama.
 static KILIT: Mutex<()> = Mutex::new(());
 
@@ -263,6 +270,21 @@ fn sonuc_karti(baslik: &str, yazi: &str, geri: bool) -> Value {
     })
 }
 
+fn fazla_yazisi(v: &[Aday]) -> String {
+    if v.is_empty() {
+        return "✨ Şablon dışında kanal yok.".into();
+    }
+    let mut s = format!("**Şablonda olmayanlar ({})**\n", v.len());
+    for a in v.iter().take(12) {
+        let ad: String = a.etiket().replace('`', "'").chars().take(40).collect();
+        s += &format!("❔ `{ad}`\n");
+    }
+    if v.len() > 12 {
+        s += &format!("… ve {} tane daha\n", v.len() - 12);
+    }
+    s + "Kaldırmak isterseniz `/kur düzenle`: listeden seçersiniz, onaylamadan hiçbir şey silinmez."
+}
+
 /// Kartın düğmesi ya da seçimi: `toparla:<iş>`.
 pub fn dugme(d: &Value) -> Option<&str> {
     d["data"]["custom_id"].as_str()?.strip_prefix("toparla:")
@@ -383,6 +405,20 @@ impl Bot {
             }
         }
         let gmid: HashSet<&String> = kategoriler.values().collect();
+        // Açıklaması boş olan şablon kanallarına tek cümlelik açıklama; yazılmış olana dokunulmaz.
+        for o in plan.iter().filter(|o| o.tur == 0) {
+            let (Some(k), Some(id)) = (konu(o.ad), o.kanallar.first()) else {
+                continue;
+            };
+            let bos = |c: &Value| metin(c, "id") == id && metin(c, "topic").is_empty();
+            if kanallar.iter().any(bos) {
+                let _ = self.rest.iste(
+                    "PATCH",
+                    &format!("/channels/{id}"),
+                    Some(&json!({ "topic": k })),
+                );
+            }
+        }
         for c in kanallar.iter_mut().filter(|c| c["type"] != 4) {
             let id = metin(c, "id").to_string();
             let ust = c["parent_id"].as_str().map(String::from);
@@ -491,6 +527,18 @@ impl Bot {
         Ok(Some(kanal))
     }
 
+    /// `/kur öneri`nin sonu: şablonda olmayan kanallar ve boş kategoriler (yalnız listeler).
+    pub(super) fn fazlalar_yazisi(&self, g: &str) -> String {
+        let Ok(hal) = self.sunucu_hali(g) else {
+            return String::new();
+        };
+        let v: Vec<Aday> = adaylar(&hal, &self.bilinenler(g), &self.kalsinlar(g))
+            .into_iter()
+            .filter(|a| a.tur != Tur::Rol)
+            .collect();
+        fazla_yazisi(&v)
+    }
+
     fn teklif_yaz(&self, g: &str, t: &Teklif) {
         self.s
             .db()
@@ -528,11 +576,18 @@ impl Bot {
                 return;
             }
             // Önceki sürümle toparlandıysa yalnız yeni gelenler: silinen kanallar geri açılmaz, liste yeniden sorulmaz.
-            let sonuc = if eski.is_some() {
-                b.kurulum_yap_yalniz(&g, Some("kurallar"));
+            let sonuc = if let Some(e) = &eski {
+                let yeni: Vec<&str> = SONRADAN
+                    .iter()
+                    .filter(|(s, _)| *s > e.as_str())
+                    .map(|(_, ad)| *ad)
+                    .collect();
+                for ad in &yeni {
+                    b.kurulum_yap_yalniz(&g, Some(ad));
+                }
                 b.sirala(&g).map(|_| {
                     b.karsilama_yazisi(&g);
-                    "kurallar kanalı eklendi".to_string()
+                    format!("yeni kanallar: {}", yeni.join(", "))
                 })
             } else {
                 b.toparla(&g)
@@ -549,9 +604,16 @@ impl Bot {
                 }
             }
             // Sunucu ayarları değiştiği için sonuç yetkililere de yazılır.
-            let m = b.giris_kur(&g, false).unwrap_or_else(|e| {
-                format!("🚪 Giriş ekranını kuramadım, efendim. {e}\n-# Yeniden denemek için: `/kur giriş`")
-            });
+            let m = if eski.as_deref() == Some("2") {
+                "🏰 **Malikâneyi yeni düzene geçirdim, efendim.** Haberler ve yayıncılar üstte, destek ortada, sohbet ve oyun altta.\n\
+                 ➕ Eklenenler: **oyun-sohbet** ve **Sohbet Odası Kur** (içine girene sohbet odası açılır, boşalınca silinir).\n\
+                 -# Hiçbir kanal silinmedi. Şablonda olmayanları görmek için `/kur öneri`, onaylayıp kaldırmak için `/kur düzenle`."
+                    .to_string()
+            } else {
+                b.giris_kur(&g, false).unwrap_or_else(|e| {
+                    format!("🚪 Giriş ekranını kuramadım, efendim. {e}\n-# Yeniden denemek için: `/kur giriş`")
+                })
+            };
             eprintln!("[bot] {m}");
             if let Some(k) = b.yetkili_kanali(&g) {
                 let govde = json!({ "content": m, "allowed_mentions": { "parse": [] } });
@@ -904,6 +966,26 @@ mod tests {
         // Kalsın denen kanalın kategorisi de kalır.
         let v = adaylar(&hal(), &bilinen, &kume(&["10", "30"]));
         assert_eq!(idler(v), ["14", "11"]);
+    }
+
+    #[test]
+    fn oneri_fazlalari_yazar() {
+        let v = adaylar(&hal(), &kume(&["13", "22"]), &kume(&[]));
+        let m = fazla_yazisi(&v);
+        assert!(m.contains("eski-oyun") && m.contains("onaylamadan"));
+        let cok: Vec<Aday> = (0..60)
+            .map(|i| Aday {
+                id: i.to_string(),
+                ad: "ç".repeat(100),
+                tur: Tur::Kanal,
+                son: 0,
+            })
+            .collect();
+        // Şablonla birlikte tek mesaja (2000) sığar.
+        let plan = super::super::duzen::oneri_yazisi(&super::super::Durum::default().plan("g"));
+        let toplam = plan.chars().count() + fazla_yazisi(&cok).chars().count();
+        assert!(toplam < 1990, "{toplam}");
+        assert!(SONRADAN.iter().all(|(s, _)| *s <= SURUM));
     }
 
     #[test]

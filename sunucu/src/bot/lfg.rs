@@ -627,7 +627,7 @@ impl Durum {
         let mut v: Vec<String> = self
             .ses
             .iter()
-            .filter(|((s, k), c)| s == g && c.as_str() == oda && k != sahip && *k != self.kendi_id)
+            .filter(|((s, k), c)| s == g && c.as_str() == oda && k != sahip && !self.muzisyen_mi(k))
             .map(|((_, k), _)| k.clone())
             .collect();
         v.sort();

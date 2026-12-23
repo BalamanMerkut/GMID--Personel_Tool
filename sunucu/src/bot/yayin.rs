@@ -14,6 +14,7 @@
 //! o platformun bildirimleri oraya, yoksa "yayın-bildirim" / "bildirimler" kanalına gider.
 //! Twitch ve Kick 3 dakikada bir. `/yayın ekle|çıkar|liste` yalnız Kanalları Yönet izni olanlara.
 
+use super::afis::dugmeler;
 use super::duyuru::{ajan, al_metin};
 use super::{Bot, Is};
 use serde_json::{json, Value};
@@ -171,11 +172,14 @@ pub fn rss_mesaji(platform: &str, ad: &str, g: &RssGirdi) -> Value {
     if let Some(r) = &g.resim {
         e["image"] = json!({ "url": r });
     }
-    json!({
-        "content": format!("📣 **{ad}** yeni paylaşım yaptı: {}", g.baglanti),
+    let mut m = json!({
+        "content": format!("📣 **{ad}** yeni bir şey paylaştı"),
         "embeds": [e],
         "allowed_mentions": { "parse": [] },
-    })
+    });
+    let yazi = format!("{etiket_ad}'da aç").replace("X'da", "X'te");
+    dugmeler(&mut m, &[("🔗", &yazi, &g.baglanti)]);
+    m
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -324,20 +328,18 @@ pub fn canli_mesaji(c: &Canli) -> Value {
         "Kick" => 0x53FC18,
         _ => 0xFF0033,
     };
-    let mut aciklama = format!(
-        "**{}**",
-        if c.baslik.is_empty() {
-            "Canlı yayın"
-        } else {
-            &c.baslik
-        }
-    );
+    let baslik = if c.baslik.is_empty() {
+        "Canlı yayın"
+    } else {
+        &c.baslik
+    };
+    let mut aciklama = format!("🔴 **{}** şu an **canlı yayında**", c.ad);
     if let Some(o) = &c.oyun {
         aciklama += &format!("\n🎮 {o}");
     }
     let mut gomulu = json!({
         "author": { "name": format!("{} · {}", c.ad, c.platform) },
-        "title": format!("🔴 {} canlı yayında!", c.ad),
+        "title": baslik.chars().take(250).collect::<String>(),
         "url": c.url,
         "color": renk,
         "description": aciklama,
@@ -345,11 +347,13 @@ pub fn canli_mesaji(c: &Canli) -> Value {
     if let Some(r) = &c.resim {
         gomulu["image"] = json!({ "url": r });
     }
-    json!({
-        "content": format!("🔴 **{}** canlı yayında: {}", c.ad, c.url),
+    let mut m = json!({
+        "content": format!("🔴 **{}** canlı yayında!", c.ad),
         "embeds": [gomulu],
         "allowed_mentions": { "parse": [] },
-    })
+    });
+    dugmeler(&mut m, &[("▶️", "Yayını izle", &c.url)]);
+    m
 }
 
 pub fn youtube_mesaji(kanal: &str, g: &Girdi, sayfa: &str) -> Value {
@@ -363,8 +367,8 @@ pub fn youtube_mesaji(kanal: &str, g: &Girdi, sayfa: &str) -> Value {
         ("🎬", "yeni video yükledi")
     };
     let url = format!("https://www.youtube.com/watch?v={}", g.id);
-    json!({
-        "content": format!("{simge} **{kanal}** {ne} {url}"),
+    let mut m = json!({
+        "content": format!("{simge} **{kanal}** {ne}"),
         "embeds": [{
             "author": { "name": format!("{kanal} · YouTube") },
             "title": g.baslik,
@@ -373,7 +377,14 @@ pub fn youtube_mesaji(kanal: &str, g: &Girdi, sayfa: &str) -> Value {
             "image": { "url": format!("https://i.ytimg.com/vi/{}/hqdefault.jpg", g.id) },
         }],
         "allowed_mentions": { "parse": [] },
-    })
+    });
+    let yazi = if yakinda {
+        "Hatırlatıcı kur"
+    } else {
+        "İzle"
+    };
+    dugmeler(&mut m, &[("▶️", yazi, &url)]);
+    m
 }
 
 // ---------------------------------------------------------------- Anahtarlar
@@ -872,7 +883,8 @@ mod tests {
         assert_eq!(k.len(), 1);
         assert_eq!(k[0].anahtar, "kick:a:2026-12-21T10:00:00Z");
         let m = canli_mesaji(&k[0]);
-        assert_eq!(m["embeds"][0]["title"], "🔴 a canlı yayında!");
+        assert_eq!(m["embeds"][0]["title"], "Selam");
+        assert_eq!(m["components"][0]["components"][0]["label"], "Yayını izle");
         assert!(m["embeds"][0]["description"]
             .as_str()
             .unwrap()

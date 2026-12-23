@@ -88,7 +88,6 @@ pub async fn cal(State(s): State<Arc<Sunucu>>, Query(q): Query<CalSorgu>, istek:
             .chars()
             .take(100)
             .collect();
-    let kendi = bot.durum().kendi_id.clone();
     let parca = Parca {
         ad: ad.clone(),
         isteyen: ben.id.clone(),
@@ -97,17 +96,11 @@ pub async fn cal(State(s): State<Arc<Sunucu>>, Query(q): Query<CalSorgu>, istek:
         resim: None,
         baglanti: None,
     };
-    let b2 = bot.clone();
-    let g2 = g.clone();
-    match bot
-        .muzik
-        .ekle(&g, &kanal, &kendi, parca, move |k| b2.dinleyici(&g2, k))
-        .await
-    {
-        Ok(sira) => {
+    match bot.sarki_ekle(&g, &kanal, parca).await {
+        Ok((i, sira)) => {
             eprintln!("[bot] Müzik: {ad} · {}", ben.ad);
             // Düğmeli çalar paneli ses kanalının kendi sohbetine.
-            bot.muzik.panel_kanali(&g, &kanal);
+            bot.muzikler[i].panel_kanali(&g, &kanal);
             Ok(Json(
                 json!({ "sira": sira, "kanal": bot.kanal_adi(&kanal) }),
             ))
@@ -130,9 +123,10 @@ pub async fn durum(State(s): State<Arc<Sunucu>>, h: HeaderMap) -> Sonuc {
     let Some((g, benim_kanal)) = bot.ses_kanali(&ben.id) else {
         return Ok(Json(json!({ "kanal": null, "liste": [], "odada": false })));
     };
-    let kanal = bot.muzik.kanal(&g).await;
-    let liste: Vec<Value> = bot
-        .muzik
+    // Kişinin odasında çalan müzisyen, yoksa botun kendisi.
+    let i = bot.kanaldaki_muzisyen(&g, &benim_kanal).await.unwrap_or(0);
+    let kanal = bot.muzikler[i].kanal(&g).await;
+    let liste: Vec<Value> = bot.muzikler[i]
         .liste(&g)
         .await
         .into_iter()
@@ -149,27 +143,27 @@ pub async fn durum(State(s): State<Arc<Sunucu>>, h: HeaderMap) -> Sonuc {
 }
 
 /// Geç ve durdur yalnız botla aynı odadakiler içindir.
-async fn odadaki(s: &Sunucu, h: &HeaderMap) -> Result<(Arc<Bot>, String), Hatali> {
+async fn odadaki(s: &Sunucu, h: &HeaderMap) -> Result<(Arc<Bot>, usize, String), Hatali> {
     let ben = kim(s, h)?;
     let bot = bot()?;
     let (g, kanal) = bot.ses_kanali(&ben.id).ok_or_else(sesli_degil)?;
-    if bot.muzik.kanal(&g).await.as_deref() != Some(kanal.as_str()) {
-        return Err(hata(
+    match bot.kanaldaki_muzisyen(&g, &kanal).await {
+        Some(i) => Ok((bot, i, g)),
+        None => Err(hata(
             StatusCode::FORBIDDEN,
             "Müziği yalnız botla aynı odadakiler yönetebilir",
-        ));
+        )),
     }
-    Ok((bot, g))
 }
 
 pub async fn gec(State(s): State<Arc<Sunucu>>, h: HeaderMap) -> Sonuc {
-    let (bot, g) = odadaki(&s, &h).await?;
-    bot.muzik.gec(&g).await;
+    let (bot, i, g) = odadaki(&s, &h).await?;
+    bot.muzikler[i].gec(&g).await;
     Ok(Json(json!({ "tamam": true })))
 }
 
 pub async fn durdur(State(s): State<Arc<Sunucu>>, h: HeaderMap) -> Sonuc {
-    let (bot, g) = odadaki(&s, &h).await?;
-    bot.muzik.durdur(&g).await;
+    let (bot, i, g) = odadaki(&s, &h).await?;
+    bot.muzikler[i].durdur(&g).await;
     Ok(Json(json!({ "tamam": true })))
 }

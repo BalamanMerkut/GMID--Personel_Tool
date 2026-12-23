@@ -17,6 +17,18 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 307, tarih: "2026-12-23", baslik: "Discord'da yeni düzen, büyük duyuru afişleri, iki odada müzik", nerede: "discord",
+    maddeler: [
+      { yazi: "Kanal düzeni yenilendi: haberler ve yayıncılar üstte, yetkili ve destek ortada, sohbet ve oyun altta" },
+      { yazi: "Sohbet Odası Kur: içine girene sohbet odası açılır, herkes çıkınca silinir" },
+      { yazi: "Oyunların konuşulduğu oyun-sohbet kanalı ve her kanalın üstünde tek cümlelik açıklama" },
+      { yazi: "/kur öneri artık şablonda olmayan kanalları da gösterir" },
+      { yazi: "Ücretsiz oyun, yama ve sürüm duyuruları büyük afişle gelir: üstü çizili fiyat, son gün ve mağaza düğmesi" },
+      { yazi: "Yama notları tek paragraf değil, madde madde" },
+      { yazi: "İkinci bir müzik botu eklenirse iki ses odası aynı anda farklı şarkı dinleyebilir" },
+    ],
+  },
+  {
     v: 306, tarih: "2026-12-23", baslik: "Oyuncu aramada düğmeli koltuklar ve düzelen hatalar", nerede: "discord",
     maddeler: [
       { yazi: "#oyuncu-ara kanalında kalıcı panel: oyunu seç, iki soruyu yanıtla, ilanın açılsın" },

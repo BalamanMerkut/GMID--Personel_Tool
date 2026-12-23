@@ -1,6 +1,6 @@
 [package]
 name = "gmid-sunucu"
-version = "0.70.0"
+version = "0.71.0"
 edition = "2021"
 description = "GMID sunucusu: Discord ile giriş, kim çevrim içi / ne oynuyor (ileride sohbet, ortak arşiv, oyun gecesi)"
 publish = false
@@ -22,7 +22,7 @@ songbird = { version = "0.6.1", default-features = false, features = ["driver", 
 symphonia = { version = "0.5", default-features = false, features = ["mp3", "aac", "isomp4", "mkv", "flac", "wav", "ogg", "vorbis", "pcm"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 # LFG lobi kartı: avatarlı koltuk resmi (PNG okuma/yazma).
-image = { version = "0.25", default-features = false, features = ["png"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 # Kartlardaki yazılar (Montserrat, SIL OFL; varlik/yazi/OFL.txt).
 ab_glyph = "0.2"
 

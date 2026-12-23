@@ -3,22 +3,27 @@
 //! `/kur yap` eksikleri kategorileriyle kurar. **Var olan hiçbir kanala, role dokunmaz, silmez.**
 //! Sıralama ve temizlik ayrıdır: bkz. `toparla` (`/kur düzenle`).
 //!
+//! Sıra büyük toplulukların düzenine göre: önce okunacaklar (giriş, haberler, yayıncılar), sonra yardım, en altta
+//! insanların uzun kaldığı sohbet ve oyun. Her kanalın tek işi ve üstünde tek cümlelik açıklaması var (`konu`).
+//!
 //! - 🏰 GİRİŞ (herkes okur, yalnız bot yazar): hoş-geldin (karşılama kartları ve rol seçme paneli), kurallar, sunucu-durumu
-//! - 💬 SOHBET: genel-sohbet
-//! - 🛡️ YETKİLİ (gizli, yalnız yetkililer): yetkili-sohbet, denetim-kaydı, destek-kayıt, 🔊 Yetkili Odası
 //! - 📢 DUYURULAR (herkes okur, yalnız bot yazar): ücretsiz-oyunlar, yama-notları, gmid-güncelleme, yayın-bildirim, futbol
-//! - 🎮 OYUN: oyuncu-ara, bot-komutları, ➕ Oda Kur
-//! - 🎫 DESTEK: destek (salt okunur; içine destek paneli konur)
 //! - 🎥 İÇERİK ÜRETİCİ: 🎥 Yayıncı Odası (herkes görür, yalnız YouTuber/Yayıncı girer), içerik-sohbet
 //! - 🌐 Sosyal Medya (herkes okur, yalnız bot yazar): bildirimler, youtube, kick, twitch, instagram, x
+//! - 🛡️ YETKİLİ (gizli, yalnız yetkililer): yetkili-sohbet, denetim-kaydı, destek-kayıt, 🔊 Yetkili Odası
+//! - 🎫 DESTEK: destek (salt okunur; içine destek paneli konur)
+//! - 💬 SOHBET: genel-sohbet, ➕ Sohbet Odası Kur
 //! - 🗿 meme/geek: videolar, fotoğraflar, postlar
+//! - 🎮 OYUN: oyun-sohbet, oyuncu-ara, bot-komutları, ➕ Oyun Odası Kur
+//!
+//! "Odası Kur" kanalına giren kişiye o kategoride kendi odası açılır (ses kanalının yazı sohbeti de içindedir);
+//! son kişi çıkınca oda silinir.
 //!
 //! Yetkili rolü yoksa "Yetkili", içerik üretici rolleri yoksa "YouTuber" ve "Yayıncı" rolleri açılır.
 
-use super::lfg::gizli;
 use super::{
-    destek, duyuru, futbol, karsilama, kayit, kur_kanali_mi, lfg, oyun_durum, temizlik, yayin, Bot,
-    Durum, Kanal,
+    destek, duyuru, futbol, karsilama, kayit, kur_kanali_mi, lfg, oyun_durum, sohbet_odasi_mi,
+    temizlik, yayin, Bot, Durum, Kanal,
 };
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -59,22 +64,52 @@ pub struct Oge {
 pub(super) const KATEGORILER: [(&str, &str, Izin); 9] = [
     ("giriş", "🏰 GİRİŞ", Izin::SaltOkunur),
     ("duyuru", "📢 DUYURULAR", Izin::SaltOkunur),
-    ("sohbet", "💬 SOHBET", Izin::Acik),
-    ("oyun", "🎮 OYUN", Izin::Acik),
-    ("meme", "🗿 meme/geek", Izin::Acik),
-    ("sosyal", "🌐 Sosyal Medya", Izin::SaltOkunur),
     ("içerik", "🎥 İÇERİK ÜRETİCİ", Izin::Acik),
-    ("destek", "🎫 DESTEK", Izin::Acik),
+    ("sosyal", "🌐 Sosyal Medya", Izin::SaltOkunur),
     ("yetkili", "🛡️ YETKİLİ", Izin::Gizli),
+    ("destek", "🎫 DESTEK", Izin::Acik),
+    ("sohbet", "💬 SOHBET", Izin::Acik),
+    ("meme", "🗿 meme/geek", Izin::Acik),
+    ("oyun", "🎮 OYUN", Izin::Acik),
 ];
 
 /// Adı (harf ve rakamlar, küçük) verilenlerden biriyle aynı yazı kanalı mı? ("📺│youtube" = "youtube")
 fn adi(k: &Kanal, l: &[&str]) -> bool {
-    let ad: String = kucuk(&k.ad)
-        .chars()
-        .filter(|c| c.is_alphanumeric())
-        .collect();
+    let ad = harfler(&k.ad);
     k.tur == 0 && l.iter().any(|x| ad == *x)
+}
+
+/// Yalnız harf ve rakamlar, küçük: "💬│Genel-Sohbet" → "genelsohbet".
+fn harfler(s: &str) -> String {
+    kucuk(s).chars().filter(|c| c.is_alphanumeric()).collect()
+}
+
+/// Kanalın üstünde yazan tek cümlelik açıklama.
+pub(super) fn konu(ad: &str) -> Option<&'static str> {
+    Some(match ad {
+        "hoş-geldin" => "Malikâneye hoş geldiniz. İlgi alanlarınızı buradan seçin.",
+        "kurallar" => "Herkesin rahat etmesi için kısa kurallar.",
+        "sunucu-durumu" => "Oyun sunucuları açık mı, kaç kişi içeride?",
+        "ücretsiz-oyunlar" => "Şu an ücretsiz alınabilen oyunlar ve son günleri.",
+        "yama-notları" => "Takip ettiğimiz oyunların güncellemeleri. Oyun eklemek: /yama ekle",
+        "gmid-güncelleme" => "GMID Tool'un yeni sürümleri.",
+        "yayın-bildirim" => "Yayıncılarımız yayına girince burada haber verilir.",
+        "futbol" => "Maç sonuçları, puan durumu ve fikstür.",
+        "içerik-sohbet" => "İçerik üreticilerin kendi arasındaki sohbeti.",
+        "bildirimler" => "Bütün sosyal medya paylaşımları.",
+        "yetkili-sohbet" => "Yalnız yetkililer görür. Bot önemli işleri burada sorar.",
+        "denetim-kaydı" => "Sunucuda kim ne yaptı: kanal, rol, mesaj ve üye kayıtları.",
+        "destek-kayıt" => "Kapanan destek taleplerinin kaydı.",
+        "destek" => "Yardım isterseniz düğmeye basın, size özel bir kanal açılır.",
+        "genel-sohbet" => "Oyun dışında her şey: gündem, günlük hayat, sohbet.",
+        "videolar" => "Komik ve güzel videolar.",
+        "fotoğraflar" => "Fotoğraflar ve ekran görüntüleri.",
+        "postlar" => "Memeler ve paylaşımlar.",
+        "oyun-sohbet" => "Oyunlar hakkında konuşma: taktik, haber, öneri.",
+        "oyuncu-ara" => "Takım kurmak için düğmeye basın, koltuklar dolunca başlayın.",
+        "bot-komutları" => "Bot komutlarını burada kullanın, öteki kanallar temiz kalsın.",
+        _ => return None,
+    })
 }
 
 /// Küçük harf ("İ" → "i", birleşik nokta olmadan).
@@ -124,6 +159,17 @@ impl Durum {
                 .map(|(id, _)| id.to_string())
                 .collect()
         };
+        // Sohbet kanalları: adı şablondakiyle aynı olan, yoksa en eskisi. Kategorideki benzer adlı ötekiler
+        // şablonda sayılmaz; `/kur öneri` ve `/kur düzenle` onları listeler.
+        let en_iyi = |ad: &str, f: &dyn Fn(&Kanal) -> bool| -> Vec<String> {
+            let v: Vec<&(&String, &Kanal)> = kanallar.iter().filter(|(_, k)| f(k)).collect();
+            v.iter()
+                .find(|(_, k)| harfler(&k.ad) == harfler(ad))
+                .or(v.first())
+                .map(|(id, _)| id.to_string())
+                .into_iter()
+                .collect()
+        };
         let oge = |kategori, ad, tur, izin, kanallar: Vec<String>| Oge {
             kategori,
             ad,
@@ -153,56 +199,6 @@ impl Durum {
                 0,
                 Izin::SaltOkunur,
                 var(&|k| oyun_durum::kanal_mi(&k.ad, k.tur)),
-            ),
-            oge(
-                "sohbet",
-                "genel-sohbet",
-                0,
-                Izin::Acik,
-                var(&|k| {
-                    k.tur == 0
-                        && icerir(&k.ad, &["sohbet", "genel", "general", "chat"])
-                        && !icerir(
-                            &k.ad,
-                            &[
-                                "yetkili", "staff", "moderat", "içerik", "icerik", "youtuber",
-                            ],
-                        )
-                }),
-            ),
-            oge(
-                "yetkili",
-                "yetkili-sohbet",
-                0,
-                Izin::Gizli,
-                var(&|k| {
-                    k.tur == 0 && icerir(&k.ad, &["yetkili", "staff", "moderatör", "moderator"])
-                }),
-            ),
-            oge(
-                "yetkili",
-                "denetim-kaydı",
-                0,
-                Izin::Gizli,
-                var(&|k| kayit::kanal_mi(&k.ad, k.tur)),
-            ),
-            oge(
-                "yetkili",
-                "destek-kayıt",
-                0,
-                Izin::Gizli,
-                var(&|k| {
-                    k.tur == 0
-                        && icerir(&k.ad, &["destek", "talep"])
-                        && icerir(&k.ad, &["kayıt", "kayit", "log", "arşiv", "arsiv"])
-                }),
-            ),
-            oge(
-                "yetkili",
-                "🔊 Yetkili Odası",
-                2,
-                Izin::Gizli,
-                var(&|k| k.tur == 2 && icerir(&k.ad, &["yetkili", "staff", "moderatör"])),
             ),
             oge(
                 "duyuru",
@@ -240,34 +236,6 @@ impl Durum {
                 var(&|k| futbol::kanal_mi(&k.ad, k.tur)),
             ),
             oge(
-                "oyun",
-                "oyuncu-ara",
-                0,
-                Izin::Acik,
-                var(&|k| lfg::kanal_mi(&k.ad, k.tur)),
-            ),
-            oge(
-                "oyun",
-                "bot-komutları",
-                0,
-                Izin::Acik,
-                var(&|k| temizlik::kanal_mi(&k.ad, k.tur)),
-            ),
-            oge(
-                "oyun",
-                "➕ Oda Kur",
-                2,
-                Izin::Acik,
-                var(&|k| kur_kanali_mi(k)),
-            ),
-            oge(
-                "destek",
-                "destek",
-                0,
-                Izin::SaltOkunur,
-                var(&|k| destek_paneli_mi(k)),
-            ),
-            oge(
                 "içerik",
                 "🎥 Yayıncı Odası",
                 2,
@@ -285,7 +253,9 @@ impl Durum {
                 "içerik-sohbet",
                 0,
                 Izin::Uretici,
-                var(&|k| k.tur == 0 && icerir(&k.ad, &["içerik", "icerik", "youtuber"])),
+                en_iyi("içerik-sohbet", &|k| {
+                    k.tur == 0 && icerir(&k.ad, &["içerik", "icerik", "youtuber"])
+                }),
             ),
             oge(
                 "sosyal",
@@ -330,6 +300,71 @@ impl Durum {
                 var(&|k| adi(k, &["x", "twitter"])),
             ),
             oge(
+                "yetkili",
+                "yetkili-sohbet",
+                0,
+                Izin::Gizli,
+                en_iyi("yetkili-sohbet", &|k| {
+                    k.tur == 0 && icerir(&k.ad, &["yetkili", "staff", "moderatör", "moderator"])
+                }),
+            ),
+            oge(
+                "yetkili",
+                "denetim-kaydı",
+                0,
+                Izin::Gizli,
+                var(&|k| kayit::kanal_mi(&k.ad, k.tur)),
+            ),
+            oge(
+                "yetkili",
+                "destek-kayıt",
+                0,
+                Izin::Gizli,
+                var(&|k| {
+                    k.tur == 0
+                        && icerir(&k.ad, &["destek", "talep"])
+                        && icerir(&k.ad, &["kayıt", "kayit", "log", "arşiv", "arsiv"])
+                }),
+            ),
+            oge(
+                "yetkili",
+                "🔊 Yetkili Odası",
+                2,
+                Izin::Gizli,
+                var(&|k| k.tur == 2 && icerir(&k.ad, &["yetkili", "staff", "moderatör"])),
+            ),
+            oge(
+                "destek",
+                "destek",
+                0,
+                Izin::SaltOkunur,
+                var(&|k| destek_paneli_mi(k)),
+            ),
+            oge(
+                "sohbet",
+                "genel-sohbet",
+                0,
+                Izin::Acik,
+                en_iyi("genel-sohbet", &|k| {
+                    k.tur == 0
+                        && icerir(&k.ad, &["sohbet", "genel", "general", "chat"])
+                        && !icerir(
+                            &k.ad,
+                            &[
+                                "yetkili", "staff", "moderat", "içerik", "icerik", "youtuber",
+                                "oyun", "game", "gaming",
+                            ],
+                        )
+                }),
+            ),
+            oge(
+                "sohbet",
+                "➕ Sohbet Odası Kur",
+                2,
+                Izin::Acik,
+                var(&|k| kur_kanali_mi(k) && sohbet_odasi_mi(&k.ad)),
+            ),
+            oge(
                 "meme",
                 "videolar",
                 0,
@@ -349,6 +384,38 @@ impl Durum {
                 0,
                 Izin::Acik,
                 var(&|k| adi(k, &["postlar", "memeler", "meme"])),
+            ),
+            oge(
+                "oyun",
+                "oyun-sohbet",
+                0,
+                Izin::Acik,
+                en_iyi("oyun-sohbet", &|k| {
+                    k.tur == 0
+                        && icerir(&k.ad, &["oyun", "game", "gaming"])
+                        && icerir(&k.ad, &["sohbet", "chat"])
+                }),
+            ),
+            oge(
+                "oyun",
+                "oyuncu-ara",
+                0,
+                Izin::Acik,
+                var(&|k| lfg::kanal_mi(&k.ad, k.tur)),
+            ),
+            oge(
+                "oyun",
+                "bot-komutları",
+                0,
+                Izin::Acik,
+                var(&|k| temizlik::kanal_mi(&k.ad, k.tur)),
+            ),
+            oge(
+                "oyun",
+                "➕ Oyun Odası Kur",
+                2,
+                Izin::Acik,
+                var(&|k| kur_kanali_mi(k) && !sohbet_odasi_mi(&k.ad)),
             ),
         ]
     }
@@ -428,7 +495,7 @@ pub fn oneri_yazisi(plan: &[Oge]) -> String {
         s += "\nHer şey kurulu. 👍";
     } else {
         s += &format!(
-            "\n{eksik} eksik var. `/kur yap` yazarsan yalnız eksikleri kurarım; var olan kanallara ve rollere dokunmam. `/kur düzenle` ayrıca sıraya koyar, ilgisizleri listeler."
+            "\n{eksik} eksik var. `/kur yap` yazarsan yalnız eksikleri kurarım; `/kur düzenle` ayrıca sıraya koyar."
         );
     }
     s
@@ -461,11 +528,10 @@ impl Bot {
             return self.kural_penceresi(id, token, sunucu);
         }
         if eylem != "yap" {
-            let metin = oneri_yazisi(&self.durum().plan(sunucu));
-            let yol = format!("/interactions/{id}/{token}/callback");
-            if let Err(e) = self.rest.iste("POST", &yol, Some(&gizli(&metin))) {
-                eprintln!("[bot] Yanıt verilemedi: {e}");
-            }
+            self.sonra_yanitla(id, token, sunucu, |b, g| {
+                let m = oneri_yazisi(&b.durum().plan(g));
+                format!("{m}\n{}", b.fazlalar_yazisi(g))
+            });
             return;
         }
         let bekle = json!({ "type": 5, "data": { "flags": 64 } });
@@ -607,6 +673,9 @@ impl Bot {
                 if let Some(k) = kategoriler.get(anahtar) {
                     govde["parent_id"] = json!(k);
                 }
+                if let Some(k) = konu(o.ad) {
+                    govde["topic"] = json!(k);
+                }
                 match self.rest.iste("POST", &yol, Some(&govde)) {
                     Ok(v) => {
                         // Komutlar (ör. /yama ekle) yeni kanalı hemen bulsun.
@@ -747,20 +816,36 @@ mod tests {
         assert_eq!(
             var,
             [
-                "denetim-kaydı",
                 "yayın-bildirim",
+                "denetim-kaydı",
+                "destek",
                 "oyuncu-ara",
-                "➕ Oda Kur",
-                "destek"
+                "➕ Oyun Odası Kur"
             ]
         );
-        assert!(oneri_yazisi(&p).contains("23 eksik"));
+        assert!(oneri_yazisi(&p).contains("25 eksik"));
         // Kurulan adlar kendi bulucularına uyar (bir sonraki öneride ✅ çıksın).
         let mut d2 = Durum::default();
         for (i, o) in p.iter().enumerate() {
             d2.kanallar.insert(i.to_string(), kanal(o.ad, o.tur));
         }
         assert!(d2.plan("g").iter().all(|o| o.var), "{:?}", d2.plan("g"));
+        // Sohbette yalnız biri şablondaki kanaldır: adı aynı olan, yoksa en eskisi.
+        let mut d3 = Durum::default();
+        for (id, ad) in [("1", "chat"), ("2", "💬│genel-sohbet"), ("3", "oyun-chat")] {
+            d3.kanallar.insert(id.into(), kanal(ad, 0));
+        }
+        let bul = |d: &Durum, ad: &str| {
+            let p = d.plan("g");
+            p.into_iter().find(|o| o.ad == ad).unwrap().kanallar
+        };
+        assert_eq!(bul(&d3, "genel-sohbet"), ["2"]);
+        assert_eq!(bul(&d3, "oyun-sohbet"), ["3"]);
+        d3.kanallar.remove("2");
+        assert_eq!(bul(&d3, "genel-sohbet"), ["1"]);
+        // Haberler üstte, oyun en altta.
+        assert_eq!(KATEGORILER[1].0, "duyuru");
+        assert_eq!(KATEGORILER[8].0, "oyun");
         // "içerik-sohbet" yayın bildirim kanalı sanılmasın.
         assert!(!yayin::kanal_mi("içerik-sohbet", 0));
     }

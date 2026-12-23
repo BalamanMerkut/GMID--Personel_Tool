@@ -5,6 +5,8 @@
 //! - Bot bir Discord sunucusunda aynı anda tek ses kanalında olabilir. Aynı odadan ikinci kişi şarkı
 //!   gönderirse bot yeniden girmez, şarkı sıraya eklenir. Bot başka bir odada dinleyicilere çalıyorsa
 //!   "meşgul" denir; o oda boşsa ya da çalacak bir şey kalmadıysa yeni odaya geçer.
+//! - İki odada aynı anda müzik için ikinci bir bot hesabı gerekir (Discord bir hesabı tek odaya alır): bkz.
+//!   `yardimci`. Şarkı, odada çalan müzisyene, yoksa boştaki ilk müzisyene verilir (`sec`).
 //! - Sıra bitince 2 dakika, odada kimse kalmayınca 30 saniye sonra çıkar.
 //! - Ses bağlantısı songbird ile (DAVE uçtan uca şifreleme dahil); bağlantı bilgisi ana ağ geçidinden:
 //!   op 4 ile kanala girilir, Discord'un VOICE_STATE_UPDATE (oturum) ve VOICE_SERVER_UPDATE (anahtar,
@@ -94,8 +96,19 @@ pub struct Muzik {
     paneller: Mutex<HashMap<String, Panel>>,
     /// Paneli aynı anda iki yerden yazmamak için.
     pub panel_kilidi: Mutex<()>,
+    /// Yardımcı müzik botunun kimliği ve bulunduğu sunucular (botun kendisinde boş).
+    pub yardimci: Mutex<(String, HashSet<String>)>,
     /// Düğme simgeleri (uygulama emojileri): ad → kimlik.
     pub emojiler: Mutex<HashMap<String, String>>,
+}
+
+/// Şarkı hangi müzisyene gitsin? `d`: (bulunduğu oda, boşta mı). Hepsi meşgulse ilki ("meşgul" der).
+pub fn sec(d: &[(Option<&str>, bool)], kanal: &str) -> usize {
+    d.iter()
+        .position(|(k, _)| *k == Some(kanal))
+        .or_else(|| d.iter().position(|(k, _)| k.is_none()))
+        .or_else(|| d.iter().position(|(_, bos)| *bos))
+        .unwrap_or(0)
 }
 
 fn id(s: &str) -> Result<NonZeroU64, Hata> {
@@ -288,6 +301,21 @@ impl Muzik {
     /// Herhangi bir sunucuda çalar açık mı (kilit o an alınamıyorsa açık sayılır).
     pub fn calisiyor(&self) -> bool {
         self.calarlar.try_lock().map_or(true, |m| !m.is_empty())
+    }
+
+    /// Çalmıyor ya da odasında dinleyen yok: başka odaya geçebilir.
+    pub async fn bos_mu(&self, g: &str, dinleyici: impl Fn(&str) -> usize) -> bool {
+        self.calarlar
+            .lock()
+            .await
+            .get(g)
+            .is_none_or(|c| c.driver.queue().is_empty() || dinleyici(&c.kanal) == 0)
+    }
+
+    /// Yardımcı bot bu sunucudaysa kimliği.
+    pub fn yardimci_kimligi(&self, g: &str) -> Option<String> {
+        let y = self.yardimci.lock().unwrap_or_else(|e| e.into_inner());
+        (!y.0.is_empty() && y.1.contains(g)).then(|| y.0.clone())
     }
 
     /// Botun bu sunucuda bulunduğu ses kanalı.
@@ -652,6 +680,18 @@ pub fn liste_yazisi(kanal: Option<&str>, liste: &[(String, String)]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sarki_uygun_muzisyene_gider() {
+        // Tek bot: odada, boşta ya da meşgul; hep o.
+        assert_eq!(sec(&[(Some("a"), false)], "b"), 0);
+        // İki bot: aynı odadaki, sonra boştaki, sonra dinleyeni kalmayan.
+        assert_eq!(sec(&[(Some("a"), false), (Some("b"), false)], "b"), 1);
+        assert_eq!(sec(&[(Some("a"), false), (None, true)], "b"), 1);
+        assert_eq!(sec(&[(Some("a"), false), (Some("c"), true)], "b"), 1);
+        assert_eq!(sec(&[(None, true), (None, true)], "b"), 0);
+        assert_eq!(sec(&[(Some("a"), false), (Some("c"), false)], "b"), 0);
+    }
 
     #[test]
     fn ses_turleri_taninir() {

@@ -254,6 +254,14 @@ pub fn png(t: RgbaImage) -> Vec<u8> {
     v
 }
 
+/// Fotoğraflı afişler için (PNG'nin yaklaşık onda biri boyutunda).
+pub fn jpg(t: RgbaImage) -> Vec<u8> {
+    let mut v = Vec::new();
+    let rgb = image::DynamicImage::ImageRgba8(t).to_rgb8();
+    let _ = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut v, 90).encode_image(&rgb);
+    v
+}
+
 /// Adresten resim (en çok 6 MB). Bellekte tutulur; 300'ü geçince önbellek boşalır.
 pub fn resim_indir(adres: &str) -> Option<RgbaImage> {
     static ONBELLEK: Mutex<Option<HashMap<String, RgbaImage>>> = Mutex::new(None);

@@ -42,8 +42,20 @@ const USAK: &str = "\r\n\
 GMID_YZ_ANAHTAR=\r\n";
 
 #[cfg_attr(not(windows), allow(dead_code))]
-fn usak_eki(metin: &str) -> Option<&'static str> {
-    (!metin.contains("GMID_YZ_ANAHTAR")).then_some(USAK)
+const MUZIK2: &str = "\r\n\
+# Ikinci muzik botu (istege bagli): iki ses odasi ayni anda muzik dinleyebilsin diye. Discord bir botu\r\n\
+# ayni anda tek odaya alir. discord.com/developers -> New Application -> Bot -> Reset Token; sifreyi buraya\r\n\
+# yapistir, sunucuyu yeniden baslat, siyah pencerede yazan baglantiyla botu Discord sunucuna ekle.\r\n\
+GMID_MUZIK2_TOKEN=\r\n";
+
+/// Sonradan gelen ayarlardan dosyada adı hiç geçmeyenler.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn eksik_ekler(metin: &str) -> String {
+    [("GMID_YZ_ANAHTAR", USAK), ("GMID_MUZIK2_TOKEN", MUZIK2)]
+        .iter()
+        .filter(|(ad, _)| !metin.contains(ad))
+        .map(|(_, ek)| *ek)
+        .collect()
 }
 
 /// Windows'ta yerel deneme: programın yanındaki `gmid-sunucu.env` okunur (çift tıklayıp çalıştırmak için).
@@ -57,7 +69,8 @@ pub fn yerel_dosyayi_yukle() -> Result<(), String> {
     match std::fs::read_to_string(&yol) {
         Ok(metin) => {
             // Sonradan gelen ayarın boş satırı dosyanın sonuna eklenir (var olan satırlara dokunulmaz).
-            if let Some(ek) = usak_eki(&metin) {
+            let ek = eksik_ekler(&metin);
+            if !ek.is_empty() {
                 use std::io::Write;
                 if let Ok(mut f) = std::fs::OpenOptions::new().append(true).open(&yol) {
                     let _ = f.write_all(ek.as_bytes());
@@ -90,7 +103,7 @@ GMID_TWITCH_CLIENT_SECRET=\r\n\
 # Kick: kick.com -> Ayarlar -> Developer -> uygulama olustur\r\n\
 GMID_KICK_CLIENT_ID=\r\n\
 GMID_KICK_CLIENT_SECRET=\r\n";
-            let _ = std::fs::write(&yol, format!("{ornek}{USAK}"));
+            let _ = std::fs::write(&yol, format!("{ornek}{USAK}{MUZIK2}"));
             Err(format!(
                 "Ayar dosyası oluşturuldu: {}\nNot Defteri ile aç, bot şifresini (token) yapıştır, kaydet ve yeniden çalıştır.",
                 yol.display()
@@ -141,13 +154,14 @@ impl Ayar {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn usak_satiri_bir_kez_eklenir() {
-        let ek = super::usak_eki("GMID_BOT_TOKEN=a").unwrap();
-        assert!(super::usak_eki(&format!("GMID_BOT_TOKEN=a{ek}")).is_none());
+    fn sonradan_gelen_satirlar_bir_kez_eklenir() {
+        let ek = super::eksik_ekler("GMID_BOT_TOKEN=a");
+        assert!(super::eksik_ekler(&format!("GMID_BOT_TOKEN=a{ek}")).is_empty());
+        assert_eq!(super::eksik_ekler("GMID_YZ_ANAHTAR=x"), super::MUZIK2);
         // Son satırın sonunda satır başı yoksa da eski değer bozulmaz.
         let v = super::env_satirlari(&format!("GMID_BOT_TOKEN=a{ek}"));
         assert_eq!(v[0].1, "a");
-        assert_eq!(v.last().unwrap().0, "GMID_YZ_ANAHTAR");
+        assert_eq!(v.last().unwrap().0, "GMID_MUZIK2_TOKEN");
     }
 
     #[test]

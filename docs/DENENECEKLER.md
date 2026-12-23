@@ -658,3 +658,13 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Ajanda → Sayaç: dakika ve saniye boş mu? Saniyeye 5 yazıp başlat.
 - [ ] YouTube'da altyazısı olmayan yabancı videoda CC'yi aç, 10 dakika izle: yazı kesilmeden sürüyor mu? (Önce chrome://extensions sayfasında eklentiyi yenile, sürüm 1.13.0 olmalı)
 - [ ] Canlı altyazı açıkken eklentiden çeviri dilini değiştir: birkaç saniyede yeni dilde mi?
+
+## v0.307 · YENİDEN DENE · Discord düzeni, duyurular ve müzik (v0.307)
+
+- [ ] Sunucu 0.71.0 olunca kanallar kendiliğinden yeni sıraya girdi mi? (üstte giriş, duyurular, yayıncılar, sosyal medya; ortada yetkili ve destek; altta sohbet, meme, oyun) Yetkili kanalına bilgi yazısı düştü mü?
+- [ ] oyun-sohbet ve "➕ Sohbet Odası Kur" geldi mi? Sohbet Odası Kur'a girince 💬 ile başlayan odan açılıyor, çıkınca siliniyor mu?
+- [ ] /kur öneri: şablonda olmayan kanallar "Şablonda olmayanlar" başlığında listeleniyor mu? /kur düzenle ile seçip kaldırınca yalnız onayladıkların mı siliniyor?
+- [ ] /yama dene: üç duyuru büyük afişle geliyor mu? Oyun görseli, altın etiket, üstü çizili fiyat ve son gün okunaklı mı, düğme mağazayı açıyor mu?
+- [ ] /yama dene oyun:Counter-Strike 2: yama notları madde madde mi?
+- [ ] Bot bir odada çalarken başka odadan /p yazınca hangi odada olduğunu söylüyor mu?
+- [ ] İstersen ikinci müzik botu: gmid-sunucu.env dosyasının sonundaki GMID_MUZIK2_TOKEN satırının üstünde anlatılıyor. Ekleyince iki odada aynı anda farklı şarkı çalıyor mu?
