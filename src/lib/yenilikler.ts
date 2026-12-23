@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 297, tarih: "2026-12-23", baslik: "Oyunda en hafif GMID", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Oyun Modu'nda yeni seçenek: En hafif. Oyun açıkken klip kaydı, sesli komutlar ve indirmeler durur, oyun kapanınca geri gelir.", git: "gamemode" },
+      { yazi: "Oyun bitince GMID'in o oyunda bilgisayarını ne kadar yorduğu parça parça görünür; test başlatmak gerekmez.", git: "gamemode" },
+      { yazi: "Arama kutusuna \"oyunum kasıyor\" yazınca en hafif kip tek tuşla açılır." },
+    ],
+  },
+  {
     v: 296, tarih: "2026-12-23", baslik: "Oyunda GMID uyur, ajanda kısayolları döndü", nerede: "uygulama",
     maddeler: [
       { yazi: "Düzeltildi: oyun içi paneldeki FPS ölçümü panel kapanınca arka planda açık kalabiliyor, bilgisayar yeniden başlayana kadar oyunu yavaşlatabiliyordu." },

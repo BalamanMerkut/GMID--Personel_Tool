@@ -48,7 +48,7 @@ export const SCREENS: Screen[] = [
   e("ses", "Ses Düzenleyici", "wave", "Ses dosyasını kes, yükselt, MP3 kaydet.", "ses kes şarkı kes ses yükselt mp3 ekolayzer zil sesi yavaşlat hızlandır"),
   e("soundpad", "Ses Paneli", "keyboard", "Tuşa bas, ses Discord'da çalsın.", "soundpad ses efekti numpad mikrofondan ses çal meme sesi soundboard"),
   e("voice", "Ses Değiştirici", "voice", "Discord'da sesini değiştir: robot, telsiz, kalın…", "sesimi değiştir robot ses kalın ses ince ses voicemod voice changer karakter sesi"),
-  e("gamemode", "Oyun Modu", "bolt", "Tek tıkla oyuna hazırlan; oyun kapanınca geri alınır.", "fps fps arttır performans hızlandır güç planı bildirim sustur oyun takılıyor optimize"),
+  e("gamemode", "Oyun Modu", "bolt", "Tek tıkla oyuna hazırlan; oyun kapanınca geri alınır.", "fps fps arttır performans hızlandır güç planı bildirim sustur oyun takılıyor kasıyor yavaş en hafif optimize"),
   e("ping", "Bağlantı Testi", "network", "Lag sende mi, sunucuda mı?", "ping lag gecikme internet yavaş internet testi hız kayıp modem takılma"),
   e("install", "Format", "install", "Formattan sonra programların tek tıkla kurulsun.", "format sonrası kurulum program kur program indir usb format kiti yeni bilgisayar"),
   e("uninstall", "Program Kaldırıcı", "trash", "Programı artıklarıyla kaldırır.", "program kaldır program sil sil kaldırıcı uninstall artık temizle revo"),

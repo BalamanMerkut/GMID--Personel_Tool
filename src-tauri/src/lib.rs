@@ -35,6 +35,7 @@ mod nettest;
 mod notes;
 mod oncelik;
 mod overlay;
+mod oyunda;
 mod panel;
 mod paths;
 mod perf;
@@ -231,6 +232,7 @@ pub fn run() {
             replay::start_watch(handle);
             oncelik::start_watch(handle);
             uyku::start_watch(handle);
+            oyunda::start_watch(handle);
             // Önceki açılıştan (çökme, zorla kapanma) FPS izleme oturumu kaldıysa kapatılır.
             let h = handle.clone();
             std::thread::spawn(move || fps::acilis_temizligi(&h));
@@ -531,6 +533,8 @@ pub fn run() {
             commands::games::fps_setup,
             commands::games::fps_test,
             commands::games::fps_etki_durum,
+            commands::games::oyunda_durum,
+            commands::games::oyunda_sec,
             commands::games::fps_etki_basla,
             commands::games::fps_etki_iptal,
             commands::games::games_store_search,

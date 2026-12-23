@@ -392,6 +392,19 @@ pub fn fps_etki_iptal(app: AppHandle) {
     app.state::<crate::etki::Etki>().iptal();
 }
 
+/// "Oyun açıkken GMID": seçili kip ve son oyunda GMID'in yükü.
+#[tauri::command]
+pub fn oyunda_durum(app: AppHandle) -> crate::oyunda::Durum {
+    crate::oyunda::durum(&app)
+}
+
+#[tauri::command]
+pub async fn oyunda_sec(app: AppHandle, hafif: bool) -> CmdResult<crate::oyunda::Durum> {
+    tauri::async_runtime::spawn_blocking(move || crate::oyunda::sec(&app, hafif))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// FPS ölçümünü aç: PresentMon'u indir, bir kez yönetici izniyle izin ver.
 #[tauri::command]
 pub async fn fps_setup(app: AppHandle) -> CmdResult<crate::fps::Status> {

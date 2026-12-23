@@ -1815,6 +1815,7 @@ dependencies = [
  "tauri-plugin-window-state",
  "tiny_http",
  "ureq",
+ "webview2-com",
  "windows",
  "windows-core",
  "windows-future",

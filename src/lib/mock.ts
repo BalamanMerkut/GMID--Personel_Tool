@@ -23,6 +23,7 @@ const inputs: Device[] = [
 let lock: number | null = 1;
 let fpsReady = false;
 let replayAyar: Record<string, unknown> = { game: "light", enabled: true, auto: false, seconds: 60, fps: 0, quality: "normal", monitor: 0, allMonitors: false, desktop: true, mic: true, voice: false };
+let oyundaHafif = false;
 let fpsEtki: { asama: string; yazi: string; yuzde: number; sonuc: unknown } = { asama: "bos", yazi: "", yuzde: 0, sonuc: null };
 let mockMedia = { app: "Spotify", title: "Gül ki Sevgilim", artist: "Oğuzhan Koç", playing: true, thumb: null as string | null, source: "Spotify.exe", shuffle: false as boolean | null, repeat: "none" as string | null, position: 74 as number | null, duration: 213 as number | null };
 let powerPlan: { action: "shutdown" | "restart" | "sleep"; at: number; hidden: boolean } | null = new URLSearchParams(location.search).has("power") ? { action: "shutdown", at: Date.now() + 42_000, hidden: false } : null;
@@ -1417,6 +1418,11 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
     case "replay_set_settings":
       replayAyar = a.settings as Record<string, unknown>;
       return handle("replay_status", {});
+    case "oyunda_durum":
+      return { hafif: oyundaHafif, etkin: false, oyun: null, son: { at: Date.now() - 38 * 60_000, oyun: "VALORANT", dakika: 72, olcum: 70, hafif: false, yuk: [{ ad: "Klip kaydı", islemci: 0.8, ekran: 3.9 }, { ad: "GMID çekirdeği (ses dinleme dahil)", islemci: 1.2, ekran: 0 }, { ad: "GMID pencereleri", islemci: 0.2, ekran: 0.1 }] } };
+    case "oyunda_sec":
+      oyundaHafif = !!a.hafif;
+      return handle("oyunda_durum", {});
     case "fps_etki_durum":
       return fpsEtki;
     case "fps_etki_basla":

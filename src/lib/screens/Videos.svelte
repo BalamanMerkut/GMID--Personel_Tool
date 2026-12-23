@@ -13,7 +13,7 @@
   import { getJson, setJson } from "../settings.svelte";
   import { ago } from "../time";
   import { notify } from "../toast.svelte";
-  import type { BridgeStatus, Download, PlaylistProbe, Probe, QualityOption, ToolProgress, ToolsState } from "../types";
+  import type { BridgeStatus, Download, OyundaDurum, PlaylistProbe, Probe, QualityOption, ToolProgress, ToolsState } from "../types";
 
   let { onnavigate }: { onnavigate: (id: string) => void } = $props();
 
@@ -94,10 +94,15 @@
     bridge = await api.videos.bridge().catch(() => null);
   }
 
+  /** "Oyunda en hafif" kip: indirmeler oyun kapanana kadar bekliyor. */
+  let oyunda = $state(false);
+
   onMount(() => {
     void loadTools();
+    void api.fps.oyunda().then((x) => (oyunda = x.etkin)).catch(() => {});
     void loadBridge();
     const stops = [
+      on<OyundaDurum>("oyunda", (x) => (oyunda = x.etkin)),
       on<ToolProgress>("tools-progress", (p) => {
         toolProgress = { ...toolProgress, [p.tool]: p };
       }),
@@ -239,9 +244,9 @@
   function statusText(d: Download): string {
     const l = downloads.live[d.id];
     switch (d.status) {
-      case "queued": return "Sırada bekliyor";
+      case "queued": return oyunda ? "Oyun kapanınca inecek" : "Sırada bekliyor";
       case "retrying": return d.error ?? "Birazdan tekrar denenecek";
-      case "paused": return `Duraklatıldı · %${Math.round(d.progress * 100)}`;
+      case "paused": return oyunda ? "Oyun kapanınca sürecek" : `Duraklatıldı · %${Math.round(d.progress * 100)}`;
       case "error": return d.error ?? "Hata";
       case "processing": return "Görüntü ve ses birleştiriliyor…";
       default: {

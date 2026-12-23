@@ -34,7 +34,7 @@ export type AppEvent =
   | "clip-fit"
   | "games-suggestions"
   | "gamemode"
-  | "fps-etki"
+  | "fps-etki" | "oyunda"
   | "panel-open"
   | "titles-changed"
   | "install"

@@ -7,10 +7,10 @@
   import Icon from "../Icon.svelte";
   import { ago } from "../time";
   import { notify } from "../toast.svelte";
-  import type { FpsEtki, FpsEtkiSonuc, FpsStatus } from "../types";
+  import type { FpsEtki, FpsEtkiSonuc, FpsStatus, OyundaDurum } from "../types";
   import Bilgi from "./Bilgi.svelte";
 
-  let { onkuruldu }: { onkuruldu?: (s: FpsStatus) => void } = $props();
+  let { onkuruldu, onhafif }: { onkuruldu?: (s: FpsStatus) => void; onhafif?: (d: OyundaDurum) => void } = $props();
 
   let d = $state<FpsEtki | null>(null);
   let mesgul = $state(false);
@@ -47,18 +47,23 @@
     }
   }
 
-  async function duzelt(kapat: boolean) {
+  async function duzelt(is: () => Promise<unknown>, yazi: string) {
     mesgul = true;
     try {
-      const r = await api.replay.status();
-      await api.replay.setSettings({ ...r.settings, ...(kapat ? { game: "off" as const } : { fps: 30, game: "light" as const }) });
-      duzeltildi = kapat ? "Oyun açıkken artık kaydedilmeyecek. Ayarlar → Klip kaydı'ndan geri açabilirsin." : "Kayıt 30 kareye indi. Testi bir daha çalıştırıp farkı görebilirsin.";
+      await is();
+      duzeltildi = yazi;
     } catch (e) {
       notify(String(e), "info");
     } finally {
       mesgul = false;
     }
   }
+  const enHafif = () => duzelt(async () => onhafif?.(await api.fps.oyundaSec(true)), "Oyun açıkken GMID en hafifte. Testi bir daha çalıştırıp farkı görebilirsin.");
+  const kaydetme = () =>
+    duzelt(async () => {
+      const r = await api.replay.status();
+      await api.replay.setSettings({ ...r.settings, game: "off", auto: false });
+    }, "Oyun açıkken artık kaydedilmeyecek. Ayarlar → Klip kaydı'ndan geri açabilirsin.");
 
   function baslik(x: FpsEtkiSonuc): string {
     if (x.karar === "yok") return "GMID oyununu yavaşlatmıyor";
@@ -123,10 +128,10 @@
         {/if}
         {#if duzeltildi}
           <p class="small tamam"><Icon name="check" size={14} />{duzeltildi}</p>
-        {:else if s.karar === "belirgin" && s.kayitFps}
+        {:else if s.karar === "belirgin"}
           <div class="dugmeler">
-            {#if s.kayitFps > 30}<button class="btn sm" disabled={mesgul} onclick={() => duzelt(false)}>Kaydı 30 kareye indir</button>{/if}
-            <button class="btn ghost sm" disabled={mesgul} onclick={() => duzelt(true)}>Oyunda kaydetme</button>
+            <button class="btn sm" disabled={mesgul} onclick={enHafif}>Oyunda en hafife geç</button>
+            {#if s.kayitFps}<button class="btn ghost sm" disabled={mesgul} onclick={kaydetme}>Yalnız klip kaydını durdur</button>{/if}
           </div>
         {/if}
       </div>

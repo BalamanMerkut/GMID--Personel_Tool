@@ -629,6 +629,8 @@ export interface ReplayStatus {
   voice: string | null;
   /** Oyun için hafif kipte kaydediyor. */
   light: boolean;
+  /** "Oyunda en hafif" kip yüzünden bekliyor. */
+  hafifBekliyor?: boolean;
   settings: ReplaySettings;
 }
 
@@ -1001,6 +1003,15 @@ export interface FpsEtki {
   yazi: string;
   yuzde: number;
   sonuc: FpsEtkiSonuc | null;
+}
+
+/** "Oyun açıkken GMID": en hafif kip ve son oyunda GMID'in ortalama yükü. */
+export interface OyundaDurum {
+  hafif: boolean;
+  /** Şu an en hafif kipte mi (oyun açık). */
+  etkin: boolean;
+  oyun: string | null;
+  son: { at: number; oyun: string; dakika: number; olcum: number; hafif: boolean; yuk: FpsEtkiSonuc["yuk"] } | null;
 }
 
 export interface FpsStatus {

@@ -675,6 +675,10 @@ impl Downloader {
 
     /// Boşta yer varsa sıradakileri başlatır.
     pub fn pump(&self, app: &AppHandle) {
+        // "Oyunda en hafif": sıradakiler oyun kapanınca başlar.
+        if crate::oyunda::etkin() {
+            return;
+        }
         let db = app.state::<Db>();
         let dir = app.state::<DataDir>();
         if !tools::ytdlp_path(dir.root()).is_file() {

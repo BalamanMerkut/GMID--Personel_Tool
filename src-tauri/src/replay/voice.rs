@@ -668,7 +668,9 @@ fn wanted(app: &AppHandle) -> Mode {
     }
     let clip = settings(app).voice && app.state::<Replay>().lock().child.is_some();
     let db = app.state::<crate::db::Db>();
-    let on = |k: &str| db.setting_json::<bool>(k).unwrap_or(false);
+    // "Oyunda en hafif": yalnız kullanıcının oyunda bilerek başlattığı özür dinlemesi sürer.
+    let hafif = crate::oyunda::etkin();
+    let on = |k: &str| !hafif && db.setting_json::<bool>(k).unwrap_or(false);
     Mode {
         clip,
         calc: on("dictation.voiceCalc"),
@@ -851,7 +853,7 @@ fn run(app: &AppHandle) {
     let mut retry: Option<Instant> = None;
     loop {
         if !wanted(app).any() {
-            set(None);
+            set(crate::oyunda::etkin().then(|| "Oyun açık: dinlenmiyor (en hafif)".into()));
             std::thread::sleep(Duration::from_secs(2));
             continue;
         }

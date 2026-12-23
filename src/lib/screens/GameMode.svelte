@@ -6,12 +6,13 @@
   import { api } from "../api";
   import { on } from "../bus";
   import FpsEtki from "../components/FpsEtki.svelte";
+  import Oyunda from "../components/Oyunda.svelte";
   import Switch from "../components/Switch.svelte";
   import Icon from "../Icon.svelte";
   import { getJson, setJson } from "../settings.svelte";
   import { ago } from "../time";
   import { notify } from "../toast.svelte";
-  import type { Device, FpsStatus, Game, GameModeNamed, GameModeProfile, GameModeStatus, RunningApp } from "../types";
+  import type { Device, FpsStatus, Game, GameModeNamed, GameModeProfile, GameModeStatus, OyundaDurum, RunningApp } from "../types";
 
   const DEFAULT: GameModeProfile = { auto: false, power: true, output: null, micLock: true, quiet: true, stopBackground: true, closeApps: [] };
 
@@ -63,6 +64,7 @@
     return `Çalışıyor: ${t.kare} kare geldi. En çok kare gönderen: ${oyun[0]} (${Math.round(oyun[1])} FPS).`;
   }
   let fpsBusy = $state(false);
+  let oyunda = $state<OyundaDurum | null>(null);
   let borderless = $state<string[]>([]);
   /** Panel açılınca: auto (oyuna göre) | interactive (fare hemen panelde) | glance (fare oyunda kalır). */
   let panelMode = $state(getJson<string>("panel.mode", "auto") === "interactive" ? "interactive" : "auto");
@@ -196,7 +198,9 @@
     </div>
   </section>
 
-  <FpsEtki onkuruldu={(s) => (fps = s)} />
+  <Oyunda bind:d={oyunda} />
+
+  <FpsEtki onkuruldu={(s) => (fps = s)} onhafif={(d) => (oyunda = d)} />
 
   <section class="panel">
     <h3 class="h2"><Icon name="gear" />Açılınca ne olsun?</h3>

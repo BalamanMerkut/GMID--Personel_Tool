@@ -589,3 +589,10 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Oyundan Alt+Tab ile GMID'e dön: pencere hemen geliyor mu, boş kalıyor mu?
 - [ ] Oyun Modu → GMID oyunu yavaşlatıyor mu? → Testi başlat: sonuçta en çok yoran parça yazıyor mu?
 - [ ] Ajanda: üstteki kısayollar ve notun üstündeki simgeler yerinde mi?
+
+## v0.297 · Oyunda en hafif (v0.297)
+
+- [ ] Oyun Modu → En hafif'i seç, oyuna gir: FPS farkı var mı?
+- [ ] Bir indirme sürerken oyunu aç: duruyor mu, oyunu kapatınca kendiliğinden sürüyor mu?
+- [ ] Oyunu kapatınca Oyun Modu'nda "Son oyunda GMID'in yükü" görünüyor mu? Ekran görüntüsünü at.
+- [ ] Ctrl+K → "oyunum kasıyor": en hafif seçeneği çıkıyor mu?

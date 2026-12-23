@@ -100,8 +100,30 @@ fn gorunuyor(w: &WebviewWindow) -> bool {
 
 #[cfg_attr(not(windows), allow(unused_variables))]
 fn cizsin(w: &WebviewWindow, on: bool) {
+    // En hafif kipte uyuyan pencere belleğini de bırakır; dönüşte biraz geç açılabildiği için hep yapılmaz.
+    #[cfg(windows)]
+    let bellek = on || crate::oyunda::etkin();
     #[cfg(windows)]
     let _ = w.with_webview(move |v| unsafe {
+        use webview2_com::Microsoft::Web::WebView2::Win32::{
+            ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+        };
+        use windows::core::Interface;
+        if bellek {
+            // Eski WebView2 sürümlerinde yoktur; olmazsa da olur.
+            if let Ok(c) = v
+                .controller()
+                .CoreWebView2()
+                .and_then(|c| c.cast::<ICoreWebView2_19>())
+            {
+                let _ = c.SetMemoryUsageTargetLevel(if on {
+                    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+                } else {
+                    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+                });
+            }
+        }
         if let Err(e) = v.controller().SetIsVisible(on) {
             crate::log!("Pencere uykusu uygulanamadı: {e}");
         }

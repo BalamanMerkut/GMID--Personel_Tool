@@ -334,6 +334,7 @@ impl Etki {
         // Klip kaydı açıksa oyunla birlikte başlamasına ya da hafiflemesine zaman tanınır.
         let bekle = Instant::now();
         while kayit.acik_mi(app)
+            && !crate::oyunda::etkin()
             && !kayit.oyuna_hazir(app)
             && bekle.elapsed() < Duration::from_secs(15)
         {

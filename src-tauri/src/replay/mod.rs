@@ -517,6 +517,8 @@ pub struct Status {
     pub voice: Option<String>,
     /// Oyun için hafif kipte kaydediyor.
     pub light: bool,
+    /// "Oyunda en hafif" kip yüzünden bekliyor.
+    pub hafif_bekliyor: bool,
     pub settings: Settings,
 }
 
@@ -851,6 +853,7 @@ impl Replay {
             real_fps,
             voice: voice::state(),
             light: running && etkin.hafif,
+            hafif_bekliyor: !running && crate::oyunda::etkin(),
             settings: s,
         }
     }
@@ -1124,6 +1127,9 @@ impl Replay {
             if g.askida {
                 return Err("FPS testi sürüyor; kayıt birazdan geri gelecek.".into());
             }
+            if g.child.is_none() && crate::oyunda::etkin() {
+                return Err("Oyunda en hafif kip açık: klip alınmıyor.".into());
+            }
             if g.child.is_none() {
                 return Err("Klip kaydı kapalı (Klipler'den başlat).".into());
             }
@@ -1293,8 +1299,9 @@ impl Replay {
         let game = crate::panel::oyun_acik(app);
         // "Yalnız oyunda" kaydı kütüphanedeki oyunla başlar; tanınmayan tam ekran program kendiliğinden kaydedilmez.
         let kutuphane = crate::panel::kutuphane_oyunu_acik(app);
-        let want =
-            cfg!(windows) && s.enabled && (!s.auto || kutuphane) && !(game && s.game == "off");
+        // "Oyunda en hafif" seçiliyse klip kaydının kendi ayarı ne olursa olsun oyunda kaydedilmez.
+        let kapali = game && (s.game == "off" || crate::oyunda::hafif(app));
+        let want = cfg!(windows) && s.enabled && (!s.auto || kutuphane) && !kapali;
         let (hafif, ekran_kesin, saving, bitti) = {
             let mut g = self.lock();
             if game {

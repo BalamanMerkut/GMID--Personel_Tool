@@ -99,6 +99,7 @@
     if (st.starting) return "Başlatılıyor…";
     if (st.running) return st.light ? "Kaydediyor · hafif" : "Kaydediyor";
     if (!st.settings.enabled) return "Kapalı";
+    if (st.hafifBekliyor) return "Oyun açık, durduruldu (en hafif)";
     if (st.settings.game === "off" && !st.running && !st.starting && !st.error) return "Oyun açık, durduruldu";
     return st.settings.auto ? "Oyun bekleniyor" : "Hazırlanıyor…";
   });
