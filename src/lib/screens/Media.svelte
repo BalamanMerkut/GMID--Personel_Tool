@@ -714,12 +714,11 @@
   .mini:hover { color: var(--text); background: rgba(255, 255, 255, 0.07); }
   .mini.armed { color: var(--bad); background: rgba(224, 106, 106, 0.12); font-size: 12px; font-weight: 700; }
   .eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 12px; }
-  .eq i { width: 3px; height: 12px; background: var(--gold); border-radius: 1px; animation: eq 0.9s ease-in-out infinite; }
+  .eq i { width: 3px; height: 12px; background: var(--gold); border-radius: 1px; transform-origin: 50% 100%; animation: gm-eq 0.9s ease-in-out infinite; }
   .eq i:nth-child(2) { animation-delay: 0.2s; }
   .eq i:nth-child(3) { animation-delay: 0.4s; }
   .eq.still i { animation: none; height: 5px; }
   .eq.still i:nth-child(2) { height: 9px; }
-  @keyframes eq { 0%, 100% { height: 3px; } 50% { height: 12px; } }
 
   /* Listeye ekle menüsü */
   .addwrap { position: relative; display: inline-flex; }

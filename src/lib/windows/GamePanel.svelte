@@ -443,7 +443,7 @@
       on<GameModeStatus>("gamemode", (s) => (gm = s)),
       on("audio-changed", async () => (audio = await api.audio.state().catch(() => audio))),
     ];
-    const timer = setInterval(() => (now = Date.now()), 1000);
+    const timer = setInterval(() => (acik || alarmReminders.length || alarmTimers.length) && (now = Date.now()), 1000);
     const key = (e: KeyboardEvent) => e.key === "Escape" && (duzen ? (duzen = false) : close());
     window.addEventListener("keydown", key);
     return () => {

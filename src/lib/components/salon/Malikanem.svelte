@@ -114,7 +114,7 @@
           <radialGradient id="mk-isik"><stop offset="0" stop-color="#ffcf7a" stop-opacity=".55" /><stop offset="1" stop-color="#ffcf7a" stop-opacity="0" /></radialGradient>
         </defs>
         <rect width="600" height="230" fill="url(#mk-gok)" />
-        {#each YILDIZ as y, i (i)}<circle class="yildiz" cx={y.x} cy={y.y} r={y.r} style:animation-delay={`${y.g}s`} />{/each}
+        {#each [0, 1, 2] as k (k)}<g class="yildiz" style:animation-delay="{-k}s">{#each YILDIZ as y, i (i)}{#if i % 3 === k}<circle cx={y.x} cy={y.y} r={y.r} />{/if}{/each}</g>{/each}
         <circle cx="70" cy="64" r="16" fill="#f6edd0" /><circle cx="76" cy="58" r="14" fill="#101a33" opacity=".92" />
         <path d="M0 230V196Q150 168 300 178T600 190V230Z" fill="#14241c" />
         <path d="M0 230V206Q170 190 320 198T600 206V230Z" fill="#0f1c15" />
@@ -142,7 +142,7 @@
           <path d="M352 196V126h10v-8h10v8h12v-8h10v8h12v-8h10v8h10v70Z" fill="url(#mk-tas)" />
           <rect x="366" y="150" width="50" height="20" rx="3" fill="#2a0d12" stroke="#c9a14a" stroke-width="1" />
           <text x="391" y="164" text-anchor="middle" class="tabela">SİNEMA</text>
-          {#each Array(9) as _, i (i)}<circle class="ampul" cx={368 + i * 5.8} cy="147" r="1.4" style:animation-delay={`${i * 0.12}s`} />{/each}
+          {#each [0, 1] as k (k)}<g class="ampul" style:animation-delay="{-k * 0.6}s">{#each Array(9) as _, i (i)}{#if i % 2 === k}<circle cx={368 + i * 5.8} cy="147" r="1.4" />{/if}{/each}</g>{/each}
           <rect x="381" y="176" width="20" height="20" rx="2" fill="#ffcf7a" opacity=".8" />
         {/if}
         <!-- Ana bina -->
@@ -239,25 +239,25 @@
   .manzara svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .manzara .yapi { transform: translateX(var(--kay, 78px)); }
   @media (max-width: 760px) { .manzara { --kay: 40px; } }
-  .yildiz { fill: #fff; animation: parla 3s ease-in-out infinite; }
+  .yildiz { fill: #fff; animation: parla 3s steps(6) infinite; }
   @keyframes parla { 50% { opacity: 0.3; } }
   .pencere { filter: drop-shadow(0 0 4px #ffb84a); }
   .duman { fill: rgba(200, 205, 215, 0.35); animation: duman 3.3s ease-out infinite; }
   @keyframes duman { from { transform: translate(0, 0) scale(0.6); opacity: 0.8; } to { transform: translate(14px, -46px) scale(2.2); opacity: 0; } }
   .bayrak { animation: bayrak 1.6s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: left center; }
   @keyframes bayrak { to { transform: scaleX(0.75) skewY(4deg); } }
-  .ampul { fill: #ffe3a0; animation: parla 1.2s ease-in-out infinite; }
-  .fener { animation: parla 2.4s ease-in-out infinite; }
+  .ampul { fill: #ffe3a0; animation: parla 1.2s steps(6) infinite; }
+  .fener { animation: parla 2.4s steps(6) infinite; }
   .tabela { font: 800 7px var(--f-display); fill: #e3c270; letter-spacing: 0.1em; }
   .kasa { position: relative; margin: auto 0 16px 16px; width: min(300px, calc(100% - 32px)); display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px;
-    background: rgba(10, 14, 24, 0.78); backdrop-filter: blur(6px); border: 1px solid rgba(227, 194, 112, 0.3); }
+    background: rgba(10, 14, 24, 0.88); border: 1px solid rgba(227, 194, 112, 0.3); }
   .kasa-ust { display: flex; justify-content: space-between; align-items: center; }
   .saatlik { display: inline-flex; align-items: center; gap: 6px; color: var(--gold); font-size: 13px; }
   .saatlik b { color: var(--gold-glow); font-size: 16px; }
   .depo { position: relative; height: 22px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); overflow: hidden; box-shadow: inset 0 0 0 1px rgba(227, 194, 112, 0.25); }
   .dolum { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #a87c22, #e3c270); transition: width 1s linear; }
   .depo.dolu .dolum { animation: dolu 1.2s ease-in-out infinite alternate; }
-  @keyframes dolu { to { filter: brightness(1.25); box-shadow: 0 0 14px #e3c270; } }
+  @keyframes dolu { to { opacity: 0.7; } }
   .depo-yazi { position: relative; display: block; text-align: center; line-height: 22px; font-size: 12px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
   .topla-sar { position: relative; }
   .topla { width: 100%; justify-content: center; }

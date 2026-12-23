@@ -459,7 +459,7 @@
 
   .sonuc-kart {
     position: absolute; inset: -6px; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 14px;
-    border-radius: 20px; background: rgba(12, 30, 20, 0.88); backdrop-filter: blur(3px); border: 1px solid rgba(227, 194, 112, 0.5); animation: belir 0.35s ease-out;
+    border-radius: 20px; background: rgba(12, 30, 20, 0.94); border: 1px solid rgba(227, 194, 112, 0.5); animation: belir 0.35s ease-out;
   }
   .taç { font-size: 30px; filter: drop-shadow(0 2px 6px rgba(227, 194, 112, 0.6)); }
   .kazanan { font: 800 22px var(--f-display); color: var(--gold-glow); }

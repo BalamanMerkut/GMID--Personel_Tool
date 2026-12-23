@@ -182,7 +182,7 @@
       <div class="opt">
         <div class="ol">
           <b>Kare hızı</b>
-          <span class="sub small">Otomatik: her ekran kendi yenileme hızında (240 Hz → 240, 60 Hz → 60).<Bilgi>Seçilen değer ekranın Hz'ini geçmez.</Bilgi></span>
+          <span class="sub small">Otomatik: oyunu yormayan hız (144 Hz → 72, 60 Hz → 60).<Bilgi>Kaydın ekran kartına yükü kare hızıyla artar: 144 kare, 72'nin iki katı iş. En akıcı video için 144'ü elle seçebilirsin; seçilen değer ekranın Hz'ini geçmez.</Bilgi></span>
         </div>
         <div class="seg">
           {#each FPS as [v, l] (v)}
@@ -191,7 +191,7 @@
         </div>
       </div>
       <div class="opt">
-        <div class="ol"><b>Kalite</b><span class="sub small">Görüntü ekran kartında sıkıştırılır; oyunu kastırmaz.</span></div>
+        <div class="ol"><b>Kalite</b><span class="sub small">Görüntü ekran kartında sıkıştırılır.</span></div>
         <div class="seg">
           {#each KALITE as [v, l, d] (v)}
             <button aria-pressed={st.settings.quality === v} title={d} onclick={() => set({ quality: v })} disabled={busy}>{l}</button>

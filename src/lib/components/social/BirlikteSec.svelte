@@ -194,7 +194,7 @@
 </div>
 
 <style>
-  .ort { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 20px; background: rgba(5, 6, 8, 0.72); backdrop-filter: blur(4px); }
+  .ort { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 20px; background: rgba(5, 6, 8, 0.8); }
   .kart { width: min(940px, 100%); max-height: min(780px, 100%); display: flex; flex-direction: column; border-radius: 20px; overflow: hidden; border: 1px solid rgba(227, 194, 112, 0.32); background: #131416; box-shadow: 0 40px 100px rgba(0, 0, 0, 0.7); }
   header { position: relative; padding: 24px 64px 20px; text-align: center; overflow: hidden; border-bottom: 1px solid rgba(227, 194, 112, 0.18); background: radial-gradient(90% 160% at 50% 130%, rgba(227, 140, 60, 0.32), transparent 60%), linear-gradient(180deg, #211a15, #16130f); flex: none; }
   .film header { background: radial-gradient(60% 140% at 50% 0, rgba(255, 236, 190, 0.2), transparent 70%), #150c0f; }

@@ -286,11 +286,10 @@
   @keyframes pop-badge { from { transform: scale(0.4); } }
   .badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--teal); color: #071415; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
   .eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 12px; }
-  .eq i { width: 3px; background: var(--gold); border-radius: 1px; animation: eq 0.9s ease-in-out infinite; }
+  .eq i { width: 3px; height: 12px; background: var(--gold); border-radius: 1px; transform-origin: 50% 100%; animation: gm-eq 0.9s ease-in-out infinite; }
   .eq i:nth-child(2) { animation-delay: 0.2s; }
   .eq.paused i { animation: none; height: 4px; background: var(--dim); }
   .eq i:nth-child(3) { animation-delay: 0.4s; }
-  @keyframes eq { 0%, 100% { height: 3px; } 50% { height: 12px; } }
   /* button { width: 100% } + yan boşluk taşırıyordu: genişlik kenarlardan hesaplanır. */
   .upd, .ben { width: auto; margin: 0 10px 6px; }
   .ben { display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 7px; border-radius: 14px; border: 1px solid var(--line-2); background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02)); color: var(--text); }

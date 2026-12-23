@@ -33,15 +33,15 @@
   onMount(() => {
     void refresh();
     const stop = on("timers-changed", refresh);
-    // Sadece çalışan bir sayaç varken ve bu ekran açıkken, her karede güncelle (salise ve çubuk akıcı aksın).
-    let raf = requestAnimationFrame(function frame() {
-      if (snap && (snap.stopwatch.running || snap.countdowns.some((c) => c.endsAt))) now = Date.now() + offset;
-      raf = requestAnimationFrame(frame);
-    });
-    return () => {
-      cancelAnimationFrame(raf);
-      void stop.then((f) => f());
-    };
+    return () => void stop.then((f) => f());
+  });
+
+  // Yalnız çalışan bir sayaç varken güncellenir: kronometre saniyede 30 kez (salise akıcı aksın), geri sayım 10 kez.
+  const hiz = $derived.by(() => (snap?.stopwatch.running ? 33 : snap?.countdowns.some((c) => c.endsAt) ? 100 : 0));
+  $effect(() => {
+    if (!hiz) return;
+    const t = setInterval(() => (now = Date.now() + offset), hiz);
+    return () => clearInterval(t);
   });
 
   /** Gösterilen son süre: yeni anlık görüntüyle saat birkaç ms geri kayarsa saniye hanesi boşuna geri-ileri kaymasın. */

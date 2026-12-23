@@ -67,7 +67,7 @@
   .kanat.sag { transform-origin: 164px 0; }
   .kapi-giris:hover .kanat.sol { transform: scaleX(0.82); }
   .kapi-giris:hover .kanat.sag { transform: scaleX(0.82); }
-  .isik { animation: titrek 3.2s ease-in-out infinite; }
+  .isik { animation: titrek 3.2s steps(6) infinite; }
   @keyframes titrek { 0%, 100% { opacity: 0.75; } 40% { opacity: 1; } 70% { opacity: 0.85; } }
   .simge { position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
     color: #1b1608; background: radial-gradient(circle at 35% 30%, #fbe7a8, #e3c270 60%, #b8892a); box-shadow: 0 0 0 4px #15181e, 0 0 18px rgba(227, 194, 112, 0.45); }

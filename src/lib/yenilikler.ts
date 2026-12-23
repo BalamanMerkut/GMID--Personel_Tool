@@ -17,6 +17,16 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 290, tarih: "2026-12-23", baslik: "Akıcılık: uygulama ve oyun için hafifletme", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Oyun öndeyken ya da pencere arkadayken bütün süs hareketleri durur; ekran kartı oyuna kalır." },
+      { yazi: "Klip kaydında Otomatik artık ekran hızının yarısı civarında (144 Hz ekranda 72 kare): oyuna yükü yarıya iner. 144'ü elle seçebilirsin.", git: "settings/klip" },
+      { yazi: "Müzik çalarken uygulama çok daha az çalışır.", git: "media" },
+      { yazi: "Giriş Salonu'ndaki kar ve ışıklar, sinema ampulleri, canlı noktaları aynı görünür ama çok daha hafif çizilir.", git: "home" },
+      { yazi: "Oyundayken kullanılmayan sesle yazma modeli 15 yerine 5 dakikada ekran kartı belleğinden çıkar." },
+    ],
+  },
+  {
     v: 289, tarih: "2026-12-23", baslik: "Malikânenin uşağı konuşuyor", nerede: "discord",
     maddeler: [
       { yazi: "Discord'da bota @ ile seslen ya da /uşak yaz: sohbet eder, soruları yanıtlar, hangi komutun ne yaptığını anlatır." },

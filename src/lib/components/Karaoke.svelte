@@ -110,7 +110,13 @@
   const src = (p: string | null | undefined) => (p ? api.fileSrc(p) : "");
   let raf = 0;
   let lastSync = 0;
+  let sonKare = 0;
   function frame() {
+    raf = requestAnimationFrame(frame);
+    // Yüksek Hz'li ekranda saniyede 240 kez değil, en çok 40 kez yenilenir (göz farkı görmez).
+    const t = performance.now();
+    if (t - sonKare < 24) return;
+    sonKare = t;
     if (music) {
       time = music.currentTime;
       // İki dosya aynı anda başlar; kayarsa vokal müziğe yetişir.
@@ -122,7 +128,6 @@
       }
     }
     if (recording) recElapsed = (performance.now() - recStart) / 1000;
-    raf = requestAnimationFrame(frame);
   }
   onMount(() => {
     raf = requestAnimationFrame(frame);

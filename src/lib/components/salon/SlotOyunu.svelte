@@ -233,9 +233,10 @@
   .govde { padding: 16px 22px 16px; border-radius: 26px; background: linear-gradient(180deg, #7a2636, #45141f 60%, #2a0c13); border: 4px solid #d9b65e; box-shadow: inset 0 0 0 5px #2a0d12, inset 0 0 0 6px rgba(227, 194, 112, 0.35), 0 26px 60px rgba(0, 0, 0, 0.6); }
   .lambalar { display: flex; justify-content: space-between; padding: 4px 6px 10px; }
   .lambalar:not(.ust) { padding: 10px 6px 4px; }
-  .lambalar i { width: 9px; height: 9px; border-radius: 50%; background: #c79a45; box-shadow: 0 0 6px rgba(255, 200, 100, 0.5); animation: lamba 1.6s calc(var(--i) * 107ms) ease-in-out infinite alternate; }
-  .kazandi .lambalar i { animation-duration: 0.28s; animation-delay: calc(var(--i) * 40ms); }
-  @keyframes lamba { from { background: #7c5c25; box-shadow: none; } to { background: #ffe9a8; box-shadow: 0 0 12px #ffd36b; } }
+  .lambalar i { width: 9px; height: 9px; border-radius: 50%; background: #7c5c25; }
+  .lambalar i::after { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: #ffe9a8; box-shadow: 0 0 12px #ffd36b; animation: lamba 1.6s calc(var(--i) * 107ms) steps(8) infinite alternate; }
+  .kazandi .lambalar i::after { animation-duration: 0.28s; animation-delay: calc(var(--i) * 40ms); }
+  @keyframes lamba { from { opacity: 0; } to { opacity: 1; } }
   .cam { position: relative; display: grid; grid-template-columns: repeat(3, clamp(92px, 16vh, 168px)); gap: 10px; padding: 10px; border-radius: 16px; background: #15070a; box-shadow: inset 0 6px 18px rgba(0, 0, 0, 0.9); }
   .makara { position: relative; height: calc(var(--h) * 3); overflow: hidden; border-radius: 10px; background: linear-gradient(90deg, #d9d0bd, #fffdf6 30% 70%, #d9d0bd); }
   .makara::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20, 8, 10, 0.75), rgba(20, 8, 10, 0.12) 30%, transparent 42% 58%, rgba(20, 8, 10, 0.12) 70%, rgba(20, 8, 10, 0.75)); }

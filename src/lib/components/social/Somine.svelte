@@ -29,7 +29,7 @@
     {#if suslu()}
       <!-- Yılbaşı: rafta çam dalı ve ışıklar, üç çorap -->
       <path d="M66 46q28 13 56 2q28 13 56 0q28 12 56-2v5q-28 14-56 3q-28 13-56 1q-28 11-56-4Z" fill="#1f5b41" />
-      {#each Array(13) as _, i (i)}<circle class="ampul" cx={72 + i * 13} cy={52 + (i % 2) * 4} r="2" fill={["#ff6b5e", "#ffd166", "#5ad1a5", "#6fb6ff"][i % 4]} style:animation-delay="{-i * 0.4}s" />{/each}
+      {#each [0, 1] as k (k)}<g class="ampul" style:animation-delay="{-k}s">{#each Array(13) as _, i (i)}{#if i % 2 === k}<circle cx={72 + i * 13} cy={52 + (i % 2) * 4} r="2" fill={["#ff6b5e", "#ffd166", "#5ad1a5", "#6fb6ff"][i % 4]} />{/if}{/each}</g>{/each}
       {#each [[82, "#b3322e"], [204, "#1f6b46"], [100, "#2b4f86"]] as [x, r] (x)}
         <g transform="translate({x} 56)"><path d="M0 4h13v18q0 4 4 5l5 1q4 1 4 5t-5 4H7q-7 0-7-8Z" fill={r as string} transform="scale(.82)" /><rect x="-1" y="0" width="13" height="6" rx="2.5" fill="#f3efe6" /></g>
       {/each}
@@ -58,17 +58,17 @@
 <style>
   .somine { position: relative; overflow: hidden; border-radius: 16px; border: 1px solid rgba(227, 194, 112, 0.28); background: #1b1715; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35); }
   svg { display: block; width: 100%; height: 150px; }
-  .alev { transform-box: fill-box; transform-origin: 50% 100%; animation: alev 1.1s ease-in-out infinite alternate; }
+  .alev { transform-box: fill-box; transform-origin: 50% 100%; animation: alev 1.1s steps(9) infinite alternate; }
   .b { animation-duration: 0.8s; animation-delay: -0.3s; }
   .c { animation-duration: 0.95s; animation-delay: -0.6s; }
   .d { animation-duration: 0.6s; }
   @keyframes alev { from { transform: scale(1, 0.88) skewX(-3deg); } to { transform: scale(0.92, 1.08) skewX(4deg); } }
-  .mum { transform-box: fill-box; transform-origin: 50% 100%; animation: alev 0.9s ease-in-out infinite alternate; }
-  .ampul { animation: ampul 2s ease-in-out infinite; }
+  .mum { transform-box: fill-box; transform-origin: 50% 100%; animation: alev 0.9s steps(6) infinite alternate; }
+  .ampul { animation: ampul 2s steps(6) infinite; }
   @keyframes ampul { 50% { opacity: 0.35; } }
-  .kivilcim { fill: #ffd977; animation: kivilcim 2.8s ease-out infinite; }
+  .kivilcim { fill: #ffd977; animation: kivilcim 2.8s steps(28) infinite; }
   @keyframes kivilcim { from { transform: translateY(0); opacity: 0.9; } to { transform: translate(5px, -44px); opacity: 0; } }
-  .isik { animation: isik 2.2s ease-in-out infinite; pointer-events: none; }
+  .isik { animation: isik 2.2s steps(5) infinite; pointer-events: none; }
   @keyframes isik { 0%, 100% { opacity: 0.8; } 35% { opacity: 1; } 60% { opacity: 0.7; } }
   .sonuk .ates { transform: scale(0.6); transform-origin: 150px 140px; opacity: 0.75; }
   .hali { position: relative; display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 12px; margin-top: -20px; padding: 0 12px 6px; flex-wrap: wrap; }

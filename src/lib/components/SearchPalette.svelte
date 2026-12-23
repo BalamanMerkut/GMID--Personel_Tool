@@ -186,7 +186,7 @@
 {/if}
 
 <style>
-  .back { position: fixed; inset: 0; z-index: 90; background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(3px); display: flex; justify-content: center; align-items: flex-start; padding: 12vh 16px 16px; }
+  .back { position: fixed; inset: 0; z-index: 90; background: rgba(5, 6, 8, 0.66); display: flex; justify-content: center; align-items: flex-start; padding: 12vh 16px 16px; }
   .pal { width: min(640px, 100%); max-height: 70vh; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: var(--night-2); border: 1px solid var(--line-2); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
   .field { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); color: var(--muted); }
   .field input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--text); font-size: 16px; }

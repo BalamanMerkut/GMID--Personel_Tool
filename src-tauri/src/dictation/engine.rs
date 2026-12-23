@@ -23,7 +23,7 @@ pub const LLM_FILE: &str = "google_gemma-3-4b-it-Q4_K_M.gguf";
 const LLM_URL: &str =
     "https://huggingface.co/bartowski/google_gemma-3-4b-it-GGUF/resolve/main/google_gemma-3-4b-it-Q4_K_M.gguf";
 /// Oyun açıkken kullanılmayan sunucular bu süreden sonra kapanır (ekran kartı belleği oyuna kalsın).
-pub const IDLE_STOP_GAME: Duration = Duration::from_secs(15 * 60);
+pub const IDLE_STOP_GAME: Duration = Duration::from_secs(5 * 60);
 /// Oyun yokken model daha uzun hazır bekler: aradan sonraki dikte modeli yeniden yüklemeyi beklemesin.
 pub const IDLE_STOP: Duration = Duration::from_secs(2 * 60 * 60);
 

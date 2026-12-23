@@ -558,7 +558,7 @@
   .zaman-tuneli { border-left: 1px solid var(--line); border-right: 1px solid var(--line); min-height: 100%; background: rgba(0, 0, 0, 0.12); }
   /* Aşağı inince sekmeler üst çubuğa yapışır: ana alanın üst boşluğu (24px; dar ekranda 20px) kadar yukarı
      çekilir ki arada içerik görünen bir aralık kalmasın. */
-  .sekmeler { position: sticky; top: -24px; z-index: 2; display: flex; border-bottom: 1px solid var(--line); background: rgba(20, 22, 26, 0.97); backdrop-filter: blur(12px); }
+  .sekmeler { position: sticky; top: -24px; z-index: 2; display: flex; border-bottom: 1px solid var(--line); background: rgb(20, 22, 26); }
   @media (max-width: 1100px) { .sekmeler { top: -20px; } }
   .sekmeler [role="tab"] { flex: 1; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; font-size: 15px; padding: 0; height: 52px; cursor: pointer; display: grid; place-items: center; }
   .sekmeler [role="tab"]:hover { background: rgba(255, 255, 255, 0.04); }
@@ -628,11 +628,11 @@
   .devam:hover { background: rgba(255, 255, 255, 0.03); }
   .iskelet { display: grid; grid-template-columns: 44px 1fr; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
   .sk-sag { display: flex; flex-direction: column; gap: 10px; }
-  .sk { display: block; background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 25%, rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0.05) 75%); background-size: 200% 100%; animation: parilti 1.4s infinite linear; }
+  .sk { display: block; background: rgba(255, 255, 255, 0.1); animation: parilti 1.4s infinite steps(8); }
   .sk.a { width: 44px; height: 44px; border-radius: 50%; }
   .sk.s { width: 45%; height: 12px; border-radius: 6px; }
   .sk.k { width: 100%; height: 84px; border-radius: 16px; }
-  @keyframes parilti { to { background-position: -200% 0; } }
+  @keyframes parilti { 50% { opacity: 0.45; } }
   .yan { position: sticky; top: 0; display: flex; flex-direction: column; gap: 16px; }
   .kutu { display: flex; flex-direction: column; border-radius: 16px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.025); overflow: hidden; }
   .kutu h3 { margin: 0; padding: 12px 16px 8px; font-family: var(--f-display); font-size: 17px; font-weight: 800; }

@@ -92,7 +92,7 @@
 </div>
 
 <style>
-  .arka { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(5, 7, 11, 0.72); backdrop-filter: blur(5px); animation: gel 0.25s ease; }
+  .arka { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(5, 7, 11, 0.82); animation: gel 0.25s ease; }
   .kart { width: min(980px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; border-radius: 20px; background: var(--night-2); border: 1px solid var(--line-2); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6); overflow: hidden; }
   header { display: flex; align-items: center; gap: 16px; padding: 24px 28px 18px; }
   header img { width: 56px; height: 56px; border-radius: 50%; }

@@ -63,7 +63,7 @@
   .sacak { position: absolute; top: 0; left: 0; right: 0; height: 40px; background: repeating-linear-gradient(90deg, #6a1c28 0, #a23548 30px, #6a1c28 60px); border-bottom: 5px solid #c9a552; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6); }
 
   .t-yazitura { --z: radial-gradient(ellipse 60% 45% at 50% 48%, rgba(255, 178, 84, 0.2), transparent 70%), repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.22) 0 2px, transparent 2px 190px), linear-gradient(180deg, #2b1a0e, #47290f 55%, #24140a); }
-  .ates { position: absolute; left: 50%; bottom: -34vh; width: 120vw; height: 70vh; margin-left: -60vw; background: radial-gradient(ellipse, rgba(255, 132, 40, 0.34), rgba(255, 90, 20, 0.12) 45%, transparent 68%); animation: titres 3.2s ease-in-out infinite alternate; }
+  .ates { position: absolute; left: 50%; bottom: -34vh; width: 120vw; height: 70vh; margin-left: -60vw; background: radial-gradient(ellipse, rgba(255, 132, 40, 0.34), rgba(255, 90, 20, 0.12) 45%, transparent 68%); animation: titres 3.2s steps(5) infinite alternate; }
   @keyframes titres { 0% { opacity: 0.7; } 40% { opacity: 1; } 70% { opacity: 0.8; } 100% { opacity: 0.95; } }
 
   .t-blackjack { --z: radial-gradient(ellipse 80% 70% at 50% 45%, #1c5a3a, #0f3021 60%, #071710); }

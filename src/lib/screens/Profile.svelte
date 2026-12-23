@@ -527,10 +527,10 @@
   .ark:hover { background: rgba(255, 255, 255, 0.05); }
 
   .iskelet { min-height: 210px; gap: 16px; align-items: center; padding: 26px; border: 1px solid var(--line); }
-  .sk-av, .sk-satir { background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 25%, rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0.05) 75%); background-size: 200% 100%; animation: parilti 1.4s infinite linear; }
+  .sk-av, .sk-satir { background: rgba(255, 255, 255, 0.1); animation: parilti 1.4s infinite steps(8); }
   .sk-av { width: 132px; height: 132px; border-radius: 50%; }
   .sk-satir { width: 240px; height: 20px; border-radius: 8px; }
-  @keyframes parilti { to { background-position: -200% 0; } }
+  @keyframes parilti { 50% { opacity: 0.45; } }
   @media (max-width: 900px) {
     .govde { grid-template-columns: 1fr; }
     .yan { position: static; }

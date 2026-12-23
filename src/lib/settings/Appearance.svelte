@@ -378,7 +378,7 @@
   .mmain { gap: 8px; padding: 10px; }
   .mtitle { height: 8px; width: 34%; border-radius: 4px; background: rgba(255, 255, 255, 0.3); }
   .mcards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .mcards i, .mwide { border-radius: 7px; background: rgba(28, 31, 36, 0.72); border: 1px solid rgba(255, 255, 255, 0.07); backdrop-filter: blur(6px); }
+  .mcards i, .mwide { border-radius: 7px; background: rgba(28, 31, 36, 0.72); border: 1px solid rgba(255, 255, 255, 0.07); }
   .mcards i { height: 46px; }
   .mwide { flex: 1; min-height: 40px; }
   .mock figcaption { position: absolute; right: 8px; bottom: 6px; padding: 1px 7px; border-radius: 6px; background: rgba(0, 0, 0, 0.5); font-size: 12px; }

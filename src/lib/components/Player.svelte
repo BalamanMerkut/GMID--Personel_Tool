@@ -319,15 +319,15 @@
     media.playbackRate = speed;
   }
 
-  // Oynarken zamanı kare kare takip et (kelime işaretleme akıcı olsun).
-  let raf = 0;
-  function frame() {
-    if (media && playable && !seeking) time = media.currentTime;
-    if (playing) raf = requestAnimationFrame(frame);
-  }
+  // Oynarken zamanı takip et. Kelime işaretleme ekrandayken sık (akıcı olsun), öbür durumlarda saniyede 4 kez:
+  // her ekran karesinde yenilemek müzik çalarken bütün uygulamayı yoruyordu.
   $effect(() => {
-    if (playing) raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    if (!playing) return;
+    const sik = player.open && activeWords.length > 0;
+    const t = setInterval(() => {
+      if (media && playable && !seeking) time = media.currentTime;
+    }, sik ? 33 : 250);
+    return () => clearInterval(t);
   });
 
   // Tarayıcıda (geliştirme) dosya oynamaz: yazıların akışını görmek için sahte saat.
@@ -1239,10 +1239,9 @@
   .qt { font-weight: 600; font-size: 13.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .qtx .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 12px; }
-  .eq i { width: 3px; background: var(--gold); border-radius: 1px; animation: eq 0.9s ease-in-out infinite; }
+  .eq i { width: 3px; height: 12px; background: var(--gold); border-radius: 1px; transform-origin: 50% 100%; animation: gm-eq 0.9s ease-in-out infinite; }
   .eq i:nth-child(2) { animation-delay: 0.2s; }
   .eq i:nth-child(3) { animation-delay: 0.4s; }
-  @keyframes eq { 0%, 100% { height: 3px; } 50% { height: 12px; } }
 
   /* Yazılar */
   .text { border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; background: rgba(23, 26, 30, 0.6); }
@@ -1399,7 +1398,7 @@
   .mini.isvideo .stage.broken { display: none; }
   .mini video { max-height: none; border-radius: 0; }
   .mini .cue { font-size: 13px; bottom: 6%; }
-  .mini .ctl { background: rgba(23, 26, 30, 0.97); backdrop-filter: blur(10px); padding: 8px 16px; }
+  .mini .ctl { background: rgb(23, 26, 30); padding: 8px 16px; }
   .mini .nthumb { width: 46px; height: 46px; }
   .minibtn { position: absolute; right: 8px; border: 0; border-radius: 8px; padding: 6px; display: grid; place-items: center; background: rgba(0, 0, 0, 0.65); color: #fff; opacity: 0; transition: opacity 0.2s, background 0.15s; }
   .minibtn.close { top: 8px; }

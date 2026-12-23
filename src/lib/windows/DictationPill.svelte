@@ -37,6 +37,8 @@
     ];
     // Dalga: yeni seviye ortadan girer, kenarlara doğru söner.
     const timer = setInterval(() => {
+      // Gizliyken hiç iş yapma (oyunun yanında arka planda saniyede 16 kez uyanıyordu).
+      if (view.state === "hidden") return;
       const target = view.state === "listening" ? Math.min(1, Math.pow(level, 0.6) * 1.4) : 0.08;
       const next = [...bars];
       for (let i = 0; i < BARS; i++) {

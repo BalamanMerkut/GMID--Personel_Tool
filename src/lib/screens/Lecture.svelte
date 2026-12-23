@@ -258,8 +258,8 @@
   .bar.live { border-color: rgba(224, 106, 106, 0.5); }
   .bar.paused { border-color: var(--gold-dim); }
   .dotrec { width: 14px; height: 14px; border-radius: 50%; background: var(--dim); flex: none; }
-  .dotrec.on { background: var(--bad); animation: pulse 1.4s ease-in-out infinite; }
-  @keyframes pulse { 50% { box-shadow: 0 0 0 7px rgba(224, 106, 106, 0.18); } }
+  .dotrec.on { background: var(--bad); }
+  .dotrec.on::after { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: inherit; animation: gm-halka 1.4s ease-out infinite; }
   .time { font-family: var(--f-display); font-size: 26px; font-weight: 700; letter-spacing: 0.02em; }
   .meter { width: 90px; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
   .meter i { display: block; height: 100%; background: var(--good); transition: width 0.25s; }

@@ -35,7 +35,7 @@
 {/if}
 
 <style>
-  .cubuk { position: fixed; left: 50%; bottom: calc(var(--mini-h, 0px) + 18px); transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 999px; border: 1px solid rgba(227, 194, 112, 0.35); background: rgba(20, 22, 26, 0.94); backdrop-filter: blur(10px); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); max-width: min(680px, calc(100vw - 32px)); }
+  .cubuk { position: fixed; left: 50%; bottom: calc(var(--mini-h, 0px) + 18px); transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 999px; border: 1px solid rgba(227, 194, 112, 0.35); background: rgba(20, 22, 26, 0.97); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); max-width: min(680px, calc(100vw - 32px)); }
   .yazi { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; background: none; border: 0; color: inherit; text-align: left; cursor: pointer; padding: 0; }
   .ust { font-size: 12px; color: var(--gold); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
   .yazi b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }

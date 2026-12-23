@@ -540,3 +540,11 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] aistudio.google.com → Get API key: ücretsiz anahtarı o satıra yapıştır, kaydet, sunucuyu yeniden başlat (faturalandırma açma, anahtarı sohbete yazma).
 - [ ] Discord'da @GMID - BOT merhaba: uşak yanıt veriyor mu? Yanıtına cevap yazınca konuşma sürüyor mu?
 - [ ] /uşak soru:oyuncu nasıl ararım → /lfg'yi öneriyor mu?
+
+## v0.290 · Akıcılık
+
+- [ ] Giriş Salonu, Film & Dizi ve Futbol arasında gez, aşağı yukarı kaydır: takılma var mı?
+- [ ] Müzik çalarken sayfalarda gez: akıcı mı?
+- [ ] İkinci ekranda GMID açıkken oyuna gir: kar ve ışıklar durmalı, oyuna dönünce FPS eskisine göre nasıl?
+- [ ] Oyunda klip al (kare hızı Otomatik): görüntü akıcı mı, oyunun FPS'i düzeldi mi?
+- [ ] Oyunda klip kaydını kapatıp aç: iki durumdaki FPS'i not et

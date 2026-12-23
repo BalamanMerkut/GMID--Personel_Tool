@@ -604,8 +604,8 @@
   .kutu-ozet.yazi { min-width: 220px; }
   .durum-satir { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
   .nokta { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
-  .nokta.canli { background: var(--good); box-shadow: 0 0 0 4px rgba(92, 192, 138, 0.18); animation: nabiz 2s ease-in-out infinite; }
-  @keyframes nabiz { 50% { box-shadow: 0 0 0 7px rgba(92, 192, 138, 0.04); } }
+  .nokta.canli { background: var(--good); box-shadow: 0 0 0 4px rgba(92, 192, 138, 0.18); }
+  .nokta.canli::after { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: inherit; animation: gm-halka 2s ease-out infinite; }
   .warn { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(224, 106, 106, 0.4); background: rgba(224, 106, 106, 0.08); color: var(--text); font-size: 13px; }
   .spin { display: inline-grid; animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
@@ -631,8 +631,8 @@
   .tile:hover .banner .kapak { transform: scale(1.04); }
   .banner.kapakli::after { background: linear-gradient(180deg, rgba(10, 11, 14, 0.15) 0%, rgba(10, 11, 14, 0.35) 45%, rgba(24, 26, 31, 0.98) 100%); }
   .banner .bg { position: absolute; inset: -20px; width: calc(100% + 40px); height: calc(100% + 40px); object-fit: cover; filter: blur(22px) saturate(1.4); opacity: 0.45; }
-  .banner .pill { position: absolute; top: 10px; right: 12px; z-index: 1; backdrop-filter: blur(6px); background: rgba(12, 13, 16, 0.55); }
-  .ping-rozet { position: absolute; top: 10px; left: 92px; z-index: 1; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(12, 13, 16, 0.55); backdrop-filter: blur(6px); }
+  .banner .pill { position: absolute; top: 10px; right: 12px; z-index: 1; background: rgba(12, 13, 16, 0.78); }
+  .ping-rozet { position: absolute; top: 10px; left: 92px; z-index: 1; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(12, 13, 16, 0.78); }
   .ping-rozet.good { color: var(--good); }
   .ping-rozet.ok { color: #c8b25a; }
   .ping-rozet.slow { color: var(--bad); }

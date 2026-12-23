@@ -110,7 +110,7 @@
     {/each}
   </svg>
   {#key kick}<span class="pointer" class:kicked={kick > 0} aria-hidden="true"></span>{/key}
-  <svg class="disk" viewBox="0 0 400 400" style:transform="rotate({rotation}deg)" role="img" aria-label="Çark: {items.length} dilim">
+  <svg class="disk" class:bosta={arcs.length === 0} viewBox="0 0 400 400" style:transform="rotate({rotation}deg)" role="img" aria-label="Çark: {items.length} dilim">
     <circle cx={C} cy={C} r={R + 4} class="rim" />
     {#if arcs.length === 0}
       <circle cx={C} cy={C} r={R} class="empty" />
@@ -159,9 +159,10 @@
   .ampul { fill: #ffe3a0; filter: drop-shadow(0 0 3px #ffcf6b); opacity: 0.75; }
   .busy .ampul { animation: kos 0.8s calc(var(--i) * -0.1s) linear infinite; }
   @keyframes kos { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
-  .hayalet { opacity: 0.2; transform-origin: 200px 200px; animation: yavas 60s linear infinite; }
-  @keyframes yavas { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .busy .ampul, .hayalet { animation: none; } }
+  .hayalet { opacity: 0.2; }
+  .bosta { animation: yavas 60s steps(720) infinite; }
+  @keyframes yavas { to { rotate: 360deg; } }
+  @media (prefers-reduced-motion: reduce) { .busy .ampul, .bosta { animation: none; } }
   .disk { position: absolute; inset: 5%; width: 90%; height: 90%; display: block; will-change: transform; pointer-events: none; /* döndürülünce köşeleri alttaki düğmeleri örtmesin */ }
   .rim { fill: #15171a; stroke: rgba(227, 194, 112, 0.7); stroke-width: 3; }
   .empty { fill: var(--coal-2); }

@@ -201,12 +201,18 @@ fn grab(monitor: u32, fps: u32, enc: &Enc) -> String {
     )
 }
 
-/// Bir ekranın kayıt FPS'i: "Otomatik"te (0) ekranın yenileme hızı; seçiliyse o, ama ekranın Hz'ini
-/// geçmez (60 Hz ekranı 144'te kaydetmek araya tekrar kareler sokup takılır gibi gösteriyordu).
+/// "Otomatik" kare hızı: ekranın Hz'inin 90'ı geçmeyen tam böleni (144 → 72, 240 → 80, 120 → 60). Kaydın
+/// ekran kartına yükü kare sayısıyla doğru orantılı; tam bölen olunca kareler eşit aralıklı, görüntü akıcı kalır.
+fn auto_fps(hz: u32) -> u32 {
+    hz.div_ceil(hz.div_ceil(90).max(1))
+}
+
+/// Bir ekranın kayıt FPS'i: "Otomatik"te (0) `auto_fps`; seçiliyse o, ama ekranın Hz'ini geçmez (60 Hz ekranı
+/// 144'te kaydetmek araya tekrar kareler sokup takılır gibi gösteriyordu).
 fn screen_fps(s: &Settings, enc: &Enc, hz: Option<u32>) -> u32 {
     let hz = hz.filter(|h| (20..=500).contains(h));
     let want = match (s.fps, hz) {
-        (0, h) => h.unwrap_or(60),
+        (0, h) => h.map_or(60, auto_fps),
         (f, Some(h)) => f.min(h),
         (f, None) => f,
     }
@@ -1285,8 +1291,8 @@ mod tests {
             "p",
         )
         .join(" ");
-        assert!(a.contains("ddagrab=output_idx=0:framerate=144:"));
-        assert!(a.contains("ddagrab=output_idx=1:framerate=240:"));
+        assert!(a.contains("ddagrab=output_idx=0:framerate=72:"));
+        assert!(a.contains("ddagrab=output_idx=1:framerate=80:"));
         assert!(a.contains("ddagrab=output_idx=2:framerate=60:"));
         assert!(a.contains("-map 2:v -c:v h264_nvenc"));
         assert!(a.contains("output_idx=1:"));
@@ -1308,7 +1314,11 @@ mod tests {
         let auto = Settings::default();
         let nv = &ENCODERS[0];
         assert_eq!(auto.fps, 0);
-        assert_eq!(screen_fps(&auto, nv, Some(240)), 240);
+        assert_eq!(screen_fps(&auto, nv, Some(240)), 80);
+        assert_eq!(screen_fps(&auto, nv, Some(144)), 72);
+        assert_eq!(screen_fps(&auto, nv, Some(165)), 83);
+        assert_eq!(screen_fps(&auto, nv, Some(120)), 60);
+        assert_eq!(screen_fps(&auto, nv, Some(75)), 75);
         assert_eq!(screen_fps(&auto, nv, Some(60)), 60);
         assert_eq!(screen_fps(&auto, nv, None), 60);
         let fixed = Settings {

@@ -285,11 +285,11 @@
     <span class="perde sol" aria-hidden="true"></span>
     <span class="perde sag" aria-hidden="true"></span>
     <div class="tabela">
-      <div class="ampul" aria-hidden="true">{#each Array(14) as _, i (i)}<i style:--i={i}></i>{/each}</div>
+      <div class="ampul" aria-hidden="true"></div>
       <b>SİNEMA ODASI</b>
       <button class="sor" onclick={roll} disabled={!shown.length} title="Arşivinden rastgele bir film ya da dizi seçer">🎲 Bu akşam ne izlesek?</button>
       <button class="sor" onclick={() => secAc("film")} title="Arkadaşlarını çağır, izleneceklerinizden birlikte oylayın">Arkadaşlarla seç</button>
-      <div class="ampul" aria-hidden="true">{#each Array(14) as _, i (i)}<i style:--i={i + 7}></i>{/each}</div>
+      <div class="ampul ters" aria-hidden="true"></div>
     </div>
     <div class="bilet">
       <span><b class="tnum">{ozet.film}</b>film</span>
@@ -640,9 +640,12 @@
   .sor { border: 1px solid rgba(227, 194, 112, 0.35); background: rgba(227, 194, 112, 0.08); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; padding: 3px 12px; border-radius: 999px; cursor: pointer; }
   .sor:hover:not(:disabled) { background: rgba(227, 194, 112, 0.2); border-color: var(--gold); }
   .sor:disabled { opacity: 0.5; cursor: default; }
-  .ampul { display: flex; gap: 9px; }
-  .ampul i { width: 6px; height: 6px; border-radius: 50%; background: #ffe3a0; box-shadow: 0 0 6px #ffcf6b; animation: ampul 1.6s calc(var(--i) * 0.11s) ease-in-out infinite; }
-  @keyframes ampul { 50% { opacity: 0.35; box-shadow: none; } }
+  /* 14 ampul: üç grup sırayla yanar (tek tek değil, üç katman). */
+  .ampul { position: relative; width: 210px; height: 14px; margin: -4px 0; background: radial-gradient(circle, rgba(255, 227, 160, 0.35) 2.6px, transparent 3.2px) 0 0 / 15px 14px; }
+  .ampul::before, .ampul::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 7.5px 7px, #ffe3a0 2.6px, rgba(255, 207, 107, 0.42) 3.4px, transparent 7px) 0 0 / 45px 14px; animation: ampul 1.6s steps(8) infinite; }
+  .ampul::after { background-position-x: 15px; animation-delay: -1.07s; }
+  .ampul.ters::before { background-position-x: 30px; }
+  @keyframes ampul { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
   .bilet { display: flex; gap: 0; border-radius: 12px; border: 1px dashed rgba(227, 194, 112, 0.4); background: rgba(227, 194, 112, 0.05); }
   .bilet span { display: flex; flex-direction: column; align-items: center; padding: 8px 14px; font-size: 12px; color: var(--muted); border-left: 1px dashed rgba(227, 194, 112, 0.3); }
   .bilet span:first-child { border-left: 0; }
@@ -656,7 +659,7 @@
   .simdi button > span { display: flex; flex-direction: column; text-align: left; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .simdi em { font-style: normal; font-size: 12px; color: var(--gold); }
   @media (max-width: 900px) { .sinema { padding: 18px 60px; } .perde { width: 48px; } }
-  @media (prefers-reduced-motion: reduce) { .ampul i { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .ampul::before, .ampul::after { animation: none; } }
   .layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 16px; align-items: start; }
   .bar { flex-wrap: wrap; row-gap: 10px; }
   .bar h2 { margin: 0; }
