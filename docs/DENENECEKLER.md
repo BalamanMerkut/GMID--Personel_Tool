@@ -602,3 +602,10 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Bir oyunu en az 10 dakika oynayıp kapat, Giriş Salonu'na bak: özet çıktı mı, süre doğru mu?
 - [ ] O sırada aldığın klip özette görünüyor mu, basınca açılıyor mu?
 - [ ] × ile kapat: aynı oyun için yeniden çıkmıyor mu?
+
+## v0.299 · Bilgisayar kontrolü (v0.299)
+
+- [ ] Oyun Modu → Bilgisayarın oyuna hazır mı? → Kontrol et: ne buldu? Ekran görüntüsünü at.
+- [ ] Ekran hızı doğru yazıyor mu (kaç Hz)?
+- [ ] Xbox arka plan kaydı uyarısı çıkarsa Kapat'a bas: uyarı gidiyor mu?
+- [ ] Yanlış ya da saçma görünen bir satır var mı?

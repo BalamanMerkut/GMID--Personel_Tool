@@ -405,6 +405,22 @@ pub async fn oyunda_sec(app: AppHandle, hafif: bool) -> CmdResult<crate::oyunda:
         .map_err(|e| e.to_string())?
 }
 
+/// "Bilgisayarın oyuna hazır mı?": Windows ve donanım ayarlarına bakar (değiştirmez).
+#[tauri::command]
+pub async fn hekim_bak(app: AppHandle) -> CmdResult<crate::hekim::Rapor> {
+    tauri::async_runtime::spawn_blocking(move || crate::hekim::bak(&app))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Bulgunun düğmesi: ayar sayfasını açar ya da ayarı değiştirir.
+#[tauri::command]
+pub async fn hekim_yap(app: AppHandle, id: String) -> CmdResult<()> {
+    tauri::async_runtime::spawn_blocking(move || crate::hekim::yap(&app, &id))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// FPS ölçümünü aç: PresentMon'u indir, bir kez yönetici izniyle izin ver.
 #[tauri::command]
 pub async fn fps_setup(app: AppHandle) -> CmdResult<crate::fps::Status> {

@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 299, tarih: "2026-12-23", baslik: "Bilgisayarın oyuna hazır mı?", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Oyun Modu'nda yeni kontrol: ekran hızı, ekran kablosu, Xbox arka plan kaydı, güç planı, RAM, sıcaklık ve disk gibi oyunu yavaşlatan şeylere bakar.", git: "gamemode" },
+      { yazi: "Bulduğunu tek cümleyle söyler, düzeltilebileni tek düğmeyle düzeltir ya da doğru ayar sayfasını açar.", git: "gamemode" },
+      { yazi: "O an bilgisayarını en çok yoran programları da listeler.", git: "gamemode" },
+    ],
+  },
+  {
     v: 298, tarih: "2026-12-23", baslik: "Oyun bitince özet", nerede: "uygulama",
     maddeler: [
       { yazi: "Oyunu kapatınca Giriş Salonu'nda özeti çıkar: ne kadar oynadın, bu hafta toplamın, kaç gündür arka arkaya ve o oyunda aldığın klipler.", git: "home" },

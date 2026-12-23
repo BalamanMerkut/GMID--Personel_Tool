@@ -22,6 +22,7 @@ mod football;
 mod fps;
 mod gamemode;
 mod games;
+mod hekim;
 mod hotkeys;
 mod install;
 mod karakter;
@@ -535,6 +536,8 @@ pub fn run() {
             commands::games::fps_etki_durum,
             commands::games::oyunda_durum,
             commands::games::oyunda_sec,
+            commands::games::hekim_bak,
+            commands::games::hekim_yap,
             commands::games::fps_etki_basla,
             commands::games::fps_etki_iptal,
             commands::games::games_store_search,

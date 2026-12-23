@@ -6,6 +6,7 @@
   import { api } from "../api";
   import { on } from "../bus";
   import FpsEtki from "../components/FpsEtki.svelte";
+  import Hekim from "../components/Hekim.svelte";
   import Oyunda from "../components/Oyunda.svelte";
   import Switch from "../components/Switch.svelte";
   import Icon from "../Icon.svelte";
@@ -199,6 +200,8 @@
   </section>
 
   <Oyunda bind:d={oyunda} />
+
+  <Hekim />
 
   <FpsEtki onkuruldu={(s) => (fps = s)} onhafif={(d) => (oyunda = d)} />
 

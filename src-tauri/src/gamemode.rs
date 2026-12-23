@@ -163,6 +163,18 @@ fn powercfg(args: &[&str]) -> Result<String, String> {
     }
 }
 
+/// Windows "Güç tasarrufu" planında mı; okunamazsa `None`.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn tasarruf_plani() -> Option<bool> {
+    const TASARRUF: &str = "a1841308-3541-4fab-bc81-f71556f20b4a";
+    parse_guid(&powercfg(&["/getactivescheme"]).ok()?).map(|g| g == TASARRUF)
+}
+
+/// Windows'un varsayılan "Dengeli" planına geçer.
+pub fn dengeli_plan() -> Result<(), String> {
+    powercfg(&["/setactive", "381b4222-f694-41f0-9685-ff5bb260df2e"]).map(|_| ())
+}
+
 fn close_app(exe: &str) {
     // /F yok: programa "kapan" denir (kaydetmesi gereken bir şey varsa sorar).
     let mut cmd = std::process::Command::new("taskkill");

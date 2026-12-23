@@ -41,7 +41,7 @@ import type {
   ConvItem, ConvJob, ConvProbe,
   Karakter,
   KaraokeHit, KaraokeMix, KaraokeRecording, KaraokeStatus,
-  Alerts, AppVolume, AudioState, BackupManifest, DealsSnapshot, FpsStatus, FpsEtki, FpsTest, OyundaDurum, ServerWatch, PerfSample, SearchHit, Wrapped, FitOptions, FitPlan, FitResult, FitChoice, UpdateStatus, InstallHit, InstallItem, InstallRun, KitRequest, KitResult, BridgeStatus, DictationStatus, DictRule, PowerPlan, Specs, NetReport, DriverStatus, NowPlaying, Clip, ClipRoot, ReplaySettings, ReplayStatus, FoundGame, GameModeStatus, GameSuggestion, Title, TitleHit, Game, PlaySession, RunningApp, Review, ReviewInput, StoreHit, Download, Langs, Segment, Sidecar, Dub, UserPlaylist, GameInfo, Live, Parsed, ToolsState, Transcript, WhisperStatus, HotkeyStatus, JoinResult, MicStatus, Note, NoteInput, NoteSummary, OsdMessage,
+  Alerts, AppVolume, AudioState, BackupManifest, DealsSnapshot, FpsStatus, FpsEtki, FpsTest, HekimRapor, OyundaDurum, ServerWatch, PerfSample, SearchHit, Wrapped, FitOptions, FitPlan, FitResult, FitChoice, UpdateStatus, InstallHit, InstallItem, InstallRun, KitRequest, KitResult, BridgeStatus, DictationStatus, DictRule, PowerPlan, Specs, NetReport, DriverStatus, NowPlaying, Clip, ClipRoot, ReplaySettings, ReplayStatus, FoundGame, GameModeStatus, GameSuggestion, Title, TitleHit, Game, PlaySession, RunningApp, Review, ReviewInput, StoreHit, Download, Langs, Segment, Sidecar, Dub, UserPlaylist, GameInfo, Live, Parsed, ToolsState, Transcript, WhisperStatus, HotkeyStatus, JoinResult, MicStatus, Note, NoteInput, NoteSummary, OsdMessage,
   Reminder, ReminderInput, Server, ServerInput, ServerStatus, SyncResult, TimersSnapshot, DnsBench, DnsStatus, SoundpadConfig, SoundpadStatus, VoiceConfig, Followed, LectureStatus, DocItem, DocJob, DocProbe, DocStatus
 } from "./types";
 
@@ -488,6 +488,10 @@ export const api = {
     etki: () => call<FpsEtki>("fps_etki_durum"),
     etkiBasla: () => call<void>("fps_etki_basla"),
     etkiIptal: () => call<void>("fps_etki_iptal"),
+    /** Bilgisayarı oyun açısından kontrol eder (3-4 sn, hiçbir şeyi değiştirmez). */
+    hekim: () => call<HekimRapor>("hekim_bak"),
+    /** Bulgunun düğmesi: ayar sayfasını açar ya da ayarı değiştirir. */
+    hekimYap: (id: string) => call<void>("hekim_yap", { id }),
     /** "Oyun açıkken GMID"; değişince `oyunda` olayı gelir. */
     oyunda: () => call<OyundaDurum>("oyunda_durum"),
     oyundaSec: (hafif: boolean) => call<OyundaDurum>("oyunda_sec", { hafif }),

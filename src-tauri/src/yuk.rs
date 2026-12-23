@@ -74,20 +74,28 @@ mod win {
         GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
     };
 
+    /// Süreç: adı, harcadığı işlemci süresi (100 ns), GMID'in mi.
+    type Surecler = HashMap<u32, (String, u64, bool)>;
+
     /// Ölçümün başı; `bitir` farkı söyler.
     pub struct Olcum {
         an: Instant,
-        sureler: HashMap<u32, (String, u64)>,
+        sureler: Surecler,
         ekran: Option<crate::perf::EkranSayaci>,
+        /// Yalnız GMID değil, bütün programlar.
+        herkes: bool,
     }
 
-    fn sureler() -> HashMap<u32, (String, u64)> {
+    fn sureler(herkes: bool) -> Surecler {
         let l = crate::oncelik::surecler();
         let bizim = crate::oncelik::soy(&l, std::process::id());
         l.into_iter()
-            .filter(|(p, _, ad)| bizim.contains(p) || ad.to_lowercase().starts_with("gmid-sunucu"))
-            .filter(|(_, _, ad)| !ad.eq_ignore_ascii_case("PresentMon.exe"))
-            .filter_map(|(p, _, ad)| Some((p, (ad, sure(p)?))))
+            .filter(|(p, _, ad)| *p != 0 && !ad.eq_ignore_ascii_case("PresentMon.exe"))
+            .filter_map(|(p, _, ad)| {
+                let gmid = bizim.contains(&p) || ad.to_lowercase().starts_with("gmid-sunucu");
+                (herkes || gmid).then_some(())?;
+                Some((p, (ad, sure(p)?, gmid)))
+            })
             .collect()
     }
 
@@ -105,23 +113,41 @@ mod win {
     }
 
     impl Olcum {
-        pub fn basla() -> Self {
+        fn yeni(herkes: bool) -> Self {
             Self {
                 an: Instant::now(),
-                sureler: sureler(),
+                sureler: sureler(herkes),
                 ekran: crate::perf::EkranSayaci::ac(),
+                herkes,
             }
         }
 
+        pub fn basla() -> Self {
+            Self::yeni(false)
+        }
+
+        /// Bütün programlar için ("Bilgisayarın oyuna hazır mı?").
+        pub fn herkes() -> Self {
+            Self::yeni(true)
+        }
+
         pub fn bitir(self) -> Vec<Yuk> {
+            topla(self.ham().into_iter().map(|(ad, i, e, _)| (ad, i, e)))
+        }
+
+        /// Süreç süreç: (exe, işlemci %, ekran kartı %, GMID'in mi).
+        pub fn ham(self) -> Vec<(String, f64, f64, bool)> {
             let gecen = self.an.elapsed().as_secs_f64().max(0.1);
             let cekirdek = std::thread::available_parallelism().map_or(1, |n| n.get()) as f64;
             let ekran = self.ekran.map(|e| e.oku()).unwrap_or_default();
-            topla(sureler().into_iter().map(|(p, (ad, son))| {
-                let ilk = self.sureler.get(&p).map_or(son, |(_, i)| *i);
-                let i = son.saturating_sub(ilk) as f64 / 1e7 / gecen / cekirdek * 100.0;
-                (ad, i, ekran.get(&p).copied().unwrap_or(0.0))
-            }))
+            sureler(self.herkes)
+                .into_iter()
+                .map(|(p, (ad, son, gmid))| {
+                    let ilk = self.sureler.get(&p).map_or(son, |(_, i, _)| *i);
+                    let i = son.saturating_sub(ilk) as f64 / 1e7 / gecen / cekirdek * 100.0;
+                    (ad, i, ekran.get(&p).copied().unwrap_or(0.0), gmid)
+                })
+                .collect()
         }
     }
 }
@@ -134,7 +160,13 @@ impl Olcum {
     pub fn basla() -> Self {
         Self
     }
+    pub fn herkes() -> Self {
+        Self
+    }
     pub fn bitir(self) -> Vec<Yuk> {
+        Vec::new()
+    }
+    pub fn ham(self) -> Vec<(String, f64, f64, bool)> {
         Vec::new()
     }
 }

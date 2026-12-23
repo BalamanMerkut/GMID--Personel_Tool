@@ -266,7 +266,13 @@ fn nvidia_smi() -> Option<Nvidia> {
 }
 
 #[cfg(windows)]
-pub use win::EkranSayaci;
+pub use win::{memory as bellek, EkranSayaci};
+
+/// NVIDIA kartın sıcaklığı; başka kartta `None`.
+#[cfg(windows)]
+pub fn ekran_sicakligi() -> Option<f32> {
+    nvidia_smi().map(|n| n.1)
+}
 
 #[cfg(windows)]
 mod win {

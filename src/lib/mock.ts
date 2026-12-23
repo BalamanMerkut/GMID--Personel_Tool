@@ -24,6 +24,7 @@ let lock: number | null = 1;
 let fpsReady = false;
 let replayAyar: Record<string, unknown> = { game: "light", enabled: true, auto: false, seconds: 60, fps: 0, quality: "normal", monitor: 0, allMonitors: false, desktop: true, mic: true, voice: false };
 let oyundaHafif = false;
+let xboxKayit = true;
 let fpsEtki: { asama: string; yazi: string; yuzde: number; sonuc: unknown } = { asama: "bos", yazi: "", yuzde: 0, sonuc: null };
 let mockMedia = { app: "Spotify", title: "Gül ki Sevgilim", artist: "Oğuzhan Koç", playing: true, thumb: null as string | null, source: "Spotify.exe", shuffle: false as boolean | null, repeat: "none" as string | null, position: 74 as number | null, duration: 213 as number | null };
 let powerPlan: { action: "shutdown" | "restart" | "sleep"; at: number; hidden: boolean } | null = new URLSearchParams(location.search).has("power") ? { action: "shutdown", at: Date.now() + 42_000, hidden: false } : null;
@@ -1425,6 +1426,28 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
     case "replay_set_settings":
       replayAyar = a.settings as Record<string, unknown>;
       return handle("replay_status", {});
+    case "hekim_bak":
+      await wait(1500);
+      return {
+        at: Date.now(),
+        bulgular: [
+          { id: "hz", onem: "kotu", ad: "Ekran hızı", yazi: "Ekranın 240 Hz yapabiliyor ama 60 Hz'te.", bilgi: "Oyun yüksek FPS verse de ekran bu kadarını gösterir. Açılan sayfada \"Yenileme hızı seçin\"den en yükseğini seç.", dugme: "Ayarı aç" },
+          ...(xboxKayit ? [{ id: "xbox", onem: "kotu", ad: "Xbox arka plan kaydı", yazi: "Hem Xbox hem GMID aynı anda kaydediyor; ekran kartı iki kez yoruluyor.", bilgi: "Kapatınca Windows + Alt + G ile son anı kaydetme çalışmaz; GMID'in klip kaydı etkilenmez.", dugme: "Kapat" }] : []),
+          { id: "ramhiz", onem: "uyari", ad: "RAM hızı", yazi: "RAM'in 3200 hızında görünüyor ama 2133 hızında çalışıyor.", bilgi: "Genelde BIOS'ta XMP kapalı olduğundandır.", dugme: null },
+          { id: "acik", onem: "uyari", ad: "Yeniden başlatma", yazi: "Windows 9 gündür yeniden başlatılmadı.", bilgi: "\"Kapat\" Windows'u tam kapatmaz.", dugme: null },
+          { id: "kablo", onem: "iyi", ad: "Ekran kablosu", yazi: "Ekranın doğru karta bağlı (NVIDIA GeForce RTX 4070).", bilgi: null, dugme: null },
+          { id: "oyunmodu", onem: "iyi", ad: "Windows Oyun Modu", yazi: "Açık.", bilgi: null, dugme: null },
+          { id: "guc", onem: "iyi", ad: "Güç", yazi: "Tasarrufta değil.", bilgi: null, dugme: null },
+          { id: "bellek", onem: "iyi", ad: "RAM", yazi: "%48 dolu (15 / 32 GB).", bilgi: null, dugme: null },
+          { id: "isi", onem: "iyi", ad: "Ekran kartı sıcaklığı", yazi: "52 °C.", bilgi: null, dugme: null },
+          { id: "disk", onem: "iyi", ad: "Windows diski", yazi: "212 GB boş.", bilgi: null, dugme: null },
+          ...(xboxKayit ? [] : [{ id: "xbox", onem: "iyi", ad: "Xbox arka plan kaydı", yazi: "Kapalı.", bilgi: null, dugme: null }]),
+        ],
+        programlar: [{ ad: "Chrome", islemci: 6.2, ekran: 11.4 }, { ad: "Wallpaper Engine", islemci: 1.1, ekran: 9.8 }, { ad: "Discord", islemci: 2.4, ekran: 1.9 }, { ad: "GMID", islemci: 1.3, ekran: 0.8 }],
+      };
+    case "hekim_yap":
+      if (a.id === "xbox") xboxKayit = false;
+      return;
     case "oyunda_durum":
       return { hafif: oyundaHafif, etkin: false, oyun: null, son: { at: Date.now() - 38 * 60_000, oyun: "VALORANT", dakika: 72, olcum: 70, hafif: false, yuk: [{ ad: "Klip kaydı", islemci: 0.8, ekran: 3.9 }, { ad: "GMID çekirdeği (ses dinleme dahil)", islemci: 1.2, ekran: 0 }, { ad: "GMID pencereleri", islemci: 0.2, ekran: 0.1 }] } };
     case "oyunda_sec":

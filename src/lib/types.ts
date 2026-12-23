@@ -1014,6 +1014,14 @@ export interface OyundaDurum {
   son: { at: number; oyun: string; dakika: number; olcum: number; hafif: boolean; yuk: FpsEtkiSonuc["yuk"] } | null;
 }
 
+/** "Bilgisayarın oyuna hazır mı?" sonucu; önemli olan üstte. */
+export interface HekimRapor {
+  at: number;
+  bulgular: { id: string; onem: "kotu" | "uyari" | "iyi"; ad: string; yazi: string; bilgi: string | null; dugme: string | null }[];
+  /** Şu an en çok yoran programlar (yüzde). */
+  programlar: { ad: string; islemci: number; ekran: number }[];
+}
+
 export interface FpsStatus {
   state: "missing" | "permission" | "ready" | "running" | "error";
   /** İzin istendi ama Windows oturumu henüz yenilenmedi. */
