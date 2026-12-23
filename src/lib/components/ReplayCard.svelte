@@ -33,6 +33,14 @@
     ["high", "Yüksek", "En net görüntü"],
   ];
 
+  const OYUNDA: [ReplaySettings["game"], string][] = [
+    ["light", "Hafif"],
+    ["full", "Tam kalite"],
+    ["off", "Kaydetme"],
+  ];
+  /** Oyunda kayıt kapanınca "Sadece oyunda" anlamsız kalır (hiç kaydetmezdi); tersi de öyle. */
+  const oyundaSec = (v: ReplaySettings["game"]) => set({ game: v, ...(v === "off" ? { auto: false } : {}) });
+
   let { compact = false, onshortcuts }: { compact?: boolean; onshortcuts?: () => void } = $props();
 
   let st = $state<ReplayStatus | null>(null);
@@ -89,8 +97,9 @@
   const durum = $derived.by(() => {
     if (!st) return "";
     if (st.starting) return "Başlatılıyor…";
-    if (st.running) return "Kaydediyor";
+    if (st.running) return st.light ? "Kaydediyor · hafif" : "Kaydediyor";
     if (!st.settings.enabled) return "Kapalı";
+    if (st.settings.game === "off" && !st.running && !st.starting && !st.error) return "Oyun açık, durduruldu";
     return st.settings.auto ? "Oyun bekleniyor" : "Hazırlanıyor…";
   });
   const sesYazi = $derived.by(() => {
@@ -172,7 +181,19 @@
         <div class="ol"><b>Ne zaman kaydetsin</b><span class="sub small">Her zaman: masaüstü anları da (Discord yayını, video…) yakalanır.</span></div>
         <div class="seg">
           <button aria-pressed={!st.settings.auto} onclick={() => set({ auto: false })} disabled={busy}>Her zaman</button>
-          <button aria-pressed={st.settings.auto} onclick={() => set({ auto: true })} disabled={busy}>Sadece oyunda</button>
+          <button aria-pressed={st.settings.auto} onclick={() => set({ auto: true, ...(st?.settings.game === "off" ? { game: "light" as const } : {}) })} disabled={busy}>Sadece oyunda</button>
+        </div>
+      </div>
+      <div class="opt">
+        <div class="ol">
+          <b>Oyun açıkken</b>
+          <span class="sub small">Hafif: oyun önce gelir, klip 1080p ve en çok 75 kare olur.<Bilgi>Oyun açılınca kayıt yeniden başlar: tek ekran, küçük görüntü, düşük kare hızı; ekran kartında oyunun arkasında sıra bekler. Aşağıda seçtiklerin (144 kare, tüm ekranlar) oyun kapandıktan 5 dakika sonra geri gelir. "Tam kalite" oyunda da onları kullanır, FPS'i düşürebilir.</Bilgi>
+            <button class="olc" onclick={() => nav.go("gamemode")}>Oyununa etkisini ölç</button></span>
+        </div>
+        <div class="seg">
+          {#each OYUNDA as [v, l] (v)}
+            <button aria-pressed={st.settings.game === v} onclick={() => oyundaSec(v)} disabled={busy}>{l}</button>
+          {/each}
         </div>
       </div>
       <div class="opt">
@@ -186,8 +207,7 @@
       <div class="opt">
         <div class="ol">
           <b>Kare hızı</b>
-          <span class="sub small">Otomatik: oyunu yormayan hız (144 Hz → 72, 60 Hz → 60).<Bilgi>Kaydın ekran kartına yükü kare hızıyla artar: 144 kare, 72'nin iki katı iş. En akıcı video için 144'ü elle seçebilirsin; seçilen değer ekranın Hz'ini geçmez.</Bilgi>
-            <button class="olc" onclick={() => nav.go("gamemode")}>Oyununa etkisini ölç</button></span>
+          <span class="sub small">Otomatik: oyunu yormayan hız (144 Hz → 72, 60 Hz → 60).<Bilgi>Kaydın ekran kartına yükü kare hızıyla artar: 144 kare, 72'nin iki katı iş. En akıcı video için 144'ü elle seçebilirsin; seçilen değer ekranın Hz'ini geçmez.</Bilgi></span>
         </div>
         <div class="seg">
           {#each FPS as [v, l] (v)}

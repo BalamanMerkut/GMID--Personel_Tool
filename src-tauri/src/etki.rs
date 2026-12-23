@@ -333,7 +333,7 @@ impl Etki {
         let kayit = app.state::<Replay>();
         // "Sadece oyunda" seçiliyse kayıt oyunla birlikte başlar; ona zaman tanınır.
         let bekle = Instant::now();
-        while !kayit.kaydediyor() {
+        while !kayit.oyuna_hazir(app) {
             if self.iptal_mi() {
                 return Err("İptal edildi".into());
             }

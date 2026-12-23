@@ -105,6 +105,7 @@ fn glance_list(app: &AppHandle) -> Vec<String> {
 }
 
 pub fn show(app: &AppHandle) {
+    crate::oncelik::panel_aciliyor();
     // Ön plandaki pencere ve bulunduğu ekran (oyun hangi ekrandaysa panel orada açılır).
     let (prev, rect) = foreground();
     let state = app.state::<Panel>();

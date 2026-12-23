@@ -567,3 +567,11 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Üstten bir ay seçip o ayın hikâyesini aç.
 - [ ] Son sayfada Kartı kopyala → Discord'da Ctrl+V.
 - [ ] Oyun açılıp kapanınca süre eskisi gibi sayılıyor mu?
+
+## v0.294 · Oyunda FPS (v0.294)
+
+- [ ] Oyuna gir, bir dakika oyna: FPS düzeldi mi?
+- [ ] Düzelmediyse Ayarlar → Klip kaydı → Oyun açıkken: Kaydetme yap, aynı yerde tekrar bak. Fark varsa sorun kayıt, yoksa başka bir şey.
+- [ ] Oyunda Ctrl+Alt+K ile klip al: görüntü akıcı mı, doğru ekran mı?
+- [ ] Oyun içi panel (Ctrl+Shift+G) akıcı açılıyor mu?
+- [ ] Oyunu kapatınca hemen klip al: son anlar duruyor mu?

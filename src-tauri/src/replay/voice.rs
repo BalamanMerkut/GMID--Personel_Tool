@@ -835,6 +835,8 @@ pub fn start(app: &AppHandle) {
 }
 
 fn run(app: &AppHandle) {
+    // Ses tanıma sürekli çalışır: işlemciyi oyundan arta kalan zamanda kullansın.
+    crate::oncelik::is_parcacigini_dusur();
     let mut engine: Option<Engine> = None;
     let mut retry: Option<Instant> = None;
     loop {

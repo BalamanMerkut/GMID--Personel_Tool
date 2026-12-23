@@ -610,6 +610,8 @@ export interface ReplaySettings {
   allMonitors: boolean;
   enabled: boolean;
   voice: boolean;
+  /** Oyun açıkken: hafif | seçilen ayarlarla | kaydetme. */
+  game: "light" | "full" | "off";
 }
 
 export interface ReplayStatus {
@@ -625,6 +627,8 @@ export interface ReplayStatus {
   discordSplit: boolean;
   realFps: number | null;
   voice: string | null;
+  /** Oyun için hafif kipte kaydediyor. */
+  light: boolean;
   settings: ReplaySettings;
 }
 

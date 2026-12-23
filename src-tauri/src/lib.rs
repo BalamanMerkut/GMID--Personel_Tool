@@ -33,6 +33,7 @@ mod mediactl;
 mod net;
 mod nettest;
 mod notes;
+mod oncelik;
 mod overlay;
 mod panel;
 mod paths;
@@ -219,6 +220,7 @@ pub fn run() {
             games::start(handle);
             clips::start(handle);
             replay::start_watch(handle);
+            oncelik::start_watch(handle);
             titles::fetch_meta(handle);
             updater::start(handle);
             deals::start(handle);

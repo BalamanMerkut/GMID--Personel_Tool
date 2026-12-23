@@ -22,7 +22,7 @@ const inputs: Device[] = [
 ];
 let lock: number | null = 1;
 let fpsReady = false;
-let replayAyar: Record<string, unknown> = { enabled: true, auto: false, seconds: 60, fps: 0, quality: "normal", monitor: 0, allMonitors: false, desktop: true, mic: true, voice: false };
+let replayAyar: Record<string, unknown> = { game: "light", enabled: true, auto: false, seconds: 60, fps: 0, quality: "normal", monitor: 0, allMonitors: false, desktop: true, mic: true, voice: false };
 let fpsEtki: { asama: string; yazi: string; yuzde: number; sonuc: unknown } = { asama: "bos", yazi: "", yuzde: 0, sonuc: null };
 let mockMedia = { app: "Spotify", title: "Gül ki Sevgilim", artist: "Oğuzhan Koç", playing: true, thumb: null as string | null, source: "Spotify.exe", shuffle: false as boolean | null, repeat: "none" as string | null, position: 74 as number | null, duration: 213 as number | null };
 let powerPlan: { action: "shutdown" | "restart" | "sleep"; at: number; hidden: boolean } | null = new URLSearchParams(location.search).has("power") ? { action: "shutdown", at: Date.now() + 42_000, hidden: false } : null;
@@ -1413,7 +1413,7 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
       fpsReady = true;
       return { state: "ready", relogin: false, message: null };
     case "replay_status":
-      return { supported: true, running: true, starting: false, encoder: "NVIDIA", fps: 72, since: Date.now(), bufferBytes: 0, error: null, audio: true, discordSplit: true, realFps: 72, voice: null, settings: replayAyar };
+      return { supported: true, running: true, starting: false, encoder: "NVIDIA", fps: 72, since: Date.now(), bufferBytes: 0, error: null, audio: true, discordSplit: true, realFps: 72, voice: null, light: true, settings: replayAyar };
     case "replay_set_settings":
       replayAyar = a.settings as Record<string, unknown>;
       return handle("replay_status", {});

@@ -51,8 +51,8 @@
     mesgul = true;
     try {
       const r = await api.replay.status();
-      await api.replay.setSettings({ ...r.settings, ...(kapat ? { enabled: false } : { fps: 30 }) });
-      duzeltildi = kapat ? "Klip kaydı kapatıldı. Ayarlar → Klip kaydı'ndan geri açabilirsin." : "Kayıt 30 kareye indi. Testi bir daha çalıştırıp farkı görebilirsin.";
+      await api.replay.setSettings({ ...r.settings, ...(kapat ? { game: "off" as const } : { fps: 30, game: "light" as const }) });
+      duzeltildi = kapat ? "Oyun açıkken artık kaydedilmeyecek. Ayarlar → Klip kaydı'ndan geri açabilirsin." : "Kayıt 30 kareye indi. Testi bir daha çalıştırıp farkı görebilirsin.";
     } catch (e) {
       notify(String(e), "info");
     } finally {
@@ -118,7 +118,7 @@
         {:else if s.karar === "belirgin"}
           <div class="dugmeler">
             {#if s.kayitFps > 30}<button class="btn sm" disabled={mesgul} onclick={() => duzelt(false)}>Kaydı 30 kareye indir</button>{/if}
-            <button class="btn ghost sm" disabled={mesgul} onclick={() => duzelt(true)}>Klip kaydını kapat</button>
+            <button class="btn ghost sm" disabled={mesgul} onclick={() => duzelt(true)}>Oyunda kaydetme</button>
           </div>
         {/if}
       </div>

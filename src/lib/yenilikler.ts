@@ -17,6 +17,15 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 294, tarih: "2026-12-23", baslik: "Oyun önce gelir", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Oyun açılınca klip kaydı hafifler: tek ekran, en çok 1080p ve 75 kare. 144/240 kare ya da tüm ekranlar seçiliyse oyunda bunlar geçerli olmaz.", git: "settings/klip" },
+      { yazi: "Klip kaydı ve GMID'in pencereleri ekran kartında oyunun arkasında sıra bekler." },
+      { yazi: "Yeni \"Oyun açıkken\" ayarı: Hafif, Tam kalite ya da Kaydetme.", git: "settings/klip" },
+      { yazi: "Sesli komut dinleyicisi işlemciyi oyundan arta kalan zamanda kullanır." },
+    ],
+  },
+  {
     v: 293, tarih: "2026-12-23", baslik: "2026 nasıl geçti?", nerede: "uygulama",
     maddeler: [
       { yazi: "Yılın hikâyesi: malikânenin kapısı açılır, oyun odası, takvim duvarı, saat kulesi, sinema, albüm ve kupa odasını gezersin. Sonunda paylaşılacak kartın var.", git: "wrapped" },
