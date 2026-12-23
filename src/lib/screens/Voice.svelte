@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { api } from "../api";
   import { debounce, on } from "../bus";
+  import KarakterSes from "../components/KarakterSes.svelte";
   import Switch from "../components/Switch.svelte";
   import Icon from "../Icon.svelte";
   import type { IconName } from "../icons";
@@ -157,11 +158,12 @@
       </div>
     </section>
 
+    <KarakterSes {onnavigate} />
+
     <section class="panel wide tips">
       <ul class="sub small">
         <li><Icon name="info" size={14} /><span>Ses değiştirici mikrofonunu Ses Paneli üzerinden kabloya gönderir; Ses Paneli'ndeki sesler değişmeden çalar.</span></li>
         <li><Icon name="keyboard" size={14} /><span>Kısayollarda Ctrl+Alt kullanılmadı: Türkçe klavyede Ctrl+Alt, AltGr ile aynıdır ve #, $, {"{"}, [ gibi işaretleri yazmayı bozardı.</span></li>
-        <li><Icon name="sparkle" size={14} /><span>Yapay zekâ ile ünlü/karakter sesleri sonraki adımda gelecek (NVIDIA ekran kartı gerekecek).</span></li>
       </ul>
     </section>
   {/if}

@@ -7,6 +7,7 @@ pub mod convert;
 pub mod dictation;
 pub mod games;
 pub mod install;
+pub mod karakter;
 pub mod karaoke;
 pub mod lecture;
 pub mod photo;

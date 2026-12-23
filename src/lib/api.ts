@@ -39,6 +39,7 @@ import type {
   CleanResult, InstalledProgram,
   ProgramList, LeftoverScan, UninstallState,
   ConvItem, ConvJob, ConvProbe,
+  Karakter,
   KaraokeHit, KaraokeMix, KaraokeRecording, KaraokeStatus,
   Alerts, AppVolume, AudioState, BackupManifest, DealsSnapshot, FpsStatus, FpsTest, ServerWatch, PerfSample, SearchHit, Wrapped, FitOptions, FitPlan, FitResult, FitChoice, UpdateStatus, InstallHit, InstallItem, InstallRun, KitRequest, KitResult, BridgeStatus, DictationStatus, DictRule, PowerPlan, Specs, NetReport, DriverStatus, NowPlaying, Clip, ClipRoot, ReplaySettings, ReplayStatus, FoundGame, GameModeStatus, GameSuggestion, Title, TitleHit, Game, PlaySession, RunningApp, Review, ReviewInput, StoreHit, Download, Langs, Segment, Sidecar, Dub, UserPlaylist, GameInfo, Live, Parsed, ToolsState, Transcript, WhisperStatus, HotkeyStatus, JoinResult, MicStatus, Note, NoteInput, NoteSummary, OsdMessage,
   Reminder, ReminderInput, Server, ServerInput, ServerStatus, SyncResult, TimersSnapshot, DnsBench, DnsStatus, SoundpadConfig, SoundpadStatus, VoiceConfig, Followed, LectureStatus, DocItem, DocJob, DocProbe, DocStatus
@@ -170,6 +171,8 @@ export const api = {
     toggle: (id: string) => call<void>("soundpad_toggle", { id }),
     stop: () => call<void>("soundpad_stop"),
     cablePage: () => call<void>("soundpad_cable_page"),
+    /** VB-CABLE'ı resmî sitesinden indirip kurar (Windows izin ister). `hazir` değilse yeniden başlatma gerekir. */
+    cableInstall: () => call<{ hazir: boolean }>("soundpad_cable_install"),
     voice: (voice: VoiceConfig) => call<SoundpadStatus>("soundpad_voice", { voice }),
     /** Ses dosyaları seçtirir (birden çok). Vazgeçilirse boş. */
     pick: async (): Promise<string[]> => {
@@ -724,6 +727,16 @@ export const api = {
     scan: (id: string) => call<LeftoverScan>("uninstall_scan", { id }),
     /** `keys`: "tür|yol|değer" */
     clean: (id: string, keys: string[]) => call<CleanResult>("uninstall_clean", { id, keys }),
+  },
+
+  /** Karakter sesleri: videolardan temiz konuşma parçaları. */
+  karakter: {
+    list: () => call<Karakter[]>("karakter_liste"),
+    create: (ad: string) => call<Karakter>("karakter_yeni", { ad }),
+    add: (id: string, path: string, ayir: boolean) => call<Karakter>("karakter_ekle", { id, path, ayir }),
+    rename: (id: string, ad: string) => call<Karakter>("karakter_ad", { id, ad }),
+    removePart: (id: string, dosya: string) => call<Karakter>("karakter_parca_sil", { id, dosya }),
+    remove: (id: string) => call<void>("karakter_sil", { id }),
   },
 
   karaoke: {

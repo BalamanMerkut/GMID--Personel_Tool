@@ -22,6 +22,7 @@ export type AppEvent =
   | "bridge-changed"
   | "transcript-progress"
   | "karaoke-progress"
+  | "kablo-kurulum"
   | "dictation-state"
   | "dictation-entry"
   | "dikte"

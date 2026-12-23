@@ -28,6 +28,26 @@
       notify(String(e), "info");
     }
   }
+  // --- sanal kabloyu tek tıkla kurma ---
+  let kurulum = $state<{ asama: string; oran: number } | null>(null);
+  let yenidenBaslat = $state(false);
+  let yeniKablo = $state(false);
+  async function kabloKur() {
+    kurulum = { asama: "indir", oran: 0 };
+    const dur = await on<{ asama: string; oran: number }>("kablo-kurulum", (p) => (kurulum = p));
+    try {
+      const { hazir } = await api.soundpad.cableInstall();
+      yenidenBaslat = !hazir;
+      yeniKablo = hazir;
+      await refresh();
+    } catch (e) {
+      notify(String(e), "info");
+    } finally {
+      dur();
+      kurulum = null;
+    }
+  }
+
   const ekli = $derived(new Set((cfg?.pads ?? []).map((p) => p.path)));
   onMount(() => {
     void refresh();
@@ -197,16 +217,27 @@
         koymaya izin vermez. GMID sesleri ve senin sesini bu kabloya gönderir, Discord da kabloyu mikrofon olarak dinler.
         Soundpad ve benzerleri de böyle çalışır.</Bilgi>
       </p>
-      <ol class="steps">
-        <li>
-          <b>VB-CABLE'ı indir</b> ve zip'i bir klasöre çıkar.
-          <button class="btn" onclick={() => api.soundpad.cablePage()}><Icon name="download" size={15} />vb-audio.com/Cable</button>
-        </li>
-        <li><b>VBCABLE_Setup_x64.exe</b>'ye sağ tıkla → <b>Yönetici olarak çalıştır</b> → <b>Install Driver</b>. Bitince bilgisayarı yeniden başlat.</li>
-        <li>Discord → Kullanıcı Ayarları → <b>Ses ve Görüntü</b> → Giriş Aygıtı: <b>CABLE Output</b>.</li>
-        <li>Buraya dön, <b>Ses Paneli</b>'ni aç.</li>
-      </ol>
-      <div class="row"><button class="btn ghost" onclick={refresh}><Icon name="refresh" size={15} />Yeniden denetle</button></div>
+      {#if kurulum}
+        <div class="kur"><span class="cb"><i style:width="{kurulum.asama === "indir" ? Math.round(kurulum.oran * 100) : 100}%" class:bekle={kurulum.asama !== "indir"}></i></span>
+          <span class="sub small">{kurulum.asama === "indir" ? "İniyor…" : kurulum.asama === "izin" ? "Windows izin penceresinde Evet de." : "Kablo aranıyor…"}</span></div>
+      {:else if yenidenBaslat}
+        <p class="yb"><Icon name="power" size={16} />Kuruldu. Bilgisayarını yeniden başlat, sonra buraya dön.</p>
+      {:else}
+        <div class="row">
+          <button class="btn" onclick={kabloKur}><Icon name="download" size={16} />Kur</button>
+          <button class="btn ghost" onclick={() => api.soundpad.cablePage()}>Elle kuracağım</button>
+          <button class="btn ghost" onclick={refresh}><Icon name="refresh" size={15} />Yeniden denetle</button>
+        </div>
+        <p class="sub small">Program vb-audio.com'dan iner ve Windows bir kez yönetici izni ister. GMID onu sonradan kaldırmaz.</p>
+      {/if}
+    </section>
+  {/if}
+
+  {#if yeniKablo && devices?.cable}
+    <section class="panel wide setup">
+      <h3 class="h2"><Icon name="check" />Kablo hazır, son bir adım</h3>
+      <p class="sub">Discord → Kullanıcı Ayarları → <b>Ses ve Görüntü</b> → Giriş Aygıtı: <b>{devices.cableMic || "CABLE Output"}</b>.</p>
+      <div class="row"><button class="btn" onclick={() => (yeniKablo = false)}>Yaptım</button></div>
     </section>
   {/if}
 
@@ -411,9 +442,12 @@
   .ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--coal); color: var(--muted); flex: none; }
   .hero.live { border-color: rgba(227, 194, 112, 0.45); }
   .hero.live .ic { color: var(--gold); background: rgba(227, 194, 112, 0.14); }
-  .setup .steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; color: var(--muted); }
-  .setup .steps li b { color: var(--text); }
-  .setup .steps .btn { margin-left: 10px; padding: 6px 12px; font-size: 13px; }
+  .kur { display: flex; align-items: center; gap: 14px; }
+  .cb { flex: 1; max-width: 360px; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+  .cb i { display: block; height: 100%; border-radius: 999px; background: var(--gold); transition: width 0.3s; }
+  .cb i.bekle { animation: nabiz 1.2s ease-in-out infinite alternate; }
+  @keyframes nabiz { to { opacity: 0.35; } }
+  .yb { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--gold-glow); font-weight: 600; }
   .btn.open { border-color: var(--gold-dim); color: var(--gold-glow); }
 
   .media { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow: auto; padding: 8px; border-radius: 12px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.02); }

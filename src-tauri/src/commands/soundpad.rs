@@ -91,6 +91,25 @@ pub fn soundpad_cable_page(app: AppHandle) -> CmdResult<()> {
         .map_err(|e| e.to_string())
 }
 
+/// Sanal ses kablosunu (VB-CABLE) resmî sitesinden indirip kurar; Windows bir kez yönetici izni ister.
+#[tauri::command]
+pub async fn soundpad_cable_install(app: AppHandle) -> CmdResult<soundpad::kablo::Sonuc> {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static SURUYOR: AtomicBool = AtomicBool::new(false);
+    if SURUYOR.swap(true, Ordering::SeqCst) {
+        return Err("Kurulum zaten sürüyor".into());
+    }
+    let r = tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let root = app.state::<crate::paths::DataDir>().root().to_path_buf();
+        soundpad::kablo::kur(&app, &root)
+    })
+    .await
+    .map_err(|e| e.to_string());
+    SURUYOR.store(false, Ordering::SeqCst);
+    r?
+}
+
 /// Ses değiştirici: hazır ses, ton, kendimi duy, kısayollar.
 #[tauri::command]
 pub async fn soundpad_voice(app: AppHandle, voice: soundpad::VoiceConfig) -> CmdResult<Status> {

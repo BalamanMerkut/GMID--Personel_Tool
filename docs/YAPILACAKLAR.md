@@ -7,9 +7,8 @@ Son güncelleme: 31 Ekim 2026.
 
 ## 1. Ses Paneli (şimdilik bekliyor)
 
-### 1.1 Tek tıkla kablo kurulumu
-- **Şimdi:** Kullanıcı VB-CABLE'ı siteden kendisi indirip kuruyor.
-- **İstenen:** Ses Paneli'nde tek bir "Kur" düğmesi olsun:
+### 1.1 Tek tıkla kablo kurulumu — yapıldı (v0.286), gerçek Windows'ta denenecek
+- Ses Paneli'nde tek "Kur" düğmesi:
   1. GMID, VB-CABLE'ı resmi siteden (vb-audio.com) indirir; FFmpeg'i indirdiği gibi.
   2. Zip'i açar, kurulumu yönetici izniyle başlatır. Windows bir kez izin ister.
   3. Kurulum bitince kabloyu kendisi tekrar arar.

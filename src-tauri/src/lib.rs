@@ -23,6 +23,7 @@ mod gamemode;
 mod games;
 mod hotkeys;
 mod install;
+mod karakter;
 mod karaoke;
 mod lecture;
 mod livecc;
@@ -327,6 +328,13 @@ pub fn run() {
             commands::soundpad::soundpad_stop,
             commands::soundpad::soundpad_voice,
             commands::soundpad::soundpad_cable_page,
+            commands::soundpad::soundpad_cable_install,
+            commands::karakter::karakter_liste,
+            commands::karakter::karakter_yeni,
+            commands::karakter::karakter_ekle,
+            commands::karakter::karakter_ad,
+            commands::karakter::karakter_parca_sil,
+            commands::karakter::karakter_sil,
             commands::sound::audio_set_default,
             commands::sound::audio_set_volume,
             commands::sound::audio_set_mute,

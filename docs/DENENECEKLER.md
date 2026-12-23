@@ -513,3 +513,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Sonucu aç: kapaklar dönüp kazananda durmalı. Oyun gecesi planla formu o oyunla hazır gelmeli.
 - [ ] Müzik ve Video → Film & Dizi'de Arkadaşlarla seç: izleneceklerinizden oylama açılmalı, kazananda İzleme odası aç çıkmalı.
 - [ ] Sunucu 0.64.0 olmalı (kendini günceller).
+
+## v0.286 · Karakter sesleri ve kablo
+
+- [ ] Kablo kurulu değilse Ses Paneli → Kur: Windows izin penceresi bir kez çıkmalı, sonunda "Kablo hazır" yazmalı; hoparlörün ve mikrofonun değişmemiş olmalı.
+- [ ] Ses Değiştirici → Karakter sesleri: kısa bir video bağlantısı yapıştır, Konuşmaları çıkar; parçaları dinle, ikisini seçip Ses Paneli'ne ekle.
+- [ ] Bir hata çıkarsa ekrandaki yazıyı gönder.

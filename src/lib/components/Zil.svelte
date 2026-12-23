@@ -119,7 +119,7 @@
   @media (prefers-reduced-motion: reduce) { .var .can { animation: none; } }
   .zil i {
     position: absolute; top: -5px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; display: grid; place-items: center;
-    background: var(--red); color: #fff; font: 700 12px/1 var(--f-body); box-shadow: 0 0 0 2px var(--bg);
+    background: #e5484d; color: #fff; font: 700 12px/1 var(--f-body); box-shadow: 0 0 0 2px #141416;
   }
   .pan {
     position: absolute; top: calc(100% + 10px); right: 0; z-index: 60; width: min(400px, calc(100vw - 32px));

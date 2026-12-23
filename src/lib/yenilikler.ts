@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 286, tarih: "2026-12-23", baslik: "Karakter sesleri ve tek tıkla kablo", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Karakter sesleri: bağlantıyı yapıştır, GMID yalnız konuşmayı çıkarsın, beğendiğin replikleri Ses Paneli'ne ekle.", git: "voice" },
+      { yazi: "Sanal ses kablosu artık tek \"Kur\" düğmesiyle kuruluyor.", git: "soundpad" },
+      { yazi: "Zilin üstündeki sayı artık kırmızı zeminde." },
+    ],
+  },
+  {
     v: 285, tarih: "2026-12-23", baslik: "Ne oynasak, ne izlesek?", nerede: "uygulama",
     maddeler: [
       { yazi: "Bu akşam ne oynasak? Arkadaşlarını seç, hepinizde olan oyunlar çıksın, oy verin; kazananla oyun gecesi kur.", git: "sec-oyun" },

@@ -1107,6 +1107,14 @@ export interface KaraokeHit {
   duration: number | null;
 }
 
+/** Bir videodan çıkarılmış temiz konuşma parçaları. */
+export interface Karakter {
+  id: string;
+  ad: string;
+  olusturma: number;
+  parcalar: { dosya: string; sn: number; yol: string }[];
+}
+
 export interface KaraokeProgress {
   id: string;
   stage: "runtime" | "model" | "decode" | "check" | "separate" | "save" | "download" | "align";

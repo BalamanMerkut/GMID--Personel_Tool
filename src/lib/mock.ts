@@ -338,6 +338,9 @@ const mockPrograms = [
 const karaokeReady = new Set<string>();
 const karaokeOnline = new Map<string, { file: string; title: string; url: string; offset: number; score: number }>();
 let karaokeRecs: { path: string; name: string; size: number; modified: number }[] = [];
+/** Adreste `?kablo=yok`: Ses Paneli'nin kurulum hâli denenir. */
+let kabloVar = !location.search.includes("kablo=yok");
+const karakterler: { id: string; ad: string; olusturma: number; parcalar: { dosya: string; sn: number; yol: string }[] }[] = [];
 const karaokeOf = (id: string) => {
   const online = karaokeOnline.get(id) ?? null;
   const sep = karaokeReady.has(id);
@@ -539,7 +542,7 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
           ["alien", "Uzaylı", "Dalgalanan, garip", true],
         ].map(([id, name, desc, shifts], i) => ({ id, name, desc, shifts, key: `Ctrl+Shift+${i}` })),
         devices: {
-          cable: { id: "cable", name: "CABLE Input (VB-Audio Virtual Cable)", isDefault: false, virtualCable: true }, cableMic: "CABLE Output",
+          cable: !kabloVar ? null : { id: "cable", name: "CABLE Input (VB-Audio Virtual Cable)", isDefault: false, virtualCable: true }, cableMic: "CABLE Output",
           inputs: [
             { id: "mic1", name: "Mikrofon (HyperX Cloud II)", isDefault: true, virtualCable: false },
             { id: "mic2", name: "Mikrofon (Logitech C920)", isDefault: false, virtualCable: false },
@@ -558,6 +561,46 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
     case "soundpad_stop":
       soundpad.playing = [];
       emit("soundpad-changed");
+      return;
+    case "soundpad_cable_install":
+      for (let i = 1; i <= 5; i++) {
+        emit("kablo-kurulum", { asama: "indir", oran: i / 5 });
+        await wait(200);
+      }
+      emit("kablo-kurulum", { asama: "izin", oran: 0 });
+      await wait(900);
+      kabloVar = true;
+      emit("soundpad-changed");
+      return { hazir: true };
+    case "karakter_liste":
+      return structuredClone(karakterler);
+    case "karakter_yeni": {
+      const k = { id: `k${Date.now()}`, ad: String(a.ad).trim(), olusturma: Date.now(), parcalar: [] as { dosya: string; sn: number; yol: string }[] };
+      karakterler.unshift(k);
+      return structuredClone(k);
+    }
+    case "karakter_ekle": {
+      const k = karakterler.find((x) => x.id === a.id)!;
+      for (const [stage, n] of [["decode", 1], ["separate", 8], ["save", 1]] as const)
+        for (let i = 1; i <= n; i++) {
+          await wait(120);
+          emit("karaoke-progress", { id: "karakter", stage, progress: i / n, gpu: true });
+        }
+      for (const sn of [3.2, 5.8, 2.1, 7.4, 4]) k.parcalar.push({ dosya: `${k.ad} ${String(k.parcalar.length + 1).padStart(2, "0")}.wav`, sn, yol: `C:\\ses\\${k.id}-${k.parcalar.length}.wav` });
+      return structuredClone(k);
+    }
+    case "karakter_ad": {
+      const k = karakterler.find((x) => x.id === a.id)!;
+      k.ad = String(a.ad);
+      return structuredClone(k);
+    }
+    case "karakter_parca_sil": {
+      const k = karakterler.find((x) => x.id === a.id)!;
+      k.parcalar = k.parcalar.filter((p) => p.dosya !== a.dosya);
+      return structuredClone(k);
+    }
+    case "karakter_sil":
+      karakterler.splice(karakterler.findIndex((x) => x.id === a.id), 1);
       return;
     case "soundpad_cable_page":
       window.open("https://vb-audio.com/Cable/", "_blank");

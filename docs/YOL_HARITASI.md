@@ -49,9 +49,9 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [ ] En son: yalnızca ücretsiz kotayla çalışan yapay zekâ uşak.
 
 ## Faz 13 — Ses değiştirici (sunucu gerekmez; plan, onay bekliyor)
-- [ ] **Kablo:** VB-CABLE tek tıkla kurulsun (YAPILACAKLAR 1.1). Ses Paneli ile aynı yol: mikrofon → ses değiştirici → panel sesleri → "CABLE Input"; Discord'da bir kez "CABLE Output" seçilir. (Kendi sanal mikrofon sürücümüz imzalı çekirdek sürücüsü ister; yapılmaz.)
+- [x] **Kablo:** VB-CABLE tek tıkla kurulur (v0.286; gerçek Windows'ta denenecek). Ses Paneli ile aynı yol: mikrofon → ses değiştirici → panel sesleri → "CABLE Input"; Discord'da bir kez "CABLE Output" seçilir. (Kendi sanal mikrofon sürücümüz imzalı çekirdek sürücüsü ister; yapılmaz.)
 - [ ] **Motor denemesi:** eğitimsiz ya da kısa ayarlı, gerçek zamanlı ses dönüştürme (Seed-VC / MeanVC2 / RVC hızlı eğitim) kullanıcının bilgisayarında gecikme ve benzerlik açısından denenir; en iyisi seçilir. Whisper gibi isteğe bağlı iner, yerel sunucu olarak çalışır. NVIDIA ekran kartı gerekir.
-- [ ] **Ses oluşturma penceresi:** karakterin 3-4 videosu ya da bağlantısı atılır → ses çıkarılır → müzik ve gürültü ayrılır (karaoke ayırıcısı) → konuşma parçaları kesilir → ses profili kaydedilir (birkaç dakika; 60 dk eğitim yok).
+- [x] **Ses oluşturma penceresi (v0.286, Ses Değiştirici → Karakter sesleri; parçalar şimdilik Ses Paneli'nde çalınır, motor gelince örnek olur):** karakterin 3-4 videosu ya da bağlantısı atılır → ses çıkarılır → müzik ve gürültü ayrılır (karaoke ayırıcısı) → konuşma parçaları kesilir → ses profili kaydedilir (birkaç dakika; 60 dk eğitim yok).
 - [x] **Ses paneli arayüzü (Ses Paneli → Ses Değiştirici):** sesler kart olarak, tıkla anında geç; "Kendi sesim" kartı; kısayollar (Ctrl+Shift+0-9; Ctrl+Alt Türkçe klavyede AltGr olduğu için kullanılmadı); ton ayarı; "kendimi duy"; gecikme göstergesi; oyun içi panelde ses seçme kartı. (v0.213)
 - [x] **Yapay zekâsız sesler:** Kalın, İnce, Sincap, Dev, Robot, Telsiz, Telefon, Mağara, Uzaylı; gerçek zamanlı, Ses Paneli'nin mikrofon yolunda (v0.213). Yapay zekâ ile karakter sesleri yukarıdaki motor denemesinden sonra kartlara eklenecek.
 

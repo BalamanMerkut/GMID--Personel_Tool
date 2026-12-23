@@ -21,6 +21,7 @@ use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 
+pub mod kablo;
 #[cfg(windows)]
 mod win;
 
