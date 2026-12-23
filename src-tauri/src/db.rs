@@ -280,6 +280,8 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE games ADD COLUMN designers TEXT NOT NULL DEFAULT '[]';
     ALTER TABLE games ADD COLUMN directors TEXT NOT NULL DEFAULT '[]';
     ALTER TABLE games ADD COLUMN credits_at INTEGER;",
+    // 20: ilk sürümde kaynak yoğunken tasarımcısı boş kalan oyunlar yeniden sorulsun.
+    "UPDATE games SET credits_at = NULL WHERE designers = '[]' AND directors = '[]';",
 ];
 
 pub struct Db(Mutex<Connection>);

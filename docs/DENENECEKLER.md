@@ -690,3 +690,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Künyedeki bir ada bas: o kişinin ya da firmanın puanladığın oyunları geliyor mu?
 - [ ] Bilinmiyor yazan bir oyunda kalemle künyeyi yazıp kaydet: kalıyor mu?
 - [ ] Tarayıcı eklentisini yenile (sürüm 1.13.1): penceresinde yeni adlar yazıyor mu?
+
+## v0.310 · Oyun künyeleri (v0.310)
+
+- [ ] Puanlarım'da birkaç oyunu aç: tasarımcı ya da yönetmen doğru mu? (Çok oyunun varsa tamamı bir süre sonra dolar.)

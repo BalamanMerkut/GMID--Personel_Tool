@@ -344,6 +344,17 @@ mod tests {
         assert!(matches!(hedef(" https://youtu.be/x "), Hedef::Baglanti(_)));
     }
 
+    /// Bildirilen bağlantı gerçek Spotify'dan: `cargo test spotify_canli -- --ignored --nocapture`
+    #[test]
+    #[ignore = "internet ister"]
+    fn spotify_canli() {
+        let ad = spotify_adi(
+            "https://open.spotify.com/track/4Q6TWuCGjt9qdZfXQyDOqd?si=c9fadfb2fc9d4904",
+        );
+        println!("{ad:?}");
+        assert!(ad.is_ok_and(|a| a.len() > 3));
+    }
+
     #[test]
     fn spotify_adi_uc_yoldan_okunur() {
         let k = "4Q6TWuCGjt9qdZfXQyDOqd";

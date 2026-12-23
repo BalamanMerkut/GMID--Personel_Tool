@@ -4,9 +4,10 @@
 //! Steam yalnızca firmaları söyler. Kişiler İngilizce Vikipedi'deki oyun kutusundan, orada yoksa Wikidata'dan
 //! gelir; Steam'de olmayan oyunların (VALORANT, Minecraft…) firmaları da oradan tamamlanır. Anahtar gerekmez.
 
-use crate::titles::{claim_ids, claim_year, enc, get_json};
+use crate::titles::{claim_ids, claim_year, enc};
 use serde_json::Value;
 use std::collections::HashMap;
+use std::time::Duration;
 
 /// Uygulamadan elle düzeltme de bu biçimde gelir.
 #[derive(Debug, Default, Clone, PartialEq, serde::Deserialize)]
@@ -28,13 +29,44 @@ fn ekle(liste: &mut Vec<String>, ad: &str) {
     }
 }
 
-/// Vikimedya hatayı 200 ile de söyler ("çok istek"): bulunamadı sayılmasın, sonra yeniden denensin.
+/// Vikimedya'ya sorar. "Çok istek" (429) derse söylediği kadar bekleyip yeniden dener; olmazsa `Err`: oyun
+/// "bulunamadı" sayılmaz, sonraki açılışta yeniden sorulur.
 fn sor(url: &str) -> Result<Value, String> {
-    let j = get_json(url)?;
-    match j["error"]["code"].as_str() {
-        Some(kod) => Err(format!("Vikimedya: {kod}")),
-        None => Ok(j),
+    let agent = crate::net::agent(Duration::from_secs(10), Duration::from_secs(30));
+    for deneme in 1..=5u64 {
+        let mut r = agent
+            .get(url)
+            .header("User-Agent", crate::titles::UA)
+            .call()
+            .map_err(|e| e.to_string())?;
+        let durum = r.status().as_u16();
+        if durum == 429 || durum == 503 {
+            let bekle = r
+                .headers()
+                .get("retry-after")
+                .and_then(|v| v.to_str().ok())
+                .and_then(|v| v.parse::<u64>().ok())
+                .unwrap_or(2);
+            std::thread::sleep(Duration::from_secs((bekle + deneme).min(20)));
+            continue;
+        }
+        if durum != 200 {
+            return Err(format!("Vikimedya {durum} döndü"));
+        }
+        let metin = r
+            .body_mut()
+            .with_config()
+            .limit(8 * 1024 * 1024)
+            .read_to_string()
+            .map_err(|e| e.to_string())?;
+        let j: Value = serde_json::from_str(&metin).map_err(|e| e.to_string())?;
+        // Hatayı 200 ile de söyleyebilir; olmayan sayfa hata değildir.
+        return match j["error"]["code"].as_str() {
+            Some("missingtitle") | None => Ok(j),
+            Some(kod) => Err(format!("Vikimedya: {kod}")),
+        };
     }
+    Err("Vikimedya şu an yoğun".into())
 }
 
 fn normal(s: &str) -> String {
@@ -127,18 +159,17 @@ pub fn getir(ad: &str, appid: Option<i64>, yil: Option<i64>) -> Result<Kunye, St
         return Ok(Kunye::default());
     };
     let e = &json["entities"][kimlik.as_str()];
-    let mut out = e["sitelinks"]["enwiki"]["title"]
-        .as_str()
-        .and_then(|baslik| {
-            get_json(&format!(
-                "https://en.wikipedia.org/w/api.php?action=parse&format=json&formatversion=2&prop=wikitext\
-                 &section=0&redirects=1&page={}",
-                enc(baslik)
-            ))
-            .ok()
-        })
-        .and_then(|j| j["parse"]["wikitext"].as_str().map(kutu))
-        .unwrap_or_default();
+    let mut out = match e["sitelinks"]["enwiki"]["title"].as_str() {
+        Some(baslik) => sor(&format!(
+            "https://en.wikipedia.org/w/api.php?action=parse&format=json&formatversion=2&prop=wikitext\
+             &section=0&redirects=1&page={}",
+            enc(baslik)
+        ))?["parse"]["wikitext"]
+            .as_str()
+            .map(kutu)
+            .unwrap_or_default(),
+        None => Kunye::default(),
+    };
 
     // Kutuda olmayanlar Wikidata'dan (P287 tasarımcı, P57 yönetmen, P178 geliştirici, P123 yayımcı).
     let eksik: Vec<(usize, Vec<String>)> = [
@@ -158,13 +189,11 @@ pub fn getir(ad: &str, appid: Option<i64>, yil: Option<i64>) -> Result<Kunye, St
             .iter()
             .flat_map(|(_, ids)| ids.iter().map(String::as_str))
             .collect();
-        let adlar = get_json(&format!(
+        let adlar = etiketler(&sor(&format!(
             "https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&ids={}\
              &props=labels&languages=en%7Cmul%7Ctr",
             hepsi.join("%7C")
-        ))
-        .map(|j| etiketler(&j))
-        .unwrap_or_default();
+        ))?);
         for (i, ids) in &eksik {
             let hedef = match i {
                 0 => &mut out.tasarimci,
@@ -329,6 +358,12 @@ fn baglantisiz(s: &str) -> String {
     out
 }
 
+/// Çıkış listelerindeki bölge kodları.
+const BOLGE: [&str; 16] = [
+    "WW", "NA", "EU", "JP", "PAL", "AU", "AUS", "UK", "US", "CN", "TW", "KR", "KO", "HK", "ROW",
+    "BR",
+];
+
 /// Liste şablonlarını satırlara açar; dipnot, bayrak gibi ötekileri siler. En içtekinden başlar.
 fn sablonsuz(s: &str) -> String {
     let mut s = s.to_string();
@@ -344,6 +379,7 @@ fn sablonsuz(s: &str) -> String {
             .unwrap_or_default()
             .trim()
             .to_lowercase();
+        let satirici = ["nowrap", "nobold", "longitem", "small"].contains(&ad.as_str());
         let liste = [
             "ubl",
             "ublist",
@@ -352,20 +388,25 @@ fn sablonsuz(s: &str) -> String {
             "plain list",
             "flatlist",
             "hlist",
-            "nowrap",
-            "nobold",
-            "longitem",
-            "small",
             "collapsible list",
             "video game release",
-            "startplainlist",
-        ];
-        let yerine = if liste.contains(&ad.as_str()) {
-            ic.split('|')
+            "vgrelease",
+        ]
+        .contains(&ad.as_str());
+        let yerine = if satirici || liste {
+            let ic = ic
+                .split('|')
                 .skip(1)
-                .filter(|x| !x.contains('='))
+                // "JP|Bandai|WW|FromSoftware": bölge kodları ad değildir.
+                .filter(|x| !x.contains('=') && !BOLGE.contains(&x.trim()))
                 .collect::<Vec<_>>()
-                .join("\n")
+                .join("\n");
+            // Liste öncesindeki yazıya yapışmasın ("Riot Games{{Video game release|CN|…").
+            if liste {
+                format!("\n{ic}\n")
+            } else {
+                ic
+            }
         } else {
             String::new()
         };
@@ -459,6 +500,10 @@ mod tests {
             k.tasarimci,
             ["Greg Street", "Christina Norman", "Jeff Kaplan"]
         );
+        // Bölgeli yayımcı listesi: kodlar düşer, öndeki ad yapışmaz (VALORANT, Elden Ring).
+        let k = kutu("{{Infobox video game | publisher = Riot Games{{Video game release|CN|[[Tencent Games]]<ref name=\"cn\" />|TW|[[Taiwan Mobile]] (since 2020)}} | director={{ubl|Andy Ho|Joe Ziegler (former)}} }}");
+        assert_eq!(k.yayimci, ["Riot Games", "Tencent Games", "Taiwan Mobile"]);
+        assert_eq!(k.yonetmen, ["Andy Ho", "Joe Ziegler"]);
         assert_eq!(kutu("{{Infobox film | director = X }}"), Kunye::default());
         // Yarım kalmış metin çökertmez.
         assert_eq!(
@@ -492,5 +537,28 @@ mod tests {
         let e = etiketler(&j);
         assert_eq!(e["Q1"], "E");
         assert_eq!(e["Q2"], "Yalnız");
+    }
+
+    /// Gerçek kaynaklarla deneme: `cargo test canli_kunye -- --ignored --nocapture`
+    #[test]
+    #[ignore = "internet ister"]
+    fn canli_kunye() {
+        for (ad, id, yil) in [
+            ("ELDEN RING", Some(1245620), Some(2022)),
+            ("Hades II", Some(1145350), Some(2025)),
+            ("Hollow Knight", Some(367520), Some(2017)),
+            ("The Witcher 3: Wild Hunt", Some(292030), Some(2015)),
+            ("Counter-Strike 2", Some(730), Some(2012)),
+            ("Rust", Some(252490), Some(2018)),
+            ("VALORANT", None, None),
+            ("Minecraft", None, None),
+            ("League of Legends", None, None),
+            ("Red Dead Redemption 2", None, Some(2019)),
+            ("Unturned", Some(304930), Some(2017)),
+            ("Stardew Valley", Some(413150), Some(2016)),
+            ("Fortnite", None, None),
+        ] {
+            println!("{ad}: {:?}", getir(ad, id, yil));
+        }
     }
 }

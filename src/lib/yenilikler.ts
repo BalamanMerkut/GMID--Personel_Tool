@@ -17,6 +17,12 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 310, tarih: "2026-12-23", baslik: "Oyun künyeleri daha eksiksiz", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Tasarımcı ve yönetmen bilgisi kaynak yoğunken boş kalmıyor; uygulama bekleyip yeniden soruyor.", git: "archive" },
+    ],
+  },
+  {
     v: 309, tarih: "2026-12-23", baslik: "Büyük çark, oyun künyeleri ve derli toplu adlar", nerede: "uygulama",
     maddeler: [
       { yazi: "Puanlarım baştan tasarlandı: en yüksek puanın vitrinde; Kapaklar, Liste ve Stüdyolar görünümleri var.", git: "archive" },

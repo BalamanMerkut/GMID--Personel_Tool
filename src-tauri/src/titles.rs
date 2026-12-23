@@ -16,7 +16,7 @@ use std::path::Path;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 
-const UA: &str = "GMIDTool/0.1 (https://github.com/BalamanMerkut/GMID--Personel_Tool)";
+pub(crate) const UA: &str = "GMIDTool/0.1 (https://github.com/BalamanMerkut/GMID--Personel_Tool)";
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -57,7 +57,7 @@ fn agent() -> ureq::Agent {
     crate::net::agent(Duration::from_secs(10), Duration::from_secs(30))
 }
 
-pub(crate) fn get_json(url: &str) -> Result<Value, String> {
+fn get_json(url: &str) -> Result<Value, String> {
     let mut r = agent()
         .get(url)
         .header("User-Agent", UA)
