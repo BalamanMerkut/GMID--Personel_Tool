@@ -363,7 +363,7 @@
   .bgs.on::after { box-shadow: 0 0 0 2px #16181c, 0 0 0 4px #e3c270; }
   .bgs.on { background: transparent !important; }
   .toast { position: absolute; left: 50%; top: 14px; translate: -50% 0; background: #16181c; color: #fff; border: 1px solid rgba(227, 194, 112, 0.5); padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); pointer-events: none; }
-  .bar { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; display: flex; align-items: center; gap: 3px; padding: 6px; border-radius: 14px; background: rgba(22, 24, 28, 0.94); border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35); max-width: calc(100% - 24px); overflow-x: auto; }
+  .bar { position: absolute; left: 12px; right: 12px; bottom: 14px; width: fit-content; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px; padding: 6px; border-radius: 14px; background: rgba(22, 24, 28, 0.94); border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35); }
   .bar button { flex: none; height: 32px; min-width: 32px; border: 0; border-radius: 9px; background: transparent; color: #c9ccd2; display: grid; place-items: center; }
   .bar button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); color: #fff; }
   .bar button.on { background: rgba(227, 194, 112, 0.18); color: #e3c270; }

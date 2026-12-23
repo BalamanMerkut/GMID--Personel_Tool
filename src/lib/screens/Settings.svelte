@@ -430,7 +430,7 @@
   .merkut { width: 64px; height: auto; border-radius: 8px; flex: none; }
   @media (max-width: 900px) {
     .cc { grid-template-columns: minmax(0, 1fr); }
-    .tabs { position: static; flex-direction: row; flex-wrap: wrap; gap: 4px; }
-    .search { flex-basis: 100%; }
+    .tabs { position: static; display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 4px; }
+    .search { grid-column: 1 / -1; }
   }
 </style>

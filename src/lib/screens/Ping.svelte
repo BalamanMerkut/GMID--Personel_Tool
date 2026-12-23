@@ -74,6 +74,17 @@
     </div>
   </section>
 
+  {#if busy && !report}
+    <!-- İlk ölçümde boş sayfa yerine sonucun geleceği yerler. -->
+    {#each GROUPS as g (g.id)}
+      <section class="panel grp" aria-hidden="true">
+        <div class="ghead"><h3 class="h2">{g.title}</h3><span class="sub small">{g.hint}</span></div>
+        <div class="bekle"><i></i><i></i><i></i></div>
+        <div class="bekle"><i></i><i></i><i></i></div>
+      </section>
+    {/each}
+  {/if}
+
   {#each grouped as g (g.id)}
     <section class="panel grp" class:dim={busy}>
       <div class="ghead">
@@ -131,6 +142,8 @@
   .acts { display: flex; gap: 8px; align-items: center; }
   .grp { display: flex; flex-direction: column; gap: 4px; transition: opacity 0.2s; }
   .grp.dim { opacity: 0.5; }
+  .bekle { display: grid; grid-template-columns: 1.2fr 1fr 0.7fr; gap: 16px; padding: 14px 0; border-top: 1px solid rgba(68, 74, 81, 0.45); animation: sol 1.4s ease-in-out infinite; }
+  .bekle i { height: 14px; border-radius: 6px; background: rgba(255, 255, 255, 0.06); }
   .ghead { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
   .row-p {
     display: grid; grid-template-columns: minmax(150px, 1.2fr) minmax(120px, 1fr) minmax(170px, auto) 64px; gap: 16px; align-items: center;
@@ -154,6 +167,7 @@
   .loss small { font-size: 12px; color: var(--dim); font-weight: 600; }
   .loss.bad { color: var(--bad); }
   .foot { line-height: 1.55; }
+  @keyframes sol { 50% { opacity: 0.45; } }
   @keyframes pulse { 50% { transform: scale(1.12); opacity: 0.6; } }
   @media (max-width: 760px) { .row-p { grid-template-columns: minmax(0, 1fr) auto; } .bars { display: none; } .loss { display: none; } }
 </style>

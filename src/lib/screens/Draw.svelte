@@ -3,12 +3,13 @@
   // Oyun Masası → Çizim Tahtası: ayrı penceredeki tahtanın aynısı, uygulamanın içinde.
   import { api } from "../api";
   import Icon from "../Icon.svelte";
+  import Bilgi from "../components/Bilgi.svelte";
   import DrawBoard from "../windows/DrawBoard.svelte";
 </script>
 
 <section class="draw">
   <div class="top">
-    <span class="sub small">Ctrl+C ile kopyala, Discord'da Ctrl+V. Sesle: "çizim tahtası" (Ayarlar → Ses ve mikrofon → Sesle yazma'dan açılır).</span>
+    <span class="sub small">Çiz, Ctrl+C ile kopyala, Discord'da Ctrl+V.<Bilgi>Sesle açmak için "çizim tahtası" de. Sesli komutlar Ayarlar → Ses ve mikrofon → Sesle yazma'dan açılır.</Bilgi></span>
     <button class="btn ghost sm" onclick={() => api.notes.openDraw()}><Icon name="expand" size={14} />Ayrı pencerede aç</button>
   </div>
   <div class="area"><DrawBoard embedded /></div>

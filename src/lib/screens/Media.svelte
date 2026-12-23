@@ -772,7 +772,7 @@
   .round { width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(227, 194, 112, 0.94); color: #1b1608; display: grid; place-items: center; }
   .round.big { width: 56px; height: 56px; }
   .cbody { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-  .ctitle { font-weight: 600; font-size: 14.5px; line-height: 1.35; min-height: 2.7em; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ctitle { font-weight: 600; font-size: 14.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .cbody .spread .sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   @media (max-width: 980px) {

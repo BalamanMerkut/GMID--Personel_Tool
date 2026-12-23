@@ -291,7 +291,7 @@
   .eq.paused i { animation: none; height: 4px; background: var(--dim); }
   .eq i:nth-child(3) { animation-delay: 0.4s; }
   /* button { width: 100% } + yan boşluk taşırıyordu: genişlik kenarlardan hesaplanır. */
-  .upd, .ben { width: auto; margin: 0 10px 6px; }
+  .upd, .ben { width: calc(100% - 20px); margin: 0 10px 6px; }
   .ben { display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 7px; border-radius: 14px; border: 1px solid var(--line-2); background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02)); color: var(--text); }
   .ben:hover { border-color: rgba(227, 194, 112, 0.45); background: rgba(227, 194, 112, 0.08); }
   .ben[aria-current="page"] { border-color: rgba(227, 194, 112, 0.6); background: linear-gradient(90deg, rgba(227, 194, 112, 0.16), rgba(227, 194, 112, 0.04)); }

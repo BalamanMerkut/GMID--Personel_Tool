@@ -2,6 +2,7 @@
 <script lang="ts">
   // Oyun İçi Panel (Ctrl+Shift+G): oyunun üstünde yarı saydam katman. Ses, mikrofon, Oyun Modu, sayaç,
   // bu oyuna not, son klip, yaklaşan hatırlatıcılar. Esc ya da aynı tuş kapatır; odak oyuna döner.
+  import { klipAdi } from "../klipAdi";
   import Bilgi from "../components/Bilgi.svelte";
   import { onMount } from "svelte";
   import { api, inTauri } from "../api";
@@ -735,7 +736,7 @@
         {#if clip}
           <div class="clip">
             {#if clip.thumb}<img src={api.fileSrc(clip.thumb)} alt="" />{/if}
-            <span class="small">{clip.title ?? clip.name}</span>
+            <span class="small">{klipAdi(clip.title, clip.name, clip.kind)}</span>
           </div>
           <div class="quick">
             {#if clip.kind === "clip"}<button class="dev discord" onclick={fit}>Discord'a sığdır</button>{/if}

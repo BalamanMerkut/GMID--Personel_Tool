@@ -12,6 +12,7 @@
   import { getJson, setJson } from "../settings.svelte";
   import { klipPaylas } from "../social.svelte";
   import { notify } from "../toast.svelte";
+  import { klipAdi } from "../klipAdi";
   import type { Clip, FitChoice, FitOptions, FitResult } from "../types";
 
   let {
@@ -88,7 +89,7 @@
   const yukleniyor = $derived(sosyalKip && progress !== null && progress >= 1);
 
   onMount(() => {
-    ad = clip.title ?? clip.name;
+    ad = klipAdi(clip.title, clip.name, clip.kind);
     duration = clip.duration ?? 0;
     end = duration;
     const stop = on<{ id: string; progress: number }>("clip-fit", (e) => {

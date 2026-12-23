@@ -14,6 +14,7 @@
   import { sagMenuAc, type Isler } from "../sagMenu.svelte";
   import HoverPreview from "../components/HoverPreview.svelte";
   import type { IconName } from "../icons";
+  import { klipAdi } from "../klipAdi";
   import { ago } from "../time";
   import { notify } from "../toast.svelte";
   import { sosyal } from "../social.svelte";
@@ -148,7 +149,9 @@
   const byId = $derived(new Map(games.map((g) => [g.id, g])));
   const groupKey = (c: Clip) => (c.gameId && byId.has(c.gameId) ? c.gameId : OTHER);
   const groupName = (k: string) => (k === OTHER ? "Diğer" : (byId.get(k)?.name ?? "Diğer"));
-  const label = (c: Clip) => c.title ?? c.name;
+  const label = (c: Clip) => klipAdi(c.title, c.name, c.kind, now);
+  /** Adı zaten tarihliyse alt satırda tarih yinelenmez. */
+  const tarihli = (c: Clip) => !c.title && label(c) !== c.name;
 
   const counts = $derived({
     all: clips.length,
@@ -416,7 +419,7 @@
                 </div>
                 <b class="nm">{label(c)}</b>
                 <div class="crow">
-                  <span class="sub small tnum">{ago(c.createdAt, now)} · {mb(c.size)}</span>
+                  <span class="sub small tnum">{tarihli(c) ? "" : `${ago(c.createdAt, now)} · `}{mb(c.size)}</span>
                   <button class="mini uc" aria-label="Yapılabilecekler" title="Yapılabilecekler (sağ tık da olur)" onclick={(e) => sagMenuAc(e, isler(c))}><Icon name="more" size={18} /></button>
                 </div>
               </div>

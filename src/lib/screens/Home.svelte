@@ -18,6 +18,7 @@
   import { play } from "../player.svelte";
   import { effectiveQuality, getJson, setJson, settings } from "../settings.svelte";
   import { gecelerYukle, sohbetAc, sosyal } from "../social.svelte";
+  import { klipAdi } from "../klipAdi";
   import { ago, clock, relative, span, when } from "../time";
   import { notify } from "../toast.svelte";
   import type { Clip, Countdown, DealsSnapshot, FootballMatch, Game, NoteSummary, PlaySession, Reminder, Server, ServerStatus } from "../types";
@@ -98,7 +99,7 @@
     const n = notlar[0];
     if (n) l.push({ id: "not", simge: "note", ad: n.title || "Başlıksız not", alt: `Son notun · ${ago(n.updatedAt, simdi)}`, yap: git("note", n.id, "notes") });
     const k = klipler[0];
-    if (k) l.push({ id: "klip", simge: k.kind === "clip" ? "clip" : "camera", ad: k.title ?? k.name, resim: k.thumb ? api.fileSrc(k.thumb) : null, alt: `Son ${k.kind === "clip" ? "klibin" : "ekran görüntün"} · ${ago(k.createdAt, simdi)}`, yap: git("clip", k.id, "clips") });
+    if (k) l.push({ id: "klip", simge: k.kind === "clip" ? "clip" : "camera", ad: klipAdi(k.title, k.name, k.kind, simdi), resim: k.thumb ? api.fileSrc(k.thumb) : null, alt: `Son ${k.kind === "clip" ? "klibin" : "ekran görüntün"} · ${ago(k.createdAt, simdi)}`, yap: git("clip", k.id, "clips") });
     return l.slice(0, 5);
   });
 

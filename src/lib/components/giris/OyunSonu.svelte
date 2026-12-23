@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Oyun kapanınca Giriş Salonu'nda çıkan özet: kapak, süre, haftalık toplam, seri ve o oturumun klipleri.
+  import { klipAdi } from "../../klipAdi";
   import { api } from "../../api";
   import { requestFocus } from "../../focus.svelte";
   import Icon from "../../Icon.svelte";
@@ -45,7 +46,7 @@
     <div class="klipler">
       <div class="kareler">
         {#each o.klipler.slice(0, 3) as k (k.id)}
-          <button class="kare" onclick={() => git("clip", k.id, "clips")} title={k.title ?? k.name}>
+          <button class="kare" onclick={() => git("clip", k.id, "clips")} title={klipAdi(k.title, k.name, k.kind)}>
             {#if k.thumb}<img src={api.fileSrc(k.thumb)} alt="" loading="lazy" />{:else}<Icon name={k.kind === "clip" ? "clip" : "camera"} size={20} />{/if}
             {#if k.kind === "clip"}<span class="oy"><Icon name="play" size={12} /></span>{/if}
           </button>

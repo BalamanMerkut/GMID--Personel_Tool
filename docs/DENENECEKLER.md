@@ -703,3 +703,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.312 · Yılbaşı gecesi (v0.312)
 
 - [ ] 31 Aralık akşamı Giriş Salonu'nu aç: geri sayım ve havai fişek görünüyor mu?
+
+## v0.313 · v0.313 — Ekranlarda ince ayar
+
+- [ ] Klipler: ad vermediğin klipler "Klip · gün saat" diye okunuyor mu?
+- [ ] Çizim Tahtası: pencereyi küçültünce Kopyala düğmesi görünür kalıyor mu?

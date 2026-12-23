@@ -17,6 +17,15 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 313, tarih: "2026-12-23", baslik: "Ekranlarda ince ayar", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Kliplerin karışık dosya adı yerine \"Klip · 11 Eki 20:10\" yazar.", git: "clips" },
+      { yazi: "Bağlantı Testi ölçerken boş durmaz, sonuçların yeri görünür.", git: "ping" },
+      { yazi: "Küçük pencerede çizim tahtasının Kopyala düğmesi kesilmez.", git: "draw" },
+      { yazi: "Soru işaretleri ve silme çarpıları daha kolay tıklanır." },
+    ],
+  },
+  {
     v: 312, tarih: "2026-12-23", baslik: "Yılbaşı gecesi", nerede: "uygulama",
     maddeler: [
       { yazi: "31 Aralık akşamı Giriş Salonu'nda havai fişekler ve yeni yıla geri sayım var.", git: "home" },

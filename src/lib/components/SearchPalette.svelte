@@ -11,6 +11,7 @@
   import { eylemBul, type Eylem } from "../eylemler";
   import { play } from "../player.svelte";
   import { notify } from "../toast.svelte";
+  import { klipAdi } from "../klipAdi";
   import type { SearchHit } from "../types";
 
   let { open = $bindable(false), onnavigate, son = [] }: { open: boolean; onnavigate: (route: string) => void; son?: string[] } = $props();
@@ -115,7 +116,7 @@
     out.push(...yerBul(q).map((v) => satir(v, "Yerler")));
     for (const h of hits) {
       const [group, icon] = KIND[h.kind];
-      out.push({ key: `${h.kind}-${h.id}`, group, icon, title: h.title, sub: h.sub, image: h.image, go: () => void openHit(h) });
+      out.push({ key: `${h.kind}-${h.id}`, group, icon, title: h.kind === "clip" ? klipAdi(null, h.title, h.sub.startsWith("Klip") ? "clip" : "shot") : h.title, sub: h.sub, image: h.image, go: () => void openHit(h) });
     }
     if (!out.length && q.length >= 2) {
       for (const id of ["dosya", "library", "feed", "settings", "yenilikler"]) {

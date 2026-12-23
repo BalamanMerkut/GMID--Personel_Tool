@@ -215,7 +215,7 @@
     <div class="htx">
       <h2>Format</h2>
       <p class="sub">
-        Formattan sonra programları tek tek indirme.<Bilgi>Listeni yap; ister şimdi tek tıkla kur, ister USB'ye bir
+        Bilgisayara format atınca programlarını tek seferde geri kur.<Bilgi>Listeni yap; ister şimdi tek tıkla kur, ister USB'ye bir
         <b>Format Kiti</b> çıkar: formattan sonra <b>Kur.bat</b>'a çift tıklarsın, programlar kurulur, GMID de ayarları ve
         geçmişiyle geri gelir.</Bilgi></p>
       {#if installedError}

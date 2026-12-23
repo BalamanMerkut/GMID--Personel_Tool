@@ -300,9 +300,9 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
   .card { display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.02); transition: border-color 0.15s, transform 0.15s; }
   .card:hover { border-color: var(--gold-dim); transform: translateY(-2px); }
-  .card.fresh { border: 2px solid var(--bad); box-shadow: 0 0 0 3px rgba(224, 106, 106, 0.16), 0 8px 24px rgba(224, 106, 106, 0.12); }
-  .card.fresh:hover { border-color: #f08080; }
-  .newtag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 6px; background: var(--bad); color: #fff; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; }
+  .card.fresh { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 8px 24px rgba(227, 194, 112, 0.12); }
+  .card.fresh:hover { border-color: var(--gold-glow); }
+  .newtag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 6px; background: var(--gold); color: #1b1608; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; }
   .newtag.sm { font-size: 12px; padding: 1px 6px; margin-left: 8px; vertical-align: 2px; }
   .newtag.corner { position: absolute; right: 8px; top: 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
   .newhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -334,7 +334,7 @@
   .up span { display: flex; flex-direction: column; gap: 2px; }
   .wish { display: flex; flex-direction: column; gap: 6px; }
   .wrow { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid transparent; }
-  .wrow.fresh { border: 2px solid var(--bad); background: rgba(224, 106, 106, 0.06); }
+  .wrow.fresh { border-color: rgba(227, 194, 112, 0.55); background: rgba(227, 194, 112, 0.07); }
   .wrow img, .wph { width: 44px; height: 58px; object-fit: cover; border-radius: 6px; background: var(--coal-2); flex: none; }
   .wn { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   .off { font-weight: 800; color: #1b1608; background: var(--good); padding: 3px 8px; border-radius: 6px; }

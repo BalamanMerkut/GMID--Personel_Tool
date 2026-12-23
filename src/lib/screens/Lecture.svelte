@@ -115,8 +115,8 @@
         <div>
           <h2 class="h2">Ders kaydı</h2>
           <p class="sub small">
-            Ders başlarken başlat: hocanın söyledikleri <b>burada, arka planda</b> canlı yazıya dökülür (imlecin olduğu yere
-            yazmaz; DEBSIS, Zoom, Teams ya da tarayıcıda ders açıkken rahatça başka şey yapabilirsin). Ses bu bilgisayardan çıkmaz.<Bilgi>Bitince dakika
+            Hocanın söyledikleri arka planda canlı yazıya dökülür; ses bu bilgisayardan çıkmaz.<Bilgi>Ders başlarken başlat.
+            Yazı imlecin olduğu yere değil <b>buraya</b> gelir; DEBSIS, Zoom, Teams ya da tarayıcıda ders açıkken başka şey yapabilirsin. Bitince dakika
             işaretleriyle <b>Notlar</b>'a kaydedilir.</Bilgi></p>
         </div>
       </div>

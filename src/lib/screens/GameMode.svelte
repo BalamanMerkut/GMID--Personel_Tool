@@ -409,7 +409,7 @@
   .del:hover { color: var(--bad); border-color: var(--bad); }
   .use { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
   .chip { display: inline-flex; align-items: center; gap: 6px; }
-  .chip button { border: 0; background: none; color: var(--muted); padding: 0; display: grid; }
+  .chip button { border: 0; background: none; color: var(--muted); padding: 7px; margin: -7px -9px -7px -5px; display: grid; }
   .chip button:hover { color: var(--bad); }
   @media (max-width: 640px) {
     .hero { flex-direction: column; align-items: stretch; }
