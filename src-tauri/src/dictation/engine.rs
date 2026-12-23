@@ -27,6 +27,9 @@ pub const IDLE_STOP_GAME: Duration = Duration::from_secs(5 * 60);
 /// Oyun yokken model daha uzun hazır bekler: aradan sonraki dikte modeli yeniden yüklemeyi beklemesin.
 pub const IDLE_STOP: Duration = Duration::from_secs(2 * 60 * 60);
 
+/// Oyun açılınca modeli atmadan önce beklenen süre (yanlışlıkla açılıp kapanan oyunlar için).
+const OYUN_OTURMA: Duration = Duration::from_secs(30);
+
 fn exe(name: &str) -> String {
     if cfg!(windows) {
         format!("{name}.exe")
@@ -67,6 +70,15 @@ impl Server {
         kill_tree(self.child.id());
         let _ = self.child.kill();
         let _ = self.child.wait();
+    }
+}
+
+/// Model bellekten atılsın mı: `bos` ne zamandır kullanılmıyor, `oyun` oyun ne zamandır açık. Oyun açıldığından
+/// beri hiç kullanılmadıysa beklenmez (ekran kartı belleği oyuna kalsın).
+fn kapanmali(bos: Duration, oyun: Option<Duration>) -> bool {
+    match oyun {
+        None => bos > IDLE_STOP,
+        Some(o) => bos > IDLE_STOP_GAME || (o >= OYUN_OTURMA && bos >= o),
     }
 }
 
@@ -253,17 +265,31 @@ impl Engine {
         *self.last_used.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
     }
 
-    /// Uzun süre kullanılmadıysa sunucuları kapatır (arka plan zamanlayıcısı çağırır).
-    pub fn stop_if_idle(&self, gaming: bool) {
-        let limit = if gaming { IDLE_STOP_GAME } else { IDLE_STOP };
-        let idle = self
+    /// Uzun süre kullanılmadıysa sunucuları kapatır (arka plan zamanlayıcısı çağırır). `oyun`: oyun ne
+    /// zamandır açık. Bir şey kapandıysa `true`.
+    pub fn stop_if_idle(&self, oyun: Option<Duration>) -> bool {
+        let bos = self
             .last_used
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .is_some_and(|t| t.elapsed() > limit);
-        if idle {
-            self.shutdown();
+            .map(|t| t.elapsed());
+        if !self.acik_sunucu() || !bos.is_some_and(|b| kapanmali(b, oyun)) {
+            return false;
         }
+        self.shutdown();
+        true
+    }
+
+    /// Ana Whisper sunucusu çalışıyor mu (model bellekte)?
+    pub fn hazir(&self) -> bool {
+        self.running_on_gpu().is_some()
+    }
+
+    /// Bellekte duran bir sunucu var mı? O an çalışan ya da yüklenen beklenmez (sonraki turda bakılır).
+    fn acik_sunucu(&self) -> bool {
+        [&self.whisper, &self.spare, &self.llama]
+            .iter()
+            .any(|m| m.try_lock().is_ok_and(|g| g.is_some()))
     }
 
     pub fn shutdown(&self) {
@@ -1054,6 +1080,20 @@ pub fn install_llm(app: &AppHandle, root: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn oyun_acilinca_model_atilir() {
+        let s = Duration::from_secs;
+        // Oyun yok: iki saat bekler.
+        assert!(!kapanmali(s(3600), None));
+        assert!(kapanmali(s(3 * 3600), None));
+        // Oyun yeni açıldı: önce biraz beklenir, sonra oyundan önce yüklenmiş model atılır.
+        assert!(!kapanmali(s(60), Some(s(10))));
+        assert!(kapanmali(s(60), Some(s(40))));
+        // Oyunda kullanıldı: beş dakika hazır kalır.
+        assert!(!kapanmali(s(100), Some(s(1000))));
+        assert!(kapanmali(s(301), Some(s(1000))));
+    }
 
     #[test]
     fn ekran_karti_gunlukten_anlasilir() {

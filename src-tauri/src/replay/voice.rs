@@ -779,6 +779,10 @@ fn solve(app: &AppHandle, audio: Vec<i16>, fallback: String) {
 /// Küçük modelin emin olamadığı kendi komutunu Whisper'la (sesle yazmanın modeli) doğrular; doğruysa açar.
 /// Whisper kurulu değilse sessizce vazgeçer (yalnız kayıt). Dinlemeyi bekletmemek için ayrı iş parçacığında.
 fn whisperla_dogrula(app: &AppHandle, audio: Vec<i16>, c: Custom) {
+    // Oyunda yalnız bir tahmin için ekran kartına model yüklenmez (oyun o an takılıyordu).
+    if crate::panel::oyun_acik(app) && !app.state::<crate::dictation::Dictation>().engine.hazir() {
+        return;
+    }
     let app = app.clone();
     std::thread::spawn(move || {
         match crate::dictation::hear_short(&app, &audio, &format!("{}.", c.phrase)) {

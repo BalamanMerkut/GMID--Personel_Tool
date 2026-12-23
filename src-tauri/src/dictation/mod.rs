@@ -472,10 +472,33 @@ pub fn apply(app: &AppHandle) {
         });
         // Uzun süre kullanılmayan sunucular kapanır.
         let app3 = app.clone();
-        std::thread::spawn(move || loop {
-            std::thread::sleep(std::time::Duration::from_secs(60));
-            let gaming = !app3.state::<crate::games::Games>().running_ids().is_empty();
-            app3.state::<Dictation>().engine.stop_if_idle(gaming);
+        std::thread::spawn(move || {
+            let mut oyun: Option<std::time::Instant> = None;
+            // Model oyun için bellekten atıldıysa oyun bitince yeniden hazırlanır.
+            let mut geri_yukle = false;
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(20));
+                let d = app3.state::<Dictation>();
+                if crate::panel::oyun_acik(&app3) {
+                    let basla = *oyun.get_or_insert_with(std::time::Instant::now);
+                    if d.engine.stop_if_idle(Some(basla.elapsed())) {
+                        crate::log!("Sesle yazma: oyun açık, model bellekten atıldı");
+                        geri_yukle = true;
+                    }
+                    continue;
+                }
+                oyun = None;
+                d.engine.stop_if_idle(None);
+                if std::mem::take(&mut geri_yukle)
+                    && d.enabled.load(Ordering::SeqCst)
+                    && app3
+                        .state::<Db>()
+                        .setting_json::<bool>(PRELOAD_KEY)
+                        .unwrap_or(true)
+                {
+                    warm_up(&app3);
+                }
+            }
         });
     }
     #[cfg(not(windows))]

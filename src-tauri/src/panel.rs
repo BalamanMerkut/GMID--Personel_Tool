@@ -504,6 +504,11 @@ pub fn foreground_fullscreen() -> bool {
     false
 }
 
+/// Kütüphanedeki bir oyun açık mı.
+pub fn oyun_acik(app: &AppHandle) -> bool {
+    !app.state::<crate::games::Games>().running_ids().is_empty()
+}
+
 #[cfg(windows)]
 fn foreground() -> (Option<isize>, Option<Rect>) {
     use windows::Win32::Graphics::Gdi::{

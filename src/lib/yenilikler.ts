@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 292, tarih: "2026-12-23", baslik: "Oyun açılınca ekran kartı belleği boşalır", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Oyun açıldıktan yarım dakika kadar sonra sesle yazma modeli ekran kartı belleğinden atılır, oyun kapanınca kendiliğinden geri yüklenir. Oyunda ilk dikte bu yüzden biraz geç başlar.", git: "settings/dikte" },
+      { yazi: "Oyunda sesli komuta benzeyen bir söz duyulunca artık model yüklenmez. Kendi komutlarını oyunda biraz daha net söylemen gerekebilir.", git: "settings/dikte" },
+    ],
+  },
+  {
     v: 291, tarih: "2026-12-23", baslik: "GMID oyunu yavaşlatıyor mu?", nerede: "uygulama",
     maddeler: [
       { yazi: "Oyun Modu'nda yeni test: klip kaydı açık ve kapalıyken oyununun FPS'ini ölçer, farkı söyler, tek dokunuşla hafifletir.", git: "gamemode" },

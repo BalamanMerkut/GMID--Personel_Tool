@@ -554,3 +554,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Araçlar → Bilgisayar → Oyun Modu: "GMID oyunu yavaşlatıyor mu?" kartında Testi başlat'a bas, oyuna geç ve bir dakika sabit dur. Sonuç oyunun üstünde ve kartta görünmeli.
 - [ ] Test bitince klip kaydı kendiliğinden geri gelmeli (Ayarlar → Klip kaydı: Kaydediyor).
 - [ ] Ayarlar → Klip kaydı'nda Kodlayıcı kutusunda NVIDIA yazmalı; İşlemci yazıyorsa uyarı görünür.
+
+## v0.292 · Oyunda ekran kartı belleği (v0.292)
+
+- [ ] Oyunu aç, bir dakika bekle: Görev Yöneticisi'nde whisper-server görünmemeli. Oyunu kapatınca yarım dakika içinde geri gelmeli.
+- [ ] Oyundayken sesle yazmayı kullan: ilk seferde biraz bekletip sonra normal hızda çalışmalı.
+- [ ] Oyundayken kendi sesli komutlarını dene: çalışıyor mu, hiç duymadığı oluyor mu?
