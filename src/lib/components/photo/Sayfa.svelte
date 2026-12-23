@@ -6,7 +6,7 @@
   import Icon from "../../Icon.svelte";
   import { canvas } from "../../photo/pipeline";
   import { blobToBitmap, pickImages, readBlob, savePdf, sizeText, stem, toBlob } from "../../photo/io";
-  import { boy, diz, dpiOku, kartMi, kartOlcegi, KART, kenarBul, kutu, pdfYaz, TAM, type Parca } from "../../photo/sayfa";
+  import { boy, diz, dpiOku, kartMi, kartOlcegi, KART, kenarBul, kutu, netlestir, pdfYaz, TAM, type Parca } from "../../photo/sayfa";
   import { api } from "../../api";
   import { notify } from "../../toast.svelte";
   import Bilgi from "../Bilgi.svelte";
@@ -18,6 +18,7 @@
   let sec = $state(0);
   let yatay = $state(false);
   let gri = $state(false);
+  let net = $state(false);
   let yazi = $state("");
   let mesgul = $state(false);
   let kayitli = $state("");
@@ -38,6 +39,9 @@
   const secili = $derived(parcalar.find((p) => p.id === sec) ?? null);
   const egim = $derived(secili ? Math.round((secili.rot - Math.round(secili.rot / 90) * 90) * 10) / 10 : 0);
 
+  /** Resmin kâğıttaki boyuna göre çözünürlüğü; baskı için yetersizse sayı, yeterliyse 0. */
+  const dusuk = $derived(secili && 25.4 / secili.k < 220 ? Math.round(25.4 / secili.k) : 0);
+
   function anla() {
     gecmis = [...gecmis.slice(-49), parcalar];
     kayitli = "";
@@ -57,14 +61,14 @@
     degis(secili.id, d(secili));
   }
 
-  function kenarlar(b: ImageBitmap) {
+  function kenarlar(b: ImageBitmap, dpi: number | null = null) {
     const s = Math.min(1, 500 / Math.max(b.width, b.height));
     const c = canvas(b.width * s, b.height * s);
     const x = c.getContext("2d", { willReadFrequently: true })!;
     x.fillStyle = "#fff";
     x.fillRect(0, 0, c.width, c.height);
     x.drawImage(b, 0, 0, c.width, c.height);
-    return kenarBul(x.getImageData(0, 0, c.width, c.height));
+    return kenarBul(x.getImageData(0, 0, c.width, c.height), dpi ? 25.4 / dpi / s : 0);
   }
 
   async function ekle(l: { blob: Blob; ad: string }[]) {
@@ -74,12 +78,16 @@
       try {
         const bmp = await blobToBitmap(blob);
         const dpi = dpiOku(new Uint8Array(await blob.slice(0, 65536).arrayBuffer()));
-        const bulunan = kenarlar(bmp);
+        const bulunan = kenarlar(bmp, dpi);
         const p: Parca = { id: ++no, ad, bmp, k: dpi ? 25.4 / dpi : 90 / bmp.width, kirp: bulunan ?? TAM, x: PW / 2, y: PH / 2, rot: 0 };
         if (bulunan) kirpilan++;
         const { w, h } = boy(p);
         // Kart biçimindeyse gerçek kimlik boyu; değilse taramadaki boyu, o da yoksa 9 cm. Kâğıttan taşmaz.
-        if (kartMi(w, h)) p.k = kartOlcegi(p);
+        if (kartMi(w, h)) {
+          p.k = kartOlcegi(p);
+          // Kimlikte yazılar minik: fotokopi gibi netleştirme kendiliğinden açılır.
+          net = true;
+        }
         else if (!dpi && bulunan) p.k *= 90 / w;
         const b = kutu(p);
         p.k *= Math.min(1, (PW - 24) / b.w, (PH - 24) / b.h);
@@ -156,7 +164,7 @@
 
   // ——— Çizim ———
   /** Resmin görünen bölgesi: gri tonlama ve üstüne yazıyla. Yazı, resim nasıl dönerse dönsün kâğıda göre düz okunur. */
-  function boya(c: HTMLCanvasElement, p: Parca, W: number, H: number, griMi: boolean, metin: string) {
+  function boya(c: HTMLCanvasElement, p: Parca, W: number, H: number, griMi: boolean, netMi: boolean, metin: string) {
     c.width = Math.max(1, Math.round(W));
     c.height = Math.max(1, Math.round(H));
     const x = c.getContext("2d")!;
@@ -167,6 +175,11 @@
     const { kirp: r, bmp } = p;
     x.drawImage(bmp, r.x0 * bmp.width, r.y0 * bmp.height, (r.x1 - r.x0) * bmp.width, (r.y1 - r.y0) * bmp.height, 0, 0, c.width, c.height);
     x.filter = "none";
+    if (netMi) {
+      const v = x.getImageData(0, 0, c.width, c.height);
+      netlestir(v, (c.width / boy(p).w) * 0.2);
+      x.putImageData(v, 0, 0);
+    }
     if (!metin.trim()) return;
     const mm = c.width / boy(p).w;
     x.translate(c.width / 2, c.height / 2);
@@ -186,18 +199,18 @@
       }
   }
 
-  type Onizle = [Parca, boolean, string];
+  type Onizle = [Parca, boolean, boolean, string];
   function onizle(c: HTMLCanvasElement, ilk: Onizle) {
     let son: Onizle | null = null;
     const ciz = (y: Onizle) => {
-      const [p, g, m] = y;
+      const [p, g, n, m] = y;
       // Yalnız taşınınca ya da büyütülünce yeniden çizmek gerekmez.
-      if (son && son[1] === g && son[2] === m && son[0].kirp === p.kirp && son[0].bmp === p.bmp && (!m.trim() || (son[0].rot === p.rot && son[0].k === p.k))) return;
+      if (son && son[1] === g && son[2] === n && son[3] === m && son[0].kirp === p.kirp && son[0].bmp === p.bmp && (!m.trim() || (son[0].rot === p.rot && son[0].k === p.k))) return;
       son = y;
       const w = (p.kirp.x1 - p.kirp.x0) * p.bmp.width;
       const h = (p.kirp.y1 - p.kirp.y0) * p.bmp.height;
       const s = Math.min(1, 1100 / Math.max(w, h));
-      boya(c, p, w * s, h * s, g, m);
+      boya(c, p, w * s, h * s, g, n, m);
     };
     ciz(ilk);
     return { update: ciz };
@@ -323,11 +336,11 @@
       const l = [];
       for (const p of parcalar) {
         const { w, h } = boy(p);
-        // Baskıda 400 nokta/inçten fazlası görünmez; dosya boşuna büyümesin.
-        const px = Math.min((p.kirp.x1 - p.kirp.x0) * p.bmp.width, (w / 25.4) * 400);
+        // Baskıda 600 nokta/inçten fazlası görünmez. Düşük taramayı yazıcı kaba büyütmesin diye 300'e burada çıkarılır.
+        const px = Math.min(Math.max((p.kirp.x1 - p.kirp.x0) * p.bmp.width, (w / 25.4) * 300), (w / 25.4) * 600, 9000);
         const c = canvas(1, 1);
-        boya(c, p, yazi.trim() ? Math.max(px, (w / 25.4) * 200) : px, ((yazi.trim() ? Math.max(px, (w / 25.4) * 200) : px) * h) / w, gri, yazi);
-        l.push({ jpeg: new Uint8Array(await (await toBlob(c, "jpg", 0.93)).arrayBuffer()), px: c.width, py: c.height, x: p.x, y: p.y, w, h, rot: p.rot });
+        boya(c, p, px, (px * h) / w, gri, net, yazi);
+        l.push({ jpeg: new Uint8Array(await (await toBlob(c, "jpg", 0.95)).arrayBuffer()), px: c.width, py: c.height, x: p.x, y: p.y, w, h, rot: p.rot });
       }
       const pdf = new Blob([pdfYaz(l, PW, PH) as BlobPart], { type: "application/pdf" });
       const yol = await savePdf(pdf, "sayfa.pdf");
@@ -376,6 +389,7 @@
         <button class="cb" class:on={yatay} aria-pressed={yatay} onclick={() => yonDegis(true)}>Yatay</button>
       </div>
       <label class="tg"><Switch label="Siyah beyaz" checked={gri} onchange={(v) => { gri = v; kayitli = ""; }} />Siyah beyaz</label>
+      <label class="tg"><Switch label="Netleştir" checked={net} onchange={(v) => { net = v; kayitli = ""; }} />Netleştir<Bilgi>Fotokopi gibi: gri zemin beyaza çekilir, yazılar koyulaşır. Sıradan fotoğrafta kapat.</Bilgi></label>
       <label class="al">
         <span>Üstüne yazı<Bilgi>Resimlerin üstüne soluk ve çapraz yazılır. Kimlik kopyana ne için verdiğini yazarsan başka işte kullanılması zorlaşır.</Bilgi></span>
         <input bind:value={yazi} oninput={() => (kayitli = "")} maxlength="60" placeholder="Örn. Yalnız ev kiralama için" />
@@ -398,6 +412,7 @@
           <button class="cb" onclick={sigdir}>Sayfaya sığdır</button>
         </div>
         <label class="al yan"><span>Genişlik (cm)</span><input type="number" min="0.5" max="40" step="0.1" value={(boy(secili).w / 10).toFixed(1)} onchange={(e) => genislik(+e.currentTarget.value)} /></label>
+        {#if dusuk}<p class="uy">Tarama kalitesi düşük ({dusuk} dpi), baskıda bulanık çıkar.<Bilgi>Yazıcının tarama ekranında çözünürlüğü 300 ya da 600 dpi seçip yeniden tara. Düşük taramadan net yazı çıkarılamaz.</Bilgi></p>{/if}
         <div class="chips">
           <button class="cb" onclick={kirpma}><Icon name="shrink" size={13} />{secili.kirp === TAM ? "Boş kenarları kırp" : "Kırpmayı kaldır"}</button>
           <button class="cb sil" onclick={sil}><Icon name="trash" size={13} />Çıkar</button>
@@ -413,7 +428,7 @@
             {@const b = boy(p)}
             <canvas
               class="resim"
-              use:onizle={[p, gri, yazi]}
+              use:onizle={[p, gri, net, yazi]}
               style:left="{p.x * olcek}px" style:top="{p.y * olcek}px" style:width="{b.w * olcek}px" style:height="{b.h * olcek}px"
               style:transform="translate(-50%, -50%) rotate({p.rot}deg)"
               onpointerdown={(e) => bas(e, p, "tasi")} onpointermove={oynat} onpointerup={birak} onpointercancel={birak}
@@ -470,6 +485,7 @@
   .al input[type="range"] { width: 100%; accent-color: var(--gold); }
   .al.yan { flex-direction: row; align-items: center; justify-content: space-between; }
   .al.yan input { width: 86px; }
+  .uy { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--gold); }
   .stage { position: relative; min-width: 0; min-height: 0; display: grid; place-items: center; border-radius: 14px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.25); overflow: hidden; user-select: none; }
   .kagit { position: relative; background: #fff; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); }
   .ic { position: absolute; inset: 0; overflow: hidden; }

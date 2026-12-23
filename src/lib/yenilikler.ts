@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 304, tarih: "2026-12-23", baslik: "Kimlik fotokopisi: gri zemin yok, yazılar net", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Tarayıcının gri ya da gölgeli kâğıdı artık PDF'e girmez; yalnız kimlik kalır.", git: "photo:sayfa" },
+      { yazi: "Netleştir: zemin beyaza çekilir, yazılar koyulaşır. Kimlikte kendiliğinden açılır, istersen kapat.", git: "photo:sayfa" },
+      { yazi: "Tarama baskı için düşük kaliteliyse uyarır.", git: "photo:sayfa" },
+    ],
+  },
+  {
     v: 303, tarih: "2026-12-23", baslik: "Soluk taranmış kimlik de doğru kırpılır", nerede: "uygulama",
     maddeler: [
       { yazi: "A4 Sayfa: kâğıda çok yakın renkte taranmış kimliğin kenarları artık kesilmez.", git: "photo:sayfa" },

@@ -632,3 +632,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.303 · Soluk kimlik taraması (v0.303)
 
 - [ ] A4 Sayfa'ya kendi kimlik taramanı bırak: kartın dört kenarı da tam mı?
+
+## v0.304 · Kimlik fotokopisi, gri zemin (v0.304)
+
+- [ ] Aynı iki taramayı A4 Sayfa'ya yeniden bırak: gri kısım gitti mi, kartın dört kenarı tam mı?
+- [ ] Yazdır: yazılar öncekinden net mi?
+- [ ] "Tarama kalitesi düşük" uyarısı çıkıyor mu, kaç dpi yazıyor?
