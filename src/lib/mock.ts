@@ -1748,6 +1748,8 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
       return "482915";
     case "bridge_unpair":
       return;
+    case "open_data_folder":
+      return;
     case "extension_install":
       return "C:\\Users\\Sen\\Documents\\GMID Tool\\Eklenti";
     case "search_all": {

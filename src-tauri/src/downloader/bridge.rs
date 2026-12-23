@@ -105,6 +105,11 @@ impl Bridge {
             return Err("Kod yanlış.");
         }
         *guard = None;
+        // İkinci tarayıcı ya da Chrome hesabı aynı anahtarı alır: yenisi üretilseydi ilk hesabın bağlantısı kopardı.
+        // "Bağlantıyı kaldır" anahtarı siler, hepsinin bağlantısı kesilir.
+        if let Ok(Some(t)) = db.setting(TOKEN_KEY) {
+            return Ok(t);
+        }
         let token = format!("{:016x}{:016x}", random_u64(), random_u64());
         db.set_setting(TOKEN_KEY, &token)
             .map_err(|_| "Kaydedilemedi")?;
@@ -390,8 +395,14 @@ mod tests {
         assert_eq!(token.len(), 32);
         assert!(b.try_pair(&db, &code).is_err(), "kod tek kullanımlık");
         assert!(b.status(&db).paired);
+        // İkinci Chrome hesabı bağlanınca birincisi bağlı kalır.
+        let code = b.start_pairing();
+        assert_eq!(b.try_pair(&db, &code).unwrap(), token);
         b.unpair(&db);
         assert!(!b.status(&db).paired);
+        // Kaldırıldıktan sonra eski anahtar geri gelmez.
+        let code = b.start_pairing();
+        assert_ne!(b.try_pair(&db, &code).unwrap(), token);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

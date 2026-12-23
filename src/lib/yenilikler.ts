@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 301, tarih: "2026-12-23", baslik: "Eklentiyi başka Chrome hesabına kur", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Tarayıcı eklentisi kartında artık her zaman Klasörü aç ve Başka hesaba kur düğmeleri var.", git: "videos" },
+      { yazi: "Birden çok Chrome hesabı ve tarayıcı aynı anda bağlı kalır; yenisini bağlayınca eskisi kopmaz.", git: "videos" },
+      { yazi: "Aramaya (Ctrl+K) \"eklenti\" yazınca klasör doğrudan açılır." },
+    ],
+  },
+  {
     v: 300, tarih: "2026-12-23", baslik: "Sunucu Windows'la birlikte açılsın", nerede: "uygulama",
     maddeler: [
       { yazi: "Bilgisayarı yeniden başlatınca GMID sunucusu ve Discord botu kendiliğinden geri gelebilir; bir kez açman yeter (yalnız yönetici).", git: "settings/topluluk" },

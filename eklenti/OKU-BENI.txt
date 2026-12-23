@@ -9,6 +9,8 @@ Kurulum:
 
 Sonra eklenti simgesine tıkla, GMID Tool'daki 6 haneli eşleştirme kodunu yaz.
 
+Birden çok Chrome hesabı ya da tarayıcı: her birine aynı klasörü yükle, her biri için yeni kod al. Hepsi birlikte çalışır.
+
 Kullanım:
  - Herhangi bir sitede videonun üstüne gel: sağ üstte "GMID ile indir" düğmesi çıkar.
  - Videoya sağ tıkla → "GMID Tool ile indir" → kaliteyi seç.

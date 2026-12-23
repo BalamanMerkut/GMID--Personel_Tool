@@ -103,6 +103,8 @@ export function eylemBul(soru: string): Eylem[] {
     const on = !has(/en hafif/) || !kapat(t);
     out.push({ id: "enhafif", ad: on ? "Oyunda GMID'i en hafife al" : "Oyunda GMID'i normale döndür", alt: on ? "Oyun açıkken klip, sesli komut ve indirmeler durur" : "Klip, sesli komut ve indirmeler oyunda da sürer", simge: "bolt", yap: () => api.fps.oyundaSec(on).then(() => notify(on ? "Oyunda en hafif: açık" : "Oyunda en hafif: kapalı", "bolt")) });
   }
+  if (has(/eklenti/))
+    out.push({ id: "eklenti", ad: "Eklenti klasörünü aç", alt: "Chrome ya da Opera'ya yüklenen klasör", simge: "folder", yap: () => api.videos.openExtension() });
   if (has(/sesle yaz|dikte/))
     out.push({ id: "dikte", ad: "Sesle yazmayı aç ya da kapat", alt: "Ctrl + Alt basılı tut, konuş", simge: "mic", yap: () => api.dictation.toggle().then((v) => notify(v ? "Sesle yazma açık" : "Sesle yazma kapalı", v ? "mic" : "micoff")) });
   if (has(/klip (kaydet|al)|klibi kaydet|son dakikayi kaydet/))

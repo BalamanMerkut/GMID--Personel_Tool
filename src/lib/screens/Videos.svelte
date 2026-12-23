@@ -101,6 +101,11 @@
     void loadTools();
     void api.fps.oyunda().then((x) => (oyunda = x.etkin)).catch(() => {});
     void loadBridge();
+    // Ayarlar'daki "Başka hesaba kur" buraya adımlar açık gelir.
+    if (sessionStorage.getItem("eklenti.kur")) {
+      sessionStorage.removeItem("eklenti.kur");
+      void baskaHesap();
+    }
     const stops = [
       on<OyundaDurum>("oyunda", (x) => (oyunda = x.etkin)),
       on<ToolProgress>("tools-progress", (p) => {
@@ -108,6 +113,7 @@
       }),
       on("bridge-changed", () => {
         pairCode = null;
+        showSteps = false;
         notify("Tarayıcı eklentisi bağlandı", "check");
         void loadBridge();
       }),
@@ -269,6 +275,14 @@
     } catch (e) {
       notify(String(e), "info");
     }
+  }
+
+  const klasoruAc = () => api.videos.openExtension().catch((e) => notify(String(e), "info"));
+
+  async function baskaHesap() {
+    showSteps = !showSteps;
+    pairCode = null;
+    if (showSteps) await prepareExtension();
   }
 
   async function copy(text: string, what: string) {
@@ -519,9 +533,13 @@
             <b>GMID Tool ile indir</b> menüsünden kalite seçebilir, eklenti simgesinden sayfadaki videoları görebilirsin.</Bilgi></p>
           <p class="sub small">Uygulama güncellenince eklenti de güncellenir: <code>chrome://extensions</code> sayfasında GMID'in ⟳ (yenile) düğmesine bir kez bas.</p>
           <div class="row">
-            <button class="link" onclick={() => (showSteps = !showSteps)}>{showSteps ? "Adımları gizle" : "Kurulum adımları"}</button>
-            <button class="link dangerlink" onclick={unpair}>Bağlantıyı kaldır</button>
+            <button class="btn ghost sm" onclick={klasoruAc}><Icon name="folder" size={15} />Klasörü aç</button>
+            <button class="btn ghost sm" aria-expanded={showSteps} onclick={baskaHesap}>{#if !showSteps}<Icon name="plus" size={15} />{/if}{showSteps ? "Adımları gizle" : "Başka hesaba kur"}</button>
           </div>
+          {#if showSteps}
+            <p class="sub small">Bu adımları öbür Chrome hesabında ya da tarayıcıda yap.<Bilgi>Şu an bağlı olan hesap bağlı kalır; birden çok hesap ve tarayıcı aynı anda çalışır.</Bilgi></p>
+          {/if}
+          <button class="link dangerlink small" onclick={unpair}>Bağlantıyı kaldır (bütün hesaplarda)</button>
         {:else}
           <p class="state"><span class="dot"></span>Henüz bağlı değil</p>
           <p class="sub small">Chrome ve Opera'da videoyu sayfadan çıkmadan indirmek için. Kurulumu bir kez yapılır.</p>
@@ -535,7 +553,7 @@
                 <div class="path small">{extPath}</div>
                 <div class="row">
                   <button class="btn ghost sm" onclick={() => copy(extPath ?? "", "Klasör yolu")}><Icon name="copy" size={15} />Yolu kopyala</button>
-                  <button class="btn ghost sm" onclick={() => api.openDataFolder("Eklenti")}><Icon name="folder" size={15} />Aç</button>
+                  <button class="btn ghost sm" onclick={klasoruAc}><Icon name="folder" size={15} />Aç</button>
                 </div>
               {:else}
                 <button class="btn sm" onclick={prepareExtension}><Icon name="folder" size={15} />Hazırla</button>

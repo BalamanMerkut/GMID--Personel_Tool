@@ -615,3 +615,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Ayarlar → Hesap ve paylaşım → Sunucu Windows'la birlikte açılsın'ı aç (sunucu 0.69 gelince görünür).
 - [ ] Bilgisayarı yeniden başlat: sunucu görev çubuğunda küçük pencerede açıldı mı, bot çevrim içi mi?
 - [ ] Altınların ve ayarların yerinde mi?
+
+## v0.301 · Eklenti ikinci hesapta (v0.301)
+
+- [ ] Müzik ve Video → İndirici → Tarayıcı eklentisi → Başka hesaba kur: adımlar açıldı mı?
+- [ ] Öbür Chrome hesabında klasörü yükle, kodu yaz: bağlandı mı?
+- [ ] İlk hesapta video indir: hâlâ çalışıyor mu?

@@ -29,7 +29,7 @@ export const SCREENS: Screen[] = [
   e("media", "Müzik", "headphones", "İndirdiğin şarkılar, listeler ve sözler.", "müzikler müzik odası şarkı çal playlist liste söz karaoke spotify mp3 oynatıcı medya"),
   e("mvideos", "Video", "play", "İndirdiğin videolar: altyazıyla izle, kırp.", "videolar video izle oynatıcı altyazı film izle dizi izle medya"),
   e("films", "Film & Dizi", "film", "Film ve dizi arşivin, puanların, izleneceklerin.", "film ve dizi arşivi sinema odası film öner ne izlesem ne izlesek izlenecek puan ver imdb letterboxd"),
-  e("videos", "İndirici", "download", "Bağlantıyı yapıştır, kaliteyi seç, indir.", "video indirici indir youtube tiktok instagram twitter mp3 indir şarkı indir müzik indir link bağlantı download"),
+  e("videos", "İndirici", "download", "Bağlantıyı yapıştır, kaliteyi seç, indir.", "video indirici indir youtube tiktok instagram twitter mp3 indir şarkı indir müzik indir link bağlantı download tarayıcı eklentisi eklenti chrome opera uzantı"),
   e("football", "Futbol", "trophy", "Canlı skor, goller, puan durumu.", "futbol kulübü maç süper lig şampiyonlar ligi skor gol puan durumu fenerbahçe galatasaray beşiktaş trabzonspor fikstür milli takım türkiye euro uluslar ligi"),
   e("feed", "Akış", "flame", "Arkadaşların ne oynuyor, ne izliyor; dinleme odaları ve turnuvalar.", "sosyal şömine başı paylaş gönderi beğeni yorum anket birlikte izle birlikte dinle dinleme odası turnuva oyun gecesi oyuncu ara lfg takım arkadaşı"),
   e("social", "Üyeler", "users", "Malikânedeki herkes; arkadaş ekle, Discord'a katıl.", "topluluk arkadaş arkadaş ekle arkadaşlar mesaj sohbet discord katıl giriş yap davet"),

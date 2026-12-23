@@ -324,6 +324,8 @@ export const api = {
     bridge: () => call<BridgeStatus>("bridge_status"),
     pair: () => call<string>("bridge_pair"),
     unpair: () => call<void>("bridge_unpair"),
+    /** Eklenti klasörünü (dosyaları tazeleyip) dosya gezgininde açar. */
+    openExtension: () => call<string>("extension_install").then(() => call<void>("open_data_folder", { sub: "Eklenti" })),
     installExtension: () => call<string>("extension_install"),
   },
 

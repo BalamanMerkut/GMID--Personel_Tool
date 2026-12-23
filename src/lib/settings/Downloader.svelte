@@ -65,11 +65,6 @@
     }
   }
 
-  async function unpair() {
-    await api.videos.unpair();
-    bridge = await api.videos.bridge();
-    notify("Eklenti bağlantısı kaldırıldı", "check");
-  }
 </script>
 
 <section class="panel">
@@ -142,7 +137,10 @@
       {/if}
     </div>
     {#if bridge?.paired}
-      <button class="btn ghost" onclick={unpair}>Bağlantıyı kaldır</button>
+      <div class="dg">
+        <button class="btn ghost" onclick={() => api.videos.openExtension().catch((e) => notify(String(e), "info"))}>Klasörü aç</button>
+        <button class="btn ghost" onclick={() => { sessionStorage.setItem("eklenti.kur", "1"); onnavigate("videos"); }}>Başka hesaba kur</button>
+      </div>
     {:else}
       <button class="btn ghost" onclick={() => onnavigate("videos")}>Kur</button>
     {/if}
@@ -214,6 +212,7 @@
   /* 1 2 / 3 4: toplu dursun. */
   .panel { display: flex; flex-direction: column; gap: 14px; }
   .line { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .dg { display: flex; gap: 8px; flex-wrap: wrap; }
   .line > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 240px; }
   .tool { padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); }
   .ok { color: var(--good); display: inline-flex; gap: 4px; align-items: center; font-weight: 600; font-size: 13px; }
