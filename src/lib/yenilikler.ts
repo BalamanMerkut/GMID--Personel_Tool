@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 289, tarih: "2026-12-23", baslik: "Malikânenin uşağı konuşuyor", nerede: "discord",
+    maddeler: [
+      { yazi: "Discord'da bota @ ile seslen ya da /uşak yaz: sohbet eder, soruları yanıtlar, hangi komutun ne yaptığını anlatır." },
+      { yazi: "Yapay zekâ isteğe bağlı: sunucu sahibi ücretsiz bir anahtar yazmadan çalışmaz." },
+    ],
+  },
+  {
     v: 288, tarih: "2026-12-23", baslik: "Futbol: Milli Takım ve Avrupa maçları", nerede: "uygulama",
     maddeler: [
       { yazi: "Futbol'da Milli takımlar bölümü: Türkiye'nin maçları ve kadrosu, EURO elemeleri, Uluslar Ligi.", git: "football" },

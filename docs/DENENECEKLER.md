@@ -533,3 +533,10 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Discord'da /futbol fikstür: altta "Avrupa ve Milli Takım" bölümü görünüyor mu?
 - [ ] Discord'da /futbol takım ad:Türkiye: Milli Takım listeye ekleniyor mu?
 - [ ] Ses Paneli açıkken Windows'ta varsayılan mikrofonu CABLE Output yap, paneli kapat: gerçek mikrofonun yeniden varsayılan oluyor mu?
+
+## v0.289 · Discord uşağı
+
+- [ ] Sunucu 0.67.0 olunca `gmid-sunucu.env` dosyasının sonunda GMID_YZ_ANAHTAR= satırı çıkmalı.
+- [ ] aistudio.google.com → Get API key: ücretsiz anahtarı o satıra yapıştır, kaydet, sunucuyu yeniden başlat (faturalandırma açma, anahtarı sohbete yazma).
+- [ ] Discord'da @GMID - BOT merhaba: uşak yanıt veriyor mu? Yanıtına cevap yazınca konuşma sürüyor mu?
+- [ ] /uşak soru:oyuncu nasıl ararım → /lfg'yi öneriyor mu?

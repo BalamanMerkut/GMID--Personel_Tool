@@ -45,6 +45,7 @@ mod puan;
 mod slot;
 mod temizlik;
 mod toparla;
+mod usak;
 mod yayin;
 mod yilbasi;
 mod ytdlp;
@@ -167,6 +168,15 @@ enum Is {
     },
     /// `/puan` ya da `/öner` (etkileşimin tamamı).
     Puan(Value),
+    /// `/uşak …` (etkileşimin tamamı).
+    Usak(Value),
+    /// Kanalda bota seslenildi.
+    Seslenis {
+        kanal: String,
+        mesaj: String,
+        kisi: String,
+        soru: String,
+    },
     /// `/futbol …` (etkileşimin tamamı).
     Futbol(Value),
     /// `/anket` komutu ya da anket düğmesi (etkileşimin tamamı).
@@ -521,6 +531,9 @@ impl Durum {
                     && (d["data"]["name"] == "puan" || d["data"]["name"] == "öner") =>
             {
                 isler.push(Is::Puan(d.clone()));
+            }
+            "INTERACTION_CREATE" if d["type"] == 2 && d["data"]["name"] == "uşak" => {
+                isler.push(Is::Usak(d.clone()));
             }
             "INTERACTION_CREATE" if d["type"] == 2 && d["data"]["name"] == "futbol" => {
                 isler.push(Is::Futbol(d.clone()));
@@ -999,6 +1012,7 @@ struct Bot {
     rest: Rest,
     durum: Mutex<Durum>,
     muzik: muzik::Muzik,
+    usak: usak::Usak,
     /// Sıradaki işler ayrı bir iş parçacığında; müzik işleri bu çalışma zamanında yürür.
     rt: tokio::runtime::Handle,
 }
@@ -1006,6 +1020,39 @@ struct Bot {
 /// Şu an bir sunucuda müzik çalıyor mu (güncelleme o sırada beklesin).
 pub fn muzik_caliyor() -> bool {
     BOT.get().is_some_and(|b| b.muzik.calisiyor())
+}
+
+/// Botun bütün eğik çizgi komutları (uşak dışında; o yalnız anahtar varsa eklenir).
+fn tum_komutlar() -> Vec<Value> {
+    let mut a = lfg::komutlar().as_array().cloned().unwrap_or_default();
+    a.extend(muzik::komutlar());
+    a.extend([
+        bakiye::komut(),
+        malikane::komut(),
+        slot::komut(),
+        davet::komut(),
+        blackjack::komut(),
+        profil::komut(),
+        istatistik::komut(),
+        duello::komut(),
+        anket::komut(),
+        futbol::komut(),
+    ]);
+    a.extend(puan::komutlar());
+    a.extend([
+        duyuru::komut(),
+        yayin::komut(),
+        destek::komut(),
+        temizlik::komut(),
+        duzen::komut(),
+    ]);
+    a
+}
+
+fn usakla(is: impl FnOnce(&Bot) + Send + 'static) {
+    if let Some(b) = BOT.get().cloned() {
+        std::thread::spawn(move || is(&b));
+    }
 }
 
 /// Müzik adresleri (`api`) bota buradan ulaşır.
@@ -1205,26 +1252,11 @@ impl Bot {
             }
             Is::KomutKaydet { uygulama } => {
                 let yol = format!("/applications/{uygulama}/commands");
-                let mut komutlar = lfg::komutlar();
-                if let Some(a) = komutlar.as_array_mut() {
-                    a.extend(muzik::komutlar());
-                    a.push(bakiye::komut());
-                    a.push(malikane::komut());
-                    a.push(slot::komut());
-                    a.push(davet::komut());
-                    a.push(blackjack::komut());
-                    a.push(profil::komut());
-                    a.push(istatistik::komut());
-                    a.push(duello::komut());
-                    a.push(anket::komut());
-                    a.push(futbol::komut());
-                    a.extend(puan::komutlar());
-                    a.push(duyuru::komut());
-                    a.push(yayin::komut());
-                    a.push(destek::komut());
-                    a.push(temizlik::komut());
-                    a.push(duzen::komut());
+                let mut komutlar = tum_komutlar();
+                if usak::acik() {
+                    komutlar.push(usak::komut());
                 }
+                let komutlar = Value::Array(komutlar);
                 match self.rest.iste("PUT", &yol, Some(&komutlar)) {
                     Ok(_) => eprintln!("[bot] Eğik çizgi komutları hazır"),
                     Err(e) => eprintln!("[bot] Komutlar kaydedilemedi: {e}"),
@@ -1236,6 +1268,14 @@ impl Bot {
             }
             Is::MuzikSimgeleri => self.muzik_simgeleri(),
             Is::Anket(d) => self.anket(&d),
+            // Yanıt uzun sürebilir: diğer işler beklemesin.
+            Is::Usak(d) => usakla(move |b| b.usak_komutu(&d)),
+            Is::Seslenis {
+                kanal,
+                mesaj,
+                kisi,
+                soru,
+            } => usakla(move |b| b.usak_seslenis(&kanal, &mesaj, &kisi, &soru)),
             Is::Futbol(d) => self.futbol_komutu(&d),
             Is::Puan(d) => self.puan_komutu(&d),
             Is::Bakiye {
@@ -1637,6 +1677,21 @@ async fn baglan(bot: &Arc<Bot>, token: &str, kuyruk: &std::sync::mpsc::Sender<Is
                         for is in bot.durum().isle(tur, d) {
                             let _ = kuyruk.send(is);
                         }
+                        if tur == "MESSAGE_CREATE" && usak::acik() {
+                            if let (Some(soru), Some(kanal), Some(mesaj), Some(kisi)) = (
+                                usak::seslenis(d, &kendi, &bot.usak.yanitlar()),
+                                d["channel_id"].as_str(),
+                                d["id"].as_str(),
+                                d["author"]["id"].as_str(),
+                            ) {
+                                let _ = kuyruk.send(Is::Seslenis {
+                                    kanal: kanal.into(),
+                                    mesaj: mesaj.into(),
+                                    kisi: kisi.into(),
+                                    soru,
+                                });
+                            }
+                        }
                     }
                     _ => {}
                 }
@@ -1700,6 +1755,7 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
         rest: Rest::new(&token),
         durum: Mutex::new(durum),
         muzik: muzik::Muzik::default(),
+        usak: Default::default(),
         rt: tokio::runtime::Handle::current(),
     });
     let _ = BOT.set(bot.clone());

@@ -35,6 +35,17 @@ pub fn env_satirlari(metin: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Discord uşağının (yapay zekâ) isteğe bağlı satırı.
+const USAK: &str = "\r\n\
+# Usak: Discord'da @bot ya da /usak ile sohbet (istege bagli, ucretsiz). Anahtar:\r\n\
+# aistudio.google.com -> Get API key. Faturalandirma acma; anahtari kimseyle paylasma.\r\n\
+GMID_YZ_ANAHTAR=\r\n";
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn usak_eki(metin: &str) -> Option<&'static str> {
+    (!metin.contains("GMID_YZ_ANAHTAR")).then_some(USAK)
+}
+
 /// Windows'ta yerel deneme: programın yanındaki `gmid-sunucu.env` okunur (çift tıklayıp çalıştırmak için).
 /// Dosya yoksa doldurulacak bir örnek oluşturulur. Sunucudaki (Linux) kurulum bunu kullanmaz.
 #[cfg(windows)]
@@ -45,6 +56,13 @@ pub fn yerel_dosyayi_yukle() -> Result<(), String> {
         .unwrap_or_else(|| PathBuf::from("gmid-sunucu.env"));
     match std::fs::read_to_string(&yol) {
         Ok(metin) => {
+            // Sonradan gelen ayarın boş satırı dosyanın sonuna eklenir (var olan satırlara dokunulmaz).
+            if let Some(ek) = usak_eki(&metin) {
+                use std::io::Write;
+                if let Ok(mut f) = std::fs::OpenOptions::new().append(true).open(&yol) {
+                    let _ = f.write_all(ek.as_bytes());
+                }
+            }
             for (a, d) in env_satirlari(&metin) {
                 if std::env::var_os(&a).is_none() {
                     std::env::set_var(a, d);
@@ -72,7 +90,7 @@ GMID_TWITCH_CLIENT_SECRET=\r\n\
 # Kick: kick.com -> Ayarlar -> Developer -> uygulama olustur\r\n\
 GMID_KICK_CLIENT_ID=\r\n\
 GMID_KICK_CLIENT_SECRET=\r\n";
-            let _ = std::fs::write(&yol, ornek);
+            let _ = std::fs::write(&yol, format!("{ornek}{USAK}"));
             Err(format!(
                 "Ayar dosyası oluşturuldu: {}\nNot Defteri ile aç, bot şifresini (token) yapıştır, kaydet ve yeniden çalıştır.",
                 yol.display()
@@ -122,6 +140,16 @@ impl Ayar {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn usak_satiri_bir_kez_eklenir() {
+        let ek = super::usak_eki("GMID_BOT_TOKEN=a").unwrap();
+        assert!(super::usak_eki(&format!("GMID_BOT_TOKEN=a{ek}")).is_none());
+        // Son satırın sonunda satır başı yoksa da eski değer bozulmaz.
+        let v = super::env_satirlari(&format!("GMID_BOT_TOKEN=a{ek}"));
+        assert_eq!(v[0].1, "a");
+        assert_eq!(v.last().unwrap().0, "GMID_YZ_ANAHTAR");
+    }
+
     #[test]
     fn env_satirlari_okunur() {
         let v = super::env_satirlari(
