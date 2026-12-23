@@ -712,3 +712,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.314 · Oyun masaları ve Akış
 
 - [ ] Rulet'te iki fiş koyup Geri al'a bas: yalnız sonuncusu dönmeli.
+
+## v0.315 · İndirici
+
+- [ ] Daha önce sessiz inen bir film sitesinden video indir: sesi var mı, klasörde tek dosya mı?

@@ -359,15 +359,20 @@ pub fn parse_any(json: &[u8], fallback_url: &str) -> Result<Parsed, String> {
 }
 
 fn parse_playlist(info: RawInfo, fallback_url: &str) -> Result<PlaylistProbe, String> {
+    let youtube = info
+        .extractor_key
+        .as_deref()
+        .map_or(true, |k| k.to_ascii_lowercase().starts_with("youtube"));
     let entries: Vec<PlaylistEntry> = info
         .entries
         .into_iter()
         .filter_map(|e| {
             let id = e.id?;
+            // Adressiz satır yalnız YouTube'da kimlikten tamamlanır; başka sitede uydurma adres olurdu.
             let url = e
                 .url
                 .filter(|u| u.starts_with("http"))
-                .unwrap_or_else(|| format!("https://www.youtube.com/watch?v={id}"));
+                .or_else(|| youtube.then(|| format!("https://www.youtube.com/watch?v={id}")))?;
             // Silinmiş / gizli videolar listede başlıksız durur.
             let title = e
                 .title
@@ -712,6 +717,33 @@ pub fn subtitle_args(url: &str, video_file: &Path, langs: &[String], ctx: &Conte
     a
 }
 
+/// Yalnız sesi (seçilen dilde, yoksa en iyisini) verilen dosyaya indiren komut.
+pub fn ses_args(url: &str, dest: &Path, cookies: Option<&Path>, ctx: &Context) -> Vec<String> {
+    let dil = dub_plan(ctx)
+        .0
+        .map(|l| format!("ba[language={l}]/"))
+        .unwrap_or_default();
+    let mut a: Vec<String> = vec![
+        "--no-playlist".into(),
+        "--no-warnings".into(),
+        "--no-mtime".into(),
+        "--concurrent-fragments".into(),
+        "4".into(),
+        "-f".into(),
+        format!("{dil}ba"),
+        "-o".into(),
+        dest.to_string_lossy().replace('%', "%%"),
+    ];
+    if let Some(c) = cookies {
+        a.push("--cookies".into());
+        a.push(c.to_string_lossy().into_owned());
+    }
+    a.extend(ctx.args());
+    a.push("--".into());
+    a.push(url.into());
+    a
+}
+
 /// İndirme komutunun argümanları.
 /// Eklentinin yakaladığı videolar için: sayfa adresi, tarayıcı kimliği ve sayfa başlığı.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -975,6 +1007,8 @@ pub fn friendly_error(stderr: &str) -> String {
         "Siteye ulaşılamadı ya da site erişimi reddetti."
     } else if l.contains("unable to download") {
         "Video verisi indirilemedi. Tekrar denenince iner."
+    } else if l.contains("did not get any data blocks") || l.contains("is empty") {
+        "Site boş bir dosya verdi. Sayfayı yenileyip tekrar dene."
     } else if last.is_empty() {
         "Bilinmeyen bir hata oluştu."
     } else {

@@ -10,6 +10,8 @@ pub mod extension;
 pub mod subs;
 pub mod thumbs;
 pub mod tools;
+#[cfg(test)]
+mod yerel_deneme;
 pub mod ytdlp;
 
 use crate::db::Db;
@@ -950,8 +952,32 @@ impl Downloader {
                         d.audio_only,
                     )
                 });
+                // Site video yerine hata sayfası verdiyse (dosya açılmıyor) inmiş sayılmaz, çöpü kalmaz.
+                let bozuk = file
+                    .as_deref()
+                    .filter(|_| ok)
+                    .is_some_and(|f| !medya_mi(dir.root(), Path::new(f)));
+                let file = file.filter(|f| {
+                    if bozuk {
+                        let _ = std::fs::remove_file(f);
+                    }
+                    !bozuk
+                });
                 if let (true, Some(f)) = (ok, file) {
-                    let f = finalize(dir.root(), &f, &ytdlp::dub_plan(&context_of(&db, id)).1);
+                    let ctx = context_of(&db, id);
+                    if !d.audio_only {
+                        // Eksik sesi indirmek uzun filmde dakika sürebilir: "Hazırlanıyor" görünsün.
+                        set_status(&db, id, "processing", None);
+                        emit_changed(app);
+                        let cookie = self
+                            .cookies
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .get(id)
+                            .cloned();
+                        eksik_ses(dir.root(), &d.url, Path::new(&f), cookie.as_deref(), &ctx);
+                    }
+                    let f = finalize(dir.root(), &f, &ytdlp::dub_plan(&ctx).1);
                     let size = std::fs::metadata(&f).map(|m| m.len() as i64).ok();
                     let thumb = thumbs_dir(&dir).join(format!("{}.jpg", d.video_id));
                     let thumb = thumb
@@ -980,7 +1006,8 @@ impl Downloader {
                         dir.root().to_path_buf(),
                         d.url.clone(),
                         PathBuf::from(&f),
-                        context_of(&db, id),
+                        ctx,
+                        d.audio_only,
                     );
                     crate::overlay::system_notification(
                         app,
@@ -989,7 +1016,9 @@ impl Downloader {
                         &d.title,
                     );
                 } else {
-                    let msg = if ok {
+                    let msg = if bozuk {
+                        "Site video yerine başka bir şey verdi (bağlantının süresi geçmiş olabilir). Sayfayı yenileyip tekrar dene.".to_string()
+                    } else if ok {
                         "İndirilen dosya bulunamadı.".to_string()
                     } else {
                         ytdlp::friendly_error(stderr)
@@ -1352,6 +1381,69 @@ fn finalize(root: &Path, file: &str, rest: &[String]) -> String {
         let _ = std::fs::remove_file(src);
     }
     dst.to_string_lossy().into_owned()
+}
+
+/// İnen dosya gerçekten video ya da ses mi? FFmpeg yoksa bilinemez, dosyaya güvenilir.
+fn medya_mi(root: &Path, file: &Path) -> bool {
+    let Some(ff) = thumbs::ffmpeg(root) else {
+        return true;
+    };
+    let mut cmd = std::process::Command::new(ff);
+    cmd.args(["-hide_banner", "-nostdin", "-i"])
+        .arg(file)
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    crate::util::hide_console(&mut cmd);
+    // FFmpeg başlatılamadıysa da dosya suçlanmaz.
+    cmd.output().map_or(true, |o| {
+        let t = String::from_utf8_lossy(&o.stderr);
+        t.contains("Stream #0:") || !t.contains("Invalid data found")
+    })
+}
+
+/// Sessiz inen videoya ayrı duran sesini ekler. Film sitelerinin çoğu sesin ayrı olduğunu listede
+/// belli etmiyor; yt-dlp görüntüyü sesli sanıp sesi almıyor. Gerçekten sessiz videoda (GIF gibi) ayrı ses
+/// bulunmaz, dosya olduğu gibi kalır.
+fn eksik_ses(root: &Path, url: &str, file: &Path, cookies: Option<&Path>, ctx: &Context) {
+    let Some(ff) = thumbs::ffmpeg(root) else {
+        return;
+    };
+    if audio_streams(&ff, file) > 0 {
+        return;
+    }
+    let ses = file.with_extension("temp.ses");
+    let mut cmd = tools::ytdlp(root);
+    cmd.args(ytdlp::ses_args(url, &ses, cookies, ctx))
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .stdin(Stdio::null());
+    crate::util::hide_console(&mut cmd);
+    let indi = cmd.status().is_ok_and(|s| s.success()) && ses.is_file();
+    if indi {
+        let ext = file.extension().unwrap_or_default().to_string_lossy();
+        let tmp = file.with_extension(format!("temp.{ext}"));
+        let mut cmd = std::process::Command::new(&ff);
+        cmd.args(["-nostdin", "-v", "error", "-y", "-i"])
+            .arg(file)
+            .arg("-i")
+            .arg(&ses)
+            .args(["-map", "0:v:0", "-map", "1:a:0", "-c", "copy"])
+            .arg(&tmp)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        crate::util::hide_console(&mut cmd);
+        let oldu = cmd.status().is_ok_and(|s| s.success())
+            && audio_streams(&ff, &tmp) > 0
+            && std::fs::rename(&tmp, file).is_ok();
+        if !oldu {
+            let _ = std::fs::remove_file(&tmp);
+        }
+        crate::log!(
+            "Sessiz inen videoya ses eklendi: {}",
+            if oldu { "oldu" } else { "olmadı" }
+        );
+    }
+    let _ = std::fs::remove_file(&ses);
 }
 
 /// Dosyadaki ses akışlarının sayısı (FFmpeg'in dosya bilgisinden).

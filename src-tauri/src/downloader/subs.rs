@@ -23,7 +23,12 @@ pub struct Sidecar {
 }
 
 /// Video indikten sonra altyazıları indirir (arka planda; hata indirmeyi bozmaz).
-pub fn fetch_after(root: PathBuf, url: String, video: PathBuf, ctx: Context) {
+///
+/// Yalnız ses (MP3) istendiyse yanına altyazı ya da dublaj konmaz.
+pub fn fetch_after(root: PathBuf, url: String, video: PathBuf, ctx: Context, audio_only: bool) {
+    if audio_only {
+        return;
+    }
     if ctx.sub_langs.is_empty() && ctx.extra_subs.is_empty() && ctx.extra_audio.is_empty() {
         return;
     }

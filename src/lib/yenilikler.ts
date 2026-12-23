@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 315, tarih: "2026-12-23", baslik: "İndirici: ses eksik kalmaz", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Film sitelerinden sessiz inen videolara sesi kendiliğinden eklenir.", git: "videos" },
+      { yazi: "Site video yerine hata sayfası verirse \"tamamlandı\" demez, nedenini yazar.", git: "videos" },
+      { yazi: "Yalnız ses indirince yanına altyazı ya da dublaj dosyası düşmez.", git: "videos" },
+    ],
+  },
+  {
     v: 314, tarih: "2026-12-23", baslik: "Oyun masaları ve Akış", nerede: "uygulama",
     maddeler: [
       { yazi: "Rulette kasandaki altın fişlerin yanında yazar; Geri al yalnız son koyduğunu alır.", git: "salon" },

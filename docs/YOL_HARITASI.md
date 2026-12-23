@@ -107,8 +107,8 @@ Her fazda önce **örnek görsel/tasarım** sunulur, onay gelince kodlanır. Tem
 - [x] Oyun modu **profilleri**: kullanıcı adını verir (ör. "Valorant"); her profilin kapatılacak uygulama listesi ve oyunları ayrı (ör. Steam oyununda Steam kapanmaz). (v0.214)
 
 ## Faz 7 — İndirici düzeltmeleri
-- [ ] Bir video birden çok dosya (ya da boş dosya) olarak inmesin; gerekirse ek dosyalar videonun klasöründe toplansın. *(v0.179'da düzeltildi; gerçek sitede denenecek)*
-- [ ] Bilinmeyen sitelerde ses gelmiyor, yanında dağınık dosyalar iniyor: ses birleşsin; Türkçe/İngilizce altyazı ve dublaj seçilebilsin ya da videoya gömülsün. *(v0.179'da düzeltildi; gerçek sitede denenecek)*
+- [x] Bir video birden çok dosya (ya da boş dosya) olarak inmesin; gerekirse ek dosyalar videonun klasöründe toplansın. (v0.179; v0.315'te yerel deneme sitesiyle baştan sona doğrulandı, kalan sessiz video kusuru düzeldi)
+- [x] Bilinmeyen sitelerde ses gelmiyor, yanında dağınık dosyalar iniyor: ses birleşsin; Türkçe/İngilizce altyazı ve dublaj seçilebilsin ya da videoya gömülsün. (v0.179; v0.315'te yerel deneme sitesiyle baştan sona doğrulandı, kalan sessiz video kusuru düzeldi)
 
 ## Faz 8 — Ekran ekran görsel düzeltmeler
 - [x] Film & Dizi arşivi: sağdaki filtre paneli yeniden tasarlansın; puan filtresi "en az X" eşiği olsun (10 alan film 9+, 8+, 7+ hepsinde görünür). (v0.208)
