@@ -716,3 +716,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.315 · İndirici
 
 - [ ] Daha önce sessiz inen bir film sitesinden video indir: sesi var mı, klasörde tek dosya mı?
+
+## v0.316 · Oyun Modu
+
+- [ ] Masaüstünde yapışkan not varken tam ekran oyun aç: not kaybolmalı, Alt+Tab yapınca ve oyundan çıkınca geri gelmeli.

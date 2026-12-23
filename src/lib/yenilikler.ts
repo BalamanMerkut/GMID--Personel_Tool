@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 316, tarih: "2026-12-23", baslik: "Oyunda daha sessiz", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Tam ekran oyunun üstünde kalan yapışkan notlar oyunun arkasına geçer, oyundan çıkınca geri gelir.", git: "notes" },
+      { yazi: "Güncelleme, fırsat ve kapak indirme gibi arka plan işleri oyun bitene kadar bekler.", git: "gamemode" },
+    ],
+  },
+  {
     v: 315, tarih: "2026-12-23", baslik: "İndirici: ses eksik kalmaz", nerede: "uygulama",
     maddeler: [
       { yazi: "Film sitelerinden sessiz inen videolara sesi kendiliğinden eklenir.", git: "videos" },

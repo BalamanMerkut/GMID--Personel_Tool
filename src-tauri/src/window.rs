@@ -87,7 +87,7 @@ fn keep_on_screen(w: &WebviewWindow) {
 }
 
 pub const QUICK_NOTE: &str = "quicknote";
-const STICKY_PREFIX: &str = "sticky-";
+pub const STICKY_PREFIX: &str = "sticky-";
 const STICKIES_SETTING: &str = "notes.stickies";
 
 /// Her yerden açılan küçük hızlı not penceresi.

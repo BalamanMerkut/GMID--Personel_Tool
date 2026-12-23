@@ -881,6 +881,7 @@ pub fn start(app: &AppHandle) {
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(60));
         loop {
+            crate::panel::oyun_bitsin(&app);
             app.state::<Deals>().refresh(&app);
             std::thread::sleep(Duration::from_secs(3 * 3600));
         }

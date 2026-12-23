@@ -706,6 +706,7 @@ impl Games {
                 .folder(Some("Kapaklar"))
                 .join("Oyunlar");
             loop {
+                crate::panel::oyun_bitsin(&app);
                 let next: Option<(String, String, Option<i64>)> = db
                     .conn()
                     .query_row(
@@ -1291,6 +1292,7 @@ fn liste_yaz(v: &[String]) -> String {
 fn fetch_credits(app: &AppHandle, db: &Db) {
     type Sira = (String, String, Option<i64>, Option<i64>, String);
     loop {
+        crate::panel::oyun_bitsin(app);
         // Puanlananlar önce: künye en çok orada görünür.
         let next: Option<Sira> = db
             .conn()

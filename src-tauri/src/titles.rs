@@ -710,6 +710,7 @@ pub fn fetch_meta(app: &AppHandle) {
             .folder(Some("Kapaklar"))
             .join("Filmler");
         loop {
+            crate::panel::oyun_bitsin(&app);
             let next: Option<Pending> = db
                 .conn()
                 .query_row(

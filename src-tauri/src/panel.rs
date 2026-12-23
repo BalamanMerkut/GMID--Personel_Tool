@@ -518,6 +518,18 @@ pub fn oyun_acik(app: &AppHandle) -> bool {
     kutuphane_oyunu_acik(app) || crate::games::procs::tam_ekran_oyun().is_some()
 }
 
+/// Acelesi olmayan arka plan işleri (güncelleme, fırsat, kapak…) oyun kapanana kadar burada bekler. Kullanıcı
+/// oyundan çıkmadan GMID'e geçtiyse beklemez: eklediği oyunun kapağı gelsin.
+pub fn oyun_bitsin(app: &AppHandle) {
+    while oyun_acik(app)
+        && !app
+            .get_webview_window("main")
+            .is_some_and(|w| w.is_focused().unwrap_or(false))
+    {
+        std::thread::sleep(std::time::Duration::from_secs(5));
+    }
+}
+
 #[cfg(windows)]
 fn foreground() -> (Option<isize>, Option<Rect>) {
     use windows::Win32::Graphics::Gdi::{

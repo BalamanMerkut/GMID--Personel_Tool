@@ -261,6 +261,7 @@ pub fn start(app: &AppHandle) {
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(180));
         loop {
+            crate::panel::oyun_bitsin(&app);
             app.state::<Drivers>().check(&app);
             std::thread::sleep(Duration::from_secs(12 * 3600));
         }

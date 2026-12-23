@@ -385,6 +385,7 @@ pub fn start(app: &AppHandle) {
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(120));
         loop {
+            crate::panel::oyun_bitsin(&app);
             if !list(&app.state::<Db>()).is_empty() {
                 app.state::<Follow>().refresh(&app, None);
             }

@@ -381,6 +381,7 @@ pub fn start(app: &AppHandle) {
         }
         std::thread::sleep(Duration::from_secs(30));
         loop {
+            crate::panel::oyun_bitsin(&app);
             let auto = app
                 .state::<crate::db::Db>()
                 .setting_json::<bool>("update.auto")
