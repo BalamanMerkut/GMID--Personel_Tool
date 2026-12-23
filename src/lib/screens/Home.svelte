@@ -6,6 +6,7 @@
   import { api, type AppInfo } from "../api";
   import { on } from "../bus";
   import KaleSahnesi from "../components/giris/KaleSahnesi.svelte";
+  import OyunSonu from "../components/giris/OyunSonu.svelte";
   import Avatar from "../components/social/Avatar.svelte";
   import { community, joinDiscord } from "../community.svelte";
   import { downloads, isActive } from "../downloads.svelte";
@@ -13,12 +14,13 @@
   import Icon from "../Icon.svelte";
   import { hikayeYili } from "../ozetKart";
   import type { IconName } from "../icons";
+  import { GECMIS, oyunSonu } from "../oyunSonu";
   import { play } from "../player.svelte";
-  import { effectiveQuality, getJson, settings } from "../settings.svelte";
+  import { effectiveQuality, getJson, setJson, settings } from "../settings.svelte";
   import { gecelerYukle, sohbetAc, sosyal } from "../social.svelte";
   import { ago, clock, relative, span, when } from "../time";
   import { notify } from "../toast.svelte";
-  import type { Clip, Countdown, DealsSnapshot, FootballMatch, Game, NoteSummary, Reminder, Server, ServerStatus } from "../types";
+  import type { Clip, Countdown, DealsSnapshot, FootballMatch, Game, NoteSummary, PlaySession, Reminder, Server, ServerStatus } from "../types";
   import { hediyeGunu, kalanGun, suslu, yeniYil } from "../yilbasi.svelte";
   import { SON } from "../yenilikler";
 
@@ -36,11 +38,19 @@
   let notlar = $state<NoteSummary[]>([]);
   let oyunlar = $state<Game[]>([]);
   let klipler = $state<Clip[]>([]);
+  let oturumlar = $state<PlaySession[]>([]);
+  /** Kapatılan oyun sonu özeti bir daha çıkmaz. */
+  let kapatilan = $state(getJson<string>("home.oyunSonu", ""));
   let sayaclar = $state<Countdown[]>([]);
   let maclar = $state<FootballMatch[]>([]);
   let firsat = $state<DealsSnapshot | null>(null);
   let sunucular = $state<Server[]>([]);
   let durumlar = $state<Record<string, ServerStatus>>({});
+
+  const ozet = $derived.by(() => {
+    const o = oyunSonu(oturumlar, oyunlar, klipler, simdi);
+    return o && o.id !== kapatilan ? o : null;
+  });
 
   // --- Şu an içeride ---
   const icerde = $derived(sosyal.arkadaslar.map((k) => sosyal.cevrimici[k.id]).filter((k) => !!k).sort((a, b) => Number(!!b.oyun) - Number(!!a.oyun)));
@@ -68,7 +78,8 @@
     const acik = oyunlar.find((g) => g.runningSince);
     const son = acik ?? [...oyunlar].filter((g) => g.lastPlayed && !g.hidden).sort((a, b) => b.lastPlayed! - a.lastPlayed!)[0];
     const git = (tur: string, id: string, ekran: string) => () => (requestFocus(tur, id), onnavigate(ekran));
-    if (son)
+    // Oyun sonu özeti ekrandayken aynı oyun iki kez yazılmaz.
+    if (son && son.id !== ozet?.oyun.id)
       l.push({
         id: "oyun", simge: "library", ad: son.name, resim: son.cover, dik: true, vurgu: !!acik,
         alt: acik ? `Şu an oynuyorsun · ${span(simdi - acik.runningSince!)}` : `Son oynadığın · ${ago(son.lastPlayed!, simdi)}`,
@@ -122,7 +133,11 @@
   const yukleHatirlatici = async () => (hatirlatici = (await api.reminders.list()).filter((x) => !x.done).sort((a, b) => a.dueAt - b.dueAt).slice(0, 4));
   const yukleNot = async () => (notlar = (await api.notes.list(false)).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 1));
   const yukleSayac = async () => (sayaclar = (await api.timers.state()).countdowns);
-  const yukleOyun = async () => (oyunlar = await api.games.list());
+  async function yukleOyun() {
+    [oyunlar, oturumlar] = await Promise.all([api.games.list(), api.games.sessions(Date.now() - GECMIS)]);
+    simdi = Date.now();
+  }
+  const yukleKlip = async () => (klipler = (await api.clips.list()).sort((a, b) => b.createdAt - a.createdAt).slice(0, 40));
   async function yukleSunucu() {
     sunucular = await api.servers.list();
     // Topluluk listesi ilk açılışta da gelsin (kısa sürede tekrar indirilmez).
@@ -144,7 +159,7 @@
     yut(yukleSayac());
     yut(yukleOyun());
     yut(yukleSunucu());
-    yut(api.clips.list().then((l) => (klipler = [...l].sort((a, b) => b.createdAt - a.createdAt).slice(0, 1))));
+    yut(yukleKlip());
     yut(api.deals.get().then((d) => (firsat = d)));
     yut(api.football.live().then((r) => (maclar = r.matches)));
     // Çalışan sayaç varsa saniyede, yoksa yarım dakikada bir yenilenir.
@@ -152,7 +167,7 @@
     const tik = setInterval(() => {
       if (++gecen % 30 === 0 || sayaclar.some((c) => c.endsAt && !c.finished)) simdi = Date.now();
     }, 1000);
-    const birak = [on("reminders-changed", yukleHatirlatici), on("notes-changed", yukleNot), on("timers-changed", yukleSayac), on("games-changed", yukleOyun)];
+    const birak = [on("reminders-changed", yukleHatirlatici), on("notes-changed", yukleNot), on("timers-changed", yukleSayac), on("games-changed", yukleOyun), on("clips-changed", yukleKlip)];
     return () => {
       clearInterval(tik);
       birak.forEach((s) => void s.then((f) => f()));
@@ -185,6 +200,8 @@
       </div>
     </div>
   </section>
+
+  {#if ozet}<OyunSonu o={ozet} {simdi} {onnavigate} onkapat={() => void setJson("home.oyunSonu", (kapatilan = ozet!.id))} />{/if}
 
   <div class="grid">
     <section class="panel">

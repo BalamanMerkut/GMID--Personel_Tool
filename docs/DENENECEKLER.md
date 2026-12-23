@@ -596,3 +596,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Bir indirme sürerken oyunu aç: duruyor mu, oyunu kapatınca kendiliğinden sürüyor mu?
 - [ ] Oyunu kapatınca Oyun Modu'nda "Son oyunda GMID'in yükü" görünüyor mu? Ekran görüntüsünü at.
 - [ ] Ctrl+K → "oyunum kasıyor": en hafif seçeneği çıkıyor mu?
+
+## v0.298 · Oyun sonu özeti (v0.298)
+
+- [ ] Bir oyunu en az 10 dakika oynayıp kapat, Giriş Salonu'na bak: özet çıktı mı, süre doğru mu?
+- [ ] O sırada aldığın klip özette görünüyor mu, basınca açılıyor mu?
+- [ ] × ile kapat: aynı oyun için yeniden çıkmıyor mu?

@@ -226,7 +226,14 @@ const playSessions: PlaySession[] = [];
     g.sessions = mine.length;
     g.lastPlayed = mine.length ? Math.max(...mine.map((s) => s.endedAt ?? s.startedAt)) : null;
   }
-  libGames[0].runningSince = now() - 47 * 60_000;
+  // Denemede `mock.oyunBitti` varsa açık oyun yok: Giriş Salonu oyun sonu özetini gösterir.
+  if (localStorage.getItem("mock.oyunBitti")) {
+    for (const g of [0, 1, 2]) {
+      const son = now() - 20 * 60_000 - g * 86_400_000;
+      playSessions.push({ id: `b${g}`, gameId: libGames[0].id, startedAt: son - (g ? 80 : 310) * 60_000, endedAt: son, seconds: (g ? 80 : 310) * 60 });
+    }
+    libGames[0].lastPlayed = now() - 20 * 60_000;
+  } else libGames[0].runningSince = now() - 47 * 60_000;
 }
 
 // ---- Puanlarım ----

@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 298, tarih: "2026-12-23", baslik: "Oyun bitince özet", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Oyunu kapatınca Giriş Salonu'nda özeti çıkar: ne kadar oynadın, bu hafta toplamın, kaç gündür arka arkaya ve o oyunda aldığın klipler.", git: "home" },
+      { yazi: "Özetten tek tıkla oyuna not alabilir ya da yeniden oynayabilirsin.", git: "home" },
+    ],
+  },
+  {
     v: 297, tarih: "2026-12-23", baslik: "Oyunda en hafif GMID", nerede: "uygulama",
     maddeler: [
       { yazi: "Oyun Modu'nda yeni seçenek: En hafif. Oyun açıkken klip kaydı, sesli komutlar ve indirmeler durur, oyun kapanınca geri gelir.", git: "gamemode" },
