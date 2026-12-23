@@ -15,7 +15,7 @@ const NATIVE: &[&str] = &[
 ];
 /// FFmpeg ile PNG'ye çevrilerek açılanlar.
 const VIA_FFMPEG: &[&str] = &["tif", "tiff", "heic", "heif", "tga", "dds", "psd", "jxl"];
-const SAVE: &[&str] = &["png", "jpg", "jpeg", "webp"];
+const SAVE: &[&str] = &["png", "jpg", "jpeg", "webp", "pdf"];
 const MAX: u64 = 150 * 1024 * 1024;
 
 fn ext(p: &Path) -> String {
@@ -59,7 +59,7 @@ pub async fn photo_read(app: AppHandle, path: String) -> CmdResult<Response> {
     .map_err(|e| e.to_string())?
 }
 
-/// Gövde: resmin baytları. `path` başlığı: kaydedilecek yol (URI kodlu). Yalnız PNG/JPG/WEBP.
+/// Gövde: resmin baytları. `path` başlığı: kaydedilecek yol (URI kodlu). Yalnız PNG/JPG/WEBP/PDF.
 #[tauri::command]
 pub fn photo_save(request: Request<'_>) -> CmdResult<()> {
     let InvokeBody::Raw(data) = request.body() else {
@@ -73,12 +73,28 @@ pub fn photo_save(request: Request<'_>) -> CmdResult<()> {
     let path = uri_decode(raw);
     let p = Path::new(&path);
     if !SAVE.contains(&ext(p).as_str()) {
-        return Err("Yalnız PNG, JPG ya da WEBP kaydedilebilir.".into());
+        return Err("Yalnız PNG, JPG, WEBP ya da PDF kaydedilebilir.".into());
     }
     if !p.parent().is_some_and(|d| d.is_dir()) {
         return Err("Klasör bulunamadı.".into());
     }
     std::fs::write(p, data).map_err(|e| e.to_string())
+}
+
+/// A4 Sayfa'dan kaydedilen PDF'i açar ya da klasöründe gösterir. Yalnız var olan PDF dosyası.
+#[tauri::command]
+pub fn photo_pdf_ac(app: AppHandle, path: String, goster: bool) -> CmdResult<()> {
+    use tauri_plugin_opener::OpenerExt;
+    let p = Path::new(&path);
+    if ext(p) != "pdf" || !p.is_file() {
+        return Err("PDF bulunamadı; taşınmış ya da silinmiş olabilir.".into());
+    }
+    if goster {
+        app.opener().reveal_item_in_dir(p)
+    } else {
+        app.opener().open_path(&path, None::<&str>)
+    }
+    .map_err(|e| e.to_string())
 }
 
 /// `encodeURIComponent` ile kodlanmış yolu çözer.

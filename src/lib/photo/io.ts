@@ -76,7 +76,12 @@ export async function encode(c: HTMLCanvasElement, fmt: Format, quality: number,
 }
 
 /** Kaydet penceresi açar ve yazar. Vazgeçilirse `null`. */
-export async function saveAs(blob: Blob, suggested: string, fmt: Format): Promise<string | null> {
+export function saveAs(blob: Blob, suggested: string, fmt: Format): Promise<string | null> {
+  return kaydet(blob, suggested, fmt.toUpperCase(), fmt === "jpg" ? ["jpg", "jpeg"] : [fmt]);
+}
+export const savePdf = (blob: Blob, suggested: string) => kaydet(blob, suggested, "PDF", ["pdf"]);
+
+async function kaydet(blob: Blob, suggested: string, ad: string, extensions: string[]): Promise<string | null> {
   if (!inTauri) {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -85,7 +90,7 @@ export async function saveAs(blob: Blob, suggested: string, fmt: Format): Promis
     return suggested;
   }
   const { save } = await import("@tauri-apps/plugin-dialog");
-  const path = await save({ title: "Kaydet", defaultPath: suggested, filters: [{ name: fmt.toUpperCase(), extensions: fmt === "jpg" ? ["jpg", "jpeg"] : [fmt] }] });
+  const path = await save({ title: "Kaydet", defaultPath: suggested, filters: [{ name: ad, extensions }] });
   if (!path) return null;
   const { invoke } = await import("@tauri-apps/api/core");
   await invoke("photo_save", new Uint8Array(await blob.arrayBuffer()), { headers: { path: encodeURIComponent(path) } });

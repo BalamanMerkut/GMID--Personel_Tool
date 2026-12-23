@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 302, tarih: "2026-12-23", baslik: "A4 Sayfa: kimlik fotokopisi", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Kimliğin önünü ve arkasını kâğıda istediğin gibi yerleştir, döndür, tek sayfa PDF olarak kaydet.", git: "photo:sayfa" },
+      { yazi: "Taramanın boş kenarları kendiliğinden kırpılır, kart gerçek kimlik boyuna gelir.", git: "photo:sayfa" },
+      { yazi: "İstersen üstüne soluk bir yazı ekle (\"Yalnız ev kiralama için\") ya da siyah beyaz yap.", git: "photo:sayfa" },
+    ],
+  },
+  {
     v: 301, tarih: "2026-12-23", baslik: "Eklentiyi başka Chrome hesabına kur", nerede: "uygulama",
     maddeler: [
       { yazi: "Tarayıcı eklentisi kartında artık her zaman Klasörü aç ve Başka hesaba kur düğmeleri var.", git: "videos" },

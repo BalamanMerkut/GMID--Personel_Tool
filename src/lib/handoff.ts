@@ -3,7 +3,7 @@
 // Gönderen `handOff` ile bırakır ve o ekrana gider; açılan ekran `takeHandoff` ile alır.
 
 export type Handoff = {
-  to: "edit" | "sticker" | "collage" | "convert" | "audio" | "belge";
+  to: "edit" | "sticker" | "collage" | "sayfa" | "convert" | "audio" | "belge";
   path?: string;
   /** Birden çok dosya (path ilkidir). */
   paths?: string[];

@@ -24,7 +24,7 @@
   const ISLER: Record<Tur, Is[]> = {
     video: [["MP3 yap (sesini al)", "headphones", "convert", "convert", "mp3", true], ["GIF yap", "image", "convert", "convert", "gif", true], ["Başka biçime çevir ya da küçült", "convert", "convert", "convert", undefined, true], ["Sesini düzenle", "wave", "ses", "audio"], ["Sticker yap", "sparkle", "photo", "sticker"]],
     ses: [["Kes, yükselt, düzenle", "wave", "ses", "audio"], ["MP3 yap", "headphones", "convert", "convert", "mp3", true], ["Başka biçime çevir", "convert", "convert", "convert", undefined, true]],
-    resim: [["Kırp, düzelt, yazı ekle", "edit", "photo", "edit"], ["Arka planı sil, sticker yap", "sparkle", "photo", "sticker"], ["Kolaj yap", "grid", "photo", "collage", undefined, true], ["Başka biçime çevir", "convert", "convert", "convert", undefined, true], ["PDF yap", "book", "belge", "belge", "pdf", true]],
+    resim: [["Kırp, düzelt, yazı ekle", "edit", "photo", "edit"], ["Arka planı sil, sticker yap", "sparkle", "photo", "sticker"], ["A4'e yerleştir, PDF yap (kimlik fotokopisi)", "book", "photo", "sayfa", undefined, true], ["Kolaj yap", "grid", "photo", "collage", undefined, true], ["Başka biçime çevir", "convert", "convert", "convert", undefined, true], ["Her birini ayrı sayfa yap (PDF)", "book", "belge", "belge", "pdf", true]],
     pdf: [["Word'e çevir", "note", "belge", "belge", "docx", true], ["Excel'e çevir", "grid", "belge", "belge", "xlsx", true], ["Birleştir, böl, sayfaları sırala", "copy", "belge", "belge", undefined, true], ["Resme çevir", "image", "belge", "belge", "png", true]],
     belge: [["PDF yap", "book", "belge", "belge", "pdf", true], ["Başka biçime çevir", "convert", "belge", "belge", undefined, true]],
   };
@@ -57,7 +57,7 @@
   }
   function yap([, , ekran, to, hedef]: Is) {
     if (yollar.length) handOff({ to, path: yollar[0], paths: yollar, target: hedef });
-    onnavigate(!yollar.length && (to === "sticker" || to === "collage") ? `photo:${to}` : ekran);
+    onnavigate(!yollar.length && (to === "sticker" || to === "collage" || to === "sayfa") ? `photo:${to}` : ekran);
   }
 
   onMount(() => {

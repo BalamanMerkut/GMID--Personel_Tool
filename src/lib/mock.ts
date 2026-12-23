@@ -1748,6 +1748,7 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
       return "482915";
     case "bridge_unpair":
       return;
+    case "photo_pdf_ac":
     case "open_data_folder":
       return;
     case "extension_install":

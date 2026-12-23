@@ -687,6 +687,8 @@ export const api = {
     },
   },
 
+  /** A4 Sayfa'dan kaydedilen PDF'i açar ya da klasöründe gösterir. */
+  photoPdfAc: (path: string, goster: boolean) => call<void>("photo_pdf_ac", { path, goster }),
   belge: {
     probe: (paths: string[]) => call<DocProbe[]>("belge_probe", { paths }),
     status: () => call<DocStatus>("belge_status"),

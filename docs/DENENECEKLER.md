@@ -621,3 +621,10 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Müzik ve Video → İndirici → Tarayıcı eklentisi → Başka hesaba kur: adımlar açıldı mı?
 - [ ] Öbür Chrome hesabında klasörü yükle, kodu yaz: bağlandı mı?
 - [ ] İlk hesapta video indir: hâlâ çalışıyor mu?
+
+## v0.302 · Kimlik fotokopisi (v0.302)
+
+- [ ] Ctrl+K → kimlik → A4 Sayfa'yı aç, iki taramayı birlikte bırak: boş kenarlar kırpıldı mı?
+- [ ] Ters olanı seç, Ters çevir'e bas; istediğin yere sürükle.
+- [ ] PDF kaydet → PDF'i aç: doğru mu?
+- [ ] Yazdırırken Gerçek boyut seç: kâğıttaki kart kimliğinle aynı boyda mı?

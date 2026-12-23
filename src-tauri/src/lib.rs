@@ -443,6 +443,7 @@ pub fn run() {
             commands::convert::convert_reveal,
             commands::photo::photo_read,
             commands::photo::photo_save,
+            commands::photo::photo_pdf_ac,
             commands::sticker::sticker_status,
             commands::sticker::sticker_download,
             commands::sticker::sticker_asset,
