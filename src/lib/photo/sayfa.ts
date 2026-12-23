@@ -48,13 +48,27 @@ export function kenarBul(d: { data: Uint8ClampedArray; width: number; height: nu
   for (let x = 0; x < W; x++) cevre.push(x, W + x, (H - 1) * W + x, (H - 2) * W + x);
   for (let y = 2; y < H - 2; y++) cevre.push(y * W, y * W + 1, y * W + W - 1, y * W + W - 2);
   const zemin = [0, 1, 2].map((k) => orta(cevre.map((i) => data[i * 4 + k])));
-  const farkli = (i: number) => Math.max(...zemin.map((z, k) => Math.abs(data[i * 4 + k] - z))) > 16;
-  if (cevre.filter(farkli).length > cevre.length * 0.3) return null;
+  const fark = (i: number) => Math.max(Math.abs(data[i * 4] - zemin[0]), Math.abs(data[i * 4 + 1] - zemin[1]), Math.abs(data[i * 4 + 2] - zemin[2]));
+  const cevreFark = cevre.map(fark).sort((a, b) => a - b);
+  if (cevreFark[Math.floor(cevreFark.length * 0.7)] > 16) return null;
+  // Belirgin fark gölgeyi dışarıda bırakır; hassas olan (taramanın kendi gürültüsünün biraz üstü) zemine çok yakın
+  // soluk kartı da görür. Yazıların kapladığı yer rastlantıyla kart oranında olabilir: hassas bölge de kart
+  // biçimindeyse ve belirgin biçimde büyükse kart odur.
+  const belirgin = bolge(fark, 16, W, H);
+  const hassas = bolge(fark, Math.min(16, Math.max(5, cevreFark[Math.floor(cevreFark.length * 0.6)] * 3 + 2)), W, H);
+  const kart = (r: Kirp | null) => !!r && kartMi((r.x1 - r.x0) * W, (r.y1 - r.y0) * H);
+  const alan = (r: Kirp) => (r.x1 - r.x0) * (r.y1 - r.y0);
+  if (belirgin && kart(belirgin) && !(hassas && kart(hassas) && alan(hassas) > alan(belirgin) * 1.25)) return belirgin;
+  return hassas ?? belirgin;
+}
+
+/** Farkı `esik`i geçen noktaların kapladığı bölge; atılacak bir şey yoksa `null`. */
+function bolge(fark: (i: number) => number, esik: number, W: number, H: number): Kirp | null {
   const satir = new Array<number>(H).fill(0);
   const sutun = new Array<number>(W).fill(0);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (farkli(y * W + x)) (satir[y]++, sutun[x]++);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (fark(y * W + x) > esik) (satir[y]++, sutun[x]++);
   // Tek tük toz ve çizgi sayılmaz; küçük boşluklarla ayrılan parçalar birleşir, en dolu parça alınır.
-  const aralik = (l: number[], esik: number): [number, number] | null => {
+  const aralik = (l: number[], az: number): [number, number] | null => {
     const bosluk = Math.max(3, l.length * 0.05);
     let iyi: [number, number, number] | null = null;
     let bas = -1;
@@ -64,7 +78,7 @@ export function kenarBul(d: { data: Uint8ClampedArray; width: number; height: nu
       if (bas >= 0 && (!iyi || toplam > iyi[2])) iyi = [bas, son, toplam];
     };
     l.forEach((n, i) => {
-      if (n <= esik) return;
+      if (n <= az) return;
       if (bas < 0 || i - son > bosluk) {
         bitir();
         bas = i;
@@ -76,8 +90,8 @@ export function kenarBul(d: { data: Uint8ClampedArray; width: number; height: nu
     bitir();
     return iyi ? [iyi[0], iyi[1] + 1] : null;
   };
-  const ys = aralik(satir, W * 0.02);
-  const xs = aralik(sutun, H * 0.02);
+  const ys = aralik(satir, W * 0.008);
+  const xs = aralik(sutun, H * 0.008);
   if (!ys || !xs) return null;
   const r = { x0: xs[0] / W, x1: xs[1] / W, y0: ys[0] / H, y1: ys[1] / H };
   const alan = (r.x1 - r.x0) * (r.y1 - r.y0);

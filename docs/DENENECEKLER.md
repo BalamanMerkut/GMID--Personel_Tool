@@ -628,3 +628,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Ters olanı seç, Ters çevir'e bas; istediğin yere sürükle.
 - [ ] PDF kaydet → PDF'i aç: doğru mu?
 - [ ] Yazdırırken Gerçek boyut seç: kâğıttaki kart kimliğinle aynı boyda mı?
+
+## v0.303 · Soluk kimlik taraması (v0.303)
+
+- [ ] A4 Sayfa'ya kendi kimlik taramanı bırak: kartın dört kenarı da tam mı?

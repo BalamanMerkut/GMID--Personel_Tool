@@ -17,6 +17,12 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 303, tarih: "2026-12-23", baslik: "Soluk taranmış kimlik de doğru kırpılır", nerede: "uygulama",
+    maddeler: [
+      { yazi: "A4 Sayfa: kâğıda çok yakın renkte taranmış kimliğin kenarları artık kesilmez.", git: "photo:sayfa" },
+    ],
+  },
+  {
     v: 302, tarih: "2026-12-23", baslik: "A4 Sayfa: kimlik fotokopisi", nerede: "uygulama",
     maddeler: [
       { yazi: "Kimliğin önünü ve arkasını kâğıda istediğin gibi yerleştir, döndür, tek sayfa PDF olarak kaydet.", git: "photo:sayfa" },
