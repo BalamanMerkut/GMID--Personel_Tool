@@ -30,6 +30,7 @@
       .head { display: flex; align-items: center; gap: 8px; padding-right: 18px; }
       .head img { width: 20px; height: 20px; }
       .head b { color: #e3c270; font-size: 12px; letter-spacing: .06em; }
+      .body { display: flex; flex-direction: column; gap: 6px; }
       .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
       .m { color: #a4a8ac; font-size: 12px; }
       .e { color: #e06a6a; font-size: 12px; }
@@ -66,6 +67,7 @@
     }));
   const explain = (e) => {
     const m = String(e.message || e);
+    if (/context invalidated|sendMessage/.test(m)) return "Eklenti yenilendi; sayfayı bir kez yenile.";
     if (m === "APP_CLOSED") return "GMID Tool kapalı. Uygulamayı aç (tepside çalışıyor olmalı).";
     if (m === "NOT_PAIRED") return "Önce eklenti simgesine tıklayıp GMID Tool ile eşleştir.";
     return m;
@@ -209,7 +211,10 @@
     }) || null;
   }, true);
 
+  let kapat = 0;
   function placePanel(x, y) {
+    // Az önceki indirmenin kapatma sayacı yeni açılan paneli kapatmasın.
+    clearTimeout(kapat);
     if (!host.isConnected) (document.body || document.documentElement).append(host);
     panel.hidden = false;
     const w = 310;
@@ -256,7 +261,8 @@
     try {
       const r = await promise;
       body.replaceChildren(el("div", "ok", done(r)), el("div", "m", "İlerlemeyi eklenti simgesinden ya da GMID Tool'dan izleyebilirsin."));
-      setTimeout(() => (panel.hidden = true), 2600);
+      clearTimeout(kapat);
+      kapat = setTimeout(() => (panel.hidden = true), 2600);
     } catch (e) {
       body.append(el("div", "e", explain(e)));
       button.disabled = false;

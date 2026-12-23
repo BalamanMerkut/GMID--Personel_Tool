@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 317, tarih: "2026-12-23", baslik: "Eklenti videoyu unutmaz", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Film bir süre duraklatılınca eklenti artık \"video bulunamadı\" demez.", git: "videos" },
+      { yazi: "Eklenti, uygulama güncellenince kendini yeniler.", git: "videos" },
+      { yazi: "Eklentinin simgesi ve indirme paneli düzeldi." },
+    ],
+  },
+  {
     v: 316, tarih: "2026-12-23", baslik: "Oyunda daha sessiz", nerede: "uygulama",
     maddeler: [
       { yazi: "Tam ekran oyunun üstünde kalan yapışkan notlar oyunun arkasına geçer, oyundan çıkınca geri gelir.", git: "notes" },

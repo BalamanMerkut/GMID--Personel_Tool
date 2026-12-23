@@ -66,12 +66,37 @@ async function api(path, body) {
 
 // ---------------------------------------------------------------- yakalanan kaynaklar
 
-/** Sekme kimliği → [{ url, kind, size, frameUrl, time }] (bellekte; tarayıcı kapanınca silinir) */
+/** Sekme kimliği → [{ url, kind, size, frameUrl, time }] (tarayıcı kapanınca silinir) */
 const media = new Map();
 /** Sekme kimliği → ana listelerin alt listeleri (ayrı video sayılmaz). */
 const kids = new Map();
 /** Sekme kimliği → [{ url, lang }]: oynatıcının ayrıca yüklediği altyazı dosyaları (film siteleri). */
 const subs = new Map();
+
+// Tarayıcı, eklentinin arka planını yarım dakika boş kalınca kapatır ve bellektekiler silinir. Film bir süre
+// duraklatılınca "video bulunamadı" denmesin diye yakalananlar oturum belleğinde de durur (diske yazılmaz).
+const hazir = chrome.storage.session.get("yakalanan").then(
+  ({ yakalanan: y }) => {
+    for (const [k, v] of y?.media || []) media.set(k, v);
+    for (const [k, v] of y?.kids || []) kids.set(k, new Set(v));
+    for (const [k, v] of y?.subs || []) subs.set(k, v);
+  },
+  () => {},
+);
+let saklanacak = 0;
+function sakla() {
+  if (saklanacak) return;
+  saklanacak = setTimeout(() => {
+    saklanacak = 0;
+    const yakalanan = { media: [...media], kids: [...kids].map(([k, v]) => [k, [...v]]), subs: [...subs] };
+    chrome.storage.session.set({ yakalanan }).catch(() => {});
+  }, 200);
+}
+
+function unut(tabId) {
+  const vardi = [media, subs, kids].map((m) => m.delete(tabId)).some(Boolean);
+  if (vardi) sakla();
+}
 
 /** Altyazı adresinden dil tahmini: ".../tr.vtt", "turkce", "eng"… */
 function guessLang(url) {
@@ -120,26 +145,26 @@ chrome.webRequest.onHeadersReceived.addListener(
     const size = Number(header("content-range").split("/")[1] || header("content-length")) || 0;
     // Reklam ve önizleme gibi çok küçük dosyalar sayılmaz.
     if (kind === "file" && size && size < 400 * 1024) return;
-    addMedia(d.tabId, { url: d.url, kind, size, frameId: d.frameId, time: Date.now() });
+    const item = { url: d.url, kind, size, frameId: d.frameId, time: Date.now() };
+    void hazir.then(() => addMedia(d.tabId, item));
   },
   { urls: ["<all_urls>"], types: ["media", "xmlhttprequest", "other"] },
   ["responseHeaders"],
 );
 
+// Yeni sayfa açılınca (yenilemede de: eski bağlantıların süresi geçmiş olabilir) o sekmenin listesi sıfırlanır.
+const yeniSayfa = (tabId) => hazir.then(() => {
+  unut(tabId);
+  updateBadge(tabId);
+});
+chrome.webNavigation.onCommitted.addListener((d) => {
+  if (d.frameId === 0) void yeniSayfa(d.tabId);
+});
+// Sayfayı yenilemeden adres değiştiren siteler.
 chrome.tabs.onUpdated.addListener((tabId, info) => {
-  // Yeni sayfa açılınca o sekmenin listesi sıfırlanır.
-  if (info.status === "loading" && info.url) {
-    media.delete(tabId);
-    subs.delete(tabId);
-    kids.delete(tabId);
-    updateBadge(tabId);
-  }
+  if (info.status === "loading" && info.url) void yeniSayfa(tabId);
 });
-chrome.tabs.onRemoved.addListener((tabId) => {
-  media.delete(tabId);
-  subs.delete(tabId);
-  kids.delete(tabId);
-});
+chrome.tabs.onRemoved.addListener((tabId) => void hazir.then(() => unut(tabId)));
 
 function updateBadge(tabId) {
   const n = mediaOf(tabId).length;
@@ -178,10 +203,11 @@ function addMedia(tabId, item) {
   const old = list.find((m) => m.url === item.url);
   if (old) {
     if (item.master) old.master = true;
-    return;
+    return sakla();
   }
   list.push(item);
   media.set(tabId, list.slice(-30));
+  sakla();
   updateBadge(tabId);
 }
 
@@ -352,7 +378,31 @@ async function translate(texts, to) {
   return out.map((v, i) => v ?? texts[i]);
 }
 
+// ---------------------------------------------------------------- kendini yenileme
+
+// GMID Tool güncellenince eklentinin dosyalarını da yeniler; tarayıcı onları ancak eklenti yeniden yüklenince
+// okur. İş bitince (yarım dakikadır düğme, indirme ya da altyazı isteği yoksa) eklenti kendini bir kez yeniler.
+let sonIstek = 0;
+const eskiMi = (benim, yeni) => {
+  const [a, b] = [benim, yeni].map((v) => String(v).split(".").map(Number));
+  for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) < (b[i] || 0);
+  return false;
+};
+async function kendiniYenile() {
+  const b = await findBase();
+  const yeni = b && (await ping(b))?.eklenti;
+  if (!yeni || !eskiMi(chrome.runtime.getManifest().version, yeni)) return;
+  // Klasör başka yerdeyse sürüm değişmez: aynı sürüm için ikinci kez denenmez.
+  if ((await chrome.storage.local.get("yenilenen")).yenilenen === yeni) return;
+  if (Date.now() - sonIstek < 30_000) return void setTimeout(() => void kendiniYenile(), 20_000);
+  await chrome.storage.local.set({ yenilenen: yeni });
+  chrome.runtime.reload();
+}
+setTimeout(() => void kendiniYenile(), 10_000);
+
 async function handle(msg, sender) {
+  sonIstek = Date.now();
+  await hazir;
   switch (msg.type) {
     case "status":
       return status();
@@ -376,6 +426,7 @@ async function handle(msg, sender) {
       if (!list.some((x) => x.url === msg.url)) {
         list.push({ url: msg.url, lang: guessLang(msg.url) });
         subs.set(sender.tab.id, list.slice(-8));
+        sakla();
       }
       return null;
     }
@@ -388,6 +439,7 @@ async function handle(msg, sender) {
         const k = kids.get(sender.tab.id) || new Set();
         for (const c of msg.children.slice(0, 60)) if (typeof c === "string" && c !== msg.url) k.add(c.split("#")[0]);
         kids.set(sender.tab.id, k);
+        sakla();
       }
       addMedia(sender.tab.id, { url: msg.url, kind: "hls", size: 0, master: !!msg.master, frameId: sender.frameId, time: Date.now() });
       return null;
@@ -471,6 +523,7 @@ function flash(tabId, ok) {
 }
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  await hazir;
   const tabId = tab?.id;
   if (info.menuItemId === "gmid:pick") {
     chrome.tabs.sendMessage(tabId, { type: "open-panel" }, { frameId: info.frameId ?? 0 }).catch(() => {});

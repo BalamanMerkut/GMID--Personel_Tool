@@ -720,3 +720,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.316 · Oyun Modu
 
 - [ ] Masaüstünde yapışkan not varken tam ekran oyun aç: not kaybolmalı, Alt+Tab yapınca ve oyundan çıkınca geri gelmeli.
+
+## v0.317 · Eklenti
+
+- [ ] Bir film sitesinde filmi 1-2 dakika duraklat, sonra "GMID ile indir"e bas: kaliteler çıkmalı.

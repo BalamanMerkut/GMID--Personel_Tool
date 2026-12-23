@@ -256,7 +256,8 @@ fn handle(app: &AppHandle, mut req: Request) {
         (Method::Get, "/v1/ping") => reply(
             req,
             200,
-            json!({ "app": "GMID Tool", "version": app.package_info().version.to_string(), "paired": authorized }),
+            json!({ "app": "GMID Tool", "version": app.package_info().version.to_string(), "paired": authorized,
+                "eklenti": super::extension::kurulu_surum() }),
         ),
         (Method::Post, "/v1/pair") => {
             let Ok(b) = serde_json::from_str::<PairBody>(&body) else {

@@ -531,7 +531,7 @@
           <p class="sub small">
             Her sitede bir videonun üstüne gelince sağ üstte <b>GMID ile indir</b> düğmesi çıkar.<Bilgi>Videoya sağ tıklayıp
             <b>GMID Tool ile indir</b> menüsünden kalite seçebilir, eklenti simgesinden sayfadaki videoları görebilirsin.</Bilgi></p>
-          <p class="sub small">Uygulama güncellenince eklenti de güncellenir: <code>chrome://extensions</code> sayfasında GMID'in ⟳ (yenile) düğmesine bir kez bas.</p>
+          <p class="sub small">Uygulama güncellenince eklenti de kendini yeniler. Açık kalan sayfada düğme çalışmazsa sayfayı yenile.</p>
           <div class="row">
             <button class="btn ghost sm" onclick={klasoruAc}><Icon name="folder" size={15} />Klasörü aç</button>
             <button class="btn ghost sm" aria-expanded={showSteps} onclick={baskaHesap}>{#if !showSteps}<Icon name="plus" size={15} />{/if}{showSteps ? "Adımları gizle" : "Başka hesaba kur"}</button>

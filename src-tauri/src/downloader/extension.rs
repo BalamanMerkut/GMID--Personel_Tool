@@ -72,6 +72,18 @@ fn gunzip(bytes: &[u8]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+/// Klasördeki eklentinin sürümü; dosyaların tamamı yazılınca belli olur (eklenti yarım dosyayla yenilenmesin).
+static KURULU: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+pub fn kurulu_surum() -> Option<String> {
+    KURULU.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+fn surum() -> Option<String> {
+    let m: serde_json::Value = serde_json::from_slice(FILES[0].1).ok()?;
+    m["version"].as_str().map(str::to_string)
+}
+
 /// Dosyaları yazar (değişmeyenlere dokunmaz) ve klasörün yolunu döner.
 pub fn install(dir: &Path) -> Result<String, String> {
     let mut all: Vec<(&str, std::borrow::Cow<[u8]>)> = FILES
@@ -92,6 +104,7 @@ pub fn install(dir: &Path) -> Result<String, String> {
         }
         std::fs::write(&path, bytes).map_err(|e| format!("Eklenti yazılamadı: {e}"))?;
     }
+    *KURULU.lock().unwrap_or_else(|e| e.into_inner()) = surum();
     Ok(dir.to_string_lossy().into_owned())
 }
 
@@ -102,6 +115,7 @@ mod tests {
         let (_, bytes) = super::FILES[0];
         let m: serde_json::Value = serde_json::from_slice(bytes).unwrap();
         assert_eq!(m["manifest_version"], 3);
+        assert_eq!(super::surum().as_deref(), m["version"].as_str());
         // Eklenti köprüye (127.0.0.1) erişebilmeli ve portlar uygulamanınkilerle aynı olmalı.
         let hosts = m["host_permissions"].to_string();
         assert!(hosts.contains("<all_urls>") || hosts.contains("127.0.0.1"));
