@@ -29,6 +29,20 @@ export const hediyeGunu = () => {
   return (d.getMonth() === 11 && d.getDate() === 31) || (d.getMonth() === 0 && d.getDate() === 1);
 };
 
+/** 31 Aralık'ta gece yarısına kalan süre: "3 sa 12 dk", son 10 dakikada "09:58". */
+export function kalanSure(t: number): string {
+  const d = new Date(t);
+  const sn = Math.max(0, Math.ceil((new Date(d.getFullYear() + 1, 0, 1).getTime() - t) / 1000));
+  if (sn <= 600) return `${String(Math.floor(sn / 60)).padStart(2, "0")}:${String(sn % 60).padStart(2, "0")}`;
+  const dk = Math.ceil(sn / 60);
+  return dk >= 60 ? `${Math.floor(dk / 60)} sa${dk % 60 ? ` ${dk % 60} dk` : ""}` : `${dk} dk`;
+}
+/** Havai fişek gecesi: 31 Aralık 20.00 – 1 Ocak 06.00. */
+export const fisekli = (t: number) => {
+  const d = new Date(t);
+  return (d.getMonth() === 11 && d.getDate() === 31 && d.getHours() >= 20) || (d.getMonth() === 0 && d.getDate() === 1 && d.getHours() < 6);
+};
+
 export function yilbasiYukle() {
   yilbasi.acik = getJson(KEY, true);
   // Uygulama günlerce açık kalabilir: gün dönünce süsler gelsin / gitsin.

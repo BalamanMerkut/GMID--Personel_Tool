@@ -21,17 +21,17 @@
   import { ago, clock, relative, span, when } from "../time";
   import { notify } from "../toast.svelte";
   import type { Clip, Countdown, DealsSnapshot, FootballMatch, Game, NoteSummary, PlaySession, Reminder, Server, ServerStatus } from "../types";
-  import { hediyeGunu, kalanGun, suslu, yeniYil } from "../yilbasi.svelte";
+  import { fisekli, hediyeGunu, kalanGun, kalanSure, suslu, yeniYil } from "../yilbasi.svelte";
   import { SON } from "../yenilikler";
 
   let { onnavigate }: { info: AppInfo | null; onnavigate: (id: string) => void } = $props();
 
   let simdi = $state(Date.now());
   const saat = $derived(new Date(simdi).getHours());
-  const selam = $derived(saat < 6 ? "İyi geceler" : saat < 12 ? "Günaydın" : saat < 18 ? "İyi günler" : "İyi akşamlar");
+  const sus = $derived(suslu());
+  const selam = $derived(sus && kalanGun() === 0 && new Date(simdi).getDate() === 1 ? "Mutlu yıllar" : saat < 6 ? "İyi geceler" : saat < 12 ? "Günaydın" : saat < 18 ? "İyi günler" : "İyi akşamlar");
   const bugun = $derived(new Date(simdi).toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" }));
   const ad = $derived(sosyal.ben?.ad ?? "malikâne sakini");
-  const sus = $derived(suslu());
   const hareket = $derived(effectiveQuality(settings.quality) === "high");
 
   let hatirlatici = $state<Reminder[]>([]);
@@ -165,7 +165,9 @@
     // Çalışan sayaç varsa saniyede, yoksa yarım dakikada bir yenilenir.
     let gecen = 0;
     const tik = setInterval(() => {
-      if (++gecen % 30 === 0 || sayaclar.some((c) => c.endsAt && !c.finished)) simdi = Date.now();
+      // Yeni yıla son on dakika saniye saniye sayılır.
+      const sonDakikalar = sus && kalanGun() === 1 && new Date().getHours() === 23 && new Date().getMinutes() >= 49;
+      if (++gecen % 30 === 0 || sonDakikalar || sayaclar.some((c) => c.endsAt && !c.finished)) simdi = Date.now();
     }, 1000);
     const birak = [on("reminders-changed", yukleHatirlatici), on("notes-changed", yukleNot), on("timers-changed", yukleSayac), on("games-changed", yukleOyun), on("clips-changed", yukleKlip)];
     return () => {
@@ -188,9 +190,9 @@
 
 <div class="home">
   <section class="hello" class:sus>
-    <KaleSahnesi {saat} {sus} {hareket} />
+    <KaleSahnesi {saat} {sus} {hareket} fisek={sus && fisekli(simdi)} />
     <div class="selam">
-      <p class="date">{bugun}{#if sus}{" · "}{kalanGun() ? (kalanGun() === 1 ? "bu gece yılbaşı" : `yılbaşına ${kalanGun()} gün`) : `${yeniYil()} kutlu olsun`}{/if}</p>
+      <p class="date">{bugun}{#if sus}{" · "}{kalanGun() ? (kalanGun() === 1 ? `yeni yıla ${kalanSure(simdi)}` : `yılbaşına ${kalanGun()} gün`) : `${yeniYil()} kutlu olsun`}{/if}</p>
       <h2>{selam}, <em>{ad}</em>.</h2>
       <div class="row">
         <button class="btn" onclick={() => onnavigate("ara")}><Icon name="search" size={16} />Ne yapalım?</button>
@@ -241,7 +243,7 @@
 
 <style>
   .home { display: flex; flex-direction: column; gap: 16px; max-width: 1400px; margin: 0 auto; }
-  .hello { position: relative; overflow: hidden; display: flex; align-items: center; min-height: 176px; padding: 24px 28px; border-radius: 20px; border: 1px solid rgba(227, 194, 112, 0.28); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35); }
+  .hello { position: relative; container-type: inline-size; overflow: hidden; display: flex; align-items: center; min-height: 176px; padding: 24px 28px; border-radius: 20px; border: 1px solid rgba(227, 194, 112, 0.28); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35); }
   .hello.sus { min-height: 200px; }
   .selam { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 6px; max-width: 640px; }
   .row { margin-top: 8px; }

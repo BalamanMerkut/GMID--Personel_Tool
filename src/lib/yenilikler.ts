@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 312, tarih: "2026-12-23", baslik: "Yılbaşı gecesi", nerede: "uygulama",
+    maddeler: [
+      { yazi: "31 Aralık akşamı Giriş Salonu'nda havai fişekler ve yeni yıla geri sayım var.", git: "home" },
+      { yazi: "1 Ocak'ta malikâne seni \"Mutlu yıllar\" diye karşılar.", git: "home" },
+      { yazi: "Küçük pencerede malikâne resmi artık düğmelerin altına girmiyor." },
+    ],
+  },
+  {
     v: 311, tarih: "2026-12-23", baslik: "Oyununu ne yavaşlatıyor?", nerede: "uygulama",
     maddeler: [
       { yazi: "Oyun oynarken arkada en çok neyin yorduğunu GMID kendisi ölçer; test başlatmana gerek yok.", git: "gamemode" },

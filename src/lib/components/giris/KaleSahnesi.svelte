@@ -1,8 +1,8 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Giriş Salonu'nun sahnesi: saate göre gökyüzü, pencereleri yanan malikâne. Yılbaşında kar, çatıda kar örtüsü,
-  // renkli ışıklar ve kapının iki yanında çam. "Hafif" kalitede hareket durur.
-  let { saat, sus = false, hareket = true }: { saat: number; sus?: boolean; hareket?: boolean } = $props();
+  // renkli ışıklar ve kapının iki yanında çam; yılbaşı gecesi havai fişek. "Hafif" kalitede hareket durur.
+  let { saat, sus = false, hareket = true, fisek = false }: { saat: number; sus?: boolean; hareket?: boolean; fisek?: boolean } = $props();
   const gece = $derived(saat >= 18 || saat < 7);
   // Hep aynı yerde duran yıldız ve kar taneleri (her açılışta titremesin).
   const rast = (i: number) => ((Math.sin(i * 127.1) * 43758.5453) % 1 + 1) % 1;
@@ -33,6 +33,34 @@
         c.arc(t.x * w + y * t.k, y * (h + 10) - 5, t.r, 0, 6.3);
         c.fill();
       }
+      if (fisek && hareket) patlat();
+    };
+    // Havai fişek: dört yuva sırayla patlar; her patlamanın yeri ve rengi değişir, malikânenin üstüne düşmez.
+    const patlat = () => {
+      for (let y = 0; y < 4; y++) {
+        const z = sure / 3.4 + y / 4;
+        const tur = Math.floor(z) * 4 + y, o = (z % 1) * 1.5;
+        if (o >= 1) continue;
+        const x = w * (w < 820 ? 0.55 + rast(tur * 3 + 1) * 0.4 : 0.5 + rast(tur * 3 + 1) * 0.16), my = h * (0.18 + rast(tur * 5 + 2) * 0.24);
+        const boy = h * (0.2 + rast(tur * 7 + 3) * 0.16) * (1 - (1 - o) ** 3);
+        c.fillStyle = c.strokeStyle = FISEK[tur % FISEK.length];
+        c.lineWidth = 1.5 - o;
+        c.lineCap = "round";
+        for (let i = 0; i < 34; i++) {
+          const a = (i / 34) * 6.283 + tur, b = boy * (i % 2 ? 1 : 0.62);
+          const cx = Math.cos(a), cy = Math.sin(a), d = o * o * h * 0.09, ic = b * (0.35 + o * 0.5);
+          c.globalAlpha = (1 - o) * 0.5;
+          c.beginPath();
+          c.moveTo(x + cx * ic, my + cy * ic + d * 0.7);
+          c.lineTo(x + cx * b, my + cy * b + d);
+          c.stroke();
+          c.globalAlpha = (1 - o) ** 0.6;
+          c.beginPath();
+          c.arc(x + cx * b, my + cy * b + d, 1.9 - o * 0.8, 0, 6.3);
+          c.fill();
+        }
+      }
+      c.fillStyle = "#fff";
     };
     olc.observe(tuval);
     const tik = setInterval(() => {
@@ -42,6 +70,7 @@
     }, 33);
     return { destroy: () => (clearInterval(tik), olc.disconnect()) };
   }
+  const FISEK = ["#ffd166", "#ff6b5e", "#8be0c4", "#e3c270", "#9cc4ff"];
   const RENK = ["#ff6b5e", "#ffd166", "#5ad1a5", "#6fb6ff"];
   /** Işık zinciri: iki nokta arasında sarkan ampuller. */
   const zincir = (x1: number, y1: number, x2: number, y2: number, n: number, sark: number) =>
@@ -126,6 +155,8 @@
   @keyframes parla { 50% { opacity: 0.35; } }
   @keyframes pen { 0%, 88%, 100% { opacity: 0; } 94% { opacity: 0.3; } }
   .kar { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* Dar pencerede malikâne düğmelerin arkasına geliyor: iyice geri çekilir. */
+  @container (max-width: 820px) { .sahne::after { background: linear-gradient(90deg, rgba(14, 18, 28, 0.94) 0%, rgba(14, 18, 28, 0.84) 70%, rgba(14, 18, 28, 0.3) 100%); } svg { width: 122%; } }
   .dur * { animation-play-state: paused !important; }
   @media (prefers-reduced-motion: reduce) { .yildiz, .kis, .ampul { animation-play-state: paused; } }
 </style>

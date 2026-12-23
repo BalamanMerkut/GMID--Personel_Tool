@@ -699,3 +699,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 - [ ] 10 dakika oyna, çık, Oyun Modu'nu aç: 'Oyun açıkken GMID' altındaki cümle ve listede ne yazıyor?
 - [ ] Belirgin yoran bir şey varsa oyun kapanınca bildirim geldi mi?
+
+## v0.312 · Yılbaşı gecesi (v0.312)
+
+- [ ] 31 Aralık akşamı Giriş Salonu'nu aç: geri sayım ve havai fişek görünüyor mu?
