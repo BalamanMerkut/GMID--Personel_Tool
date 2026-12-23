@@ -61,6 +61,8 @@
   import SearchPalette from "./lib/components/SearchPalette.svelte";
   import SagMenu from "./lib/components/SagMenu.svelte";
   import Zil from "./lib/components/Zil.svelte";
+  import BirlikteSec from "./lib/components/social/BirlikteSec.svelte";
+  import { sec, secAc } from "./lib/sec.svelte";
   import Welcome from "./lib/components/Welcome.svelte";
   import DictationToggle from "./lib/components/DictationToggle.svelte";
   import { maybeShowWelcome, welcome } from "./lib/welcome.svelte";
@@ -131,6 +133,7 @@
       searchOpen = true;
       return;
     }
+    if (target === "sec-oyun" || target === "sec-film") return secAc(target === "sec-film" ? "film" : "oyun");
     if (target === "tanitim") {
       welcome.open = true;
       return;
@@ -344,6 +347,7 @@
   <!-- Birlikte dinleme: kiminle dinlediğin / yayındaysan kaç kişinin dinlediği. -->
   <BirlikteCubuk />
   <OdaPanel />
+  {#if sec.kur || sec.id}<BirlikteSec />{/if}
 
   {#if player.item}
     <!-- Ekran değişse de çalmaya devam eder; küçültülünce altta çalma çubuğu. -->

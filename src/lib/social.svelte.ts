@@ -413,7 +413,7 @@ function zileEkle(tur: string, kisi: Kisi, v: Record<string, unknown>) {
 
 /** GMID penceresi önde değilse (oyundaysan ya da başka programdaysan) mesaj/bildirim sağ alttaki kartla da
  *  gösterilir; kart oyunun üstünde görünür, odak almaz. */
-function disaridaysaGoster(ikon: string, baslik: string, metin: string) {
+export function disaridaysaGoster(ikon: string, baslik: string, metin: string) {
   if (document.hasFocus()) return;
   void api.overlay.toast(ikon, baslik, metin).catch(() => {});
 }
@@ -442,6 +442,7 @@ function baglan() {
     sonOyun = undefined;
     void durumGonder();
     void bildirimleriYukle();
+    for (const f of wsEk) f({ tip: "baglandi" });
   };
   w.onmessage = (e) => {
     let v: Record<string, unknown>;
@@ -531,6 +532,7 @@ function baglan() {
         disaridaysaGoster(ikon, "GMID", yazi);
         break;
       }
+      case "sec":
       case "dinle":
       case "oda":
         for (const f of wsEk) f(v);
@@ -608,6 +610,11 @@ async function resimYukle(yol: string, bellek: Record<string, string>): Promise<
 
 function steamKapak(appid: number | null | undefined): string | null {
   return appid ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}/library_600x900.jpg` : null;
+}
+
+/** Kapağın arkadaşlara gösterilebilen adresi: Steam'deki, internetteki ya da daha önce sunucuya yüklenmiş olan. */
+export function paylasilanKapak(yerel: string | null, steamAppid?: number | null): string | null {
+  return steamKapak(steamAppid) ?? (yerel?.startsWith("http") ? yerel : yerel ? (resimOnbellek()[yerel] ?? null) : null);
 }
 
 let esitleZamanlayici: ReturnType<typeof setTimeout> | undefined;
@@ -757,6 +764,7 @@ export function cikis(sunucuya = true) {
   sosyal.sohbetler = [];
   sosyal.sohbetAcik = false;
   sosyal.liste = false;
+  for (const f of wsEk) f({ tip: "cikis" });
   ws?.close();
   ws = null;
   sosyal.bagli = false;

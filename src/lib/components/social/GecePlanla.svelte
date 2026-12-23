@@ -9,7 +9,8 @@
   import { geceAc, sosyal } from "../../social.svelte";
 
   // `hemen`: "Oyuncu arıyorum" — gün/saat yok, şimdi; kaç kişi lazım; 2 saat açık kalır.
-  let { onkapat, hemen = false }: { onkapat: () => void; hemen?: boolean } = $props();
+  // `ilkOyun`, `kisi`: oylamada kazanan oyunla açılınca hazır gelir.
+  let { onkapat, hemen = false, ilkOyun = "", kisi }: { onkapat: () => void; hemen?: boolean; ilkOyun?: string; kisi?: number } = $props();
 
   const iki = (n: number) => String(n).padStart(2, "0");
   const gunYaz = (d: Date) => `${d.getFullYear()}-${iki(d.getMonth() + 1)}-${iki(d.getDate())}`;
@@ -17,10 +18,12 @@
   const ilk = new Date();
   if (ilk.getHours() >= 20) ilk.setDate(ilk.getDate() + 1);
 
-  let oyun = $state(sosyal.ben ? (sosyal.cevrimici[sosyal.ben.id]?.oyun ?? "") : "");
+  // svelte-ignore state_referenced_locally
+  let oyun = $state(ilkOyun || (sosyal.ben ? (sosyal.cevrimici[sosyal.ben.id]?.oyun ?? "") : ""));
   let gun = $state(gunYaz(ilk));
   let saat = $state("21:00");
-  let kontenjan = $state<string>("5");
+  // svelte-ignore state_referenced_locally
+  let kontenjan = $state<string>(kisi == null ? "5" : [2, 3, 4, 5, 6, 8, 10].includes(kisi) ? String(kisi) : "");
   /** Oyuncu arıyorum: kaç kişi daha lazım. */
   let lazim = $state("2");
   let not = $state("");

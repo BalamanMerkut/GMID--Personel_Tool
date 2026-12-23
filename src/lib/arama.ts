@@ -35,6 +35,8 @@ const DERIN: Yer[] = [
   y("feed", "Birlikte dinle ya da izle", "Arkadaşlar → Akış", "headphones", "birlikte izle birlikte dinle dinleme odası oda aç watch party"),
   y("feed", "Turnuva aç", "Arkadaşlar → Akış", "trophy", "turnuva şampiyona eleme"),
   y("feed", "Oyun gecesi planla", "Arkadaşlar → Akış", "bell", "oyun gecesi plan akşam buluşma"),
+  y("sec-oyun", "Bu akşam ne oynasak?", "Arkadaşlarla oylayın", "library", "ne oynasak ne oynayalım ortak oyun oylama oy ver birlikte seç"),
+  y("sec-film", "Birlikte ne izlesek?", "Arkadaşlarla oylayın", "film", "ne izlesek birlikte film seç oylama ortak izlenecek"),
   y("films", "Bu akşam ne izlesek?", "Müzik ve Video → Film & Dizi", "film", "film öner ne izlesem ne izlesek rastgele film dizi öner"),
 ];
 

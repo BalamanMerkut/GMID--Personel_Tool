@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import { secAc } from "../sec.svelte";
   import Bilgi from "../components/Bilgi.svelte";
   import Sekmeler from "../components/Sekmeler.svelte";
   // Kütüphane: Steam ve Epic'ten içe aktarılan, elle eklenen oyunlar. Açık oyun 5 sn içinde yakalanır,
@@ -233,6 +234,7 @@
         <select bind:value={sort} onchange={() => void setJson("library.sort", sort)} aria-label="Sırala">
           {#each SORTS as [s, label] (s)}<option value={s}>{label}</option>{/each}
         </select>
+        <button class="btn ghost" onclick={() => secAc("oyun")} title="Arkadaşlarını çağır, hepinizde olan oyunlardan birlikte oylayın"><Icon name="users" size={17} />Ne oynasak?</button>
         <button class="btn ghost" onclick={openAdd}><Icon name="plus" size={17} />Oyun ekle</button>
         <button class="btn" onclick={scan} disabled={scanning}>
           <Icon name="search" size={17} />{scanning ? "Taranıyor…" : "Oyunları tara"}

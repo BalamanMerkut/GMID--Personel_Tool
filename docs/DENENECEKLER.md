@@ -505,3 +505,11 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Arkadaşın sana istek atsın ya da paylaşımını beğensin (senin GMID kapalıyken): açınca zilde durmalı. Bunun için sunucu 0.63.0 olmalı.
 - [ ] Oyun içi paneli aç, sağ üstte kaleme bas: bir kartı sürükle, birini gizle, Bitti de. Paneli kapatıp açınca aynı kalmalı.
 - [ ] Hiçbir şey çalmıyorken Şimdi çalan ve Uygulamalar kartları yer kaplamamalı.
+
+## v0.285 · Bu akşam ne oynasak / Birlikte ne izlesek
+
+- [ ] Oyunlar → Kütüphane'de Ne oynasak? de, bir arkadaşını seç, başla. İkinizde de olan oyunlar çıkmalı.
+- [ ] Arkadaşının zilinde soru görünmeli; Katıl deyince o da oy verebilmeli, oylar anında görünmeli.
+- [ ] Sonucu aç: kapaklar dönüp kazananda durmalı. Oyun gecesi planla formu o oyunla hazır gelmeli.
+- [ ] Müzik ve Video → Film & Dizi'de Arkadaşlarla seç: izleneceklerinizden oylama açılmalı, kazananda İzleme odası aç çıkmalı.
+- [ ] Sunucu 0.64.0 olmalı (kendini günceller).

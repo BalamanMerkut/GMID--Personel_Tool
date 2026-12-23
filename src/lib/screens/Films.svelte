@@ -2,6 +2,7 @@
 <script lang="ts">
   // Film & Dizi: izlediğin film ve dizileri 5 kısa soruyla puanla (Puanlarım ile aynı düzen).
   // Bilgiler (Türkçe ad, afiş, özet, yönetmen, oyuncular, tür) Wikipedia ve Wikidata'dan kendiliğinden gelir.
+  import { secAc } from "../sec.svelte";
   import Bilgi from "../components/Bilgi.svelte";
   import { onMount, untrack } from "svelte";
   import { focus, takeFocus } from "../focus.svelte";
@@ -287,6 +288,7 @@
       <div class="ampul" aria-hidden="true">{#each Array(14) as _, i (i)}<i style:--i={i}></i>{/each}</div>
       <b>SİNEMA ODASI</b>
       <button class="sor" onclick={roll} disabled={!shown.length} title="Arşivinden rastgele bir film ya da dizi seçer">🎲 Bu akşam ne izlesek?</button>
+      <button class="sor" onclick={() => secAc("film")} title="Arkadaşlarını çağır, izleneceklerinizden birlikte oylayın">Arkadaşlarla seç</button>
       <div class="ampul" aria-hidden="true">{#each Array(14) as _, i (i)}<i style:--i={i + 7}></i>{/each}</div>
     </div>
     <div class="bilet">

@@ -30,6 +30,7 @@ mod rulet;
 mod salon;
 mod salon_oda;
 mod sayfa;
+mod sec;
 mod sosyal;
 mod sosyal_api;
 mod topluluk;
@@ -55,6 +56,8 @@ pub struct Sunucu {
     pub odalar: oda::Odalar,
     /// Dışarı açma (Cloudflare tüneli) ve davet kodları.
     pub tunel: tunel::Tunel,
+    /// "Bu akşam ne oynasak / ne izlesek" oylamaları (bellekte).
+    pub secimler: sec::Secimler,
 }
 
 impl Sunucu {
@@ -145,6 +148,11 @@ pub fn uygulama(s: Arc<Sunucu>) -> Router {
         .route("/api/turnuva/{id}/mac", post(turnuva::mac))
         .route("/api/sunucuya-girdi", post(oyna::girdi))
         .route("/api/geceler", get(gece::liste))
+        .route("/api/sec", get(sec::liste).post(sec::ac))
+        .route("/api/sec/{id}", delete(sec::cik))
+        .route("/api/sec/{id}/katil", post(sec::katil))
+        .route("/api/sec/{id}/oy", post(sec::oy))
+        .route("/api/sec/{id}/bitir", post(sec::bitir))
         .route("/api/bildirimler", get(bildirim::liste))
         .route("/api/gece/{id}", delete(gece::sil))
         .route("/api/gece/{id}/katil", post(gece::katil))
@@ -291,6 +299,7 @@ async fn main() {
         klip_kilidi: tokio::sync::Mutex::new(()),
         dinleme: dinle::Odalar::default(),
         odalar: oda::Odalar::default(),
+        secimler: sec::Secimler::default(),
         tunel: tunel::Tunel::default(),
     });
     if !bot::baslat(s.clone()) {
@@ -411,6 +420,7 @@ mod tests {
             klip_kilidi: tokio::sync::Mutex::new(()),
             dinleme: dinle::Odalar::default(),
             odalar: oda::Odalar::default(),
+            secimler: sec::Secimler::default(),
             tunel: tunel::Tunel::default(),
         })
     }

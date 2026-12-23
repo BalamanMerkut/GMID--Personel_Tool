@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 285, tarih: "2026-12-23", baslik: "Ne oynasak, ne izlesek?", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Bu akşam ne oynasak? Arkadaşlarını seç, hepinizde olan oyunlar çıksın, oy verin; kazananla oyun gecesi kur.", git: "sec-oyun" },
+      { yazi: "Birlikte ne izlesek? “İzlenecek” listelerinizden birlikte seçin, kazananla izleme odası açılsın.", git: "sec-film" },
+    ],
+  },
+  {
     v: 284, tarih: "2026-12-23", baslik: "Kaçırdıkların zilde, panel sana göre", nerede: "uygulama",
     maddeler: [
       { yazi: "Üst çubukta zil var: biten indirme, arkadaşlık isteği, davet, ücretsiz oyun ve geçen hatırlatıcı tek yerde. Uygulaman kapalıyken gelenler de duruyor." },

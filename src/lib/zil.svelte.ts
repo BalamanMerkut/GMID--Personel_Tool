@@ -8,6 +8,7 @@ import type { IconName } from "./icons";
 import { play } from "./player.svelte";
 import { getJson, setJson } from "./settings.svelte";
 import { arkadasEkle, arkadasSil, bildirimYazisi, profilGoster, sohbetAc, sosyal, type Kisi } from "./social.svelte";
+import { acanAdi, bekleyenDavetler, SEC_AD, secCik, secKatil } from "./sec.svelte";
 import { notify } from "./toast.svelte";
 import type { DealsSnapshot, Reminder } from "./types";
 
@@ -93,6 +94,15 @@ export function zilSatirlari(git: (ekran: string) => void): ZilSatiri[] {
   for (const [id, n] of Object.entries(sosyal.okunmamis)) {
     const k = sosyal.sohbetler.find((x) => x.id === id) ?? sosyal.arkadaslar.find((x) => x.id === id);
     if (k && n) l.push({ id: `mesaj:${id}`, t: 0, bekler: true, simge: "chat", kisi: k, yazi: `${k.ad} sana ${n === 1 ? "mesaj" : `${n} mesaj`} yazdı`, yap: () => sohbetAc(k) });
+  }
+
+  for (const s of bekleyenDavetler()) {
+    const acan = s.kisiler.find((k) => k.kisi.id === s.acan)?.kisi;
+    l.push({
+      id: `sec:${s.id}`, t: s.zaman, bekler: true, simge: s.tur === "film" ? "film" : "library", kisi: acan, yazi: `${acanAdi(s)} soruyor: ${SEC_AD[s.tur]}`,
+      alt: s.tur === "film" ? "Katılınca izlenecekler listen bu oylamada görünür" : "Katılınca oyunların bu oylamada görünür",
+      dugmeler: [["Katıl", () => secKatil(s)], ["Şimdi değil", () => secCik(s)]],
+    });
   }
 
   for (const b of sosyal.bildirimler) {

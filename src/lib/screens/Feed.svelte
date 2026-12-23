@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import { secAc } from "../sec.svelte";
   import KapiGiris from "../components/KapiGiris.svelte";
   // Sosyal: üstte malikâneye not bırakma kutusu (yazı, resim, hazır başlangıçlar), ortada tek sütun akış (gönderiler,
   // puanlar, oyuna girişler, klipler; beğeni ve yanıt), sağda şu an oyunda olanlar, gündem (son 7 gün, #etiketler,
@@ -389,6 +390,7 @@
           <button type="button" class="btn ghost sm" class:acik-plan={anketAcik} onclick={() => (anketAcik = !anketAcik)} disabled={gonderiliyor}><Icon name="checklist" size={15} />Anket</button>
           <button type="button" class="btn ghost sm" class:acik-plan={planAcik && planHemen} onclick={() => ((planAcik = !(planAcik && planHemen)), (planHemen = true))}><Icon name="users" size={15} />Oyuncu ara</button>
           <button type="button" class="btn ghost sm" class:acik-plan={planAcik && !planHemen} onclick={() => ((planAcik = !(planAcik && !planHemen)), (planHemen = false))}><Icon name="bell" size={15} />Oyun gecesi</button>
+          <button type="button" class="btn ghost sm" onclick={() => secAc("oyun")}><Icon name="library" size={15} />Ne oynasak?</button>
           <input bind:this={dosyaSec} type="file" accept="image/*" hidden onchange={resimSecildi} />
           <span class="bosluk"></span>
           <button class="btn paylas" disabled={!gonderilebilir} title="Ctrl+Enter"><Icon name="send" size={15} />{gonderiliyor ? "Paylaşılıyor…" : "Paylaş"}</button>

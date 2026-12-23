@@ -15,16 +15,18 @@
     void tam;
     kirik = false;
   });
+  /** Kapağı olmayan her oyun/film hep aynı renkte. */
+  const renk = $derived([...ad].reduce((h, c) => (h * 31 + c.codePointAt(0)!) % 360, 7));
   const bas = $derived(ad.split(/\s+/).map((p) => p[0] ?? "").join("").slice(0, 2).toUpperCase());
 </script>
 
 {#if tam && !kirik}
   <img class="kapak" src={tam} alt="" loading="lazy" onerror={() => (kirik = true)} style:width={en} style:aspect-ratio={oran} style:border-radius="{kose}px" />
 {:else}
-  <span class="kapak yok" style:width={en} style:aspect-ratio={oran} style:border-radius="{kose}px">{bas}</span>
+  <span class="kapak yok" style:--h={renk} style:width={en} style:aspect-ratio={oran} style:border-radius="{kose}px">{bas}</span>
 {/if}
 
 <style>
   .kapak { display: block; flex: none; object-fit: cover; background: #1d2026; }
-  .yok { display: grid; place-items: center; background: linear-gradient(135deg, #2c3038, #1d2026); color: var(--dim); font-weight: 800; }
+  .yok { display: grid; place-items: center; background: linear-gradient(150deg, hsl(var(--h) 34% 32%), hsl(var(--h) 30% 13%)); color: hsl(var(--h) 45% 78%); font: 800 1.1em var(--f-display); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); }
 </style>
