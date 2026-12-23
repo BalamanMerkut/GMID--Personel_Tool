@@ -1,6 +1,7 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Topluluk: GMID sunucusuyla bağlantı. Discord ile giriş, kim çevrim içi / ne oynuyor, profil eşitleme (yalnız
 // kullanıcının paylaşmayı seçtikleri), akış, özel mesajlar. GMID Tool bunlar olmadan da tam çalışır.
+import { toBlob } from "./photo/io";
 import { api, inTauri } from "./api";
 import { on } from "./bus";
 import { getJson, setJson } from "./settings.svelte";
@@ -602,8 +603,7 @@ async function resimYukle(yol: string, bellek: Record<string, string>): Promise<
     c.width = Math.round(bmp.width * olcek);
     c.height = Math.round(bmp.height * olcek);
     c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-    const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/jpeg", 0.82));
-    if (!blob) return null;
+    const blob = await toBlob(c, "jpg", 0.82);
     const { url } = await istek<{ url: string }>("POST", "/api/resim", blob);
     bellek[yol] = url;
     return url;
@@ -876,8 +876,8 @@ async function gonderiResmi(dosya: Blob): Promise<Blob> {
     // WebP aynı kalitede JPEG'den ~%30 küçük (sunucuda daha az yer); desteklenmezse JPEG.
     const w = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/webp", Math.min(0.9, kalite + 0.05)));
     if (w && w.type === "image/webp" && w.size <= 390 * 1024) return w;
-    const b = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/jpeg", kalite));
-    if (b && b.size <= 390 * 1024) return b;
+    const b = await toBlob(c, "jpg", kalite);
+    if (b.size <= 390 * 1024) return b;
   }
   throw new Error("Resim küçültülemedi; başka bir resim dene");
 }

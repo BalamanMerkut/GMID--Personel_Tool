@@ -61,6 +61,17 @@ export type Format = "png" | "jpg" | "webp";
 
 export function toBlob(c: HTMLCanvasElement, fmt: Format, quality: number): Promise<Blob> {
   const type = fmt === "jpg" ? "image/jpeg" : `image/${fmt}`;
+  // JPG saydamlık tutmaz; tarayıcı saydam yerleri siyaha boyar. Beyaz zemine konur.
+  if (fmt === "jpg") {
+    const z = document.createElement("canvas");
+    z.width = c.width;
+    z.height = c.height;
+    const x = z.getContext("2d")!;
+    x.fillStyle = "#fff";
+    x.fillRect(0, 0, z.width, z.height);
+    x.drawImage(c, 0, 0);
+    c = z;
+  }
   return new Promise((r, j) => c.toBlob((b) => (b ? r(b) : j(new Error("Resim oluşturulamadı"))), type, quality));
 }
 

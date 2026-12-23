@@ -728,3 +728,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.318 · Dönüştürücü
 
 - [ ] Telefonla dik çektiğin bir videoyu 720p MP4'e çevir: ölçüsü 720x1280 olmalı.
+
+## v0.319 · Belge
+
+- [ ] Telefonla yan çektiğin bir fotoğrafı PDF yap: PDF'te dik durmalı.

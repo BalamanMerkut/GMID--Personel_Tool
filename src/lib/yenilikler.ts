@@ -17,6 +17,15 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 319, tarih: "2026-12-23", baslik: "Belge ve fotoğraf araçları zor dosyalarda şaşmaz", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Yan çekilmiş telefon fotoğrafı PDF'e dik girer.", git: "belge" },
+      { yazi: "Başlığı olmayan ya da Excel'den \"Unicode metin\" diye kaydedilen tablolar doğru sütunlara ayrılır.", git: "belge" },
+      { yazi: "CSV'de saatler 14:30, küsuratlar 0,3 diye yazılır.", git: "belge" },
+      { yazi: "Saydam resim JPG kaydedilince zemin siyah değil beyaz olur.", git: "photo" },
+    ],
+  },
+  {
     v: 318, tarih: "2026-12-23", baslik: "Dönüştürücü zor dosyaları da çevirir", nerede: "uygulama",
     maddeler: [
       { yazi: "Telefon, kamera ve altyazılı videolar MKV'ye sorunsuz çevrilir.", git: "convert" },

@@ -221,19 +221,26 @@ pub fn from_images(
 }
 
 /// JPEG baytları ve boyutu. JPEG ise olduğu gibi (kalite kaybı yok), değilse beyaz zemine %92 JPEG.
+/// Telefon fotoğrafı yan yazıp "döndürerek göster" der; PDF bunu bilmediği için burada gerçekten döndürülür.
 fn jpeg_of(path: &Path) -> Result<(Vec<u8>, u32, u32), String> {
+    use image::ImageDecoder;
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
     let fmt =
         image::guess_format(&bytes).map_err(|_| format!("{}: resim tanınmadı", name(path)))?;
-    if fmt == image::ImageFormat::Jpeg {
-        if let Ok((w, h)) =
-            image::ImageReader::with_format(std::io::Cursor::new(&bytes), fmt).into_dimensions()
-        {
-            return Ok((bytes, w, h));
-        }
+    let okunamadi = |e: image::ImageError| format!("{}: resim okunamadı ({e})", name(path));
+    let mut coz = image::ImageReader::with_format(std::io::Cursor::new(&bytes), fmt)
+        .into_decoder()
+        .map_err(okunamadi)?;
+    let yon = coz
+        .orientation()
+        .unwrap_or(image::metadata::Orientation::NoTransforms);
+    if fmt == image::ImageFormat::Jpeg && yon == image::metadata::Orientation::NoTransforms {
+        let (w, h) = coz.dimensions();
+        drop(coz);
+        return Ok((bytes, w, h));
     }
-    let img = image::load_from_memory(&bytes)
-        .map_err(|e| format!("{}: resim okunamadı ({e})", name(path)))?;
+    let mut img = image::DynamicImage::from_decoder(coz).map_err(okunamadi)?;
+    img.apply_orientation(yon);
     let rgba = img.to_rgba8();
     let (w, h) = rgba.dimensions();
     let mut rgb = image::RgbImage::new(w, h);
@@ -620,4 +627,37 @@ pub fn searchable(
     doc.save_to_file(out)
         .map_err(|e| format!("PDF yazılamadı: {e}"))?;
     Ok((done, n as usize))
+}
+
+#[cfg(test)]
+mod yon_testi {
+    /// Yan kaydedilmiş telefon fotoğrafı (EXIF 6) PDF'e dik girer.
+    #[test]
+    fn telefon_fotografi_dik_girer() {
+        let mut img = image::RgbImage::from_pixel(40, 20, image::Rgb([255, 0, 0]));
+        for (x, _, p) in img.enumerate_pixels_mut() {
+            if x < 20 {
+                *p = image::Rgb([0, 0, 255]);
+            }
+        }
+        let mut j = vec![];
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut j, 95)
+            .encode_image(&img)
+            .unwrap();
+        let f = std::env::temp_dir().join(format!("gmid-yon-{}.jpg", std::process::id()));
+        std::fs::write(&f, &j).unwrap();
+        let duz = super::jpeg_of(&f).unwrap();
+        assert_eq!((duz.0 == j, duz.1, duz.2), (true, 40, 20));
+        let exif = b"\xFF\xE1\x00\x22Exif\0\0MM\0\x2A\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0";
+        let yan = [&j[..2], exif, &j[2..]].concat();
+        std::fs::write(&f, yan).unwrap();
+        let (b, w, h) = super::jpeg_of(&f).unwrap();
+        let _ = std::fs::remove_file(&f);
+        assert_eq!((w, h), (20, 40));
+        let p = *image::load_from_memory(&b)
+            .unwrap()
+            .to_rgb8()
+            .get_pixel(10, 5);
+        assert!(p[2] > 200 && p[0] < 60, "üst mavi olmalı: {p:?}");
+    }
 }
