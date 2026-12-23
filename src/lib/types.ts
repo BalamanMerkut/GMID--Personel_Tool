@@ -1017,6 +1017,9 @@ export interface OyundaDurum {
   etkin: boolean;
   oyun: string | null;
   son: { at: number; oyun: string; dakika: number; olcum: number; hafif: boolean; yuk: FpsEtkiSonuc["yuk"] } | null;
+  /** Son oyunda GMID'den başka en çok yoran programlar (GMID kapanınca unutulur). */
+  digerleri: FpsEtkiSonuc["yuk"];
+  karar: { iyi: boolean; yazi: string } | null;
 }
 
 /** "Bilgisayarın oyuna hazır mı?" sonucu; önemli olan üstte. */

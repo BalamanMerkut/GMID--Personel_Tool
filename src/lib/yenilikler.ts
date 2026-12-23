@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 311, tarih: "2026-12-23", baslik: "Oyununu ne yavaşlatıyor?", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Oyun oynarken arkada en çok neyin yorduğunu GMID kendisi ölçer; test başlatmana gerek yok.", git: "gamemode" },
+      { yazi: "Belirgin yoran bir şey varsa oyun kapanınca bir cümleyle söyler (günde en çok bir kez).", git: "gamemode" },
+    ],
+  },
+  {
     v: 310, tarih: "2026-12-23", baslik: "Oyun künyeleri daha eksiksiz", nerede: "uygulama",
     maddeler: [
       { yazi: "Tasarımcı ve yönetmen bilgisi kaynak yoğunken boş kalmıyor; uygulama bekleyip yeniden soruyor.", git: "archive" },

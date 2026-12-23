@@ -40,7 +40,7 @@
   const son = $derived(d?.son ?? null);
   const toplam = $derived(son ? son.yuk.reduce((t, y) => ({ islemci: t.islemci + y.islemci, ekran: t.ekran + y.ekran }), { islemci: 0, ekran: 0 }) : null);
   /** Parça çubukları en çok yorana göre; hepsi çok küçükse dolu görünmesin diye en az %5'lik ölçek. */
-  const olcek = $derived(son ? Math.max(5, ...son.yuk.map((y) => Math.max(y.ekran, y.islemci))) : 5);
+  const olcek = $derived(son ? Math.max(5, ...[...son.yuk, ...(d?.digerleri ?? [])].map((y) => Math.max(y.ekran, y.islemci))) : 5);
   const sure = (dk: number) => (dk < 1 ? "1 dk'dan kısa" : dk < 60 ? `${dk} dk` : `${Math.floor(dk / 60)} sa${dk % 60 ? ` ${dk % 60} dk` : ""}`);
 </script>
 
@@ -65,6 +65,7 @@
         <span class="small"><b>Son oyunda GMID'in yükü</b>{" "}<span class="sub">· {son.oyun} · {sure(son.dakika)} · {ago(son.at, Date.now())}{son.hafif ? " · en hafifte" : ""}</span></span>
         <span class="tnum small topl">ekran kartı <b>{yuzde(toplam.ekran)}</b> · işlemci <b>{yuzde(toplam.islemci)}</b></span>
       </div>
+      {#if d?.karar}<p class="karar" class:iyi={d.karar.iyi}><Icon name={d.karar.iyi ? "check" : "bolt"} size={16} />{d.karar.yazi}</p>{/if}
       {#each son.yuk.slice(0, 5) as y (y.ad)}
         <div class="satir small">
           <span class="ad">{y.ad}</span>
@@ -78,7 +79,21 @@
       {:else}
         <span class="sub small">Ölçülemeyecek kadar az.</span>
       {/each}
-      {#if son.yuk.length}<span class="sub small lej"><i class="nk e"></i>Ekran kartı <i class="nk c"></i>İşlemci</span>{/if}
+      {#if d?.digerleri.length}
+        <b class="small bas">Diğer programlar<Bilgi>Oyunun kendisi listede yok. Program adları kaydedilmez ve bir yere gönderilmez; GMID kapanınca silinir.</Bilgi></b>
+        {#each d.digerleri as y (y.ad)}
+          <div class="satir small">
+            <span class="ad">{y.ad}</span>
+            <span class="raylar" aria-hidden="true">
+              <i class="e" style:width="{(y.ekran / olcek) * 100}%"></i>
+              <i class="c" style:width="{(y.islemci / olcek) * 100}%"></i>
+            </span>
+            <span class="tnum sub deger"><i class="nk e"></i>{yuzde(y.ekran)}</span>
+            <span class="tnum sub deger"><i class="nk c"></i>{yuzde(y.islemci)}</span>
+          </div>
+        {/each}
+      {/if}
+      {#if son.yuk.length || d?.digerleri.length}<span class="sub small lej"><i class="nk e"></i>Ekran kartı <i class="nk c"></i>İşlemci</span>{/if}
     </div>
   {/if}
 </section>
@@ -98,6 +113,9 @@
   .simdi { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--gold); }
   .rapor { display: flex; flex-direction: column; gap: 9px; padding-top: 14px; border-top: 1px solid var(--line); }
   .rust { display: flex; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; }
+  .karar { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; color: var(--gold); }
+  .karar.iyi { color: var(--teal); }
+  .bas { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
   .topl { color: var(--muted); }
   .topl b { color: var(--text); }
   .satir { display: grid; grid-template-columns: minmax(130px, 240px) 1fr 62px 62px; align-items: center; gap: 12px; }

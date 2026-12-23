@@ -4,9 +4,10 @@
 //! "oyunum yavaş" denince hangi parçanın yorduğu, test başlatmadan görülebilsin.
 
 use crate::db::Db;
-use crate::yuk::Yuk;
+use crate::yuk::{Surec, Yuk};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -14,6 +15,9 @@ const KIP: &str = "oyunda.hafif";
 const SON: &str = "oyunda.son";
 /// En hafif kipin duraklattığı indirmeler (GMID bu arada kapanırsa unutulmasın).
 const INDIRMELER: &str = "oyunda.indirmeler";
+
+/// Son bildirimin günü.
+const BILDIRIM: &str = "oyunda.bildirim";
 
 const TUR: Duration = Duration::from_secs(2);
 /// Oyun açıldıktan sonra ilk ölçüme kadar (yükleme ekranı sayılmasın) ve ölçümler arası.
@@ -24,6 +28,9 @@ const OLCUM: Duration = Duration::from_secs(3);
 
 /// Şu an en hafif kipte mi (oyun açık ve seçili).
 static ETKIN: AtomicBool = AtomicBool::new(false);
+
+/// Aynı ölçümlerde oyun ve GMID dışındaki programların ortalaması; adları saklanmaz, GMID kapanınca silinir.
+static DIGERLERI: Mutex<Vec<Yuk>> = Mutex::new(Vec::new());
 
 pub fn etkin() -> bool {
     ETKIN.load(Ordering::Relaxed)
@@ -54,14 +61,83 @@ pub struct Durum {
     /// Açık oyunun adı.
     pub oyun: Option<String>,
     pub son: Option<Rapor>,
+    /// Son oyunda GMID'den başka en çok yoran programlar.
+    pub digerleri: Vec<Yuk>,
+    pub karar: Option<Karar>,
+}
+
+/// Raporun tek cümlesi.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Karar {
+    pub iyi: bool,
+    pub yazi: String,
+}
+
+/// Ekran kartının ya da işlemcinin bu kadarı (yüzde) oyunda fark edilebilir.
+const BELIRGIN: f32 = 8.0;
+
+fn karar(r: &Rapor, digerleri: &[Yuk]) -> Option<Karar> {
+    if r.olcum == 0 {
+        return None;
+    }
+    let en_cok = |y: &Yuk| y.ekran.max(y.islemci);
+    let ekran: f32 = r.yuk.iter().map(|y| y.ekran).sum();
+    let islemci: f32 = r.yuk.iter().map(|y| y.islemci).sum();
+    let gmid = ekran.max(islemci);
+    let baska = digerleri
+        .iter()
+        .max_by(|a, b| en_cok(a).total_cmp(&en_cok(b)))
+        .filter(|y| en_cok(y) >= BELIRGIN);
+    let yazi = match (r.yuk.first(), baska) {
+        (_, Some(b)) if en_cok(b) > gmid => {
+            let (ne, v) = if b.ekran >= b.islemci {
+                ("ekran kartı", b.ekran)
+            } else {
+                ("işlemci", b.islemci)
+            };
+            format!("Arkada en çok {} yormuş ({ne} %{v:.0}).", b.ad)
+        }
+        (Some(y), _) if gmid >= BELIRGIN => format!(
+            "GMID epey yer kaplamış, en çok da {}.{}",
+            y.ad,
+            if r.hafif { "" } else { " En hafif'i dene." }
+        ),
+        _ => {
+            return Some(Karar {
+                iyi: true,
+                yazi: "Arkada oyununu belirgin yoran bir program görünmedi.".into(),
+            })
+        }
+    };
+    Some(Karar { iyi: false, yazi })
+}
+
+/// Oyun kapanınca, belirgin yoran bir şey varsa günde bir kez kısa bildirim.
+fn bildir(app: &AppHandle, r: &Rapor) {
+    let gun = crate::util::now_ms() / 86_400_000;
+    let db = app.state::<Db>();
+    let l = DIGERLERI.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    // Kısa oyunda ölçüm az, sonuç yanıltıcı olabilir.
+    let Some(k) = karar(r, &l).filter(|k| !k.iyi && r.olcum >= 5) else {
+        return;
+    };
+    if db.setting_json::<i64>(BILDIRIM) == Some(gun) {
+        return;
+    }
+    let _ = db.set_setting(BILDIRIM, &gun.to_string());
+    crate::overlay::show_toast(app, "bolt", "Oyunda en çok yoran", k.yazi);
 }
 
 pub fn durum(app: &AppHandle) -> Durum {
+    let son: Option<Rapor> = app.state::<Db>().setting_json(SON);
+    let digerleri = digerleri(&DIGERLERI.lock().unwrap_or_else(|e| e.into_inner()));
     Durum {
+        karar: son.as_ref().and_then(|r| karar(r, &digerleri)),
         hafif: hafif(app),
         etkin: etkin(),
         oyun: crate::panel::oyun_acik(app).then(|| oyun_adi(app)),
-        son: app.state::<Db>().setting_json(SON),
+        son,
+        digerleri,
     }
 }
 
@@ -173,6 +249,31 @@ fn ozet(r: &Rapor) -> String {
     )
 }
 
+/// Kullanıcıya gösterilecekler: belirgin yük bindiren ilk üç program.
+fn digerleri(l: &[Yuk]) -> Vec<Yuk> {
+    l.iter()
+        .filter(|y| y.islemci >= 2.0 || y.ekran >= 2.0)
+        .take(3)
+        .cloned()
+        .collect()
+}
+
+/// Oyun ve GMID dışındaki programlar.
+fn yabancilar(l: Vec<Surec>, oyun: &[u32]) -> Vec<Yuk> {
+    let l = l
+        .into_iter()
+        .filter(|s| !s.gmid && !oyun.contains(&s.pid))
+        .collect();
+    crate::hekim::en_yoranlar(l)
+        .into_iter()
+        .map(|p| Yuk {
+            ad: p.ad,
+            islemci: p.islemci,
+            ekran: p.ekran,
+        })
+        .collect()
+}
+
 /// Yeni ölçümü `n` ölçümün ortalamasına katar.
 fn ortala(ort: &mut Vec<Yuk>, n: u32, yeni: &[Yuk]) {
     for y in yeni {
@@ -215,6 +316,7 @@ pub fn start_watch(app: &AppHandle) {
                     if let Some((_, _, r)) = oyun.take() {
                         if r.olcum > 0 {
                             crate::log!("{}", ozet(&r));
+                            bildir(&app, &r);
                         }
                         yay(&app);
                     }
@@ -222,6 +324,7 @@ pub fn start_watch(app: &AppHandle) {
                 }
                 let simdi = Instant::now();
                 let (basla, sonraki, rapor) = oyun.get_or_insert_with(|| {
+                    DIGERLERI.lock().unwrap_or_else(|e| e.into_inner()).clear();
                     let r = Rapor {
                         at: 0,
                         oyun: oyun_adi(&app),
@@ -236,9 +339,20 @@ pub fn start_watch(app: &AppHandle) {
                 if simdi < *sonraki || crate::uyku::durgun() {
                     continue;
                 }
-                let o = crate::yuk::Olcum::basla();
+                let o = crate::yuk::Olcum::herkes();
                 std::thread::sleep(OLCUM);
-                let yeni = o.bitir();
+                let hepsi = o.ham();
+                let yeni = crate::yuk::bizimkiler(&hepsi);
+                // Oyunun kendisi listeye girmesin: kütüphanedeki oyun ve tam ekran çalışan program.
+                let mut oyunlar = app
+                    .state::<crate::games::Games>()
+                    .surecler(&app.state::<Db>());
+                oyunlar.extend(crate::games::procs::tam_ekran_oyun());
+                ortala(
+                    &mut DIGERLERI.lock().unwrap_or_else(|e| e.into_inner()),
+                    rapor.olcum,
+                    &yabancilar(hepsi, &oyunlar),
+                );
                 *sonraki = Instant::now() + OLCUM_ARASI;
                 ortala(&mut rapor.yuk, rapor.olcum, &yeni);
                 rapor.olcum += 1;
@@ -276,5 +390,50 @@ mod tests {
         );
         ortala(&mut o, 2, &[]);
         assert!((o[0].ekran - 3.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn tek_cumlelik_karar() {
+        let r = |yuk: Vec<Yuk>| Rapor {
+            at: 0,
+            oyun: "CS2".into(),
+            dakika: 30,
+            olcum: 20,
+            hafif: false,
+            yuk,
+        };
+        let az = r(vec![y("Klip kaydı", 0.5, 3.0)]);
+        assert!(karar(&az, &[]).unwrap().iyi);
+        let k = karar(&az, &[y("Discord", 9.0, 1.0), y("Chrome", 3.0, 14.6)]).unwrap();
+        assert_eq!(k.yazi, "Arkada en çok Chrome yormuş (ekran kartı %15).");
+        // Parçaların toplamı belirginse GMID kendini saklamaz.
+        let cok = r(vec![
+            y("Klip kaydı", 0.5, 7.0),
+            y("GMID pencereleri", 0.1, 5.0),
+        ]);
+        let k = karar(&cok, &[y("Chrome", 1.0, 9.0)]).unwrap();
+        assert!(!k.iyi && k.yazi.contains("Klip kaydı"), "{k:?}");
+        assert!(karar(&Rapor { olcum: 0, ..cok }, &[]).is_none());
+    }
+
+    #[test]
+    fn oyun_ve_gmid_baska_program_sayilmaz() {
+        let s = |pid, exe: &str, ekran, gmid| Surec {
+            pid,
+            exe: exe.into(),
+            islemci: 0.0,
+            ekran,
+            gmid,
+        };
+        let l = vec![
+            s(1, "cs2.exe", 80.0, false),
+            s(2, "gmid-tool.exe", 5.0, true),
+            s(3, "chrome.exe", 4.0, false),
+            s(4, "chrome.exe", 5.0, false),
+            s(5, "notepad.exe", 1.5, false),
+        ];
+        let v = yabancilar(l, &[1]);
+        assert_eq!(v, vec![y("Chrome", 0.0, 9.0), y("Notepad", 0.0, 1.5)]);
+        assert_eq!(digerleri(&v), vec![y("Chrome", 0.0, 9.0)]);
     }
 }

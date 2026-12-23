@@ -1173,6 +1173,18 @@ impl Games {
             .any(|m| matches(m, &p, &titles))
     }
 
+    /// Kütüphanedeki oyunların çalışan süreçleri.
+    pub fn surecler(&self, db: &Db) -> Vec<u32> {
+        let titles = procs::windowed().into_iter().collect();
+        let m = self.matchers(db);
+        let m = m.as_deref().unwrap_or_default();
+        procs::list()
+            .into_iter()
+            .filter(|p| m.iter().any(|m| matches(m, p, &titles)))
+            .map(|p| p.pid)
+            .collect()
+    }
+
     /// Şu an açık oyunların kimlikleri (klipleri o anki oyuna bağlamak için).
     pub fn running_ids(&self) -> Vec<String> {
         self.running

@@ -694,3 +694,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.310 · Oyun künyeleri (v0.310)
 
 - [ ] Puanlarım'da birkaç oyunu aç: tasarımcı ya da yönetmen doğru mu? (Çok oyunun varsa tamamı bir süre sonra dolar.)
+
+## v0.311 · Oyununu ne yavaşlatıyor? (v0.311)
+
+- [ ] 10 dakika oyna, çık, Oyun Modu'nu aç: 'Oyun açıkken GMID' altındaki cümle ve listede ne yazıyor?
+- [ ] Belirgin yoran bir şey varsa oyun kapanınca bildirim geldi mi?

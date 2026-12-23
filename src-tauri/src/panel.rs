@@ -515,7 +515,7 @@ pub fn kutuphane_oyunu_acik(app: &AppHandle) -> bool {
 
 /// Bir oyun açık mı: kütüphanedekiler ve kütüphanede olmasa da tam ekran çalışan oyunlar.
 pub fn oyun_acik(app: &AppHandle) -> bool {
-    kutuphane_oyunu_acik(app) || crate::games::procs::tam_ekran_oyun()
+    kutuphane_oyunu_acik(app) || crate::games::procs::tam_ekran_oyun().is_some()
 }
 
 #[cfg(windows)]

@@ -240,13 +240,13 @@ pub fn foreground_fullscreen() -> Option<(u32, String)> {
 /// Kütüphanede olmayan ama tam ekran çalışan oyun açık mı. Bir kez görülünce kapanana kadar oyun sayılır (Alt+Tab
 /// ile masaüstüne dönülünce de); en çok iki saniyede bir bakılır.
 #[cfg(windows)]
-pub fn tam_ekran_oyun() -> bool {
+pub fn tam_ekran_oyun() -> Option<u32> {
     use std::sync::Mutex;
     use std::time::{Duration, Instant};
     static SON: Mutex<Option<(Instant, Option<u32>)>> = Mutex::new(None);
     let mut g = SON.lock().unwrap_or_else(|e| e.into_inner());
     let onceki = match *g {
-        Some((t, p)) if t.elapsed() < Duration::from_secs(2) => return p.is_some(),
+        Some((t, p)) if t.elapsed() < Duration::from_secs(2) => return p,
         Some((_, p)) => p,
         None => None,
     };
@@ -261,12 +261,12 @@ pub fn tam_ekran_oyun() -> bool {
         (!buyutulmus() && !super::suggest::not_a_game(&p)).then_some(pid)
     });
     *g = Some((Instant::now(), simdi));
-    simdi.is_some()
+    simdi
 }
 
 #[cfg(not(windows))]
-pub fn tam_ekran_oyun() -> bool {
-    false
+pub fn tam_ekran_oyun() -> Option<u32> {
+    None
 }
 
 /// Öndeki pencere başlık çubuklu ve büyütülmüş mü: görev çubuğu olmayan ekranda sıradan pencere de bütün ekranı

@@ -4,6 +4,7 @@
 //! programların adı ve yükü yalnız ekranda gösterilir; saklanmaz, günlüğe yazılmaz, dışarı gönderilmez.
 
 use crate::sysinfo::{Ram, RamModule, Specs};
+use crate::yuk::Surec;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
@@ -463,14 +464,21 @@ fn gosterilmez(exe: &str) -> bool {
     .contains(&exe.to_lowercase().as_str())
 }
 
-/// (exe, işlemci, ekran kartı, GMID'in mi) → en çok yoran beş program.
-fn en_yoranlar(l: Vec<(String, f64, f64, bool)>) -> Vec<Program> {
+/// En çok yoran beş program.
+pub(crate) fn en_yoranlar(l: Vec<Surec>) -> Vec<Program> {
     let mut v: Vec<Program> = Vec::new();
-    for (exe, i, e, bizim) in l {
+    for Surec {
+        exe,
+        islemci: i,
+        ekran: e,
+        gmid,
+        ..
+    } in l
+    {
         if gosterilmez(&exe) {
             continue;
         }
-        let ad = if bizim {
+        let ad = if gmid {
             "GMID".into()
         } else {
             program_adi(&exe)
@@ -801,14 +809,21 @@ mod tests {
 
     #[test]
     fn programlar_ada_gore_toplanir() {
+        let s = |exe: &str, islemci, ekran, gmid| Surec {
+            pid: 0,
+            exe: exe.into(),
+            islemci,
+            ekran,
+            gmid,
+        };
         let l = vec![
-            ("chrome.exe".into(), 2.0, 1.0, false),
-            ("Chrome.exe".into(), 3.0, 0.0, false),
-            ("dwm.exe".into(), 9.0, 9.0, false),
-            ("gmid-tool.exe".into(), 0.6, 0.0, true),
-            ("msedgewebview2.exe".into(), 0.6, 0.0, true),
-            ("svchost.exe".into(), 0.4, 0.0, false),
-            ("valheim.exe".into(), 20.0, 80.0, false),
+            s("chrome.exe", 2.0, 1.0, false),
+            s("Chrome.exe", 3.0, 0.0, false),
+            s("dwm.exe", 9.0, 9.0, false),
+            s("gmid-tool.exe", 0.6, 0.0, true),
+            s("msedgewebview2.exe", 0.6, 0.0, true),
+            s("svchost.exe", 0.4, 0.0, false),
+            s("valheim.exe", 20.0, 80.0, false),
         ];
         let v = en_yoranlar(l);
         assert_eq!(

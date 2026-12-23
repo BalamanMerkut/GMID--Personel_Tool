@@ -255,6 +255,12 @@ fn calistir(
     let _ = getrandom::fill(&mut r);
     let ad: String = r.iter().map(|b| format!("{b:02x}")).collect();
     let mut c = Command::new(yol);
+    // Sunucu oyun oynanan bilgisayarda çalışıyor olabilir: indirme işlemciyi oyundan sonra alsın.
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000 | 0x0000_4000); // penceresiz, normalin altı öncelik
+    }
     if let Some(a) = araclar {
         let path = std::env::var_os("PATH").unwrap_or_default();
         let mut yollar = vec![a.to_path_buf()];

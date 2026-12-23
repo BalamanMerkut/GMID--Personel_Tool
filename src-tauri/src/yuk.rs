@@ -1,6 +1,6 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! GMID'in hangi parçası bilgisayarı ne kadar yoruyor: kendi süreçlerinin (ve bu bilgisayarda çalışıyorsa GMID
-//! sunucusunun) iki an arasındaki işlemci ve ekran kartı kullanımı. Başka programlar listelenmez.
+//! sunucusunun) iki an arasındaki işlemci ve ekran kartı kullanımı. `herkes` ile bütün programlar.
 
 use serde::{Deserialize, Serialize};
 
@@ -14,8 +14,26 @@ pub struct Yuk {
     pub ekran: f32,
 }
 
+/// Bir sürecin iki an arasındaki yükü (yüzde).
+#[derive(Clone, Debug)]
+pub struct Surec {
+    pub pid: u32,
+    pub exe: String,
+    pub islemci: f64,
+    pub ekran: f64,
+    pub gmid: bool,
+}
+
+/// GMID'in kendi süreçleri, parça parça.
+pub fn bizimkiler(l: &[Surec]) -> Vec<Yuk> {
+    topla(
+        l.iter()
+            .filter(|s| s.gmid)
+            .map(|s| (s.exe.clone(), s.islemci, s.ekran)),
+    )
+}
+
 /// Süreç adından anlaşılır parça adı.
-#[cfg_attr(not(windows), allow(dead_code))]
 fn parca(exe: &str) -> &'static str {
     let e = exe.to_lowercase();
     let var = |s: &str| e.contains(s);
@@ -39,7 +57,6 @@ fn parca(exe: &str) -> &'static str {
 }
 
 /// Aynı parçanın süreçleri toplanır; en çok yoran önce, yok denecek kadar azı listelenmez.
-#[cfg_attr(not(windows), allow(dead_code))]
 fn topla(l: impl IntoIterator<Item = (String, f64, f64)>) -> Vec<Yuk> {
     let mut v: Vec<Yuk> = Vec::new();
     for (exe, i, e) in l {
@@ -66,7 +83,7 @@ pub use win::Olcum;
 
 #[cfg(windows)]
 mod win {
-    use super::{topla, Yuk};
+    use super::{bizimkiler, Surec, Yuk};
     use std::collections::HashMap;
     use std::time::Instant;
     use windows::Win32::Foundation::{CloseHandle, FILETIME};
@@ -89,10 +106,21 @@ mod win {
     fn sureler(herkes: bool) -> Surecler {
         let l = crate::oncelik::surecler();
         let bizim = crate::oncelik::soy(&l, std::process::id());
+        // Sunucunun başlattıkları (şarkı indirme) da onun yüküdür.
+        let sunucu: Vec<u32> = l
+            .iter()
+            .filter(|(_, _, ad)| ad.to_lowercase().starts_with("gmid-sunucu"))
+            .flat_map(|(p, _, _)| crate::oncelik::soy(&l, *p))
+            .collect();
         l.into_iter()
             .filter(|(p, _, ad)| *p != 0 && !ad.eq_ignore_ascii_case("PresentMon.exe"))
             .filter_map(|(p, _, ad)| {
-                let gmid = bizim.contains(&p) || ad.to_lowercase().starts_with("gmid-sunucu");
+                let ad = if sunucu.contains(&p) {
+                    "gmid-sunucu".into()
+                } else {
+                    ad
+                };
+                let gmid = bizim.contains(&p) || sunucu.contains(&p);
                 (herkes || gmid).then_some(())?;
                 Some((p, (ad, sure(p)?, gmid)))
             })
@@ -132,11 +160,10 @@ mod win {
         }
 
         pub fn bitir(self) -> Vec<Yuk> {
-            topla(self.ham().into_iter().map(|(ad, i, e, _)| (ad, i, e)))
+            bizimkiler(&self.ham())
         }
 
-        /// Süreç süreç: (exe, işlemci %, ekran kartı %, GMID'in mi).
-        pub fn ham(self) -> Vec<(String, f64, f64, bool)> {
+        pub fn ham(self) -> Vec<Surec> {
             let gecen = self.an.elapsed().as_secs_f64().max(0.1);
             let cekirdek = std::thread::available_parallelism().map_or(1, |n| n.get()) as f64;
             let ekran = self.ekran.map(|e| e.oku()).unwrap_or_default();
@@ -145,7 +172,13 @@ mod win {
                 .map(|(p, (ad, son, gmid))| {
                     let ilk = self.sureler.get(&p).map_or(son, |(_, i, _)| *i);
                     let i = son.saturating_sub(ilk) as f64 / 1e7 / gecen / cekirdek * 100.0;
-                    (ad, i, ekran.get(&p).copied().unwrap_or(0.0), gmid)
+                    Surec {
+                        pid: p,
+                        exe: ad,
+                        islemci: i,
+                        ekran: ekran.get(&p).copied().unwrap_or(0.0),
+                        gmid,
+                    }
                 })
                 .collect()
         }
@@ -166,7 +199,7 @@ impl Olcum {
     pub fn bitir(self) -> Vec<Yuk> {
         Vec::new()
     }
-    pub fn ham(self) -> Vec<(String, f64, f64, bool)> {
+    pub fn ham(self) -> Vec<Surec> {
         Vec::new()
     }
 }
