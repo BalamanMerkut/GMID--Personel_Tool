@@ -1429,10 +1429,10 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
         await wait(1500);
         for (let i = 0; i <= 100; i += 4) {
           if (fpsEtki.asama === "bos") return;
-          yay("olcuyor", i < 24 ? "Klip kaydı açık" : i < 70 ? "Klip kaydı kapalı" : "Klip kaydı yine açık", i);
+          yay("olcuyor", i < 24 ? "GMID açık" : i < 70 ? "GMID uykuda" : "GMID yine açık", i);
           await wait(150);
         }
-        yay("bitti", "", 100, { at: Date.now(), oyun: "VALORANT-Win64-Shipping", acik: 187, kapali: 221, acikDip: 118, kapaliDip: 152, kayip: 15.4, kayitFps: 72, kodlayici: "NVIDIA", karar: "belirgin" });
+        yay("bitti", "", 100, { at: Date.now(), oyun: "VALORANT-Win64-Shipping", acik: 187, kapali: 221, acikDip: 118, kapaliDip: 152, kayip: 15.4, kayitFps: 72, kodlayici: "NVIDIA", karar: "belirgin", yuk: [{ ad: "GMID pencereleri", islemci: 1.4, ekran: 9.2 }, { ad: "Klip kaydı", islemci: 0.6, ekran: 4.1 }, { ad: "GMID çekirdeği (ses dinleme dahil)", islemci: 1.1, ekran: 0 }] });
       })();
       return;
     case "fps_etki_iptal":

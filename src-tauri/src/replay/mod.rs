@@ -1291,7 +1291,10 @@ impl Replay {
         let s = settings(app);
         // Açıksa her zaman (ya da yalnız oyun açıkken) kaydeder.
         let game = crate::panel::oyun_acik(app);
-        let want = cfg!(windows) && s.enabled && (!s.auto || game) && !(game && s.game == "off");
+        // "Yalnız oyunda" kaydı kütüphanedeki oyunla başlar; tanınmayan tam ekran program kendiliğinden kaydedilmez.
+        let kutuphane = crate::panel::kutuphane_oyunu_acik(app);
+        let want =
+            cfg!(windows) && s.enabled && (!s.auto || kutuphane) && !(game && s.game == "off");
         let (hafif, ekran_kesin, saving, bitti) = {
             let mut g = self.lock();
             if game {

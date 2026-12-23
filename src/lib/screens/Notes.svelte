@@ -360,7 +360,7 @@
       <div class="head">
         <input id="note-title" class="title" placeholder="Başlık" value={current.title} oninput={(e) => edit({ title: e.currentTarget.value })} />
         <div class="acts">
-          {#if current.pinned}<button class="act" title="Sabitlemeyi kaldır" aria-pressed="true" onclick={() => edit({ pinned: false })}><Icon name="pin" size={17} /></button>{/if}
+          <button class="act" title={current.pinned ? "Sabitlemeyi kaldır" : "Üste sabitle"} aria-label={current.pinned ? "Sabitlemeyi kaldır" : "Üste sabitle"} aria-pressed={current.pinned} onclick={() => edit({ pinned: !current!.pinned })}><Icon name="pin" size={17} /></button>
           <div class="stylewrap">
             <button class="act" title="Renk ve yazı tipi" aria-expanded={styleMenu} onclick={() => (styleMenu = !styleMenu)}>
               <span class="cdot" style:background={colorOf(current.color).swatch}></span>
@@ -382,7 +382,10 @@
               </div>
             {/if}
           </div>
-          <button class="act" title="Yapılabilecekler: sabitle, masaüstüne yapıştır, yazdır, sil" aria-label="Yapılabilecekler" onclick={(e) => sagMenuAc(e, isler())}><Icon name="more" size={19} /></button>
+          <button class="act" title="Yazıyı kopyala" aria-label="Yazıyı kopyala" onclick={copyText}><Icon name="copy" size={17} /></button>
+          <button class="act" title="Yazdır (yalnız notun yazısı, beyaz kâğıda)" aria-label="Yazdır" onclick={printNote}><Icon name="printer" size={17} /></button>
+          <button class="act" title="Masaüstüne yapıştır (her zaman üstte)" aria-label="Masaüstüne yapıştır" onclick={sticky}><Icon name="sticky" size={17} /></button>
+          <button class="act danger" title="Çöp kutusuna at" aria-label="Çöp kutusuna at" onclick={moveToTrash}><Icon name="trash" size={17} /></button>
         </div>
       </div>
       <div class="info">
@@ -489,6 +492,7 @@
   .act { border: 0; background: transparent; color: var(--muted); padding: 7px; border-radius: 8px; display: grid; place-items: center; }
   .act:hover { color: var(--text); background: rgba(255, 255, 255, 0.07); }
   .act[aria-pressed="true"] { color: var(--gold); }
+  .act.danger:hover { color: var(--bad); }
   .cdot { width: 17px; height: 17px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35); }
   .stylewrap { position: relative; }
   .menu.right { left: auto; right: 0; width: 250px; gap: 8px; padding: 12px; }

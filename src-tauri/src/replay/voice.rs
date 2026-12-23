@@ -656,6 +656,16 @@ pub fn run_custom(kind: &str, target: &str) -> Result<(), String> {
 /// Hangi sesli komutlar dinlenmeli: (klip: sesli komut açık ve kayıt sürüyor, hesap makinesi, çizim tahtası,
 /// Altın Salonu özür cezası).
 fn wanted(app: &AppHandle) -> Mode {
+    // FPS testinin "GMID uykuda" ölçümü: mikrofon da dinlenmez.
+    if crate::uyku::durgun() {
+        return Mode {
+            clip: false,
+            calc: false,
+            draw: false,
+            ozur: false,
+            custom: Vec::new(),
+        };
+    }
     let clip = settings(app).voice && app.state::<Replay>().lock().child.is_some();
     let db = app.state::<crate::db::Db>();
     let on = |k: &str| db.setting_json::<bool>(k).unwrap_or(false);

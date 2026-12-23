@@ -386,6 +386,7 @@ pub(crate) fn show_no_activate(w: &WebviewWindow) {
         let _ = w.show();
         return;
     };
+    crate::uyku::uyandir(w);
     unsafe {
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
         SetWindowLongPtrW(

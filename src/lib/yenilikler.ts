@@ -17,6 +17,15 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 296, tarih: "2026-12-23", baslik: "Oyunda GMID uyur, ajanda kısayolları döndü", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Düzeltildi: oyun içi paneldeki FPS ölçümü panel kapanınca arka planda açık kalabiliyor, bilgisayar yeniden başlayana kadar oyunu yavaşlatabiliyordu." },
+      { yazi: "Oyundayken görünmeyen GMID pencereleri uyur: ekran kartını kullanmaz, müzik ve bildirimler sürer. Kütüphanede olmayan tam ekran oyunlarda da geçerli." },
+      { yazi: "\"GMID oyunu yavaşlatıyor mu?\" testi artık GMID'in tamamını ölçer ve en çok yoran parçayı yazar.", git: "gamemode" },
+      { yazi: "Ajanda'nın üstteki kısayolları ve notun üstündeki simgeler geri geldi.", git: "notes" },
+    ],
+  },
+  {
     v: 295, tarih: "2026-12-23", baslik: "Malikâne Ödülleri", nerede: "discord",
     maddeler: [
       { yazi: "31 Aralık 20:00'de yılın enleri açıklanır: yılın oyunu, yapımı, klibi, düellocusu, eleştirmeni ve daha fazlası." },

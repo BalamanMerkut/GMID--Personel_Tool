@@ -581,3 +581,11 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Discord'da /ödüller yaz: sahne kartı geliyor mu, önde olanlar doğru mu?
 - [ ] 31 Aralık akşamı 20:00'den sonra sohbet kanalına ödül kartı düştü mü?
 - [ ] Kazandıysan profilinde altın kupa rozeti var mı?
+
+## v0.296 · Oyunda FPS, ajanda (v0.296)
+
+- [ ] Güncelledikten sonra bilgisayarı bir kez Yeniden başlat (Kapat değil), sonra oyuna gir: FPS düzeldi mi?
+- [ ] Oyunda müzik çalarken GMID arkada kalsın: müzik kesilmeden sürüyor mu?
+- [ ] Oyundan Alt+Tab ile GMID'e dön: pencere hemen geliyor mu, boş kalıyor mu?
+- [ ] Oyun Modu → GMID oyunu yavaşlatıyor mu? → Testi başlat: sonuçta en çok yoran parça yazıyor mu?
+- [ ] Ajanda: üstteki kısayollar ve notun üstündeki simgeler yerinde mi?

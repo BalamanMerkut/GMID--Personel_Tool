@@ -484,7 +484,7 @@ export const api = {
     setup: () => call<FpsStatus>("fps_setup"),
     /** 6 sn ölçer; nerede takıldığını anlatır. */
     test: () => call<FpsTest>("fps_test"),
-    /** "GMID oyunu yavaşlatıyor mu?": klip kaydı açık/kapalıyken FPS. Durum `fps-etki` olayıyla da gelir. */
+    /** "GMID oyunu yavaşlatıyor mu?": GMID açık/uykudayken FPS. Durum `fps-etki` olayıyla da gelir. */
     etki: () => call<FpsEtki>("fps_etki_durum"),
     etkiBasla: () => call<void>("fps_etki_basla"),
     etkiIptal: () => call<void>("fps_etki_iptal"),

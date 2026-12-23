@@ -237,9 +237,62 @@ pub fn foreground_fullscreen() -> Option<(u32, String)> {
     None
 }
 
+/// Kütüphanede olmayan ama tam ekran çalışan oyun açık mı. Bir kez görülünce kapanana kadar oyun sayılır (Alt+Tab
+/// ile masaüstüne dönülünce de); en çok iki saniyede bir bakılır.
+#[cfg(windows)]
+pub fn tam_ekran_oyun() -> bool {
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+    static SON: Mutex<Option<(Instant, Option<u32>)>> = Mutex::new(None);
+    let mut g = SON.lock().unwrap_or_else(|e| e.into_inner());
+    let onceki = match *g {
+        Some((t, p)) if t.elapsed() < Duration::from_secs(2) => return p.is_some(),
+        Some((_, p)) => p,
+        None => None,
+    };
+    let simdi = onceki.filter(|p| yol(*p).is_some()).or_else(|| {
+        let (pid, _) = foreground_fullscreen()?;
+        let path = yol(pid)?;
+        let p = Proc {
+            pid,
+            name: path.rsplit('\\').next().unwrap_or(&path).to_string(),
+            path,
+        };
+        (!buyutulmus() && !super::suggest::not_a_game(&p)).then_some(pid)
+    });
+    *g = Some((Instant::now(), simdi));
+    simdi.is_some()
+}
+
+#[cfg(not(windows))]
+pub fn tam_ekran_oyun() -> bool {
+    false
+}
+
+/// Öndeki pencere başlık çubuklu ve büyütülmüş mü: görev çubuğu olmayan ekranda sıradan pencere de bütün ekranı
+/// kaplar, oyun sayılmasın.
+#[cfg(windows)]
+fn buyutulmus() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetForegroundWindow, GetWindowLongPtrW, IsZoomed, GWL_STYLE, WS_CAPTION,
+    };
+    unsafe {
+        let h = GetForegroundWindow();
+        IsZoomed(h).as_bool()
+            && GetWindowLongPtrW(h, GWL_STYLE) as u32 & WS_CAPTION.0 == WS_CAPTION.0
+    }
+}
+
 /// Sürecin exe adı (küçük harf, "discord.exe"); korumalı süreçlerde `None`.
 #[cfg(windows)]
 pub fn exe_of(pid: u32) -> Option<String> {
+    let path = yol(pid)?;
+    Some(path.rsplit('\\').next().unwrap_or(&path).to_string())
+}
+
+/// Çalışan sürecin tam yolu (küçük harf); kapanmışsa ya da korumalıysa `None`.
+#[cfg(windows)]
+fn yol(pid: u32) -> Option<String> {
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{
         OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
@@ -257,10 +310,7 @@ pub fn exe_of(pid: u32) -> Option<String> {
         )
         .is_ok();
         let _ = CloseHandle(h);
-        ok.then(|| {
-            let path = String::from_utf16_lossy(&buf[..size as usize]).to_lowercase();
-            path.rsplit('\\').next().unwrap_or(&path).to_string()
-        })
+        ok.then(|| String::from_utf16_lossy(&buf[..size as usize]).to_lowercase())
     }
 }
 

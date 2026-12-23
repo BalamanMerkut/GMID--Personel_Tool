@@ -1,0 +1,162 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
+//! GMID'in hangi parçası bilgisayarı ne kadar yoruyor: kendi süreçlerinin (ve bu bilgisayarda çalışıyorsa GMID
+//! sunucusunun) iki an arasındaki işlemci ve ekran kartı kullanımı. Başka programlar listelenmez.
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Yuk {
+    pub ad: String,
+    /// Bütün işlemcinin yüzdesi.
+    pub islemci: f32,
+    /// Ekran kartının yüzdesi.
+    pub ekran: f32,
+}
+
+/// Süreç adından anlaşılır parça adı.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn parca(exe: &str) -> &'static str {
+    let e = exe.to_lowercase();
+    let var = |s: &str| e.contains(s);
+    if var("msedgewebview2") {
+        "GMID pencereleri"
+    } else if var("ffmpeg") {
+        "Klip kaydı"
+    } else if var("whisper") || var("llama") {
+        "Sesle yazma modeli"
+    } else if var("gmid-sunucu") {
+        "Sunucu ve Discord botu"
+    } else if var("cloudflared") {
+        "Arkadaş tüneli"
+    } else if var("yt-dlp") || var("aria2") || var("deno") {
+        "İndirici"
+    } else if var("gmid") {
+        "GMID çekirdeği (ses dinleme dahil)"
+    } else {
+        "Diğer yardımcılar"
+    }
+}
+
+/// Aynı parçanın süreçleri toplanır; en çok yoran önce, yok denecek kadar azı listelenmez.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn topla(l: impl IntoIterator<Item = (String, f64, f64)>) -> Vec<Yuk> {
+    let mut v: Vec<Yuk> = Vec::new();
+    for (exe, i, e) in l {
+        let ad = parca(&exe);
+        match v.iter_mut().find(|y| y.ad == ad) {
+            Some(y) => {
+                y.islemci += i as f32;
+                y.ekran += e as f32;
+            }
+            None => v.push(Yuk {
+                ad: ad.into(),
+                islemci: i as f32,
+                ekran: e as f32,
+            }),
+        }
+    }
+    v.retain(|y| y.islemci >= 0.1 || y.ekran >= 0.1);
+    v.sort_by(|a, b| (b.islemci + b.ekran).total_cmp(&(a.islemci + a.ekran)));
+    v
+}
+
+#[cfg(windows)]
+pub use win::Olcum;
+
+#[cfg(windows)]
+mod win {
+    use super::{topla, Yuk};
+    use std::collections::HashMap;
+    use std::time::Instant;
+    use windows::Win32::Foundation::{CloseHandle, FILETIME};
+    use windows::Win32::System::Threading::{
+        GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+
+    /// Ölçümün başı; `bitir` farkı söyler.
+    pub struct Olcum {
+        an: Instant,
+        sureler: HashMap<u32, (String, u64)>,
+        ekran: Option<crate::perf::EkranSayaci>,
+    }
+
+    fn sureler() -> HashMap<u32, (String, u64)> {
+        let l = crate::oncelik::surecler();
+        let bizim = crate::oncelik::soy(&l, std::process::id());
+        l.into_iter()
+            .filter(|(p, _, ad)| bizim.contains(p) || ad.to_lowercase().starts_with("gmid-sunucu"))
+            .filter(|(_, _, ad)| !ad.eq_ignore_ascii_case("PresentMon.exe"))
+            .filter_map(|(p, _, ad)| Some((p, (ad, sure(p)?))))
+            .collect()
+    }
+
+    /// Sürecin harcadığı işlemci süresi (100 ns).
+    fn sure(pid: u32) -> Option<u64> {
+        let n = |f: FILETIME| ((f.dwHighDateTime as u64) << 32) | f.dwLowDateTime as u64;
+        unsafe {
+            let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+            let mut t = [FILETIME::default(); 4];
+            let [a, b, c, d] = &mut t;
+            let ok = GetProcessTimes(h, a, b, c, d).is_ok();
+            let _ = CloseHandle(h);
+            ok.then(|| n(t[2]) + n(t[3]))
+        }
+    }
+
+    impl Olcum {
+        pub fn basla() -> Self {
+            Self {
+                an: Instant::now(),
+                sureler: sureler(),
+                ekran: crate::perf::EkranSayaci::ac(),
+            }
+        }
+
+        pub fn bitir(self) -> Vec<Yuk> {
+            let gecen = self.an.elapsed().as_secs_f64().max(0.1);
+            let cekirdek = std::thread::available_parallelism().map_or(1, |n| n.get()) as f64;
+            let ekran = self.ekran.map(|e| e.oku()).unwrap_or_default();
+            topla(sureler().into_iter().map(|(p, (ad, son))| {
+                let ilk = self.sureler.get(&p).map_or(son, |(_, i)| *i);
+                let i = son.saturating_sub(ilk) as f64 / 1e7 / gecen / cekirdek * 100.0;
+                (ad, i, ekran.get(&p).copied().unwrap_or(0.0))
+            }))
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub struct Olcum;
+
+#[cfg(not(windows))]
+impl Olcum {
+    pub fn basla() -> Self {
+        Self
+    }
+    pub fn bitir(self) -> Vec<Yuk> {
+        Vec::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parcalar_toplanir_ve_siralanir() {
+        let l = [
+            ("gmid-tool.exe", 0.4, 0.0),
+            ("msedgewebview2.exe", 1.0, 3.0),
+            ("msedgewebview2.exe", 0.5, 6.0),
+            ("gmid-sunucu-windows-x64.exe", 0.2, 0.0),
+            ("whisper-server.exe", 0.0, 0.01),
+        ];
+        let v = topla(l.map(|(a, i, e)| (a.to_string(), i, e)));
+        assert_eq!(v.len(), 3, "{v:?}");
+        assert_eq!(v[0].ad, "GMID pencereleri");
+        assert!((v[0].ekran - 9.0).abs() < 0.01 && (v[0].islemci - 1.5).abs() < 0.01);
+        assert_eq!(v[1].ad, "GMID çekirdeği (ses dinleme dahil)");
+        assert_eq!(v[2].ad, "Sunucu ve Discord botu");
+    }
+}

@@ -1,6 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // "GMID oyunu yavaşlatıyor mu?": klip kaydı açık ve kapalıyken oyunun FPS'ini ölçer, farkı söyler.
+  // "GMID oyunu yavaşlatıyor mu?": GMID açık ve uykudayken oyunun FPS'ini ölçer, farkı ve hangi parçanın yorduğunu söyler.
   import { onMount } from "svelte";
   import { api } from "../api";
   import { on } from "../bus";
@@ -61,14 +61,14 @@
   }
 
   function baslik(x: FpsEtkiSonuc): string {
-    if (x.karar === "yok") return "Klip kaydı oyununu yavaşlatmıyor";
+    if (x.karar === "yok") return "GMID oyununu yavaşlatmıyor";
     if (x.karar === "az") return `Etkisi küçük: %${Math.round(x.kayip)}`;
-    if (x.karar === "belirgin") return `Klip kaydı FPS'i %${Math.round(x.kayip)} düşürüyor`;
-    if (x.karar === "sinir") return "Oyun ekranının hızında sabit; kayıt onu düşürmüyor";
+    if (x.karar === "belirgin") return `GMID FPS'i %${Math.round(x.kayip)} düşürüyor`;
+    if (x.karar === "sinir") return "Oyun ekranının hızında sabit; GMID onu düşürmüyor";
     return "Sahne çok değişti, sonuç güvenilmez";
   }
   const altYazi = (x: FpsEtkiSonuc) =>
-    x.karar === "belirsiz" ? "Oyunda sabit bir yerde durup yeniden dene." : `${x.oyun || "Oyun"} · kayıt ${x.kayitFps} kare${x.kodlayici ? ` (${x.kodlayici})` : ""} · ${ago(x.at, Date.now())}`;
+    x.karar === "belirsiz" ? "Oyunda sabit bir yerde durup yeniden dene." : `${x.oyun || "Oyun"} · ${x.kayitFps ? `klip kaydı ${x.kayitFps} kare${x.kodlayici ? ` (${x.kodlayici})` : ""}` : "klip kaydı kapalı"} · ${ago(x.at, Date.now())}`;
   const enCok = $derived(s ? Math.max(s.acik, s.kapali, 1) : 1);
 </script>
 
@@ -77,9 +77,9 @@
     <div class="yz">
       <h3 class="h2"><Icon name="bolt" />GMID oyunu yavaşlatıyor mu?</h3>
       <p class="sub small">
-        Klip kaydı açık ve kapalıyken FPS'ini ölçer; yaklaşık bir dakika sürer.<Bilgi>Testi başlat, oyununa geç ve sabit bir yerde
-        dur. GMID kaydı bir süre kapatıp kendisi geri açar, sonucu oyunun üstünde söyler. Bu sırada klip alınamaz ve o ana kadarki
-        kayıt silinir. Oyuna hiçbir şey eklenmez (Intel PresentMon). Araç kurulu değilse ilk seferde Windows yönetici izni sorar.</Bilgi>
+        GMID açık ve uykudayken FPS'ini ölçer; yaklaşık bir dakika sürer.<Bilgi>Testi başlat, oyununa geç ve sabit bir yerde
+        dur. GMID yarım dakika uyuyup kendisi uyanır, sonucu oyunun üstünde söyler. Uykudayken pencereleri kararır, sesli komut
+        dinlenmez, klip alınamaz; klip kaydı açıksa o ana kadarki kayıt silinir. Oyuna hiçbir şey eklenmez (Intel PresentMon). Araç kurulu değilse ilk seferde Windows yönetici izni sorar.</Bilgi>
       </p>
     </div>
     {#if suruyor}
@@ -101,7 +101,7 @@
       <div class="sonuc {s.karar}">
         <div class="karar"><b>{baslik(s)}</b><span class="sub small">{altYazi(s)}</span></div>
         {#if s.karar !== "belirsiz"}
-          {#each [["Kayıt açık", s.acik, s.acikDip], ["Kayıt kapalı", s.kapali, s.kapaliDip]] as [string, number, number][] as [ad, fps, dip], i (ad)}
+          {#each [["GMID açık", s.acik, s.acikDip], ["GMID uykuda", s.kapali, s.kapaliDip]] as [string, number, number][] as [ad, fps, dip], i (ad)}
             <div class="satir">
               <span class="ad">{ad}</span>
               <div class="ray"><i class:altin={i === 0} style:width="{(fps / enCok) * 100}%"></i></div>
@@ -110,12 +110,20 @@
             </div>
           {/each}
         {/if}
+        {#if s.yuk?.length}
+          <div class="yuk">
+            <b class="small">GMID'de en çok yoran</b>
+            {#each s.yuk.slice(0, 4) as y (y.ad)}
+              <div class="ys small"><span>{y.ad}</span><span class="tnum sub">ekran kartı %{y.ekran.toFixed(1).replace(".", ",")} · işlemci %{y.islemci.toFixed(1).replace(".", ",")}</span></div>
+            {/each}
+          </div>
+        {/if}
         {#if s.kodlayici === "İşlemci"}
           <p class="sub small tamam">Kayıt ekran kartı yerine işlemciyle yapılıyor; asıl yük bu.<Bilgi>Genelde başka bir program (NVIDIA ShadowPlay, OBS) aynı anda kaydederken ya da ekran kartı sürücüsü eskiyken olur. Onu kapat ya da sürücüyü güncelle, GMID birkaç dakika içinde ekran kartını yeniden dener.</Bilgi></p>
         {/if}
         {#if duzeltildi}
           <p class="small tamam"><Icon name="check" size={14} />{duzeltildi}</p>
-        {:else if s.karar === "belirgin"}
+        {:else if s.karar === "belirgin" && s.kayitFps}
           <div class="dugmeler">
             {#if s.kayitFps > 30}<button class="btn sm" disabled={mesgul} onclick={() => duzelt(false)}>Kaydı 30 kareye indir</button>{/if}
             <button class="btn ghost sm" disabled={mesgul} onclick={() => duzelt(true)}>Oyunda kaydetme</button>
@@ -145,6 +153,8 @@
   .ray { height: 12px; }
   .ray i { display: block; height: 100%; min-width: 4px; border-radius: 2px 4px 4px 2px; background: #7d828c; }
   .ray i.altin { background: var(--gold); }
+  .yuk { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .ys { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .deger { text-align: right; font-size: 13px; }
   .deger b { font-size: 17px; }
   .dip { text-align: right; }

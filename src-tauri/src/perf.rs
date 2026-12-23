@@ -52,14 +52,20 @@ pub struct Perf {
     pub presentmon: crate::fps::PresentMon,
     /// Önceki (boşta, çekirdek, kullanıcı) süreleri.
     cpu_prev: Mutex<Option<(u64, u64, u64)>>,
+    /// nvidia-smi'nin son cevabı: her çağrı ayrı bir program açar, oyunu yormasın diye üç saniyede bir sorulur.
+    nvidia: Mutex<Option<(std::time::Instant, Nvidia)>>,
     /// nvidia-smi bulunamadıysa bir daha denenmez.
     no_nvidia: std::sync::atomic::AtomicBool,
     #[cfg(windows)]
     pdh: Mutex<Option<win::Pdh>>,
 }
 
+/// (yük, sıcaklık, kullanılan bellek, toplam bellek, ad)
+type Nvidia = (f32, f32, u64, u64, String);
+const NVIDIA_ARASI: std::time::Duration = std::time::Duration::from_secs(3);
+
 /// `nvidia-smi --query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,name --format=csv,noheader,nounits`
-pub fn parse_nvidia_smi(out: &str) -> Option<(f32, f32, u64, u64, String)> {
+pub fn parse_nvidia_smi(out: &str) -> Option<Nvidia> {
     let line = out.lines().find(|l| !l.trim().is_empty())?;
     let f: Vec<&str> = line.split(',').map(str::trim).collect();
     if f.len() < 5 {
@@ -72,6 +78,11 @@ pub fn parse_nvidia_smi(out: &str) -> Option<(f32, f32, u64, u64, String)> {
         f[3].parse::<u64>().ok()? * 1024 * 1024,
         f[4].to_string(),
     ))
+}
+
+/// "pid_1234_luid_0x0_0xD1_phys_0_eng_0_engtype_3D" → 1234.
+fn sayac_sureci(ad: &str) -> Option<u32> {
+    ad.strip_prefix("pid_")?.split('_').next()?.parse().ok()
 }
 
 /// RTSS paylaşılan belleğindeki bir uygulama kaydı.
@@ -201,7 +212,14 @@ impl Perf {
         let _ = game_pid;
         use std::sync::atomic::Ordering;
         if !self.no_nvidia.load(Ordering::Relaxed) {
-            match nvidia_smi() {
+            let mut onceki = self.nvidia.lock().unwrap_or_else(|e| e.into_inner());
+            if onceki
+                .as_ref()
+                .map_or(true, |(t, _)| t.elapsed() >= NVIDIA_ARASI)
+            {
+                *onceki = nvidia_smi().map(|n| (std::time::Instant::now(), n));
+            }
+            match onceki.as_ref().map(|(_, n)| n.clone()) {
                 Some((gpu, temp, vu, vt, name)) => {
                     s.gpu = Some(gpu);
                     s.gpu_temp = Some(temp);
@@ -233,7 +251,7 @@ impl Perf {
     }
 }
 
-fn nvidia_smi() -> Option<(f32, f32, u64, u64, String)> {
+fn nvidia_smi() -> Option<Nvidia> {
     let mut cmd = std::process::Command::new("nvidia-smi");
     cmd.args([
         "--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,name",
@@ -246,6 +264,9 @@ fn nvidia_smi() -> Option<(f32, f32, u64, u64, String)> {
     }
     parse_nvidia_smi(&String::from_utf8_lossy(&o.stdout))
 }
+
+#[cfg(windows)]
+pub use win::EkranSayaci;
 
 #[cfg(windows)]
 mod win {
@@ -428,6 +449,82 @@ mod win {
         }
     }
 
+    /// Süreç süreç ekran kartı kullanımı ("GPU Engine" sayacı); iki okuma arasındaki ortalama.
+    pub struct EkranSayaci {
+        query: PDH_HQUERY,
+        sayac: PDH_HCOUNTER,
+    }
+
+    impl EkranSayaci {
+        pub fn ac() -> Option<Self> {
+            unsafe {
+                let mut query = PDH_HQUERY::default();
+                if windows::Win32::System::Performance::PdhOpenQueryW(None, 0, &mut query) != 0 {
+                    return None;
+                }
+                let mut sayac = PDH_HCOUNTER::default();
+                let ok = PdhAddEnglishCounterW(
+                    query,
+                    w!("\\GPU Engine(*)\\Utilization Percentage"),
+                    0,
+                    &mut sayac,
+                ) == 0
+                    && PdhCollectQueryData(query) == 0;
+                let me = Self { query, sayac };
+                ok.then_some(me)
+            }
+        }
+
+        pub fn oku(self) -> std::collections::HashMap<u32, f64> {
+            let mut out = std::collections::HashMap::new();
+            unsafe {
+                if PdhCollectQueryData(self.query) != 0 {
+                    return out;
+                }
+                let (mut size, mut count) = (0u32, 0u32);
+                let _ = PdhGetFormattedCounterArrayW(
+                    self.sayac,
+                    PDH_FMT_DOUBLE,
+                    &mut size,
+                    &mut count,
+                    None,
+                );
+                if size == 0 {
+                    return out;
+                }
+                // Kayıtlar 8 bayta hizalı olmalı.
+                let mut buf = vec![0u64; (size as usize).div_ceil(8)];
+                let items = buf.as_mut_ptr() as *mut PDH_FMT_COUNTERVALUE_ITEM_W;
+                if PdhGetFormattedCounterArrayW(
+                    self.sayac,
+                    PDH_FMT_DOUBLE,
+                    &mut size,
+                    &mut count,
+                    Some(items),
+                ) != 0
+                {
+                    return out;
+                }
+                for i in 0..count as usize {
+                    let it = &*items.add(i);
+                    let ad = it.szName.to_string().unwrap_or_default();
+                    if let Some(p) = super::sayac_sureci(&ad) {
+                        *out.entry(p).or_insert(0.0) += it.FmtValue.Anonymous.doubleValue;
+                    }
+                }
+            }
+            out
+        }
+    }
+
+    impl Drop for EkranSayaci {
+        fn drop(&mut self) {
+            unsafe {
+                let _ = PdhCloseQuery(self.query);
+            }
+        }
+    }
+
     impl Drop for Pdh {
         fn drop(&mut self) {
             unsafe {
@@ -476,6 +573,13 @@ mod tests {
         );
         assert_eq!(parse_nvidia_smi(""), None);
         assert_eq!(parse_nvidia_smi("[N/A], 40, 1, 2, X"), None);
+    }
+
+    #[test]
+    fn ekran_karti_sayacinin_sureci() {
+        let ad = "pid_1234_luid_0x00000000_0x0000D1A3_phys_0_eng_0_engtype_3D";
+        assert_eq!(sayac_sureci(ad), Some(1234));
+        assert_eq!(sayac_sureci("_Total"), None);
     }
 
     #[test]

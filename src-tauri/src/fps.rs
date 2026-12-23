@@ -34,10 +34,13 @@ const SHA256: &str = "d74183e7ae630f72cd3690be0373ecbfdc6cbb86578148aab8fa2a7166
 pub const GROUP_SID: &str = "S-1-5-32-559";
 const SESSION: &str = "GMIDPanel";
 /// Yönetici izni olmadan başlatılabilen zamanlanmış görev.
-const TASK: &str = "GMID FPS 2";
+const TASK: &str = "GMID FPS 3";
+/// İzleme oturumunu kapatan görev: PresentMon zorla kapatılınca Windows'taki oturum kendiliğinden kapanmaz ve
+/// bilgisayar yeniden başlayana kadar her programın karelerini kaydetmeyi sürdürür (oyunu yavaşlatır).
+const KAPAT: &str = "GMID FPS Kapat";
 /// Eski sürümlerin kaydettiği görevler (yeniden kurulumda silinir). İlk sürüm arka plan oturumunda (S4U)
-/// çalışıyordu; bazı bilgisayarlarda hiç başlamadı.
-const OLD_TASKS: &[&str] = &["GMID FPS"];
+/// çalışıyordu; bazı bilgisayarlarda hiç başlamadı. İkincisi izleme oturumunu açık bırakıyordu.
+const OLD_TASKS: &[&str] = &["GMID FPS", "GMID FPS 2"];
 /// Görev en çok 20 dakika çalışır (Windows durdurur); panel daha uzun açıksa 19. dakikada yeniden başlatılır.
 const TASK_RESTART: Duration = Duration::from_secs(19 * 60);
 /// Kare göndermesine rağmen oyun sayılmayan programlar (panelin kendisi WebView2'dir).
@@ -221,7 +224,7 @@ fn schtasks(args: &[&str]) -> bool {
 }
 
 fn task_exists() -> bool {
-    cfg!(windows) && schtasks(&["/query", "/tn", TASK])
+    cfg!(windows) && schtasks(&["/query", "/tn", TASK]) && schtasks(&["/query", "/tn", KAPAT])
 }
 
 /// Bu kullanıcının kimliği (`whoami /user`): "S-1-5-21-…".
@@ -289,12 +292,16 @@ Add-LocalGroupMember -SID '{GROUP_SID}' -Member $sid
 if ($user) {{ net localgroup "$group" "$user" /add *> $null }}
 foreach ($old in @({old})) {{ Unregister-ScheduledTask -TaskName $old -Confirm:$false }}
 $ok = $false
+logman stop {SESSION} -ets *> $null
 if ($user) {{
   $a = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument '{args}'
   $p = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
   $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 20) -MultipleInstances IgnoreNew
   $t = Register-ScheduledTask -TaskName '{TASK}' -Action $a -Principal $p -Settings $s -Force
-  if ($t) {{ $ok = $true }}
+  $k = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument '--headless logman.exe stop {SESSION} -ets'
+  $z = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
+  $t2 = Register-ScheduledTask -TaskName '{KAPAT}' -Action $k -Principal $p -Settings $z -Force
+  if ($t -and $t2) {{ $ok = $true }}
 }}
 if (-not $ok) {{
   $members = (net localgroup "$group") -join ' '
@@ -389,6 +396,7 @@ impl PresentMon {
             Some(Run::Direct(child)) => child.try_wait().ok().flatten().is_none(),
             // Görevin süre sınırı var (unutulursa dosya büyümesin): dolmadan yeniden başlatılır.
             Some(Run::Task(stop)) => {
+                // Yeniden başlatılan görev eski oturumu kendisi kapatır (`--stop_existing_session`).
                 let fresh = started.is_some_and(|t| t.elapsed() < TASK_RESTART);
                 if !fresh {
                     stop.store(true, Ordering::Relaxed);
@@ -671,8 +679,8 @@ impl PresentMon {
         Ok(stop)
     }
 
-    /// Panel kapanınca. Doğrudan çalışan süreçte Windows'taki izleme oturumu da kapatılır; görevde bir sonraki
-    /// başlatma eskisini kapatır.
+    /// Panel kapanınca. Windows'taki izleme oturumu da kapatılır: PresentMon zorla kapatılınca oturum açık kalır.
+    /// Bitene kadar bekler (yarım saniye kadar; bu sırada yeni ölçüm başlayamaz): arayüz iş parçacığında çağrılmaz.
     pub fn stop(&self, root: &Path) {
         match self.run.lock().unwrap_or_else(|e| e.into_inner()).take() {
             Some(Run::Direct(mut child)) => {
@@ -684,18 +692,13 @@ impl PresentMon {
                     .stdout(Stdio::null())
                     .stderr(Stdio::null());
                 hide_console(&mut cmd);
-                if let Ok(mut c) = cmd.spawn() {
-                    std::thread::spawn(move || {
-                        let _ = c.wait();
-                    });
-                }
+                let _ = cmd.status();
             }
             Some(Run::Task(stop)) => {
                 stop.store(true, Ordering::Relaxed);
-                std::thread::spawn(|| {
-                    schtasks(&["/end", "/tn", TASK]);
-                    let _ = std::fs::remove_file(task_csv());
-                });
+                schtasks(&["/run", "/tn", KAPAT]);
+                schtasks(&["/end", "/tn", TASK]);
+                let _ = std::fs::remove_file(task_csv());
             }
             None => {}
         }
@@ -706,6 +709,95 @@ impl PresentMon {
             s.state = State::Missing;
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Oturum {
+    /// Açık değil (ya da az önce kapatıldı).
+    Kapali,
+    /// Açık ama bu kullanıcının kapatmaya izni yok.
+    Izinsiz,
+}
+
+/// `ad`lı izleme oturumunu kapatmayı dener; Windows'un hata kodu (0: kapandı).
+#[cfg(windows)]
+fn oturum_durdur(ad: &str) -> u32 {
+    use windows::core::HSTRING;
+    use windows::Win32::System::Diagnostics::Etw::{
+        ControlTraceW, CONTROLTRACE_HANDLE, EVENT_TRACE_CONTROL_STOP, EVENT_TRACE_PROPERTIES,
+    };
+    const BAS: usize = std::mem::size_of::<EVENT_TRACE_PROPERTIES>();
+    // Yapının arkasında oturum ve dosya adları için yer (en çok 1024'er karakter).
+    let mut buf = vec![0u64; (BAS + 4096).div_ceil(8)];
+    unsafe {
+        let p = buf.as_mut_ptr() as *mut EVENT_TRACE_PROPERTIES;
+        (*p).Wnode.BufferSize = (buf.len() * 8) as u32;
+        (*p).LoggerNameOffset = BAS as u32;
+        (*p).LogFileNameOffset = (BAS + 2048) as u32;
+        ControlTraceW(
+            CONTROLTRACE_HANDLE::default(),
+            &HSTRING::from(ad),
+            p,
+            EVENT_TRACE_CONTROL_STOP,
+        )
+        .0
+    }
+}
+
+#[cfg(not(windows))]
+fn oturum_durdur(_ad: &str) -> u32 {
+    4201
+}
+
+/// Hata kodundan karar. İzinsiz kullanıcıya Windows var olmayan oturum için de "izin yok" derse (`sahte`: hiç
+/// olmayan bir adla alınan cevap) bir şey söylenemez.
+fn oturum_karari(kod: u32, sahte: u32) -> Oturum {
+    const IZIN_YOK: u32 = 5;
+    if kod == IZIN_YOK && sahte != IZIN_YOK {
+        Oturum::Izinsiz
+    } else {
+        Oturum::Kapali
+    }
+}
+
+/// Açık kalan izleme oturumunu kapatır: önce doğrudan, izin yoksa görevle.
+fn oturumu_kapat() -> Oturum {
+    let dene = || {
+        let kod = oturum_durdur(SESSION);
+        if kod == 0 {
+            crate::log!("Açık kalan FPS izleme oturumu kapatıldı");
+        }
+        oturum_karari(kod, oturum_durdur("GMIDYok"))
+    };
+    let sonuc = dene();
+    if sonuc == Oturum::Izinsiz && schtasks(&["/run", "/tn", KAPAT]) {
+        std::thread::sleep(Duration::from_secs(2));
+        return dene();
+    }
+    sonuc
+}
+
+/// Açılışta: önceki oturumdan kalan izleme oturumunu kapatır; izin yoksa çaresini söyler.
+pub fn acilis_temizligi(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    let perf = app.state::<crate::perf::Perf>();
+    // Kilit tutulurken ölçüm başlayamaz: çalışan bir ölçüm yanlışlıkla kapatılmaz.
+    let run = perf
+        .presentmon
+        .run
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    if run.is_some() || oturumu_kapat() == Oturum::Kapali {
+        return;
+    }
+    drop(run);
+    crate::log!("FPS izleme oturumu açık kalmış, kapatma izni yok");
+    crate::overlay::show_toast(
+        app,
+        "bolt",
+        "Eski FPS ölçümü açık kalmış",
+        "Oyunu yavaşlatabilir. Bilgisayarı bir kez \u{201c}Yeniden başlat\u{201d} (Kapat değil).",
+    );
 }
 
 /// Görev neden çıktı vermedi: PresentMon'un hata satırı ya da görevin son sonuç kodu.
@@ -855,8 +947,20 @@ mod tests {
         );
         assert!(s.contains("-LogonType Interactive -RunLevel Highest"));
         assert!(s.contains("--exclude dwm.exe 2>\""));
-        assert!(s.contains("Register-ScheduledTask -TaskName 'GMID FPS 2'"));
-        assert!(s.contains("foreach ($old in @('GMID FPS'))"));
+        assert!(s.contains("Register-ScheduledTask -TaskName 'GMID FPS 3'"));
+        assert!(s.contains("foreach ($old in @('GMID FPS','GMID FPS 2'))"));
+        // İzleme oturumunu kapatan görev de kurulur.
+        assert!(s.contains("logman.exe stop GMIDPanel -ets"));
+        assert!(s.contains("Register-ScheduledTask -TaskName 'GMID FPS Kapat'"));
+    }
+
+    #[test]
+    fn acik_kalan_oturum_anlasilir() {
+        // 0: kapandı, 4201: öyle bir oturum yok, 5: izin yok.
+        assert_eq!(oturum_karari(0, 4201), Oturum::Kapali);
+        assert_eq!(oturum_karari(4201, 4201), Oturum::Kapali);
+        assert_eq!(oturum_karari(5, 4201), Oturum::Izinsiz);
+        assert_eq!(oturum_karari(5, 5), Oturum::Kapali);
     }
 
     #[test]

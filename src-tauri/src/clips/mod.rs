@@ -1290,7 +1290,9 @@ pub fn start(app: &AppHandle) {
                 if turn % 40 == 0 {
                     rematch(&app.state::<Db>());
                 }
-                std::thread::sleep(TICK);
+                // Klip klasörlerini baştan sona gezer: oyunda dört kat seyrek (disk oyuna kalsın).
+                let oyun = crate::panel::oyun_acik(&app);
+                std::thread::sleep(if oyun { TICK * 4 } else { TICK });
             }
         })
         .ok();

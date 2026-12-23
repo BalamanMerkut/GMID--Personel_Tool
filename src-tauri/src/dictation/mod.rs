@@ -618,7 +618,10 @@ fn controller(app: AppHandle, rx: std::sync::mpsc::Receiver<win::KeyEvent>) {
                 if combo && !others && d.enabled.load(Ordering::SeqCst) && !paused_for_game(&app) {
                     // Gösterge şimdiden (görünmez) açılır: pencere ve içindeki sayfa uyanmış olur, süre
                     // dolunca yalnız görünür hale gelir; bekleyen pencerenin uyanması gecikme yapmaz.
-                    crate::overlay::dictation_view(&app, "armed", 0);
+                    // Oyunda açılmaz: görünmez de olsa oyunun üstündeki pencere kare hızını düşürebilir.
+                    if !crate::panel::oyun_acik(&app) {
+                        crate::overlay::dictation_view(&app, "armed", 0);
+                    }
                     Mode::Armed(Instant::now(), None)
                 } else {
                     Mode::Idle

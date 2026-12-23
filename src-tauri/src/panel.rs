@@ -438,9 +438,12 @@ pub fn interact(app: &AppHandle) {
 pub fn hide(app: &AppHandle) {
     // Arayüz ölçümü (FPS, işlemci…) durdursun.
     let _ = tauri::Emitter::emit_to(app, PANEL, "panel-close", ());
-    app.state::<crate::perf::Perf>()
-        .presentmon
-        .stop(app.state::<crate::paths::DataDir>().root());
+    let h = app.clone();
+    std::thread::spawn(move || {
+        h.state::<crate::perf::Perf>()
+            .presentmon
+            .stop(h.state::<crate::paths::DataDir>().root());
+    });
     if let Some(w) = app.get_webview_window(PANEL) {
         crate::overlay::hide_window(&w);
         set_activatable(&w, false);
@@ -506,8 +509,13 @@ pub fn foreground_fullscreen() -> bool {
 }
 
 /// Kütüphanedeki bir oyun açık mı.
-pub fn oyun_acik(app: &AppHandle) -> bool {
+pub fn kutuphane_oyunu_acik(app: &AppHandle) -> bool {
     !app.state::<crate::games::Games>().running_ids().is_empty()
+}
+
+/// Bir oyun açık mı: kütüphanedekiler ve kütüphanede olmasa da tam ekran çalışan oyunlar.
+pub fn oyun_acik(app: &AppHandle) -> bool {
+    kutuphane_oyunu_acik(app) || crate::games::procs::tam_ekran_oyun()
 }
 
 #[cfg(windows)]

@@ -62,9 +62,11 @@ mod tray;
 mod uninstall;
 mod updater;
 mod util;
+mod uyku;
 mod voicefx;
 mod window;
 mod wrapped;
+mod yuk;
 
 use std::sync::atomic::AtomicBool;
 use std::sync::Mutex;
@@ -116,6 +118,13 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .on_window_event(|w, e| {
+            if matches!(e, tauri::WindowEvent::Focused(true)) {
+                if let Some(w) = w.app_handle().get_webview_window(w.label()) {
+                    uyku::uyandir(&w);
+                }
+            }
+        })
         .setup(move |app| {
             let handle = app.handle();
             let dir = paths::DataDir::resolve(handle)?;
@@ -221,6 +230,10 @@ pub fn run() {
             clips::start(handle);
             replay::start_watch(handle);
             oncelik::start_watch(handle);
+            uyku::start_watch(handle);
+            // Önceki açılıştan (çökme, zorla kapanma) FPS izleme oturumu kaldıysa kapatılır.
+            let h = handle.clone();
+            std::thread::spawn(move || fps::acilis_temizligi(&h));
             titles::fetch_meta(handle);
             updater::start(handle);
             deals::start(handle);

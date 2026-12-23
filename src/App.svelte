@@ -4,6 +4,7 @@
   import { api, type AppInfo } from "./lib/api";
   import Background from "./lib/components/Background.svelte";
   import Sidebar from "./lib/components/Sidebar.svelte";
+  import AgendaTabs from "./lib/components/AgendaTabs.svelte";
   import SayfaSekmeleri from "./lib/components/SayfaSekmeleri.svelte";
   import Sekmeler from "./lib/components/Sekmeler.svelte";
   import YenilikKarti from "./lib/components/YenilikKarti.svelte";
@@ -234,6 +235,7 @@
           {#if menu.eski}<span class="crumb">{group && group.tabs.length > 1 ? group.label : (roomOf(route) ?? "GMID Tool")}</span>{/if}
           <h1>{baslik}</h1>
         </div>
+        {#if group?.id === "agenda"}<AgendaTabs tabs={group.tabs} current={route} onnavigate={navigate} />{/if}
         <button class="find" onclick={() => (searchOpen = true)} title="Her şeyde ara (Ctrl+K)">
           <Icon name="search" size={15} /><span>Ara</span><kbd>Ctrl K</kbd>
         </button>
@@ -247,7 +249,7 @@
         {/if}
         <Zil onnavigate={navigate} />
         </div>
-        {#if group && !menu.eski}<SayfaSekmeleri {group} current={route} onnavigate={navigate} />{/if}
+        {#if group && !menu.eski && group.id !== "agenda"}<SayfaSekmeleri {group} current={route} onnavigate={navigate} />{/if}
       </header>
       <main bind:this={main}>
         {#key route}

@@ -31,9 +31,9 @@ pub fn ekran_karti(surec: windows::Win32::Foundation::HANDLE, dusuk: bool) -> bo
     }
 }
 
-/// (numara, üst süreç, ad) listesinden `kok`ün altındaki bütün `ad` süreçleri.
+/// (numara, üst süreç, ad) listesinden `kok` ve altındaki bütün süreçler.
 #[cfg_attr(not(windows), allow(dead_code))]
-fn altindakiler(liste: &[(u32, u32, String)], kok: u32, ad: &str) -> Vec<u32> {
+pub fn soy(liste: &[(u32, u32, String)], kok: u32) -> Vec<u32> {
     let mut soy = vec![kok];
     let mut i = 0;
     while i < soy.len() {
@@ -44,6 +44,13 @@ fn altindakiler(liste: &[(u32, u32, String)], kok: u32, ad: &str) -> Vec<u32> {
         }
         i += 1;
     }
+    soy
+}
+
+/// `kok`ün altındaki bütün `ad` süreçleri.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn altindakiler(liste: &[(u32, u32, String)], kok: u32, ad: &str) -> Vec<u32> {
+    let soy = soy(liste, kok);
     liste
         .iter()
         .filter(|(p, _, a)| *p != kok && soy.contains(p) && a.eq_ignore_ascii_case(ad))
@@ -52,7 +59,7 @@ fn altindakiler(liste: &[(u32, u32, String)], kok: u32, ad: &str) -> Vec<u32> {
 }
 
 #[cfg(windows)]
-fn surecler() -> Vec<(u32, u32, String)> {
+pub fn surecler() -> Vec<(u32, u32, String)> {
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Diagnostics::ToolHelp::{
         CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,

@@ -977,7 +977,7 @@ export interface FpsTest {
   ayrinti: string | null;
 }
 
-/** Klip kaydının oyuna etkisi: kayıt açık ve kapalıyken ölçülen kare hızları. */
+/** GMID'in oyuna etkisi: GMID açık ve uykudayken ölçülen kare hızları. */
 export interface FpsEtkiSonuc {
   at: number;
   oyun: string;
@@ -987,10 +987,13 @@ export interface FpsEtkiSonuc {
   acikDip: number;
   kapaliDip: number;
   kayip: number;
+  /** 0: klip kaydı kapalıydı. */
   kayitFps: number;
   /** NVIDIA | AMD | Intel | İşlemci */
   kodlayici: string;
   karar: "yok" | "az" | "belirgin" | "belirsiz" | "sinir";
+  /** GMID açıkken parçalarının yükü (yüzde), en çok yoran önce. */
+  yuk: { ad: string; islemci: number; ekran: number }[];
 }
 
 export interface FpsEtki {

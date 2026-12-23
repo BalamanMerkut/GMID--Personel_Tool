@@ -1,6 +1,7 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-//! "GMID oyunu yavaşlatıyor mu?" testi: oyun öndeyken klip kaydını açık → kapalı → açık sırasıyla dener,
-//! her birinde kare sürelerini (PresentMon) toplar ve farkı söyler.
+//! "GMID oyunu yavaşlatıyor mu?" testi: oyun öndeyken GMID'i açık → uykuda → açık sırasıyla dener (uykuda klip
+//! kaydı ve sesli komut durur, pencereler çizilmez), her birinde kare sürelerini (PresentMon) toplar ve farkı
+//! söyler. GMID açıkken hangi parçasının ne kadar yorduğu da ölçülür.
 //!
 //! Sıra açık-kapalı-kapalı-açık: oyunun sahnesi yavaş yavaş ağırlaşır ya da hafiflerse iki tarafa eşit yansır.
 //! İki "açık" ölçüm birbirinden çok farklıysa sahne değişmiştir; sonuç güvenilmez sayılır.
@@ -13,7 +14,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
-pub const KEY: &str = "fps.etki";
+pub const KEY: &str = "fps.etki2";
 /// Kayıt durduktan ya da başladıktan sonra oyunun oturması için beklenen süre.
 const OTURMA: Duration = Duration::from_secs(4);
 /// Bir ölçümün süresi (kapalı ölçüm iki katı sürer).
@@ -26,21 +27,24 @@ const BEKLEME: Duration = Duration::from_secs(5 * 60);
 pub struct Sonuc {
     pub at: i64,
     pub oyun: String,
-    /// Klip kaydı açıkken / kapalıyken ortalama FPS.
+    /// GMID açıkken / uykudayken ortalama FPS.
     pub acik: f32,
     pub kapali: f32,
     /// En yavaş yüzde 1'lik karelerin FPS'i (takılmalar burada görünür).
     pub acik_dip: f32,
     pub kapali_dip: f32,
-    /// Kaydın götürdüğü pay (yüzde; eksi çıkarsa 0).
+    /// GMID'in götürdüğü pay (yüzde; eksi çıkarsa 0).
     pub kayip: f32,
-    /// Kaydın o sıradaki kare hızı.
+    /// Klip kaydının o sıradaki kare hızı (0: kayıt kapalı).
     pub kayit_fps: u32,
     /// Kaydı sıkıştıran: "NVIDIA" / "AMD" / "Intel" / "İşlemci".
     #[serde(default)]
     pub kodlayici: String,
     /// yok | az | belirgin | belirsiz | sinir
     pub karar: String,
+    /// GMID açıkken parçalarının yükü (en çok yoran önce).
+    #[serde(default)]
+    pub yuk: Vec<crate::yuk::Yuk>,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -120,24 +124,22 @@ pub fn degerlendir(
         kayit_fps,
         kodlayici,
         karar: karar.into(),
+        yuk: Vec::new(),
     })
 }
 
 /// Sonucun tek cümlesi (oyunun üstünde çıkan bildirim).
 fn cumle(s: &Sonuc) -> String {
-    let f = format!(
-        "Kayıt açıkken {:.0}, kapalıyken {:.0} FPS",
-        s.acik, s.kapali
-    );
+    let f = format!("GMID açıkken {:.0}, uykudayken {:.0} FPS", s.acik, s.kapali);
     match s.karar.as_str() {
-        "yok" => format!("Klip kaydı oyunu yavaşlatmıyor. {f}."),
-        "az" => format!("Klip kaydının etkisi küçük (%{:.0}). {f}.", s.kayip),
+        "yok" => format!("GMID oyununu yavaşlatmıyor. {f}."),
+        "az" => format!("GMID'in etkisi küçük (%{:.0}). {f}.", s.kayip),
         "belirgin" => format!(
-            "Klip kaydı FPS'i %{:.0} düşürüyor. {f}. Oyun Modu'ndan hafifletebilirsin.",
+            "GMID FPS'i %{:.0} düşürüyor. {f}. Hangi parçası olduğu Oyun Modu'nda yazıyor.",
             s.kayip
         ),
         "sinir" => {
-            format!("Oyunun kare hızı ekranının hızında sabit; kayıt onu düşürmüyor. {f}.")
+            format!("Oyunun kare hızı ekranının hızında sabit; GMID onu düşürmüyor. {f}.")
         }
         _ => "Ölçüm sırasında sahne çok değişti; sabit bir yerde durup yeniden dene.".into(),
     }
@@ -199,9 +201,6 @@ impl Etki {
     }
 
     pub fn basla(&self, app: &AppHandle) -> Result<(), String> {
-        if !app.state::<Replay>().acik_mi(app) {
-            return Err("Klip kaydı kapalı; oyununu etkilemiyor.".into());
-        }
         {
             let mut g = self.kilit();
             if g.calisiyor {
@@ -216,7 +215,8 @@ impl Etki {
             let me = app.state::<Etki>();
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| me.calis(&app)))
                 .unwrap_or_else(|_| Err("Test beklenmedik durdu".into()));
-            // Ne olursa olsun kayıt geri gelir, ölçüm aracı kapanır.
+            // Ne olursa olsun GMID uyanır, kayıt geri gelir, ölçüm aracı kapanır.
+            crate::uyku::durgun_yap(&app, false);
             app.state::<Replay>().devam(&app);
             let root = app.state::<crate::paths::DataDir>().root().to_path_buf();
             app.state::<crate::perf::Perf>().presentmon.stop(&root);
@@ -331,32 +331,43 @@ impl Etki {
             "Bir dakika sabit bir yerde dur; bitince haber vereceğim.",
         );
         let kayit = app.state::<Replay>();
-        // "Sadece oyunda" seçiliyse kayıt oyunla birlikte başlar; ona zaman tanınır.
+        // Klip kaydı açıksa oyunla birlikte başlamasına ya da hafiflemesine zaman tanınır.
         let bekle = Instant::now();
-        while !kayit.oyuna_hazir(app) {
+        while kayit.acik_mi(app)
+            && !kayit.oyuna_hazir(app)
+            && bekle.elapsed() < Duration::from_secs(15)
+        {
             if self.iptal_mi() {
                 return Err("İptal edildi".into());
             }
-            if bekle.elapsed() > Duration::from_secs(20) {
-                return Err("Klip kaydı bu oyunda çalışmıyor; oyununu etkilemiyor".into());
-            }
             std::thread::sleep(Duration::from_secs(1));
         }
+        let kayit_var = kayit.kaydediyor();
         let st = kayit.status(app);
-        let kayit_bilgi = (st.fps, st.encoder.unwrap_or_default());
+        let kayit_bilgi = if kayit_var {
+            (st.fps, st.encoder.unwrap_or_default())
+        } else {
+            (0, String::new())
+        };
         // Bildirim ekrandan gitsin, ölçüm aracı açılsın.
         let root = app.state::<crate::paths::DataDir>().root().to_path_buf();
         let perf = app.state::<crate::perf::Perf>();
         let _ = perf.presentmon.sample(&root, Some(pid));
         std::thread::sleep(OTURMA);
-        let a1 = self.topla(app, pid, OLCUM, ("Klip kaydı açık", 0, 24))?;
-        kayit.askiya_al(app);
-        let b = self.topla(app, pid, OLCUM * 2, ("Klip kaydı kapalı", 24, 70))?;
+        let olcum = crate::yuk::Olcum::basla();
+        let a1 = self.topla(app, pid, OLCUM, ("GMID açık", 0, 24))?;
+        let yuk = olcum.bitir();
+        crate::uyku::durgun_yap(app, true);
+        if kayit_var {
+            kayit.askiya_al(app);
+        }
+        let b = self.topla(app, pid, OLCUM * 2, ("GMID uykuda", 24, 70))?;
+        crate::uyku::durgun_yap(app, false);
         kayit.devam(app);
-        if !kayit.kaydediyor() {
+        if kayit_var && !kayit.kaydediyor() {
             return Err("Klip kaydı yeniden başlamadı".into());
         }
-        let a2 = self.topla(app, pid, OLCUM, ("Klip kaydı yine açık", 70, 100))?;
+        let a2 = self.topla(app, pid, OLCUM, ("GMID yine açık", 70, 100))?;
         let hepsi = [a1, b, a2];
         let p = sec(pid, &hepsi).ok_or(
             "Oyundan kare bilgisi gelmedi; Oyun Modu'ndaki \"FPS'i dene\" nedenini gösterir",
@@ -375,6 +386,7 @@ impl Etki {
             kayit_bilgi,
             &crate::replay::monitor_hz(),
         )
+        .map(|s| Sonuc { yuk, ..s })
         .ok_or_else(|| "Yeterli kare toplanamadı".into())
     }
 }
