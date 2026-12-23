@@ -3,8 +3,8 @@
 //!
 //! - **Ücretsiz oyunlar** ("ücretsiz-oyunlar", "bedava"…): GamerPower + Epic'in kendi listesi (uygulamadaki
 //!   Fırsatlar ile aynı kaynaklar, anahtarsız). Saatte bir.
-//! - **Yama notları** ("yama-notları", "patch"…): takip edilen Steam oyunlarının resmî duyuruları
-//!   (GetNewsForApp). Varsayılan CS2; `/yama ekle|çıkar|liste` (yalnız Kanalları Yönet izni olanlar). Yarım saatte bir.
+//! - **Yama notları** ("yama-notları", "patch"…): takip edilen oyunların resmî duyuruları: Steam (GetNewsForApp),
+//!   LoL ve VALORANT (Riot'un haber sayfası), Fortnite (oyun içi duyurular, fortnite-api.com). Varsayılan CS2; `/yama ekle|çıkar|liste` (yalnız Kanalları Yönet izni olanlar). Yarım saatte bir.
 //! - **GMID Tool güncellemeleri** ("gmid-güncelleme", "gmid-duyuru"): bu deponun en son GitHub sürümü. 3 saatte bir
 //!   (her derleme sürüm olduğu için ara sürümler atlanır, yalnız en yenisi yazılır).
 //!
@@ -288,7 +288,32 @@ pub struct Haber {
     pub tarih: i64,
     pub ozet: String,
     pub tur: &'static str,
+    /// Duyurunun kendi görseli (yoksa Steam kapağı).
+    pub gorsel: Option<String>,
 }
+
+/// Steam'de olmayan oyunlar: (kimlik, ad, haber sayfası, arama adları). Steam kimlikleri 10'dan başlar.
+const OZEL: [(u64, &str, &str, &[&str]); 3] = [
+    (
+        1,
+        "League of Legends",
+        "https://www.leagueoflegends.com/tr-tr/news/",
+        &["lol", "league of legends", "league"],
+    ),
+    (
+        2,
+        "VALORANT",
+        "https://playvalorant.com/tr-tr/news/",
+        &["valorant", "valo"],
+    ),
+    (
+        FORTNITE,
+        "Fortnite",
+        "https://fortnite-api.com/v2/news/br?language=tr",
+        &["fortnite", "fn"],
+    ),
+];
+const FORTNITE: u64 = 3;
 
 /// Steam haber metnini (BBCode/HTML) kısa bir özete çevirir.
 pub fn temizle(metin: &str, en_cok: usize) -> String {
@@ -367,10 +392,91 @@ pub fn steam_haberleri(v: &Value) -> Vec<Haber> {
                 tarih: i["date"].as_i64().unwrap_or(0),
                 ozet: temizle(govde, 350),
                 baslik,
+                gorsel: None,
             })
         })
         .collect();
     out.sort_by_key(|h| h.tarih);
+    out
+}
+
+/// Riot haber sayfasının içindeki veri → eskiden yeniye son 10 haber (ürün satışı ve espor hariç).
+pub fn riot_haberleri(html: &str, sayfa: &str) -> Vec<Haber> {
+    let veri = html
+        .split_once("id=\"__NEXT_DATA__\"")
+        .and_then(|(_, k)| k.split_once('>'))
+        .and_then(|(_, k)| k.split_once("</script>"))
+        .and_then(|(j, _)| serde_json::from_str::<Value>(j).ok())
+        .unwrap_or_default();
+    let kok = sayfa.split('/').take(3).collect::<Vec<_>>().join("/");
+    let mut out: Vec<Haber> = veri["props"]["pageProps"]["page"]["blades"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|b| b["type"] == "articleCardGrid")
+        .flat_map(|b| b["items"].as_array().into_iter().flatten())
+        .filter(|i| {
+            !["merch", "riotstore", "esports"]
+                .contains(&i["category"]["machineName"].as_str().unwrap_or(""))
+        })
+        .filter_map(|i| {
+            let baslik = i["title"].as_str()?.trim().to_string();
+            let adres = i["action"]["payload"]["url"].as_str().unwrap_or("");
+            Some(Haber {
+                gid: i["analytics"]["contentId"].as_str()?.to_string(),
+                tur: haber_turu(&baslik, "", &[]),
+                url: if adres.starts_with('/') {
+                    format!("{kok}{adres}")
+                } else {
+                    adres.to_string()
+                },
+                tarih: kayit::unix(i["publishedAt"].as_str()?)?,
+                ozet: temizle(i["description"]["body"].as_str().unwrap_or(""), 350),
+                gorsel: i["media"]["url"].as_str().map(|u| {
+                    if u.contains('?') {
+                        format!("{u}&w=1200")
+                    } else {
+                        u.to_string()
+                    }
+                }),
+                baslik,
+            })
+        })
+        .collect();
+    out.sort_by_key(|h| h.tarih);
+    out.split_off(out.len().saturating_sub(10))
+}
+
+/// Fortnite'ın oyun içi duyuruları.
+pub fn fortnite_haberleri(v: &Value) -> Vec<Haber> {
+    let tarih = v["data"]["date"]
+        .as_str()
+        .and_then(kayit::unix)
+        .unwrap_or(0);
+    let mut out: Vec<Haber> = v["data"]["motds"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|m| m["hidden"] != true)
+        .filter_map(|m| {
+            let baslik = m["title"].as_str()?.trim().to_string();
+            // Bazı kartların başlığı yalnız "-" (salt görsel).
+            if !baslik.chars().any(char::is_alphanumeric) {
+                return None;
+            }
+            Some(Haber {
+                gid: m["id"].as_str()?.to_string(),
+                tur: haber_turu(&baslik, "", &[]),
+                url: "https://www.fortnite.com/news?lang=tr".into(),
+                tarih,
+                ozet: temizle(m["body"].as_str().unwrap_or(""), 350),
+                gorsel: m["image"].as_str().map(str::to_string),
+                baslik,
+            })
+        })
+        .collect();
+    // Oyundaki ilk kart en önemlisi: "eskiden yeniye" sırada sona gelir.
+    out.reverse();
     out
 }
 
@@ -397,7 +503,7 @@ pub fn haber_mesaji(oyun: &str, appid: u64, h: &Haber) -> Value {
         "title": format!("{simge} {}", h.baslik.chars().take(240).collect::<String>()),
         "color": renk,
         "description": aciklama,
-        "image": { "url": format!("https://cdn.akamai.steamstatic.com/steam/apps/{appid}/header.jpg") },
+        "image": { "url": h.gorsel.clone().unwrap_or_else(|| format!("https://cdn.akamai.steamstatic.com/steam/apps/{appid}/header.jpg")) },
     });
     if h.url.starts_with("http") {
         gomulu["url"] = json!(h.url);
@@ -527,6 +633,13 @@ pub(super) fn al_metin(url: &str) -> Result<String, String> {
 }
 
 fn haberler(appid: u64) -> Result<Vec<Haber>, String> {
+    if let Some((_, _, sayfa, _)) = OZEL.iter().find(|o| o.0 == appid) {
+        return if appid == FORTNITE {
+            al(sayfa).map(|v| fortnite_haberleri(&v))
+        } else {
+            al_metin(sayfa).map(|h| riot_haberleri(&h, sayfa))
+        };
+    }
     al(&format!(
         "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid={appid}&count=10&maxlength=0&feeds=steam_community_announcements"
     ))
@@ -715,7 +828,7 @@ impl Bot {
                         olan.push(format!("**{ad}** yaması → <#{yama_kanali}>"));
                     }
                 }
-                None => olan.push(format!("**{ad}** için Steam'de duyuru bulunamadı")),
+                None => olan.push(format!("**{ad}** için duyuru bulunamadı")),
             },
             None if !o.is_empty() => olan.push(format!("Steam'de \"{o}\" bulunamadı")),
             None => {}
@@ -809,8 +922,16 @@ impl Bot {
                 if l.is_empty() {
                     "Takip edilen oyun yok. `/yama ekle oyun:Counter-Strike 2` gibi ekle.".into()
                 } else {
-                    let adlar: Vec<String> =
-                        l.iter().map(|(id, ad)| format!("• {ad} ({id})")).collect();
+                    let adlar: Vec<String> = l
+                        .iter()
+                        .map(|(id, ad)| {
+                            if *id < 10 {
+                                format!("• {ad}")
+                            } else {
+                                format!("• {ad} ({id})")
+                            }
+                        })
+                        .collect();
                     format!(
                         "Takip edilen oyunlar{}:\n{}",
                         kanal.map(|k| format!(" → {k}")).unwrap_or_default(),
@@ -822,8 +943,15 @@ impl Bot {
     }
 }
 
-/// Steam'de oyunu adından ya da sayı kimliğinden bulur: (appid, ad).
+/// Oyunu adından ya da sayı kimliğinden bulur (önce Steam'de olmayanlar): (appid, ad).
 fn steam_bul(o: &str) -> Option<(u64, String)> {
+    let k = o.to_lowercase();
+    if let Some(x) = OZEL
+        .iter()
+        .find(|x| x.3.contains(&k.as_str()) || x.0.to_string() == k)
+    {
+        return Some((x.0, x.1.to_string()));
+    }
     if !o.is_empty() && o.chars().all(|c| c.is_ascii_digit()) {
         let id: u64 = o.parse().unwrap_or(0);
         al(&format!(
@@ -850,12 +978,12 @@ fn steam_bul(o: &str) -> Option<(u64, String)> {
 }
 /// `/yama` komutu (yalnız Kanalları Yönet izni olanlar görür).
 pub fn komut() -> Value {
-    let oyun = json!({ "type": 3, "name": "oyun", "description": "Steam'deki adı ya da kimliği (ör. 730)",
+    let oyun = json!({ "type": 3, "name": "oyun", "description": "Oyunun adı: Steam oyunları, Valorant, LoL, Fortnite",
                        "required": true, "max_length": 80 });
     json!({
         "name": "yama",
         "type": 1,
-        "description": "Yama notları kanalına düşecek Steam oyunları",
+        "description": "Yama notları kanalına düşecek oyunlar",
         "contexts": [0],
         "default_member_permissions": "16",
         "options": [
@@ -881,6 +1009,7 @@ mod tests {
             tarih: 1_700_000_000,
             ozet: "Düzeltmeler".into(),
             tur: "yama",
+            gorsel: None,
         };
         let m = cercevele(
             haber_mesaji("Rust", 252490, &h),
@@ -903,6 +1032,39 @@ mod tests {
             cercevele(json!({ "embeds": [{}] }), "x", None)["embeds"][0]["author"]["icon_url"]
                 .is_null()
         );
+    }
+
+    #[test]
+    fn steam_disi_oyunlar() {
+        assert_eq!(steam_bul("LoL"), Some((1, "League of Legends".into())));
+        assert_eq!(steam_bul("Valorant"), Some((2, "VALORANT".into())));
+        let html = r#"<script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"page":{"blades":[
+          {"type":"articleCardGrid","items":[
+          {"title":"VCT","category":{"machineName":"esports"},"analytics":{"contentId":"e"},"publishedAt":"2026-12-20T00:00:00.000Z"},
+          {"title":"VALORANT 13.11 Yama Notları","category":{"machineName":"game_updates"},"analytics":{"contentId":"y"},
+           "publishedAt":"2026-12-01T14:00:00.000Z","action":{"payload":{"url":"/tr-tr/news/x"}},"media":{"url":"https://c/a.png?t=V"}}
+          ]}]}}}}</script>"#;
+        let l = riot_haberleri(html, OZEL[1].2);
+        assert_eq!((l.len(), l[0].tur), (1, "yama"));
+        assert_eq!(l[0].url, "https://playvalorant.com/tr-tr/news/x");
+        assert!(l[0].tarih > 1_790_000_000);
+        let m = haber_mesaji("VALORANT", 2, &l[0]);
+        assert_eq!(m["embeds"][0]["image"]["url"], "https://c/a.png?t=V&w=1200");
+        let f = fortnite_haberleri(&json!({"data":{"date":"2026-12-22T14:00:44Z","motds":[
+            {"id":"1","title":"Drop Day","body":"b","image":"https://i"},{"id":"2","title":"-","body":"-"}]}}));
+        assert_eq!((f.len(), f[0].gorsel.as_deref()), (1, Some("https://i")));
+    }
+
+    /// Gerçek sayfalar (ağ ister): `cargo test riot_canli -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn riot_canli() {
+        for o in OZEL {
+            let l = haberler(o.0).unwrap();
+            assert!(l.len() >= 3);
+            let h = l.last().unwrap();
+            println!("{} {} {} {:?}", o.1, h.baslik, h.url, h.gorsel);
+        }
     }
 
     #[test]

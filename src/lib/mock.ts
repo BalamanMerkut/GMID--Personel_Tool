@@ -445,7 +445,7 @@ let followed = [
     { gid: "c0", title: "Operation Riptide Returns", url: "https://store.steampowered.com/news/app/730", date: Math.floor(Date.now() / 1000) - 20 * 86400, kind: "season",
       summary: "Yeni operasyon: görevler, yıldızlar ve ödül kutusu." },
   ] },
-] as { appid: number; name: string; checked: number; error: string | null; updates: { gid: string; title: string; url: string; date: number; summary: string; kind: string }[] }[];
+] as { appid: number; name: string; checked: number; error: string | null; updates: { gid: string; title: string; url: string; date: number; summary: string; kind: string; image?: string }[] }[];
 
 const soundpad = {
   config: {
@@ -1360,7 +1360,10 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
       return structuredClone(followed);
     case "follow_add":
       if (!followed.some((f) => f.appid === a.appid))
-        followed.push({ appid: a.appid as number, name: a.name as string, checked: now(), error: null, updates: [
+        followed.push({ appid: a.appid as number, name: a.name as string, checked: now(), error: null, updates: a.appid === 2 ? [
+          { gid: "v1", title: "OPERATION NIGHTFALL Tanıtımını İzleyin ve Yeni Bir Oyuncu Kartı Alın", url: "https://playvalorant.com/tr-tr/news/", date: Math.floor(Date.now() / 1000) - 12 * 86400, summary: "Yeni operasyonun tanıtımı yayında.", kind: "season", image: thumb("#7a1c2a", "#120a10", "VALORANT") },
+          { gid: "v2", title: "VALORANT 13.11 Yama Notları", url: "https://playvalorant.com/tr-tr/news/", date: Math.floor(Date.now() / 1000) - 22 * 86400, summary: "Ajan dengeleri ve hata düzeltmeleri.", kind: "patch" },
+        ] : [
           { gid: String(Date.now()), title: "Yeni güncelleme", url: "https://store.steampowered.com", date: Math.floor(Date.now() / 1000) - 3600, summary: "Hata düzeltmeleri ve denge değişiklikleri.", kind: "patch" },
         ] });
       return structuredClone(followed);

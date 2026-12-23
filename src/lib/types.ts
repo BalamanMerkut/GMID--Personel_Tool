@@ -569,7 +569,7 @@ export interface ReviewInput {
 }
 
 /** Takip ettiğim oyunlar: son 3 resmi duyuru. */
-export interface FollowUpdate { gid: string; title: string; url: string; date: number; summary: string; kind: "patch" | "drops" | "season" | "news" }
+export interface FollowUpdate { gid: string; title: string; url: string; date: number; summary: string; kind: "patch" | "drops" | "season" | "news"; /** Steam dışı oyunlarda duyurunun görseli. */ image?: string }
 export interface Followed { appid: number; name: string; updates: FollowUpdate[]; checked: number | null; error: string | null }
 
 /** Steam mağazası arama sonucu. */

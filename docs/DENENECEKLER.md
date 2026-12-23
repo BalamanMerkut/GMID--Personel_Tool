@@ -519,3 +519,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Kablo kurulu değilse Ses Paneli → Kur: Windows izin penceresi bir kez çıkmalı, sonunda "Kablo hazır" yazmalı; hoparlörün ve mikrofonun değişmemiş olmalı.
 - [ ] Ses Değiştirici → Karakter sesleri: kısa bir video bağlantısı yapıştır, Konuşmaları çıkar; parçaları dinle, ikisini seçip Ses Paneli'ne ekle.
 - [ ] Bir hata çıkarsa ekrandaki yazıyı gönder.
+
+## v0.287 · Valorant, LoL ve Fortnite haberleri
+
+- [ ] Oyunlar → Fırsatlar ve Haberler → Oyun Haberleri: VALORANT'ın Takip et düğmesine bas; Türkçe haberler ve görsel gelmeli.
+- [ ] Bir habere tıkla: Riot'un sayfasında haberin tamamı açılmalı.
+- [ ] Discord'da /yama ekle oyun:valorant, sonra /yama dene oyun:valorant yaz: yama-notları kanalına görselli kart düşmeli. Sunucu 0.65.0 olmalı (kendini günceller).

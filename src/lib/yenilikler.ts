@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 287, tarih: "2026-12-23", baslik: "Valorant, LoL ve Fortnite haberleri", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Oyun Haberleri'nde artık Valorant, League of Legends ve Fortnite da takip edilebiliyor; Riot haberleri Türkçe gelir.", git: "follow" },
+      { yazi: "Takip ettiğin her oyunda en son yama notu hep görünür.", git: "follow" },
+      { yazi: "Discord'da /yama ekle valorant yazınca bu oyunların duyuruları da yama kanalına düşer." },
+    ],
+  },
+  {
     v: 286, tarih: "2026-12-23", baslik: "Karakter sesleri ve tek tıkla kablo", nerede: "uygulama",
     maddeler: [
       { yazi: "Karakter sesleri: bağlantıyı yapıştır, GMID yalnız konuşmayı çıkarsın, beğendiğin replikleri Ses Paneli'ne ekle.", git: "voice" },

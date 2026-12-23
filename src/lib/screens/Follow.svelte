@@ -1,8 +1,8 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // Takip ettiğim oyunlar: her oyunun son 3 resmi duyurusu (Steam). Yenisi gelince bildirim.
+  // Takip ettiğim oyunlar: her oyunun son 3 resmi duyurusu (Steam; LoL ve VALORANT Riot'tan, Fortnite oyun içinden).
   import Bilgi from "../components/Bilgi.svelte";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { api } from "../api";
   import { debounce, on } from "../bus";
   import Icon from "../Icon.svelte";
@@ -27,6 +27,17 @@
     season: { label: "Sezon", icon: "trophy" },
     news: { label: "Duyuru", icon: "bell" },
   };
+
+  /** Steam'de olmayanlar (kimlikler `follow.rs` ile aynı). */
+  const OZEL = [
+    { appid: 2, name: "VALORANT", renk: "#ff4655", zemin: "#2a0f16", keys: "valorant valo riot" },
+    { appid: 1, name: "League of Legends", renk: "#c8a45d", zemin: "#0c1a2b", keys: "lol league of legends riot" },
+    { appid: 3, name: "Fortnite", renk: "#8f6bff", zemin: "#1b1236", keys: "fortnite epic battle royale" },
+  ];
+  const ozelMi = (appid: number) => OZEL.find((o) => o.appid === appid);
+  const ozelOneri = $derived(
+    OZEL.filter((o) => !list.some((f) => f.appid === o.appid) && (term.trim().length < 2 || o.keys.includes(term.trim().toLocaleLowerCase("tr").replace("ı", "i")))),
+  );
 
   const load = () =>
     void api.games
@@ -59,6 +70,9 @@
       term = "";
       hits = [];
       const f = list.find((x) => x.appid === appid);
+      // Yeni kart listenin sonunda: görünür yere kaydırılır.
+      await tick();
+      document.querySelector(`[data-oyun="${appid}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
       if (f?.error) notify(`Duyurular alınamadı: ${f.error}`, "info");
     } catch (e) {
       notify(String(e), "info");
@@ -94,7 +108,12 @@
     }
   }, 350);
 
-  const header = (appid: number) => `https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}/header.jpg`;
+  const kapak = (f: Followed) => {
+    const o = ozelMi(f.appid);
+    if (!o) return `url(https://cdn.cloudflare.steamstatic.com/steam/apps/${f.appid}/header.jpg)`;
+    const g = f.updates.find((u) => u.image)?.image;
+    return `${g ? `url("${g}"), ` : ""}linear-gradient(120deg, ${o.zemin}, ${o.renk}55)`;
+  };
   const dateText = (s: number) => new Date(s * 1000).toLocaleDateString("tr-TR", { day: "numeric", month: "long" });
 </script>
 
@@ -108,9 +127,18 @@
     </div>
     <div class="searchbox">
       <Icon name="search" size={16} />
-      <input bind:value={term} oninput={() => search(term)} placeholder="Steam'de oyun ara: Rust, Counter-Strike 2, Apex Legends…" aria-label="Oyun ara" />
+      <input bind:value={term} oninput={() => search(term)} placeholder="Oyun ara: Rust, Counter-Strike 2, Valorant…" aria-label="Oyun ara" />
       {#if searching}<span class="sub small">aranıyor…</span>{/if}
     </div>
+    {#if loaded && ozelOneri.length}
+      <div class="ozel">
+        {#each ozelOneri as o (o.appid)}
+          <button style:--r={o.renk} style:--z={o.zemin} disabled={adding !== null} onclick={() => add(o.appid, o.name)}>
+            <b>{o.name}</b><span><Icon name={adding === o.appid ? "refresh" : "plus"} size={13} />{adding === o.appid ? "Getiriliyor" : "Takip et"}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
     {#if hits.length}
       <div class="hits">
         {#each hits as h (h.appid)}
@@ -132,8 +160,9 @@
     {/if}
     <p class="sub small">
       Her oyunun yalnız geliştiricisinin kendi duyuruları gelir: yama notları, Twitch/Kick Drops, sezon ve battle pass.<Bilgi>Oyun
-      başına son 3 duyuru tutulur; yenisi gelince Windows bildirimi çıkar (4 saatte bir denetlenir). Şimdilik yalnız Steam'de
-      sayfası olan oyunlar (Valorant, Fortnite, LoL gibi Steam dışı oyunlar sonraki adımda).</Bilgi></p>
+      başına son 3 duyuru tutulur (biri hep en son yama notu); yenisi gelince Windows bildirimi çıkar, 4 saatte bir denetlenir.
+      Steam oyunları Steam'den, Valorant ve LoL Riot'un Türkçe haber sayfasından (espor hariç) gelir. Fortnite'ta oyunun içindeki
+      duyurular gösterilir; bunları resmî olmayan fortnite-api.com sitesi veriyor.</Bilgi></p>
   </section>
 
   {#if loaded && !list.length}
@@ -146,8 +175,8 @@
 
   <div class="grid">
     {#each list as f (f.appid)}
-      <article class="game">
-        <header style:background-image={`url(${header(f.appid)})`}>
+      <article class="game" data-oyun={f.appid}>
+        <header style:background-image={kapak(f)}>
           <div class="shade">
             <b>{f.name}</b>
             <span class="sub small">{f.checked ? `denetlendi ${ago(f.checked, now)}` : "denetleniyor…"}</span>
@@ -181,6 +210,12 @@
   .searchbox { display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--coal-2); color: var(--muted); }
   .searchbox:focus-within { border-color: var(--gold-dim); }
   .searchbox input { flex: 1; min-width: 0; border: 0; background: none; padding: 11px 0; color: var(--text); outline: none; }
+  .ozel { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+  .ozel button { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border-radius: 12px; color: var(--text); text-align: left;
+    border: 1px solid color-mix(in srgb, var(--r) 45%, transparent); background: linear-gradient(110deg, var(--z) 35%, color-mix(in srgb, var(--r) 34%, var(--z))); transition: border-color 0.15s, transform 0.15s; }
+  .ozel button:hover:not(:disabled) { border-color: var(--r); transform: translateY(-1px); }
+  .ozel b { font: 800 15px var(--f-display); letter-spacing: 0.02em; }
+  .ozel span { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
   .hits { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
   .hit { display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; border-radius: 10px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.02); color: var(--text); text-align: left; }
   .hit:hover:not(:disabled) { border-color: var(--gold); }

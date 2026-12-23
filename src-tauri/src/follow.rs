@@ -1,6 +1,8 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Takip ettiğim oyunlar: her oyunun son 3 resmi duyurusu (yama notu, Twitch/Kick Drops, sezon).
 //! Kaynak Steam'in herkese açık haber listesi (anahtar gerekmez); yalnız geliştiricinin kendi duyuruları alınır.
+//! Steam'de olmayanlar [`OZEL`] kimlikleriyle: LoL ve VALORANT Riot'un Türkçe haber sayfasından, Fortnite oyunun
+//! içindeki duyurulardan (fortnite-api.com).
 //! Açılıştan 2 dk sonra ve 4 saatte bir denetlenir; yeni duyuru gelince Windows bildirimi çıkar.
 
 use crate::db::Db;
@@ -12,6 +14,14 @@ use tauri::{AppHandle, Emitter, Manager};
 
 const KEY: &str = "follow.games";
 const NOTIFY_KEY: &str = "follow.toast";
+/// Steam'de olmayan oyunlar: (kimlik, haber sayfası). Steam kimlikleri 10'dan başlar, çakışmaz.
+pub const OZEL: [(i64, &str); 3] = [
+    (1, "https://www.leagueoflegends.com/tr-tr/news/"),
+    (2, "https://playvalorant.com/tr-tr/news/"),
+    (3, "https://fortnite-api.com/v2/news/br?language=tr"),
+];
+const FORTNITE: i64 = 3;
+const FORTNITE_SAYFA: &str = "https://www.fortnite.com/news?lang=tr";
 /// Oyun başına tutulan duyuru sayısı: yenisi gelince en eskisi silinir.
 pub const KEEP: usize = 3;
 
@@ -26,6 +36,8 @@ pub struct Update {
     pub summary: String,
     /// patch | drops | season | news
     pub kind: String,
+    /// Duyurunun görseli (Steam dışındakilerde).
+    pub image: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -148,6 +160,7 @@ pub fn parse(json: &Value) -> Vec<Update> {
                         date: i["date"].as_i64().unwrap_or(0),
                         summary: clean(body, 320),
                         title,
+                        image: String::new(),
                     })
                 })
                 .collect()
@@ -157,7 +170,87 @@ pub fn parse(json: &Value) -> Vec<Update> {
     out
 }
 
-/// Eski listeyle birleştirir: en yeni 3 kalır. İkinci değer: daha önce görülmemiş olanlar.
+/// Riot haber sayfasının içindeki veri → yeniden eskiye haberler (ürün satışı ve espor hariç).
+pub fn riot(html: &str, sayfa: &str) -> Vec<Update> {
+    let veri = html
+        .split_once("id=\"__NEXT_DATA__\"")
+        .and_then(|(_, k)| k.split_once('>'))
+        .and_then(|(_, k)| k.split_once("</script>"))
+        .and_then(|(j, _)| serde_json::from_str::<Value>(j).ok())
+        .unwrap_or_default();
+    let kok = sayfa.split('/').take(3).collect::<Vec<_>>().join("/");
+    let mut out: Vec<Update> = veri["props"]["pageProps"]["page"]["blades"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|b| b["type"] == "articleCardGrid")
+        .flat_map(|b| b["items"].as_array().into_iter().flatten())
+        .filter(|i| {
+            !["merch", "riotstore", "esports"]
+                .contains(&i["category"]["machineName"].as_str().unwrap_or(""))
+        })
+        .filter_map(|i| {
+            let title = i["title"].as_str()?.trim().to_string();
+            let adres = i["action"]["payload"]["url"].as_str().unwrap_or("");
+            let gorsel = i["media"]["url"].as_str().unwrap_or("");
+            Some(Update {
+                gid: i["analytics"]["contentId"].as_str()?.to_string(),
+                kind: kind_of(&title, "", &[]).to_string(),
+                url: if adres.starts_with('/') {
+                    format!("{kok}{adres}")
+                } else {
+                    adres.to_string()
+                },
+                date: chrono::DateTime::parse_from_rfc3339(i["publishedAt"].as_str()?)
+                    .ok()?
+                    .timestamp(),
+                summary: clean(i["description"]["body"].as_str().unwrap_or(""), 320),
+                image: if gorsel.contains('?') {
+                    format!("{gorsel}&w=800")
+                } else {
+                    gorsel.to_string()
+                },
+                title,
+            })
+        })
+        .collect();
+    out.sort_by_key(|u| std::cmp::Reverse(u.date));
+    out
+}
+
+/// Fortnite'ın oyun içi duyuruları (hepsi aynı güncelleme tarihini taşır).
+pub fn fortnite(json: &Value) -> Vec<Update> {
+    let d = &json["data"];
+    let date = d["date"]
+        .as_str()
+        .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
+        .map_or(0, |t| t.timestamp());
+    d["motds"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|m| m["hidden"] != true)
+        .filter_map(|m| {
+            let title = m["title"].as_str()?.trim().to_string();
+            // Bazı kartların başlığı yalnız "-" (salt görsel).
+            if !title.chars().any(char::is_alphanumeric) {
+                return None;
+            }
+            Some(Update {
+                gid: m["id"].as_str()?.to_string(),
+                kind: kind_of(&title, "", &[]).to_string(),
+                url: FORTNITE_SAYFA.into(),
+                date,
+                summary: clean(m["body"].as_str().unwrap_or(""), 320),
+                image: m["image"].as_str().unwrap_or("").to_string(),
+                title,
+            })
+        })
+        .take(KEEP)
+        .collect()
+}
+
+/// Eski listeyle birleştirir: en yeni 3 kalır (aralarında yama notu yoksa sonuncunun yerine en son yama notu). İkinci değer: daha önce görülmemiş olanlar.
 pub fn merge(old: &[Update], fresh: Vec<Update>) -> (Vec<Update>, Vec<Update>) {
     let mut all: Vec<Update> = fresh;
     for o in old {
@@ -166,6 +259,11 @@ pub fn merge(old: &[Update], fresh: Vec<Update>) -> (Vec<Update>, Vec<Update>) {
         }
     }
     all.sort_by_key(|u| std::cmp::Reverse(u.date));
+    if let Some(yama) = all.iter().position(|u| u.kind == "patch") {
+        if yama >= KEEP {
+            all.swap(KEEP - 1, yama);
+        }
+    }
     all.truncate(KEEP);
     let new = all
         .iter()
@@ -176,25 +274,40 @@ pub fn merge(old: &[Update], fresh: Vec<Update>) -> (Vec<Update>, Vec<Update>) {
 }
 
 fn fetch(appid: i64) -> Result<Vec<Update>, String> {
+    if let Some((_, sayfa)) = OZEL.iter().find(|(i, _)| *i == appid) {
+        let metin = indir(sayfa)?;
+        let l = if appid == FORTNITE {
+            fortnite(&serde_json::from_str(&metin).map_err(|e| e.to_string())?)
+        } else {
+            riot(&metin, sayfa)
+        };
+        return if l.is_empty() {
+            Err("haber sayfası okunamadı".into())
+        } else {
+            Ok(l)
+        };
+    }
     let url = format!(
         "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid={appid}&count=15&maxlength=0\
          &feeds=steam_community_announcements&format=json"
     );
+    let json: Value = serde_json::from_str(&indir(&url)?).map_err(|e| e.to_string())?;
+    Ok(parse(&json))
+}
+
+fn indir(url: &str) -> Result<String, String> {
     let mut r = crate::net::agent(Duration::from_secs(10), Duration::from_secs(30))
-        .get(&url)
+        .get(url)
         .call()
         .map_err(|e| e.to_string())?;
     if r.status() != 200 {
-        return Err(format!("Steam {} döndü", r.status()));
+        return Err(format!("site {} döndü", r.status().as_u16()));
     }
-    let text = r
-        .body_mut()
+    r.body_mut()
         .with_config()
         .limit(16 * 1024 * 1024)
         .read_to_string()
-        .map_err(|e| e.to_string())?;
-    let json: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
-    Ok(parse(&json))
+        .map_err(|e| e.to_string())
 }
 
 impl Follow {
@@ -316,6 +429,67 @@ mod tests {
         assert_eq!(u[1].kind, "drops");
         assert_eq!(u[1].summary, "Watch streams & earn skins. Details");
         assert_eq!(u[2].kind, "season");
+    }
+
+    #[test]
+    fn riot_ve_fortnite_haberleri() {
+        let html = r#"<script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"page":{"blades":[
+          {"type":"riotbar"},{"type":"articleCardGrid","items":[
+          {"title":"Tişört","category":{"machineName":"merch"},"analytics":{"contentId":"m"},"publishedAt":"2026-12-20T00:00:00.000Z"},
+          {"title":"26.24 Yama Notları","category":{"machineName":"game-updates"},"analytics":{"contentId":"y"},"publishedAt":"2026-12-08T19:00:00.000Z",
+           "action":{"payload":{"url":"/tr-tr/news/game-updates/x"}},"description":{"body":"<p>Yeni &amp; güzel</p>"},"media":{"url":"https://c/a.png?t=LoL"}},
+          {"title":"Fragman","category":{"machineName":"dev"},"analytics":{"contentId":"f"},"publishedAt":"2026-12-10T19:00:00.000Z",
+           "action":{"payload":{"url":"https://www.youtube.com/watch?v=1"}}}
+          ]}]}}}}</script>"#;
+        let l = riot(html, OZEL[0].1);
+        assert_eq!(
+            l.iter().map(|u| u.gid.as_str()).collect::<Vec<_>>(),
+            ["f", "y"]
+        );
+        assert_eq!(
+            l[1].url,
+            "https://www.leagueoflegends.com/tr-tr/news/game-updates/x"
+        );
+        assert_eq!(
+            (l[1].kind.as_str(), l[1].summary.as_str()),
+            ("patch", "Yeni & güzel")
+        );
+        assert_eq!(l[1].image, "https://c/a.png?t=LoL&w=800");
+        assert!(l[0].url.starts_with("https://www.youtube.com"));
+        assert!(riot("<html>", OZEL[0].1).is_empty());
+
+        let f = fortnite(
+            &serde_json::json!({"data":{"date":"2026-12-22T14:00:44Z","motds":[
+            {"id":"1","title":"Yeni Sezon","body":"b","image":"https://i"},{"id":"2","title":"-","body":"-"},{"id":"3","title":"x","hidden":true}]}}),
+        );
+        assert_eq!(f.len(), 1);
+        assert_eq!((f[0].kind.as_str(), f[0].date), ("season", 1_797_948_044));
+    }
+
+    /// Gerçek sayfalar (ağ ister): `cargo test riot_canli -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn riot_canli() {
+        for (id, _) in OZEL {
+            let l = fetch(id).unwrap();
+            assert!(l.len() >= 3);
+            for u in merge(&[], l).0 {
+                println!("{id} {} {} | {} | {}", u.date, u.kind, u.title, u.url);
+            }
+        }
+    }
+
+    #[test]
+    fn son_yama_notu_listede_kalir() {
+        let mut p = up("p", 1);
+        p.kind = "patch".into();
+        let l = vec![up("a", 9), up("b", 8), up("c", 7), up("d", 6), p];
+        let (keep, _) = merge(&[], l.clone());
+        assert_eq!(
+            keep.iter().map(|x| x.gid.as_str()).collect::<Vec<_>>(),
+            ["a", "b", "p"]
+        );
+        assert!(merge(&keep, l).1.is_empty());
     }
 
     #[test]
