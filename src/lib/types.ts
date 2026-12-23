@@ -962,6 +962,29 @@ export interface FpsTest {
   ayrinti: string | null;
 }
 
+/** Klip kaydının oyuna etkisi: kayıt açık ve kapalıyken ölçülen kare hızları. */
+export interface FpsEtkiSonuc {
+  at: number;
+  oyun: string;
+  acik: number;
+  kapali: number;
+  /** En yavaş yüzde 1'lik karelerin FPS'i. */
+  acikDip: number;
+  kapaliDip: number;
+  kayip: number;
+  kayitFps: number;
+  /** NVIDIA | AMD | Intel | İşlemci */
+  kodlayici: string;
+  karar: "yok" | "az" | "belirgin" | "belirsiz" | "sinir";
+}
+
+export interface FpsEtki {
+  asama: "bos" | "bekliyor" | "olcuyor" | "bitti" | "hata";
+  yazi: string;
+  yuzde: number;
+  sonuc: FpsEtkiSonuc | null;
+}
+
 export interface FpsStatus {
   state: "missing" | "permission" | "ready" | "running" | "error";
   /** İzin istendi ama Windows oturumu henüz yenilenmedi. */

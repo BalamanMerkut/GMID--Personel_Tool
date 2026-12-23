@@ -41,7 +41,7 @@ import type {
   ConvItem, ConvJob, ConvProbe,
   Karakter,
   KaraokeHit, KaraokeMix, KaraokeRecording, KaraokeStatus,
-  Alerts, AppVolume, AudioState, BackupManifest, DealsSnapshot, FpsStatus, FpsTest, ServerWatch, PerfSample, SearchHit, Wrapped, FitOptions, FitPlan, FitResult, FitChoice, UpdateStatus, InstallHit, InstallItem, InstallRun, KitRequest, KitResult, BridgeStatus, DictationStatus, DictRule, PowerPlan, Specs, NetReport, DriverStatus, NowPlaying, Clip, ClipRoot, ReplaySettings, ReplayStatus, FoundGame, GameModeStatus, GameSuggestion, Title, TitleHit, Game, PlaySession, RunningApp, Review, ReviewInput, StoreHit, Download, Langs, Segment, Sidecar, Dub, UserPlaylist, GameInfo, Live, Parsed, ToolsState, Transcript, WhisperStatus, HotkeyStatus, JoinResult, MicStatus, Note, NoteInput, NoteSummary, OsdMessage,
+  Alerts, AppVolume, AudioState, BackupManifest, DealsSnapshot, FpsStatus, FpsEtki, FpsTest, ServerWatch, PerfSample, SearchHit, Wrapped, FitOptions, FitPlan, FitResult, FitChoice, UpdateStatus, InstallHit, InstallItem, InstallRun, KitRequest, KitResult, BridgeStatus, DictationStatus, DictRule, PowerPlan, Specs, NetReport, DriverStatus, NowPlaying, Clip, ClipRoot, ReplaySettings, ReplayStatus, FoundGame, GameModeStatus, GameSuggestion, Title, TitleHit, Game, PlaySession, RunningApp, Review, ReviewInput, StoreHit, Download, Langs, Segment, Sidecar, Dub, UserPlaylist, GameInfo, Live, Parsed, ToolsState, Transcript, WhisperStatus, HotkeyStatus, JoinResult, MicStatus, Note, NoteInput, NoteSummary, OsdMessage,
   Reminder, ReminderInput, Server, ServerInput, ServerStatus, SyncResult, TimersSnapshot, DnsBench, DnsStatus, SoundpadConfig, SoundpadStatus, VoiceConfig, Followed, LectureStatus, DocItem, DocJob, DocProbe, DocStatus
 } from "./types";
 
@@ -484,6 +484,10 @@ export const api = {
     setup: () => call<FpsStatus>("fps_setup"),
     /** 6 sn ölçer; nerede takıldığını anlatır. */
     test: () => call<FpsTest>("fps_test"),
+    /** "GMID oyunu yavaşlatıyor mu?": klip kaydı açık/kapalıyken FPS. Durum `fps-etki` olayıyla da gelir. */
+    etki: () => call<FpsEtki>("fps_etki_durum"),
+    etkiBasla: () => call<void>("fps_etki_basla"),
+    etkiIptal: () => call<void>("fps_etki_iptal"),
   },
 
   gamemode: {

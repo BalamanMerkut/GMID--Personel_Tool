@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 291, tarih: "2026-12-23", baslik: "GMID oyunu yavaşlatıyor mu?", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Oyun Modu'nda yeni test: klip kaydı açık ve kapalıyken oyununun FPS'ini ölçer, farkı söyler, tek dokunuşla hafifletir.", git: "gamemode" },
+      { yazi: "Kayıt ekran kartı yerine işlemciye düştüğünde artık oyuna yol verir ve birkaç dakika sonra ekran kartını yeniden dener. Eskiden uygulama kapanana kadar öyle kalıyordu.", git: "settings/klip" },
+      { yazi: "Kayıt işlemciyle yapılıyorsa Klip kaydı ayarında bunu görürsün.", git: "settings/klip" },
+    ],
+  },
+  {
     v: 290, tarih: "2026-12-23", baslik: "Akıcılık: uygulama ve oyun için hafifletme", nerede: "uygulama",
     maddeler: [
       { yazi: "Oyun öndeyken ya da pencere arkadayken bütün süs hareketleri durur; ekran kartı oyuna kalır." },

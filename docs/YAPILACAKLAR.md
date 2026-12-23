@@ -23,6 +23,7 @@ Son güncelleme: 31 Ekim 2026.
 ## 2. Bekleyen (öncekilerden)
 
 - **FPS göstergesi:** Panelde FPS neden çıkmıyor, teşhis ve çözüm (PresentMon).
+- **FPS testi (v0.291):** Oyun Modu'ndaki test gerçek oyunda denenecek; sonuca göre kaydın kare hızı ve yakalama yolu ayarlanacak.
 - **Ses Paneli:** VB-CABLE ile ilk gerçek deneme. Sorun çıkarsa geri bildirime göre düzeltme.
 - ✅ (v0.288) **Futbol:** Avrupa ve milli maçlar gerçek ESPN verisiyle denendi. Türkiye Kupası ESPN'de yok, kaldırıldı.
 - **Windows'ta denenecekler (v0.73):**

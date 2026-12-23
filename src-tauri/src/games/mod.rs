@@ -1117,7 +1117,19 @@ impl Games {
         Ok(())
     }
 
-    /// Uygulama kapanırken açık oturumları bitirir.
+    /// Bu süreç kütüphanedeki bir oyunun mu?
+    pub fn oyun_mu(&self, db: &Db, pid: u32) -> bool {
+        let Some(p) = procs::list().into_iter().find(|p| p.pid == pid) else {
+            return false;
+        };
+        let titles = procs::windowed().into_iter().collect();
+        self.matchers(db)
+            .as_deref()
+            .unwrap_or_default()
+            .iter()
+            .any(|m| matches(m, &p, &titles))
+    }
+
     /// Şu an açık oyunların kimlikleri (klipleri o anki oyuna bağlamak için).
     pub fn running_ids(&self) -> Vec<String> {
         self.running
@@ -1128,6 +1140,7 @@ impl Games {
             .collect()
     }
 
+    /// Uygulama kapanırken açık oturumları bitirir.
     pub fn shutdown(&self, db: &Db) {
         let now = now_ms();
         for (_, r) in self

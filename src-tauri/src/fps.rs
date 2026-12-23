@@ -459,19 +459,19 @@ impl PresentMon {
             self.stop(root);
             let son = Instant::now() + Duration::from_secs(6);
             let mut toplam: HashMap<u32, (usize, f64)> = HashMap::new();
-            let mut gorulen = 0usize;
+            let mut gorulen = Instant::now();
             while Instant::now() < son {
                 let _ = self.sample(root, None);
                 std::thread::sleep(Duration::from_millis(500));
-                let f = self.frames.lock().unwrap_or_else(|e| e.into_inner());
-                // Yalnız yeni kareler (her yoklamada son 3 sn tutulur).
-                let yeni: Vec<&Frame> = f.iter().skip(gorulen.min(f.len())).collect();
+                let yeni = self.kareler(gorulen);
                 for x in &yeni {
                     let e = toplam.entry(x.pid).or_default();
                     e.0 += 1;
                     e.1 += x.ms;
                 }
-                gorulen = f.len();
+                if let Some(x) = yeni.last() {
+                    gorulen = x.at;
+                }
                 t.kare += yeni.len();
             }
             let names = self.names.lock().unwrap_or_else(|e| e.into_inner());
@@ -512,6 +512,21 @@ impl PresentMon {
             t.ayrinti
         );
         t
+    }
+
+    /// Verilen andan sonra gelen kareler (son 3 saniye tutulur; daha sık çağrılmalı).
+    pub fn kareler(&self, sonra: Instant) -> Vec<Frame> {
+        let f = self.frames.lock().unwrap_or_else(|e| e.into_inner());
+        f.iter().filter(|x| x.at > sonra).copied().collect()
+    }
+
+    /// Kare gönderen programın adı ("cs2.exe").
+    pub fn adi(&self, pid: u32) -> Option<String> {
+        self.names
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&pid)
+            .cloned()
     }
 
     /// Ölçüm ne zamandır çalışıyor (çalışmıyorsa `None`).

@@ -6,6 +6,7 @@
   import { api, inTauri } from "../api";
   import { on } from "../bus";
   import Icon from "../Icon.svelte";
+  import { nav } from "../player.svelte";
   import Switch from "./Switch.svelte";
   import { notify } from "../toast.svelte";
   import type { ReplaySettings, ReplayStatus } from "../types";
@@ -157,6 +158,9 @@
         </div>
       {/if}
 
+      {#if st.running && st.encoder === "İşlemci"}
+        <div class="err small"><Icon name="info" size={14} />Kayıt ekran kartı yerine işlemciyle yapılıyor; oyunu yavaşlatabilir.<Bilgi>Genelde başka bir program (NVIDIA ShadowPlay, OBS) aynı anda kaydederken ya da ekran kartı sürücüsü eskiyken olur. Kayıt oyuna yol vermek için düşük öncelikle ve 30 karede çalışır.</Bilgi></div>
+      {/if}
       {#if st.error}
         <div class="err small"><Icon name="info" size={14} />{st.error}</div>
       {/if}
@@ -182,7 +186,8 @@
       <div class="opt">
         <div class="ol">
           <b>Kare hızı</b>
-          <span class="sub small">Otomatik: oyunu yormayan hız (144 Hz → 72, 60 Hz → 60).<Bilgi>Kaydın ekran kartına yükü kare hızıyla artar: 144 kare, 72'nin iki katı iş. En akıcı video için 144'ü elle seçebilirsin; seçilen değer ekranın Hz'ini geçmez.</Bilgi></span>
+          <span class="sub small">Otomatik: oyunu yormayan hız (144 Hz → 72, 60 Hz → 60).<Bilgi>Kaydın ekran kartına yükü kare hızıyla artar: 144 kare, 72'nin iki katı iş. En akıcı video için 144'ü elle seçebilirsin; seçilen değer ekranın Hz'ini geçmez.</Bilgi>
+            <button class="olc" onclick={() => nav.go("gamemode")}>Oyununa etkisini ölç</button></span>
         </div>
         <div class="seg">
           {#each FPS as [v, l] (v)}
@@ -306,6 +311,7 @@
   .grp > .opt:first-child { padding-top: 0; }
   .ol { display: flex; flex-direction: column; gap: 2px; flex: 1 1 260px; min-width: 0; }
   .note { margin: 8px 0 0; line-height: 1.5; color: var(--dim); }
+  .olc { border: 0; background: none; padding: 0; color: var(--gold); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .err { display: flex; align-items: center; gap: 6px; color: var(--bad); position: relative; }
   kbd { font-family: var(--f-body); font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 5px; background: var(--coal); border: 1px solid var(--line-2); color: var(--text); }
   kbd.big { font-size: 13px; padding: 6px 10px; }

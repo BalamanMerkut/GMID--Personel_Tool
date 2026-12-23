@@ -5,6 +5,7 @@
   import { onMount } from "svelte";
   import { api } from "../api";
   import { on } from "../bus";
+  import FpsEtki from "../components/FpsEtki.svelte";
   import Switch from "../components/Switch.svelte";
   import Icon from "../Icon.svelte";
   import { getJson, setJson } from "../settings.svelte";
@@ -194,6 +195,8 @@
       </button>
     </div>
   </section>
+
+  <FpsEtki onkuruldu={(s) => (fps = s)} />
 
   <section class="panel">
     <h3 class="h2"><Icon name="gear" />Açılınca ne olsun?</h3>

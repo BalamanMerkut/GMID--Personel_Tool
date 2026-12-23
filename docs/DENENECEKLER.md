@@ -548,3 +548,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] İkinci ekranda GMID açıkken oyuna gir: kar ve ışıklar durmalı, oyuna dönünce FPS eskisine göre nasıl?
 - [ ] Oyunda klip al (kare hızı Otomatik): görüntü akıcı mı, oyunun FPS'i düzeldi mi?
 - [ ] Oyunda klip kaydını kapatıp aç: iki durumdaki FPS'i not et
+
+## v0.291 · FPS testi (v0.291)
+
+- [ ] Araçlar → Bilgisayar → Oyun Modu: "GMID oyunu yavaşlatıyor mu?" kartında Testi başlat'a bas, oyuna geç ve bir dakika sabit dur. Sonuç oyunun üstünde ve kartta görünmeli.
+- [ ] Test bitince klip kaydı kendiliğinden geri gelmeli (Ayarlar → Klip kaydı: Kaydediyor).
+- [ ] Ayarlar → Klip kaydı'nda Kodlayıcı kutusunda NVIDIA yazmalı; İşlemci yazıyorsa uyarı görünür.

@@ -295,6 +295,14 @@ pub fn game_pid(app: &AppHandle) -> Option<u32> {
     prev.and_then(pid_of)
 }
 
+/// Şu an öndeki pencerenin süreci (GMID'in kendisi sayılmaz).
+pub fn ondeki_program() -> Option<u32> {
+    foreground()
+        .0
+        .and_then(pid_of)
+        .filter(|p| *p != std::process::id())
+}
+
 #[cfg(windows)]
 fn pid_of(h: isize) -> Option<u32> {
     use windows::Win32::Foundation::HWND;

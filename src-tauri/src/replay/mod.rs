@@ -138,8 +138,11 @@ const ENCODERS: &[Enc] = &[
     },
 ];
 
-/// İşlemciyle sıkıştırırken en çok bu kadar kare (yüksek FPS oyunu kastırır).
+/// İşlemciyle sıkıştırırken en çok bu kadar kare (yüksek FPS oyunu kastırır); "Otomatik"te daha da az.
 const CPU_MAX_FPS: u32 = 60;
+const CPU_AUTO_FPS: u32 = 30;
+/// İşlemciye düşüldüyse ekran kartı en erken bu kadar sonra yeniden denenir.
+const CPU_RETRY: Duration = Duration::from_secs(5 * 60);
 
 fn quality_q(q: &str) -> u32 {
     match q {
@@ -218,7 +221,11 @@ fn screen_fps(s: &Settings, enc: &Enc, hz: Option<u32>) -> u32 {
     }
     .clamp(24, 240);
     if enc.codec == "libx264" {
-        want.min(CPU_MAX_FPS)
+        want.min(if s.fps == 0 {
+            CPU_AUTO_FPS
+        } else {
+            CPU_MAX_FPS
+        })
     } else {
         want
     }
@@ -464,6 +471,8 @@ struct Inner {
     child: Option<Child>,
     /// Bu bilgisayarda çalışan sıkıştırıcı (bir kez denenip bulunur).
     enc: Option<Enc>,
+    /// Sıkıştırıcının seçildiği an.
+    enc_at: Option<Instant>,
     since: Option<i64>,
     starting: bool,
     error: Option<String>,
@@ -478,6 +487,8 @@ struct Inner {
     last_save: Option<Instant>,
     /// Kayıt sesli başladı.
     has_audio: bool,
+    /// FPS testi kaydı kısa süre durdurdu: bekçi yeniden başlatmasın.
+    askida: bool,
 }
 
 /// Ses kaydı: ffmpeg ve ona ses yazan izler.
@@ -633,7 +644,7 @@ fn above_normal(cmd: &mut Command) {
 
 /// Ekranların yenileme hızları (Hz; bilinmiyorsa 0), gfxcapture'ın saydığı sırayla (EnumDisplayMonitors).
 #[cfg(windows)]
-fn monitor_hz() -> Vec<u32> {
+pub fn monitor_hz() -> Vec<u32> {
     use windows::core::{BOOL, PCWSTR};
     use windows::Win32::Foundation::{LPARAM, RECT};
     use windows::Win32::Graphics::Gdi::{
@@ -677,7 +688,7 @@ fn monitor_hz() -> Vec<u32> {
 }
 
 #[cfg(not(windows))]
-fn monitor_hz() -> Vec<u32> {
+pub fn monitor_hz() -> Vec<u32> {
     Vec::new()
 }
 
@@ -788,7 +799,12 @@ impl Replay {
         let s = settings(app);
         // Kilit ayrı satırda bırakılır: `match self.lock()…` kilidi eşleşme boyunca tutar, içerideki
         // `self.lock()` kendini bekleyip donuyordu (Klipler ekranı da durum sorarken takılıyordu).
-        let cached = self.lock().enc;
+        // İşlemciye düşmüş bir seçim kalıcı olmaz: kart o an başka bir kayıtla meşgul olabilir.
+        let cached = {
+            let g = self.lock();
+            let taze = g.enc_at.is_some_and(|t| t.elapsed() < CPU_RETRY);
+            g.enc.filter(|e| e.codec != "libx264" || taze)
+        };
         let enc = match cached {
             Some(e) => e,
             None => {
@@ -816,7 +832,9 @@ impl Replay {
                     e.filter,
                     if e.wgc { "gfxcapture" } else { "ddagrab" }
                 );
-                self.lock().enc = Some(e);
+                let mut g = self.lock();
+                g.enc = Some(e);
+                g.enc_at = Some(Instant::now());
                 e
             }
         };
@@ -839,7 +857,12 @@ impl Replay {
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .stderr(log);
-            above_normal(&mut cmd);
+            // İşlemciyle sıkıştırılıyorsa oyun önce gelir: kayıt boşta kalan güçle çalışır.
+            if enc.codec == "libx264" {
+                crate::util::background_process(&mut cmd);
+            } else {
+                above_normal(&mut cmd);
+            }
             let mut child = cmd.spawn().map_err(|e| format!("ffmpeg açılamadı: {e}"))?;
             sync::read(l, progress.clone());
             // Hemen kapanıyorsa (ekran bulunamadı vb.) hata olarak bildir.
@@ -924,10 +947,39 @@ impl Replay {
         self.kill();
     }
 
+    /// Klip kaydı ayarlardan açık mı (şu an oyun beklese de).
+    pub fn acik_mi(&self, app: &AppHandle) -> bool {
+        cfg!(windows) && settings(app).enabled
+    }
+
+    pub fn kaydediyor(&self) -> bool {
+        self.lock().child.is_some()
+    }
+
+    /// FPS testi: kaydı `devam` çağrılana kadar durdurur (ayar değişmez).
+    pub fn askiya_al(&self, app: &AppHandle) {
+        self.lock().askida = true;
+        self.stop(app);
+    }
+
+    /// Askıdaki kaydı yeniden başlatır; askıda değilse bir şey yapmaz.
+    pub fn devam(&self, app: &AppHandle) {
+        let askida = std::mem::take(&mut self.lock().askida);
+        // Test sürerken kullanıcı kaydı kapattıysa kapalı kalır.
+        if askida && settings(app).enabled {
+            if let Err(e) = self.start(app) {
+                crate::log!("Klip kaydı testten sonra başlamadı: {e}");
+            }
+        }
+    }
+
     /// Son N saniyeyi klip olarak kaydeder; dosyanın yolunu döner.
     pub fn save(&self, app: &AppHandle) -> Result<PathBuf, String> {
         {
             let mut g = self.lock();
+            if g.askida {
+                return Err("FPS testi sürüyor; kayıt birazdan geri gelecek.".into());
+            }
             if g.child.is_none() {
                 return Err("Klip kaydı kapalı (Klipler'den başlat).".into());
             }
@@ -1098,7 +1150,7 @@ impl Replay {
         let want = cfg!(windows) && s.enabled && (!s.auto || game);
         let (running, starting, retry) = {
             let g = self.lock();
-            (g.child.is_some(), g.starting, g.retry_at)
+            (g.child.is_some(), g.starting || g.askida, g.retry_at)
         };
         if starting {
             return;
@@ -1329,7 +1381,8 @@ mod tests {
         assert_eq!(screen_fps(&fixed, nv, Some(60)), 60);
         assert_eq!(screen_fps(&fixed, nv, Some(240)), 144);
         let cpu = ENCODERS.iter().find(|e| e.codec == "libx264").unwrap();
-        assert_eq!(screen_fps(&auto, cpu, Some(144)), 60);
+        assert_eq!(screen_fps(&auto, cpu, Some(144)), 30);
+        assert_eq!(screen_fps(&fixed, cpu, Some(144)), 60);
     }
 
     #[test]

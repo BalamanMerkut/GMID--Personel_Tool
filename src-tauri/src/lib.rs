@@ -16,6 +16,7 @@ mod dns;
 mod downloader;
 mod dragout;
 mod drivers;
+mod etki;
 mod follow;
 mod football;
 mod fps;
@@ -199,6 +200,7 @@ pub fn run() {
             app.manage(follow::Follow::default());
             app.manage(football::Football::default());
             app.manage(perf::Perf::default());
+            app.manage(etki::Etki::default());
             app.manage(soundpad::Soundpad::default());
             app.manage(lecture::Lecture::default());
             app.manage(audio::Audio::start(handle.clone(), mic_lock));
@@ -513,6 +515,9 @@ pub fn run() {
             commands::games::fps_status,
             commands::games::fps_setup,
             commands::games::fps_test,
+            commands::games::fps_etki_durum,
+            commands::games::fps_etki_basla,
+            commands::games::fps_etki_iptal,
             commands::games::games_store_search,
             commands::games::follow_list,
             commands::games::follow_add,

@@ -22,6 +22,8 @@ const inputs: Device[] = [
 ];
 let lock: number | null = 1;
 let fpsReady = false;
+let replayAyar: Record<string, unknown> = { enabled: true, auto: false, seconds: 60, fps: 0, quality: "normal", monitor: 0, allMonitors: false, desktop: true, mic: true, voice: false };
+let fpsEtki: { asama: string; yazi: string; yuzde: number; sonuc: unknown } = { asama: "bos", yazi: "", yuzde: 0, sonuc: null };
 let mockMedia = { app: "Spotify", title: "Gül ki Sevgilim", artist: "Oğuzhan Koç", playing: true, thumb: null as string | null, source: "Spotify.exe", shuffle: false as boolean | null, repeat: "none" as string | null, position: 74 as number | null, duration: 213 as number | null };
 let powerPlan: { action: "shutdown" | "restart" | "sleep"; at: number; hidden: boolean } | null = new URLSearchParams(location.search).has("power") ? { action: "shutdown", at: Date.now() + 42_000, hidden: false } : null;
 let borderlessList = ["cod2mp_s.exe"];
@@ -1410,6 +1412,33 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
       await wait(1200);
       fpsReady = true;
       return { state: "ready", relogin: false, message: null };
+    case "replay_status":
+      return { supported: true, running: true, starting: false, encoder: "NVIDIA", fps: 72, since: Date.now(), bufferBytes: 0, error: null, audio: true, discordSplit: true, realFps: 72, voice: null, settings: replayAyar };
+    case "replay_set_settings":
+      replayAyar = a.settings as Record<string, unknown>;
+      return handle("replay_status", {});
+    case "fps_etki_durum":
+      return fpsEtki;
+    case "fps_etki_basla":
+      void (async () => {
+        const yay = (asama: string, yazi: string, yuzde: number, sonuc: unknown = null) => {
+          fpsEtki = { asama, yazi, yuzde, sonuc };
+          localBus.dispatchEvent(new CustomEvent("fps-etki", { detail: fpsEtki }));
+        };
+        yay("bekliyor", "Oyununa geç ve sabit bir yerde dur.", 0);
+        await wait(1500);
+        for (let i = 0; i <= 100; i += 4) {
+          if (fpsEtki.asama === "bos") return;
+          yay("olcuyor", i < 24 ? "Klip kaydı açık" : i < 70 ? "Klip kaydı kapalı" : "Klip kaydı yine açık", i);
+          await wait(150);
+        }
+        yay("bitti", "", 100, { at: Date.now(), oyun: "VALORANT-Win64-Shipping", acik: 187, kapali: 221, acikDip: 118, kapaliDip: 152, kayip: 15.4, kayitFps: 72, kodlayici: "NVIDIA", karar: "belirgin" });
+      })();
+      return;
+    case "fps_etki_iptal":
+      fpsEtki = { asama: "bos", yazi: "", yuzde: 0, sonuc: null };
+      localBus.dispatchEvent(new CustomEvent("fps-etki", { detail: fpsEtki }));
+      return;
     case "borderless_list":
       return [...borderlessList];
     case "borderless_set": {

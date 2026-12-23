@@ -375,6 +375,23 @@ pub async fn fps_test(app: AppHandle) -> CmdResult<crate::fps::Teshis> {
     .map_err(|e| e.to_string())
 }
 
+/// "GMID oyunu yavaşlatıyor mu?": testin durumu ve son sonuç.
+#[tauri::command]
+pub fn fps_etki_durum(app: AppHandle) -> crate::etki::Durum {
+    app.state::<crate::etki::Etki>().durum(&app)
+}
+
+/// Testi başlatır; oyunun öne gelmesini bekler, sonuç `fps-etki` olayıyla gelir.
+#[tauri::command]
+pub fn fps_etki_basla(app: AppHandle) -> CmdResult<()> {
+    app.state::<crate::etki::Etki>().basla(&app)
+}
+
+#[tauri::command]
+pub fn fps_etki_iptal(app: AppHandle) {
+    app.state::<crate::etki::Etki>().iptal();
+}
+
 /// FPS ölçümünü aç: PresentMon'u indir, bir kez yönetici izniyle izin ver.
 #[tauri::command]
 pub async fn fps_setup(app: AppHandle) -> CmdResult<crate::fps::Status> {
