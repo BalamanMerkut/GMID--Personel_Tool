@@ -479,7 +479,7 @@ pub async fn ac(State(s): State<Arc<Sunucu>>, h: HeaderMap, Json(i): Json<AcIste
     let v =
         json!({ "tip": "bildirim", "tur": "turnuva", "kisi": ben, "turnuva": tid, "metin": ad });
     for a in ark {
-        s.durum.kisiye(&a.id, &v);
+        crate::bildirim::haber(&s, &a.id, &v);
     }
     s.durum.yay(json!({ "tip": "akis" }));
     duyur(&s, tid);
@@ -535,7 +535,7 @@ pub async fn baslat(State(s): State<Arc<Sunucu>>, h: HeaderMap, Path(tid): Path<
     cevir(s.db().turnuva_baslat(tid).map_err(ic)?)?;
     let v = json!({ "tip": "bildirim", "tur": "turnuva-basladi", "kisi": ben, "turnuva": tid, "metin": t.ad });
     for k in t.oyuncular.iter().filter(|k| k.id != ben.id) {
-        s.durum.kisiye(&k.id, &v);
+        crate::bildirim::haber(&s, &k.id, &v);
     }
     s.durum.yay(json!({ "tip": "akis", "id": t.etkinlik }));
     duyur(&s, tid);
@@ -602,7 +602,8 @@ pub async fn mac(
         .map_err(ic)?;
     if let Some(sp) = sampiyon {
         let kisi = if sp == a.id { a } else { b };
-        s.durum.kisiye(
+        crate::bildirim::haber(
+            &s,
             &sp,
             &json!({ "tip": "bildirim", "tur": "sampiyon", "kisi": kisi, "turnuva": tid, "metin": t.ad }),
         );

@@ -200,7 +200,8 @@ pub fn kontrol(s: &Sunucu) {
             if let Some(k) = ozet["klip"].as_object() {
                 if let Some(kisi) = k.get("kisi") {
                     if let Some(kid) = kisi["id"].as_str() {
-                        s.durum.kisiye(
+                        crate::bildirim::haber(
+                            s,
                             kid,
                             &json!({ "tip": "bildirim", "tur": "haftanin-klibi", "kisi": kisi,
                                      "metin": k.get("ad").cloned().unwrap_or_default() }),

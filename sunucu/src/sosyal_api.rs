@@ -130,7 +130,8 @@ pub async fn begen(State(s): State<Arc<Sunucu>>, h: HeaderMap, Path(id): Path<i6
     let sahibi = sahip(&s, id)?;
     let (begendim, sayi) = s.db().begen(&ben.id, id).map_err(ic)?;
     if begendim && sahibi != ben.id {
-        s.durum.kisiye(
+        crate::bildirim::haber(
+            &s,
             &sahibi,
             &json!({ "tip": "bildirim", "tur": "begeni", "kisi": ben, "etkinlik": id }),
         );
@@ -156,7 +157,8 @@ pub async fn yorum(
     let sahibi = sahip(&s, id)?;
     let yid = s.db().yorum_yaz(&ben.id, id, &m).map_err(ic)?;
     if sahibi != ben.id {
-        s.durum.kisiye(
+        crate::bildirim::haber(
+            &s,
             &sahibi,
             &json!({ "tip": "bildirim", "tur": "yorum", "kisi": ben, "etkinlik": id, "metin": m }),
         );
@@ -177,7 +179,7 @@ fn anilanlara_haber(
     let anilan = s.db().anilanlar(metin, &ben.id);
     let v = json!({ "tip": "bildirim", "tur": "anma", "kisi": ben, "etkinlik": etkinlik, "metin": metin });
     for k in anilan.iter().filter(|k| Some(k.id.as_str()) != haric) {
-        s.durum.kisiye(&k.id, &v);
+        crate::bildirim::haber(s, &k.id, &v);
     }
 }
 
@@ -271,7 +273,7 @@ pub async fn sikayet(
         };
         let v = json!({ "tip": "bildirim", "tur": "sikayet", "kisi": ben, "etkinlik": id, "metin": neden });
         for y in yoneticiler {
-            s.durum.kisiye(&y, &v);
+            crate::bildirim::haber(&s, &y, &v);
         }
     }
     Ok(Json(json!({ "yeni": yeni })))
@@ -424,6 +426,9 @@ pub async fn arkadas_ekle(
         Istek::Kabul => "kabul",
         Istek::ZatenArkadas => "arkadas",
     };
+    if r == Istek::Kabul {
+        crate::bildirim::sakla(&s, &id, &json!({ "tur": "kabul", "kisi": ben }));
+    }
     if r != Istek::ZatenArkadas {
         s.durum
             .kisiye(&id, &json!({ "tip": "arkadas", "olay": olay, "kisi": ben }));

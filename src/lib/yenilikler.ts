@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 284, tarih: "2026-12-23", baslik: "Kaçırdıkların zilde, panel sana göre", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Üst çubukta zil var: biten indirme, arkadaşlık isteği, davet, ücretsiz oyun ve geçen hatırlatıcı tek yerde. Uygulaman kapalıyken gelenler de duruyor." },
+      { yazi: "Oyun içi panelde kalem düğmesi: kartları sürükleyip sırala, istemediğini gizle." },
+    ],
+  },
+  {
     v: 283, tarih: "2026-12-23", baslik: "Daha az düğme, sağ tık menüsü", nerede: "uygulama",
     maddeler: [
       { yazi: "Klipler, Notlar ve Format sadeleşti: bir klibe, nota ya da programa sağ tıkla, yapılabilecekler çıksın.", git: "clips" },

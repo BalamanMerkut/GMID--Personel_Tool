@@ -498,3 +498,10 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Bir klibe sağ tıkla: Discord'a sığdır, kırp, paylaş, sil çalışıyor mu?
 - [ ] Notta bir sözcüğü seç: üstünde kalın/başlık araçları çıkıyor mu? "Ekle"den liste ve resim ekleniyor mu?
 - [ ] Format'ta listedeki programa sağ tıkla: yukarı/aşağı al, çıkar.
+
+## v0.284 · Zil ve panel kartları
+
+- [ ] Üst çubuktaki zile bas: biten indirmelerin ve süresi geçen hatırlatıcıların görünmeli; Yaptım deyince satır gitmeli.
+- [ ] Arkadaşın sana istek atsın ya da paylaşımını beğensin (senin GMID kapalıyken): açınca zilde durmalı. Bunun için sunucu 0.63.0 olmalı.
+- [ ] Oyun içi paneli aç, sağ üstte kaleme bas: bir kartı sürükle, birini gizle, Bitti de. Paneli kapatıp açınca aynı kalmalı.
+- [ ] Hiçbir şey çalmıyorken Şimdi çalan ve Uygulamalar kartları yer kaplamamalı.

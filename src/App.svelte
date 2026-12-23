@@ -60,6 +60,7 @@
   import WrappedScreen from "./lib/screens/Wrapped.svelte";
   import SearchPalette from "./lib/components/SearchPalette.svelte";
   import SagMenu from "./lib/components/SagMenu.svelte";
+  import Zil from "./lib/components/Zil.svelte";
   import Welcome from "./lib/components/Welcome.svelte";
   import DictationToggle from "./lib/components/DictationToggle.svelte";
   import { maybeShowWelcome, welcome } from "./lib/welcome.svelte";
@@ -241,6 +242,7 @@
             <span class="ibar"><i style:width="{dl.percent}%"></i></span>
           </button>
         {/if}
+        <Zil onnavigate={navigate} />
         </div>
         {#if group && !menu.eski}<SayfaSekmeleri {group} current={route} onnavigate={navigate} />{/if}
       </header>

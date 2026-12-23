@@ -219,6 +219,8 @@ export const sosyal = $state({
   okunmamis: {} as Record<string, number>,
   /** Görülmemiş beğeni/yorum bildirimleri. */
   bildirim: 0,
+  /** Zildeki kayıtlar, en yeni önce. */
+  bildirimler: [] as BildirimKaydi[],
   /** Akış her değiştiğinde artar; ekran buna bakıp yeniler. */
   akisSurum: 0,
   /** Başkasından yeni paylaşım geldikçe artar (Twitter'daki "Yeni gönderiler"). */
@@ -248,6 +250,25 @@ export const sosyal = $state({
   /** Akış'ta seçili konu: "#etiket" ya da gündemdeki oyun/film adı (boşsa tüm akış). */
   konu: null as string | null,
 });
+
+/** Zilde duran bildirim: uygulama kapalıyken gelenleri de sunucu saklar (14 gün). */
+export interface BildirimKaydi {
+  id: number;
+  tur: string;
+  kisi: Kisi;
+  geldi: number;
+  metin?: string;
+  etkinlik?: number;
+}
+
+export async function bildirimleriYukle() {
+  if (!sosyal.anahtar) return;
+  try {
+    sosyal.bildirimler = (await istek<{ bildirimler: BildirimKaydi[] }>("GET", "/api/bildirimler")).bildirimler;
+  } catch {
+    /* eski sunucu ya da bağlantı yok: canlı gelenler yine listede */
+  }
+}
 
 /** Bir #etikete ya da gündemdeki konuya tıklanınca: Akış'ta yalnız onunla ilgili paylaşımlar. */
 export function konuGoster(k: string | null) {
@@ -342,7 +363,7 @@ export async function istek<T>(yontem: string, yol: string, govde?: unknown): Pr
 }
 
 /** Sunucudan gelen bildirimin yazısı ve simgesi. */
-function bildirimYazisi(tur: string, ad: string, v: Record<string, unknown>): [string, "chat" | "heart" | "flag" | "bell" | "users" | "star"] {
+export function bildirimYazisi(tur: string, ad: string, v: Record<string, unknown>): [string, "chat" | "heart" | "flag" | "bell" | "users" | "star"] {
   switch (tur) {
     case "yorum":
       return [`${ad} paylaşımına yanıt yazdı`, "chat"];
@@ -372,11 +393,22 @@ function bildirimYazisi(tur: string, ad: string, v: Record<string, unknown>): [s
       return [`${ad} "Varım" dedi${v.metin ? `: ${v.metin}` : ""}`, "users"];
     case "sunucu":
       return [`${ad}, ${v.metin ? String(v.metin) : "bir GMID sunucusu"}'na girdi · Sunucular'dan katıl`, "users"];
+    case "kabul":
+      return [`${ad} arkadaşlık isteğini kabul etti`, "users"];
     case "hatirlat":
       return [`Oyun gecesi 15 dakika sonra başlıyor${v.metin ? `: ${v.metin}` : ""}`, "bell"];
     default:
       return [`${ad} paylaşımınla ilgilendi`, "bell"];
   }
+}
+
+/** Canlı gelen hemen görünür (geçici kimlik); ardından sunucudaki kayıtla değişir. */
+let zilYenile: ReturnType<typeof setTimeout> | undefined;
+function zileEkle(tur: string, kisi: Kisi, v: Record<string, unknown>) {
+  const k: BildirimKaydi = { ...(v as object), id: -Date.now(), tur, kisi, geldi: Date.now() };
+  sosyal.bildirimler = [k, ...sosyal.bildirimler].slice(0, 60);
+  clearTimeout(zilYenile);
+  zilYenile = setTimeout(() => void bildirimleriYukle(), 1500);
 }
 
 /** GMID penceresi önde değilse (oyundaysan ya da başka programdaysan) mesaj/bildirim sağ alttaki kartla da
@@ -409,6 +441,7 @@ function baglan() {
     bekleme = 2000;
     sonOyun = undefined;
     void durumGonder();
+    void bildirimleriYukle();
   };
   w.onmessage = (e) => {
     let v: Record<string, unknown>;
@@ -446,7 +479,10 @@ function baglan() {
       case "arkadas": {
         const kisi = v.kisi as Kisi | undefined;
         if (v.olay === "istek" && kisi) notify(`${kisi.ad} sana arkadaşlık isteği gönderdi`, "users");
-        if (v.olay === "kabul" && kisi) notify(`${kisi.ad} arkadaşlık isteğini kabul etti`, "users");
+        if (v.olay === "kabul" && kisi) {
+          notify(`${kisi.ad} arkadaşlık isteğini kabul etti`, "users");
+          zileEkle("kabul", kisi, v);
+        }
         void arkadaslariYukle().catch(() => {});
         break;
       }
@@ -489,6 +525,7 @@ function baglan() {
         // Raporlar Akış rozetine sayılmaz (orada görünmezler).
         if (v.tur === "rapor") sosyal.raporSurum++;
         else if (v.tur !== "rapor-cozuldu") sosyal.bildirim++;
+        zileEkle(String(v.tur), kisi, v);
         const [yazi, ikon] = bildirimYazisi(String(v.tur), kisi.ad, v);
         notify(yazi, ikon);
         disaridaysaGoster(ikon, "GMID", yazi);
@@ -713,6 +750,7 @@ export function cikis(sunucuya = true) {
   sosyal.ben = null;
   sosyal.okunmamis = {};
   sosyal.bildirim = 0;
+  sosyal.bildirimler = [];
   sosyal.arkadaslar = [];
   sosyal.gelen = [];
   sosyal.giden = [];

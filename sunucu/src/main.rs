@@ -7,6 +7,7 @@
 mod api;
 mod ayar;
 mod basarim;
+mod bildirim;
 mod bot;
 mod db;
 mod dinle;
@@ -144,6 +145,7 @@ pub fn uygulama(s: Arc<Sunucu>) -> Router {
         .route("/api/turnuva/{id}/mac", post(turnuva::mac))
         .route("/api/sunucuya-girdi", post(oyna::girdi))
         .route("/api/geceler", get(gece::liste))
+        .route("/api/bildirimler", get(bildirim::liste))
         .route("/api/gece/{id}", delete(gece::sil))
         .route("/api/gece/{id}/katil", post(gece::katil))
         .route("/api/akis/{id}/begen", post(sosyal_api::begen))

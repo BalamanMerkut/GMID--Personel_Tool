@@ -372,7 +372,7 @@ pub async fn ac(State(s): State<Arc<Sunucu>>, h: HeaderMap, Json(i): Json<AcIste
     let tur = if i.hemen { "ariyor" } else { "davet" };
     let v = json!({ "tip": "bildirim", "tur": tur, "kisi": ben, "gece": gid, "metin": oyun });
     for a in arkadaslar {
-        s.durum.kisiye(&a.id, &v);
+        crate::bildirim::haber(&s, &a.id, &v);
     }
     s.durum.yay(json!({ "tip": "akis" }));
     s.durum.yay(json!({ "tip": "gece", "id": gid }));
@@ -420,7 +420,8 @@ pub async fn katil(
         .as_ref()
         .filter(|g| g.hemen && i.durum == "geliyor" && g.olusturan.id != ben.id)
     {
-        s.durum.kisiye(
+        crate::bildirim::haber(
+            &s,
             &g.olusturan.id,
             &json!({ "tip": "bildirim", "tur": "varim", "kisi": ben, "gece": gid, "metin": g.oyun }),
         );
@@ -454,7 +455,7 @@ pub fn hatirlat(s: &Sunucu) -> usize {
         let v = json!({ "tip": "bildirim", "tur": "hatirlat", "kisi": g.olusturan, "gece": g.id,
                         "metin": g.oyun, "zaman": g.zaman });
         for k in kisiler {
-            s.durum.kisiye(k, &v);
+            crate::bildirim::haber(s, k, &v);
         }
     }
     l.len()

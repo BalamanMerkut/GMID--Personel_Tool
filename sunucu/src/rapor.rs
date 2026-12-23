@@ -185,7 +185,7 @@ pub async fn yaz(State(s): State<Arc<Sunucu>>, h: HeaderMap, Json(g): Json<Istek
     let kisa: String = metin.chars().take(80).collect();
     let v = json!({ "tip": "bildirim", "tur": "rapor", "kisi": ben, "metin": kisa });
     for y in yoneticiler {
-        s.durum.kisiye(&y, &v);
+        crate::bildirim::haber(&s, &y, &v);
     }
     Ok(Json(json!({})))
 }
@@ -227,7 +227,8 @@ pub async fn isaretle(
     let ben = yonetici(&s, &h)?;
     let kime = s.db().rapor_coz(id, g.cozuldu).map_err(ic)?;
     if let Some(k) = kime.filter(|k| *k != ben.id) {
-        s.durum.kisiye(
+        crate::bildirim::haber(
+            &s,
             &k,
             &json!({ "tip": "bildirim", "tur": "rapor-cozuldu", "kisi": ben }),
         );

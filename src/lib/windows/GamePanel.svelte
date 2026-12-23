@@ -184,6 +184,76 @@
     mediaTimer = undefined;
   }
 
+  // Kart düzeni: sırala, istemediğini gizle. Boş kartlar (çalan bir şey yok…) yer kaplamaz.
+  type Kart = "ses" | "calan" | "uygulama" | "mikrofon" | "degistirici" | "mod" | "ping" | "sayac" | "not" | "klip" | "hatirlatici";
+  const KARTLAR: [Kart, string][] = [
+    ["ses", "Ses"], ["calan", "Şimdi çalan"], ["uygulama", "Uygulamalar"], ["mikrofon", "Mikrofon"], ["degistirici", "Ses Değiştirici"], ["mod", "Oyun Modu"],
+    ["ping", "Ping"], ["sayac", "Sayaç"], ["not", "Not"], ["klip", "Klip"], ["hatirlatici", "Hatırlatıcılar"],
+  ];
+  let sira = $state<Kart[]>(KARTLAR.map((k) => k[0]));
+  let gizli = $state<Kart[]>([]);
+  let duzen = $state(false);
+  let tutulan = $state<Kart | null>(null);
+  async function duzenOku() {
+    const m = await api.getSettings().catch(() => null);
+    try {
+      const d = JSON.parse(m?.["panel.kartlar"] ?? "{}") as { sira?: Kart[]; gizli?: Kart[] };
+      const hepsi = KARTLAR.map((k) => k[0]);
+      const eski = (d.sira ?? []).filter((x) => hepsi.includes(x));
+      sira = [...eski, ...hepsi.filter((x) => !eski.includes(x))];
+      gizli = (d.gizli ?? []).filter((x) => hepsi.includes(x));
+    } catch {
+      /* bozuk kayıt: varsayılan düzen */
+    }
+  }
+  const duzenYaz = () => void api.setSetting("panel.kartlar", JSON.stringify({ sira, gizli })).catch(() => {});
+  const dolu = (k: Kart) => (k === "calan" ? !!np : k === "uygulama" ? mixApps.length > 0 : k === "hatirlatici" ? reminders.length > 0 : true);
+  const goster = (k: Kart) => duzen || (!gizli.includes(k) && dolu(k));
+  const yer = (k: Kart) => sira.indexOf(k);
+  function kartTasi(k: Kart, hedef: number) {
+    const s = sira.filter((x) => x !== k);
+    s.splice(Math.max(0, Math.min(s.length, hedef)), 0, k);
+    sira = s;
+  }
+  function kartGizle(k: Kart) {
+    gizli = gizli.includes(k) ? gizli.filter((x) => x !== k) : [...gizli, k];
+    duzenYaz();
+  }
+  function kartTut(e: PointerEvent, k: Kart) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    tutulan = k;
+    let son: Kart | null = null;
+    const oynat = (ev: PointerEvent) => {
+      const h = (document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>("[data-kart]")?.dataset.kart ?? null) as Kart | null;
+      // Aynı kartın üstünde beklerken sürekli yer değiştirmesin.
+      if (h && h !== k && h !== son) kartTasi(k, yer(h));
+      son = h;
+    };
+    const birak = () => {
+      tutulan = null;
+      duzenYaz();
+      window.removeEventListener("pointermove", oynat);
+      window.removeEventListener("pointerup", birak);
+      window.removeEventListener("pointercancel", birak);
+    };
+    window.addEventListener("pointermove", oynat);
+    window.addEventListener("pointerup", birak);
+    window.addEventListener("pointercancel", birak);
+  }
+  function kartTus(e: KeyboardEvent, k: Kart) {
+    const d = e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    kartTasi(k, yer(k) + d);
+    duzenYaz();
+  }
+  function duzenSifirla() {
+    sira = KARTLAR.map((k) => k[0]);
+    gizli = [];
+    duzenYaz();
+  }
+
   const out = $derived(audio?.outputs.find((d) => d.isDefault) ?? null);
   const mic = $derived(audio?.inputs.find((d) => d.isDefault) ?? null);
   const noteTitle = $derived(game ? `🎮 ${game.name}` : "🎮 Oyun notları");
@@ -346,6 +416,7 @@
     void refresh();
     void loadAlarms();
     void loadFootball();
+    void duzenOku();
     // Panel açılışta gizli hazırlanır; ölçüm (FPS, işlemci, medya) yalnız panel görünürken yapılır.
     // Gizliyken de ölçüm sürünce bilgisayarı yoruyordu.
     if (inTauri)
@@ -355,6 +426,7 @@
     const stops = [
       on<PanelOpen | null>("panel-open", (info) => {
         if (info) openInfo = info;
+        duzen = false;
         void refresh();
         void loadFootball();
         startPerf();
@@ -372,7 +444,7 @@
       on("audio-changed", async () => (audio = await api.audio.state().catch(() => audio))),
     ];
     const timer = setInterval(() => (now = Date.now()), 1000);
-    const key = (e: KeyboardEvent) => e.key === "Escape" && close();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && (duzen ? (duzen = false) : close());
     window.addEventListener("keydown", key);
     return () => {
       clearInterval(timer);
@@ -388,7 +460,7 @@
   const pct = (v: number) => `${Math.round(v * 100)}`;
 </script>
 
-<div class="shade" role="presentation" onclick={(e) => e.target === e.currentTarget && close()}>
+<div class="shade" role="presentation" onclick={(e) => e.target === e.currentTarget && !duzen && close()}>
   <div class="wrap">
     <header class="top">
       <div class="brand"><span class="logo">GMID</span><span class="sub small">Oyun Paneli</span></div>
@@ -421,6 +493,7 @@
         </div>
       {/if}
       <span class="clock tnum">{timeStr}</span>
+      <button class="x" class:acik={duzen} onclick={() => (duzen = !duzen)} title={duzen ? "Bitti" : "Kartları düzenle: sırala, gizle"} aria-label={duzen ? "Bitti" : "Kartları düzenle"}><Icon name={duzen ? "check" : "edit"} size={20} /></button>
       <button class="x" onclick={close} title="Kapat (Ctrl+Shift+G)"><Icon name="x" size={20} /></button>
     </header>
 
@@ -489,8 +562,26 @@
       </div>
     {/if}
 
+    {#if duzen}
+      <div class="hint duzenle">
+        <Icon name="tut" size={16} /><span>Kartı tutup istediğin yere sürükle, istemediğini gizle.</span>
+        <button class="btn ghost sm" onclick={duzenSifirla}>Baştaki hâli</button>
+        <button class="btn sm" onclick={() => (duzen = false)}><Icon name="check" size={14} />Bitti</button>
+      </div>
+    {/if}
+
+    {#snippet ayar(k: Kart)}
+      {#if duzen}
+        <div class="ay" class:gz={gizli.includes(k)} role="presentation" onpointerdown={(e) => kartTut(e, k)}>
+          <button class="tutac" aria-label="{KARTLAR.find((x) => x[0] === k)?.[1]}: ok tuşlarıyla taşı" onkeydown={(e) => kartTus(e, k)}><Icon name="tut" size={18} />{KARTLAR.find((x) => x[0] === k)?.[1]}</button>
+          <button class="goz" onpointerdown={(e) => e.stopPropagation()} onclick={() => kartGizle(k)}><Icon name={gizli.includes(k) ? "eyeoff" : "eye"} size={17} />{gizli.includes(k) ? "Gizli" : "Görünür"}</button>
+        </div>
+      {/if}
+    {/snippet}
+
     <div class="grid">
-      <section class="card">
+      <section data-kart="ses" style:order={yer("ses")} class:tutulan={tutulan === "ses"} class:yok={!goster("ses")} class="card">
+        {@render ayar("ses")}
         <h3><Icon name="speaker" size={17} />Ses</h3>
         {#if audio?.supported}
           <div class="devs">
@@ -510,7 +601,8 @@
         {/if}
       </section>
 
-      <section class="card np" class:on={media?.playing}>
+      <section data-kart="calan" style:order={yer("calan")} class:tutulan={tutulan === "calan"} class:yok={!goster("calan")} class="card np" class:on={media?.playing}>
+        {@render ayar("calan")}
         <h3><Icon name="headphones" size={17} />Şimdi çalan{#if np}<span class="sub small app">{np.app}</span>{/if}</h3>
         {#if np}
           <div class="track">
@@ -556,11 +648,13 @@
         {/if}
       </section>
 
-      <section class="card wide">
+      <section data-kart="uygulama" style:order={yer("uygulama")} class:tutulan={tutulan === "uygulama"} class:yok={!goster("uygulama")} class="card wide">
+        {@render ayar("uygulama")}
         <h3><Icon name="headphones" size={17} />Uygulamalar</h3>
-        {#if acik}<AppMixer compact max={6} />{/if}
+        {#if acik && goster("uygulama")}<AppMixer compact max={6} />{/if}
       </section>
-      <section class="card">
+      <section data-kart="mikrofon" style:order={yer("mikrofon")} class:tutulan={tutulan === "mikrofon"} class:yok={!goster("mikrofon")} class="card">
+        {@render ayar("mikrofon")}
         <h3><Icon name="mic" size={17} />Mikrofon</h3>
         {#if mic}
           <label class="slider">
@@ -577,7 +671,8 @@
       </section>
 
       {#if sp?.running && sp.config.passthrough}
-        <section class="card" class:lit={sp.config.voice.preset !== "off"}>
+        <section data-kart="degistirici" style:order={yer("degistirici")} class:tutulan={tutulan === "degistirici"} class:yok={!goster("degistirici")} class="card" class:lit={sp.config.voice.preset !== "off"}>
+        {@render ayar("degistirici")}
           <h3><Icon name="wave" size={17} />Ses Değiştirici</h3>
           <div class="quick">
             {#each sp.voices as v (v.id)}
@@ -587,7 +682,8 @@
         </section>
       {/if}
 
-      <section class="card" class:lit={gm.active}>
+      <section data-kart="mod" style:order={yer("mod")} class:tutulan={tutulan === "mod"} class:yok={!goster("mod")} class="card" class:lit={gm.active}>
+        {@render ayar("mod")}
         <h3><Icon name="bolt" size={17} />Oyun Modu</h3>
         <p class="sub small">{gm.active ? "Açık: yüksek performans, sessiz, kilitli mikrofon." : "Kapalı. Açınca oyuna göre ayarlanır, kapatınca geri alınır."}</p>
         <button class="tog big" class:on={gm.active} onclick={async () => (gm = await api.gamemode.set(!gm.active).catch(() => gm))}>
@@ -595,7 +691,8 @@
         </button>
       </section>
 
-      <section class="card ping {ping && !pinging ? ping.verdict.level : ''}">
+      <section data-kart="ping" style:order={yer("ping")} class:tutulan={tutulan === "ping"} class:yok={!goster("ping")} class="card ping {ping && !pinging ? ping.verdict.level : ''}">
+        {@render ayar("ping")}
         <h3><Icon name="network" size={17} />Ping
           <button class="dev on mini" disabled={pinging} onclick={runPing}>{pinging ? "Ölçülüyor…" : ping ? "Yenile" : "Ölç"}</button>
         </h3>
@@ -609,7 +706,8 @@
         {/if}
       </section>
 
-      <section class="card">
+      <section data-kart="sayac" style:order={yer("sayac")} class:tutulan={tutulan === "sayac"} class:yok={!goster("sayac")} class="card">
+        {@render ayar("sayac")}
         <h3><Icon name="timer" size={17} />Sayaç</h3>
         {#each countdowns.slice(0, 3) as c (c.id)}
           <div class="cd"><span>{c.label}</span><b class="tnum">{c.finished ? "Bitti" : clock(remaining(c))}</b></div>
@@ -621,7 +719,8 @@
         </div>
       </section>
 
-      <section class="card wide">
+      <section data-kart="not" style:order={yer("not")} class:tutulan={tutulan === "not"} class:yok={!goster("not")} class="card wide">
+        {@render ayar("not")}
         <h3><Icon name="note" size={17} />{game ? `${game.name} notu` : "Not"}<span class="sub small saved">{noteSaved ? "kaydedildi" : "yazılıyor…"}</span><button class="dev stick" title="Bu notu masaüstüne yapışkan not olarak aç (oyunun üstünde kalır)" disabled={!noteId && !noteText.trim()} onclick={stickNote}><Icon name="pin" size={14} />Masaüstüne yapıştır</button></h3>
         <!-- Zengin not: ekran görüntüsü Ctrl+V ile yapıştırılır (Notlar ekranındakiyle aynı düzenleyici). -->
         <div class="pnote" role="presentation" onpointerdown={() => api.panel.focus()} onfocusin={() => api.panel.focus()} onfocusout={saveNote}>
@@ -629,9 +728,10 @@
         </div>
       </section>
 
-      <section class="card">
+      <section data-kart="klip" style:order={yer("klip")} class:tutulan={tutulan === "klip"} class:yok={!goster("klip")} class="card">
+        {@render ayar("klip")}
         <h3><Icon name="clip" size={17} />Klip</h3>
-        {#if acik}<ReplayCard compact />{/if}
+        {#if acik && goster("klip")}<ReplayCard compact />{/if}
         {#if clip}
           <div class="clip">
             {#if clip.thumb}<img src={api.fileSrc(clip.thumb)} alt="" />{/if}
@@ -646,7 +746,8 @@
         {/if}
       </section>
 
-      <section class="card">
+      <section data-kart="hatirlatici" style:order={yer("hatirlatici")} class:tutulan={tutulan === "hatirlatici"} class:yok={!goster("hatirlatici")} class="card">
+        {@render ayar("hatirlatici")}
         <h3><Icon name="bell" size={17} />Hatırlatıcılar</h3>
         {#each reminders as r (r.id)}
           <div class="cd"><span>{r.title}</span><b class="tnum">{new Date(r.dueAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</b></div>
@@ -707,7 +808,18 @@
   .hint.warn > :global(svg), .fpsbar > :global(svg) { color: var(--gold); flex: none; }
   .hint .ok { flex: none; display: inline-flex; align-items: center; gap: 5px; color: var(--good); font-weight: 600; }
   .hint b { color: var(--text); }
-  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: dense; gap: 14px; }
+  .yok { display: none !important; }
+  .x.acik { color: #1b1608; background: var(--gold); }
+  .duzenle { border-color: var(--gold-dim); }
+  .ay { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border-radius: 15px; background: rgba(14, 16, 20, 0.84); cursor: grab; touch-action: none; }
+  .ay.gz { background: rgba(14, 16, 20, 0.95); }
+  .ay.gz .tutac { color: var(--dim); text-decoration: line-through; }
+  .tutac, .goz { display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; color: var(--gold-glow); font: inherit; font-weight: 700; cursor: inherit; }
+  .goz { padding: 6px 12px; border-radius: 9px; border: 1px solid var(--line-2); color: var(--text); font-size: 13px; cursor: pointer; }
+  .goz:hover { border-color: var(--gold-dim); }
+  .tutulan { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .tutulan .ay { cursor: grabbing; }
   .fbbar { display: flex; align-items: center; gap: 14px; padding: 8px 10px 8px 16px; border-radius: 14px; background: rgba(18, 20, 23, 0.94); border: 1px solid var(--line-2); }
   .fbh { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; font-size: 14px; color: var(--gold-glow); flex: none; }
   .fbl { flex: 1; display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
@@ -721,7 +833,7 @@
   .fbm.live .fbst { color: #ff8a8a; }
   .fbst .dot { width: 7px; height: 7px; border-radius: 50%; background: #ff5a5a; }
   .x.sm { padding: 6px; flex: none; }
-  .card { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 16px; background: rgba(18, 20, 23, 0.94); border: 1px solid var(--line-2); min-width: 0; }
+  .card { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 16px; background: rgba(18, 20, 23, 0.94); border: 1px solid var(--line-2); min-width: 0; }
   .card.wide { grid-column: span 2; }
   .card.lit { border-color: var(--gold); box-shadow: 0 0 24px rgba(227, 194, 112, 0.18); }
   h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 700; color: var(--gold-glow); }
