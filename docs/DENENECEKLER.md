@@ -814,3 +814,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.339 · Sunucu yeniden başlarken masa
 
 - [ ] Bir emlak ya da okey masası açıkken sunucuyu kapatıp aç: sıra ve altın yerinde mi?
+
+## v0.340 · Oylama ve yeniden başlatma
+
+- [ ] Oylama açıkken sunucuyu kapatıp aç: oylar duruyor mu?

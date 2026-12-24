@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 340, tarih: "2026-12-23", baslik: "Oylama sunucu yeniden başlayınca sürer", nerede: "uygulama",
+    maddeler: [
+      { yazi: "\"Bu akşam ne oynasak\" ve \"Birlikte ne izlesek\" oylamaları sunucu güncellenince silinmez, oylar yerinde kalır.", git: "feed" },
+      { yazi: "Arkadaşının sunucusuna ulaşılamayınca kartta Discord'u açan düğme de var." },
+    ],
+  },
+  {
     v: 339, tarih: "2026-12-23", baslik: "Sunucu kapanınca masalar bekler", nerede: "uygulama",
     maddeler: [
       { yazi: "Sunucu yeniden başlarken okey, emlak, poker ve rulet masaları durur, sıra kimdeyse onda kalır.", git: "salon" },

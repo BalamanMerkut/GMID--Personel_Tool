@@ -2,7 +2,8 @@
 //! Birlikte seç: "Bu akşam ne oynasak?" ve "Birlikte ne izlesek?". Biri arkadaşlarını seçer; sunucu hepsinin
 //! listesindeki ortak oyunları (ya da izlenecekleri) bulur, herkes en çok üç oy verir, açan kişi sonucu açar.
 //! Liste iki yerden gelir: kişinin profilinde zaten paylaştıkları ve oylamaya katılırken uygulamasının yolladığı
-//! (yalnız bu oylamada durur). Oylamalar bellektedir, üç saat sonra silinir.
+//! (yalnız bu oylamada durur). Oylamalar bellektedir, üç saat sonra silinir; sunucu yeniden başlarsa kaldığı
+//! yerden sürer (`sakla`).
 //!
 //! İstemciye: `{"tip":"sec","secim":{…}}` ya da `{"tip":"sec","kapandi":"<id>"}`.
 
@@ -34,7 +35,7 @@ pub enum Tur {
     Film,
 }
 
-#[derive(Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Esya {
     ad: String,
     #[serde(default)]
@@ -43,7 +44,7 @@ pub struct Esya {
     yil: Option<i64>,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct SecKisi {
     kisi: Kullanici,
     katildi: bool,
@@ -51,7 +52,7 @@ pub struct SecKisi {
     listesi: bool,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Aday {
     anahtar: String,
     ad: String,
@@ -61,14 +62,14 @@ pub struct Aday {
     oylar: Vec<String>,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Kazanan {
     anahtar: String,
     /// Eşitlik vardı, aralarından kura çekildi.
     kura: bool,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Secim {
     id: String,
     tur: Tur,
@@ -244,6 +245,79 @@ impl Secimler {
         m.retain(|_, s| !s.suresi_doldu(t));
         m
     }
+}
+
+// ---------------- yeniden açılış ----------------
+
+/// Kayıttaki oylama: uygulamaya gitmeyen alanlarıyla (listeler ve oylar) birlikte.
+#[derive(Serialize, Deserialize)]
+struct Kayit {
+    secim: Secim,
+    bitti: Option<i64>,
+    listeler: HashMap<String, Vec<Esya>>,
+    oylar: HashMap<String, Vec<String>>,
+}
+
+impl Secimler {
+    fn yaz(&self) -> String {
+        let l: Vec<Kayit> = self
+            .ic()
+            .values()
+            .map(|x| Kayit {
+                secim: x.clone(),
+                bitti: x.bitti,
+                listeler: x.listeler.clone(),
+                oylar: x.oylar.clone(),
+            })
+            .collect();
+        serde_json::to_string(&l).unwrap_or_default()
+    }
+
+    /// Kayıttakileri yerine koyar (süresi dolanlar `ic` içinde düşer); kaç oylama sürüyor.
+    fn yukle(&self, kayit: &str) -> usize {
+        let l: Vec<Kayit> = serde_json::from_str(kayit).unwrap_or_default();
+        let mut m = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        for k in l {
+            let mut x = k.secim;
+            (x.bitti, x.listeler, x.oylar) = (k.bitti, k.listeler, k.oylar);
+            m.insert(x.id.clone(), x);
+        }
+        drop(m);
+        self.ic().len()
+    }
+}
+
+/// Sunucu kendini güncelleyince ya da kapatılıp açılınca süren oylama kaybolmasın: değiştikçe (en çok üç
+/// saniyede bir) kaydedilir, açılışta geri konur.
+pub fn sakla(s: Arc<Sunucu>) {
+    const AD: &str = "secimler";
+    let eski = s.db().ayar_oku(AD);
+    if let Some(k) = eski {
+        let n = s.secimler.yukle(&k);
+        if n > 0 {
+            eprintln!("{n} oylama kaldığı yerden sürüyor");
+        }
+    }
+    tokio::spawn(async move {
+        // Görünen hâli değişmediyse (listeler yalnız katılınca değişir) bütün listeler yeniden yazılmaz.
+        let hal = |s: &Sunucu| -> String {
+            let m = s.secimler.ic();
+            let mut l: Vec<&Secim> = m.values().collect();
+            l.sort_by(|a, b| a.id.cmp(&b.id));
+            serde_json::to_string(&l).unwrap_or_default()
+        };
+        let mut son = hal(&s);
+        let mut t = crate::aralikli(std::time::Duration::from_secs(3));
+        loop {
+            t.tick().await;
+            let simdiki = hal(&s);
+            if simdiki != son {
+                let k = s.secimler.yaz();
+                s.db().ayar_yaz(AD, &k);
+                son = simdiki;
+            }
+        }
+    });
 }
 
 fn yay(s: &Sunucu, x: &Secim) {
@@ -567,6 +641,30 @@ mod testler {
         s.bitir(|n| n - 1, 1).unwrap();
         assert!(s.sonuc.as_ref().unwrap().kura, "iki oyun da 2 oy aldı");
         assert!(s.suresi_doldu(1 + SONUC_MS + 1));
+    }
+
+    #[test]
+    fn yeniden_acilista_oylama_surer() {
+        let hepsi: &[&str] = &["A1", "B1"];
+        let mut s = secim(Tur::Oyun, &[("1", hepsi), ("2", hepsi)]);
+        s.zaman = simdi();
+        s.oy("1", "a1").unwrap();
+        let mut eski = s.clone();
+        (eski.id, eski.zaman) = ("eski".into(), simdi() - OMUR_MS - 1);
+        let a = Secimler::default();
+        a.ic().insert("a".into(), s);
+        let kayit = a.yaz();
+        a.ic().insert("eski".into(), eski);
+        let b = Secimler::default();
+        assert_eq!(b.yukle(&kayit), 1);
+        let mut m = b.ic();
+        let x = m.get_mut("a").unwrap();
+        // Listeler ve oylar da döndü: oy vermeye devam edilir.
+        x.oy("2", "a1").unwrap();
+        assert_eq!(x.adaylar[0].oylar.len(), 2);
+        assert_eq!(x.adaylar.len(), 2);
+        drop(m);
+        assert_eq!(Secimler::default().yukle("bozuk"), 0);
     }
 
     #[test]

@@ -403,6 +403,7 @@ async fn main() {
     tunel::calis(s.clone());
     tokio::task::spawn_blocking(acilis::tazele);
     oda::sakla(s.clone());
+    sec::sakla(s.clone());
     let s9 = s.clone();
     if let Err(e) = axum::serve(dinleyici, uygulama(s))
         .with_graceful_shutdown(kapanis())

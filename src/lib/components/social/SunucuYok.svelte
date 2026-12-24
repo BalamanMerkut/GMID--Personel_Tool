@@ -3,6 +3,7 @@
   // GMID sunucusuna ulaşılamayınca topluluk ekranlarında: ışıkları sönük malikâne, sebebi ve "Yeniden dene".
   // Ulaşılıyorsa hiçbir şey çizmez. `buyuk`: ekranda gösterilecek başka bir şey yokken ortada durur.
   import Icon from "../../Icon.svelte";
+  import { community, joinDiscord } from "../../community.svelte";
   import { gecici, sosyal, yenidenBaglan } from "../../social.svelte";
 
   let { buyuk = false }: { buyuk?: boolean } = $props();
@@ -35,7 +36,10 @@
       <g class="fener"><circle cx="75" cy="62" r="9" fill="#e3a84a" opacity=".22" /><rect x="73" y="59" width="4" height="6" rx="1.5" fill="#ffcf7a" /></g>
     </svg>
     <div class="yazi"><b>Malikânenin ışıkları sönük</b><span class="sub">{yazi}</span></div>
-    <button class="btn ghost sm" disabled={deniyor} onclick={dene}><Icon name="refresh" size={15} />{deniyor ? "Deneniyor…" : "Yeniden dene"}</button>
+    <div class="dugmeler">
+      <button class="btn ghost sm" disabled={deniyor} onclick={dene}><Icon name="refresh" size={15} />{deniyor ? "Deneniyor…" : "Yeniden dene"}</button>
+      {#if gecici(sosyal.sunucu) && community.discord}<button class="btn ghost sm" onclick={joinDiscord}><Icon name="discord" size={15} />Discord'u aç</button>{/if}
+    </div>
   </section>
 {/if}
 
@@ -48,7 +52,7 @@
   .yazi { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .yazi b { font-family: var(--f-display); font-size: 15px; }
   .yazi .sub { font-size: 13px; line-height: 1.45; }
-  .btn { flex: none; }
+  .dugmeler { flex: none; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
   .buyuk { flex-direction: column; text-align: center; gap: 14px; padding: 34px 24px; }
   .buyuk svg { width: 210px; }
   .buyuk .yazi { flex: none; max-width: 460px; align-items: center; }
