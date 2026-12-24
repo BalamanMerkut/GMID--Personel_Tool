@@ -236,9 +236,10 @@
 </div>
 
 <style>
-  .rem { display: grid; grid-template-columns: minmax(320px, 420px) minmax(0, 1fr); gap: 16px; max-width: 1400px; margin: 0 auto; align-items: start; }
+  .rem { display: flex; flex-wrap: wrap; gap: 16px; max-width: 1400px; margin: 0 auto; align-items: start; }
   .form, .panel { display: flex; flex-direction: column; gap: 12px; }
-  .lists { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .form { flex: 1 1 340px; min-width: 0; }
+  .lists { flex: 6 1 400px; container-type: inline-size; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
   .field { display: flex; flex-direction: column; gap: 6px; }
   .field > span { font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--dim); }
   input[type="text"], input[type="date"], input[type="time"], textarea, select {
@@ -270,5 +271,14 @@
   .canli { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; color: var(--gold); background: rgba(227, 194, 112, 0.12); }
   .toggle { border: 0; background: none; padding: 0; display: flex; align-items: center; gap: 8px; font-family: var(--f-display); font-weight: 700; font-size: 15px; text-align: left; }
   .line { border-top: 1px solid var(--line); padding-top: 10px; }
-  @media (max-width: 1000px) { .rem { grid-template-columns: minmax(0, 1fr); } }
+  /* Dar listede ad üste, zaman altına: ad hep okunur. */
+  @container (max-width: 560px) {
+    .item.hot { flex-wrap: wrap; }
+    .item.hot .txt { flex: 1 1 180px; }
+    .item:has(.yaprak) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 14px; }
+    .yaprak, .item:has(.yaprak) .acts { grid-row: 1 / 3; }
+    .item:has(.yaprak) .txt { grid-column: 2; grid-row: 1; }
+    .item:has(.yaprak) .txt .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .when { grid-column: 2; grid-row: 2; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; font-size: 13px; }
+  }
 </style>

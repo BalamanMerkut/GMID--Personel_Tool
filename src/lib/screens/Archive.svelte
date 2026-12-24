@@ -871,7 +871,7 @@
   @media (max-width: 1000px) {
     .acik .layout { grid-template-columns: minmax(0, 1fr); }
     .vitrin { flex-direction: column; }
-    .ozet { width: auto; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); border-left: 0; border-top: 1px solid rgba(255, 255, 255, 0.09); }
+    .ozet { width: auto; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); background: rgba(14, 16, 19, 0.78); border-left: 0; border-top: 1px solid rgba(255, 255, 255, 0.09); }
     .ozet > div:nth-child(n) { grid-column: auto; }
     .filters, .acik .filters { display: flex; position: fixed; top: 0; right: 0; bottom: 0; z-index: 65; width: min(320px, 88vw); max-height: none; border-radius: 16px 0 0 16px; transform: translateX(105%); transition: transform 0.2s ease; background: var(--night-2); }
     .filters.open { transform: none; box-shadow: -20px 0 60px rgba(0, 0, 0, 0.5); }

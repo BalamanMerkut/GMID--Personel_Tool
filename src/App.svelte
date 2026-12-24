@@ -97,6 +97,8 @@
   const screen = $derived(findScreen(route) ?? SCREENS[0]);
   /** Ekranın yan menüdeki girişi; birkaç bölümlüyse sekmeleri sayfanın üstünde durur (eski menüde yan menüde). */
   const group = $derived(groupOf(route, menu.eski));
+  const ajanda = $derived(group?.id === "agenda");
+  let ustGenis = $state(1200);
   const parcalar = $derived(menu.eski ? [] : (tabOf(route, group)?.parts ?? []));
   const baslik = $derived(!menu.eski && group ? group.label : screen.label);
   /** Son gidilen yerler (aramada en üstte). */
@@ -232,12 +234,12 @@
     <Sidebar current={route} version={info?.version ?? ""} onnavigate={navigate} />
     <div class="content">
       <header class="ust">
-        <div class="topbar">
+        <div class="topbar" class:dar={ajanda && ustGenis < 1000} class:cokdar={ajanda && ustGenis < 800} bind:clientWidth={ustGenis}>
         <div class="titles">
           {#if menu.eski}<span class="crumb">{group && group.tabs.length > 1 ? group.label : (roomOf(route) ?? "GMID Tool")}</span>{/if}
           <h1>{baslik}</h1>
         </div>
-        {#if group?.id === "agenda"}<AgendaTabs tabs={group.tabs} current={route} onnavigate={navigate} />{/if}
+        {#if ajanda && group}<AgendaTabs tabs={group.tabs} current={route} onnavigate={navigate} />{/if}
         <button class="find" onclick={() => (searchOpen = true)} title="Her şeyde ara (Ctrl+K)">
           <Icon name="search" size={15} /><span>Ara</span><kbd>Ctrl K</kbd>
         </button>
@@ -245,7 +247,7 @@
         {#if dl.count}
           <button class="dlind" onclick={() => navigate("videos")} title="İndirici · {dl.count} indiriliyor · %{dl.percent}">
             <Icon name="download" size={17} />
-            <span class="tnum">{dl.count} indiriliyor · %{dl.percent}</span>
+            <span class="tnum"><span class="uz">{dl.count} indiriliyor ·{" "}</span>%{dl.percent}</span>
             <span class="ibar"><i style:width="{dl.percent}%"></i></span>
           </button>
         {/if}
@@ -418,6 +420,11 @@
     font-family: var(--f-display); font-size: 12px; font-weight: 700;
     letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold-dim);
   }
+  /* Ajanda'nın kısayolları başlığın yanında durur: menü genişken kalan yere göre sağdakiler kısalır. */
+  .dar .find span, .dar .find kbd, .dar .ibar, .cokdar .uz, .cokdar :global(.dt span) { display: none; }
+  .dar .find { padding: 7px 9px; }
+  .cokdar { gap: 9px; }
+  .cokdar :global(.atabs .tab:not(.on)) { padding: 7px 8px; }
   h1 { font-family: var(--f-display); font-size: 20px; font-weight: 700; margin: 0; }
   main { overflow: auto; padding: 24px 28px 40px; min-width: 0; }
   @media (max-width: 1100px) {

@@ -874,3 +874,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 - [ ] Oyundan çıkınca özetteki "Not al"a bas: oyunda yazdığın not mu açılıyor?
 - [ ] Oyunlar'da ROB RUN'a tıkla: notun, kliplerin ve son oturumların görünüyor mu?
+
+## v0.353 · Küçük pencere
+
+- [ ] Pencereyi küçült, menüyü genişlet, Ajanda → Hatırlatıcılar'ı aç: üstteki düğmeler üst üste binmemeli, hatırlatıcı adları tam okunmalı.

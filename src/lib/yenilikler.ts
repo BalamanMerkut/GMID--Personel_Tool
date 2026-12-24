@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 353, tarih: "2026-12-24", baslik: "Küçük pencerede de her şey yerinde", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Ajanda'nın üstündeki kısayollar, menü genişken arama düğmesinin üstüne binmiyor.", git: "reminders" },
+      { yazi: "Hatırlatıcıların adı artık kırpılmıyor: ad üstte, zamanı altında.", git: "reminders" },
+      { yazi: "Oyunlar'daki beş sekme küçük pencereye de sığıyor.", git: "library" },
+    ],
+  },
+  {
     v: 352, tarih: "2026-12-24", baslik: "Her oyunun bir notu var", nerede: "uygulama",
     maddeler: [
       { yazi: "Kütüphanede oyuna tıklayınca oyun notun ve son kliplerin de görünüyor.", git: "library" },

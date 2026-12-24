@@ -10,20 +10,23 @@
   let { group, current, onnavigate }: { group: NavGroup; current: string; onnavigate: (id: string) => void } = $props();
   const acik = $derived(tabOf(current, group));
   let kok: HTMLElement | undefined = $state();
+  let genis = $state(0);
   // Sekmeye dönünce içindeki son ekran açılır.
   const son: Record<string, string> = {};
   $effect(() => {
     if (acik) son[acik.id] = current;
+    // Pencere ya da menü daralınca da seçili sekme görünür kalsın.
+    void genis;
     kok?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   });
 </script>
 
 {#if group.tabs.length > 1}
-  <nav class="sekme" aria-label="{group.label} bölümleri" bind:this={kok}>
+  <nav class="sekme" aria-label="{group.label} bölümleri" bind:this={kok} bind:clientWidth={genis}>
     {#each group.tabs as t (t.id)}
       {@const r = t.parts.map((p) => rozet(p.id)).find((x) => x)}
       <button class:on={t.id === acik?.id} aria-current={t.id === acik?.id ? "page" : undefined} onclick={() => t.id !== acik?.id && onnavigate(son[t.id] ?? t.id)}>
-        <Icon name={t.icon} size={16} />
+        <span class="sm"><Icon name={t.icon} size={16} /></span>
         <span>{t.label}</span>
         {#if r}<i class="bd {r.ton}" class:dot={!r.yazi} title={r.ipucu}>{r.yazi}</i>
         {:else if t.id !== acik?.id && t.parts.some((p) => yeniMi(p.id))}<i class="yeni" title="Burada yeni bir şey var"></i>{/if}
@@ -33,7 +36,7 @@
 {/if}
 
 <style>
-  .sekme { display: flex; gap: 4px; padding: 0 22px; overflow-x: auto; scrollbar-width: none; }
+  .sekme { display: flex; gap: 4px; padding: 0 22px; overflow-x: auto; scrollbar-width: none; container-type: inline-size; }
   .sekme::-webkit-scrollbar { display: none; }
   button {
     display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 9px 12px 11px; border: 0; border-bottom: 2px solid transparent;
@@ -46,6 +49,9 @@
   .bd.dot { min-width: 9px; width: 9px; height: 9px; padding: 0; animation: goz 1.2s ease-in-out infinite; }
   .yeni { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px var(--gold); }
   @keyframes goz { 50% { opacity: 0.35; } }
+  .sm { display: grid; }
+  /* Dar yerde simgeler gider, yazılar kalır: beş sekme de sığar. */
+  @container (max-width: 680px) { .sm { display: none; } button { padding-inline: 10px; } }
   @media (max-width: 1100px) { .sekme { padding: 0 14px; } }
   @media (prefers-reduced-motion: reduce) { .bd.dot { animation: none; } }
 </style>
