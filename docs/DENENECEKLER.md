@@ -777,3 +777,13 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 - [ ] Oyundayken paneli aç: yazılar rahat okunmalı, kenarda kesilen yer olmamalı.
 - [ ] Bir sayaç kur, süresi dolunca çıkan uyarı ve köşe bildirimi kesilmeden görünmeli.
+
+## v0.332 · Küçük pencerede oyunlar
+
+- [ ] Pencereyi iyice küçültüp slotu aç: ÇEVİR düğmesi görünüyor mu?
+
+## v0.333 · Müzik botu kopunca
+
+- [ ] Şarkı çalarken botu başka ses odasına taşı: müzik orada sürüyor mu?
+- [ ] Şarkı çalarken interneti 20 saniye kesip aç: bot odaya dönüp devam ediyor mu?
+- [ ] Botu sesten at: müzik kapanıyor ve geri gelmiyor mu?

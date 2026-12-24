@@ -1760,6 +1760,7 @@ async fn baglan(bot: &Arc<Bot>, token: &str, kuyruk: &std::sync::mpsc::Sender<Is
                         let tur = v["t"].as_str().unwrap_or("");
                         let d = &v["d"];
                         if tur == "READY" {
+                            bot.muzikler[0].gecit_yenilendi();
                             let ad = d["user"]["username"].as_str().unwrap_or("?");
                             let uyg = d["application"]["id"].as_str().unwrap_or("");
                             let n = d["guilds"].as_array().map_or(0, |g| g.len());
@@ -1769,14 +1770,13 @@ async fn baglan(bot: &Arc<Bot>, token: &str, kuyruk: &std::sync::mpsc::Sender<Is
                             );
                         }
                         if tur == "VOICE_SERVER_UPDATE" {
-                            bot.muzikler[0].ses_sunucusu(d);
+                            let m = &bot.muzikler[0];
+                            m.siraya(m.ses_sunucusu(d));
                         }
                         let kendi = bot.durum().kendi_id.clone();
                         if tur == "VOICE_STATE_UPDATE" && d["user_id"].as_str() == Some(kendi.as_str()) {
-                            if let Some(g) = bot.muzikler[0].kendi_ses_durumu(d) {
-                                let b = bot.clone();
-                                tokio::spawn(async move { b.muzikler[0].atildi(&g).await });
-                            }
+                            let m = &bot.muzikler[0];
+                            m.siraya(m.kendi_ses_durumu(d));
                         }
                         // İşler tek sırada yapılır: kayıtlar olduğu sırayla yazılsın.
                         for is in bot.durum().isle(tur, d) {
@@ -1914,7 +1914,15 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
             tur += 1;
         }
     });
-    // Müzik: biten şarkılar silinir, boş/yalnız kalan odadan çıkılır.
+    for (i, m) in bot.muzikler.iter().enumerate() {
+        let (b, mut olaylar) = (bot.clone(), m.olay_sirasi());
+        tokio::spawn(async move {
+            while let Some(o) = olaylar.recv().await {
+                b.muzikler[i].ses_olayi(o).await;
+            }
+        });
+    }
+    // Müzik: biten şarkılar silinir, boş/yalnız kalan odadan çıkılır, kopan bağlantı yenilenir.
     let b3 = bot.clone();
     tokio::spawn(async move {
         let mut t = crate::aralikli(Duration::from_secs(5));

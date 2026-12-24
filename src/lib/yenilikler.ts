@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 333, tarih: "2026-12-23", baslik: "Müzik botu kopunca geri gelir", nerede: "discord",
+    maddeler: [
+      { yazi: "İnternet kopup gelince bot odaya geri girer, şarkı kaldığı yerden sürer." },
+      { yazi: "Botu başka odaya taşırsan müzik orada devam eder." },
+    ],
+  },
+  {
     v: 332, tarih: "2026-12-23", baslik: "Küçük pencerede oyun düğmeleri kaybolmaz", nerede: "uygulama",
     maddeler: [
       { yazi: "Slot ve Blackjack'te bahis ve oyna düğmesi, pencere küçükken de hep görünür." },

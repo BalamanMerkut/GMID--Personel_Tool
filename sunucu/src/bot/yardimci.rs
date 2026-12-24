@@ -129,6 +129,7 @@ fn olay(bot: &Arc<Bot>, i: usize, tur: &str, d: &Value) {
     let mut y = muzik.yardimci.lock().unwrap_or_else(|e| e.into_inner());
     match tur {
         "READY" => {
+            muzik.gecit_yenilendi();
             let kimlik = d["user"]["id"].as_str().unwrap_or("").to_string();
             let ad = d["user"]["username"].as_str().unwrap_or("?");
             let uyg = d["application"]["id"].as_str().unwrap_or("");
@@ -151,12 +152,9 @@ fn olay(bot: &Arc<Bot>, i: usize, tur: &str, d: &Value) {
                 y.1.remove(g);
             }
         }
-        "VOICE_SERVER_UPDATE" => muzik.ses_sunucusu(d),
+        "VOICE_SERVER_UPDATE" => muzik.siraya(muzik.ses_sunucusu(d)),
         "VOICE_STATE_UPDATE" if d["user_id"].as_str() == Some(y.0.as_str()) => {
-            if let Some(g) = muzik.kendi_ses_durumu(d) {
-                let b = bot.clone();
-                tokio::spawn(async move { b.muzikler[i].atildi(&g).await });
-            }
+            muzik.siraya(muzik.kendi_ses_durumu(d));
         }
         _ => {}
     }
