@@ -993,7 +993,7 @@ fn capture(
         SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
     }
     let mut down = Downmix::new(o.as_ref().map_or(RATE as u32, |x| x.rate));
-    let mut aygit = system.then(&cikis).flatten();
+    let mut aygit = system.then(cikis).flatten();
     let mut bakis = std::time::Instant::now();
     let mut chunk: Vec<i16> = Vec::with_capacity(RATE);
     // Bilgisayarın sesi: hiçbir şey çalmazken Windows örnek göndermez. Zaman çizelgesi kaymasın diye geçen süre
@@ -1032,7 +1032,7 @@ fn capture(
             }
             if let Some(x) = &o {
                 down = Downmix::new(x.rate);
-                aygit = system.then(&cikis).flatten();
+                aygit = system.then(cikis).flatten();
             }
         }
         if let Some(o) = &o {

@@ -98,7 +98,7 @@ pub struct RtssApp {
 impl RtssApp {
     pub fn fps(&self) -> Option<f32> {
         let dt = self.time1.wrapping_sub(self.time0);
-        (dt > 0 && self.frames > 0).then(|| self.frames as f32 * 1000.0 / dt as f32)
+        (dt > 0 && self.frames > 0).then_some(self.frames as f32 * 1000.0 / dt as f32)
     }
 }
 
