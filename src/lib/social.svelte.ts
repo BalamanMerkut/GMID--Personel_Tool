@@ -439,6 +439,17 @@ function baglan() {
   if (!sosyal.anahtar || ws) return;
   const w = new WebSocket(sosyal.sunucu.replace(/^http/, "ws") + "/ws");
   ws = w;
+  let sonSes = Date.now();
+  // Sunucu yarım dakikada bir "nabız" yollar. Bilgisayar uyudu ya da internet yarım koptuysa bağlantı açık görünür
+  // ama ses gelmez: 90 sn sessizlikte kendimiz kapatıp yeniden bağlanırız (nabız yollamayan eski sunucuda bakılmaz).
+  let nabizli = false;
+  const bekci = setInterval(() => {
+    if (ws !== w) clearInterval(bekci);
+    else if (nabizli && Date.now() - sonSes > 90_000) {
+      w.close();
+      koptu();
+    }
+  }, 10_000);
   w.onopen = () => {
     sosyal.ulasilamiyor = false;
     w.send(JSON.stringify({ tip: "merhaba", anahtar: sosyal.anahtar }));
@@ -450,6 +461,7 @@ function baglan() {
     for (const f of wsEk) f({ tip: "baglandi" });
   };
   w.onmessage = (e) => {
+    sonSes = Date.now();
     let v: Record<string, unknown>;
     try {
       v = JSON.parse(e.data as string);
@@ -457,6 +469,9 @@ function baglan() {
       return;
     }
     switch (v.tip) {
+      case "nabiz":
+        nabizli = true;
+        break;
       case "liste": {
         const yeni: Record<string, Kisi> = {};
         for (const k of v.kisiler as Kisi[]) yeni[k.id] = k;
@@ -548,7 +563,8 @@ function baglan() {
         break;
     }
   };
-  w.onclose = () => {
+  const koptu = () => {
+    clearInterval(bekci);
     // Çıkışta bırakılmış eski bağlantı: yenisine dokunmasın.
     if (ws !== w) return;
     ws = null;
@@ -564,6 +580,7 @@ function baglan() {
       }
     }
   };
+  w.onclose = koptu;
 }
 
 /** Şu an oynanan oyun (paylaşım açıksa) sunucuya. */

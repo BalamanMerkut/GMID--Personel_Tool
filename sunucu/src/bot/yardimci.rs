@@ -4,7 +4,7 @@
 //! `GMID_MUZIK3_TOKEN`). Yardımcının işi yalnız çalmaktır: komutlar, paneller, kartlar hep ana bottandır.
 //! Şifre yoksa hiçbir şey açılmaz.
 
-use super::{adres, Bot, GECIT};
+use super::{gecide_baglan, Bot};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -55,9 +55,9 @@ pub fn baslat(bot: &Arc<Bot>, sifreler: Vec<String>) {
 
 /// Bağlantı bitene kadar döner: (neden, yeniden denemek anlamsız mı).
 async fn baglan(bot: &Arc<Bot>, i: usize, sifre: &str) -> (String, bool) {
-    let ws = match tokio_tungstenite::connect_async(adres("GMID_BOT_GECIT", GECIT)).await {
-        Ok((ws, _)) => ws,
-        Err(e) => return (format!("bağlanılamadı: {e}"), false),
+    let ws = match gecide_baglan().await {
+        Ok(ws) => ws,
+        Err(e) => return (e, false),
     };
     let (mut tx, mut rx) = ws.split();
     let (gtx, mut grx) = tokio::sync::mpsc::unbounded_channel::<String>();

@@ -239,6 +239,14 @@ pub fn uygulama(s: Arc<Sunucu>) -> Router {
         .with_state(s)
 }
 
+/// Düzenli iş zamanlayıcısı. Bilgisayar uyuduysa kaçırılan turlar uyanınca art arda koşulmaz (8 saat uykudan
+/// sonra 160 yayın taraması), bir kez koşulup düzene dönülür.
+pub(crate) fn aralikli(ne_kadar: std::time::Duration) -> tokio::time::Interval {
+    let mut t = tokio::time::interval(ne_kadar);
+    t.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    t
+}
+
 async fn kapanis() {
     let ctrl_c = async {
         let _ = tokio::signal::ctrl_c().await;
@@ -330,7 +338,7 @@ async fn main() {
     // Süresi dolan oturumlar günde bir temizlenir.
     let s2 = s.clone();
     tokio::spawn(async move {
-        let mut t = tokio::time::interval(std::time::Duration::from_secs(24 * 3600));
+        let mut t = crate::aralikli(std::time::Duration::from_secs(24 * 3600));
         loop {
             t.tick().await;
             let n = s2.db().temizle();
@@ -342,7 +350,7 @@ async fn main() {
     // Oyun gecesi hatırlatması: dakikada bir bakılır (başlamasına 15 dk kalanlar).
     let s7 = s.clone();
     tokio::spawn(async move {
-        let mut t = tokio::time::interval(std::time::Duration::from_secs(60));
+        let mut t = crate::aralikli(std::time::Duration::from_secs(60));
         loop {
             t.tick().await;
             let s8 = s7.clone();
@@ -359,7 +367,7 @@ async fn main() {
     // Gece yedeği: açılışta ve 6 saatte bir bakılır; o günün yedeği yoksa alınır, en yeni 7 gün kalır.
     let s5 = s.clone();
     tokio::spawn(async move {
-        let mut t = tokio::time::interval(std::time::Duration::from_secs(6 * 3600));
+        let mut t = crate::aralikli(std::time::Duration::from_secs(6 * 3600));
         loop {
             t.tick().await;
             let s6 = s5.clone();
@@ -373,7 +381,7 @@ async fn main() {
     // Süresi dolan klipler (7 gün) saatte bir silinir; aldıkları beğeniler profilde kalır.
     let s3 = s.clone();
     tokio::spawn(async move {
-        let mut t = tokio::time::interval(std::time::Duration::from_secs(3600));
+        let mut t = crate::aralikli(std::time::Duration::from_secs(3600));
         loop {
             t.tick().await;
             let s4 = s3.clone();

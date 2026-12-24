@@ -394,7 +394,9 @@ pub fn start(app: &AppHandle) {
             if auto {
                 app.state::<Updater>().check(&app);
             }
-            std::thread::sleep(Duration::from_secs(6 * 3600));
+            // İnternet o an yoksa 6 saat beklenmez.
+            let olmadi = auto && app.state::<Updater>().status().error.is_some();
+            std::thread::sleep(Duration::from_secs(if olmadi { 15 * 60 } else { 6 * 3600 }));
         }
     });
 }

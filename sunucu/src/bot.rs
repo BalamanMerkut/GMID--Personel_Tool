@@ -1641,10 +1641,24 @@ enum Son {
     Kalici(String),
 }
 
+/// Discord ağ geçidine bağlanır. Süre sınırı şart: internet yarım koptuğunda bağlantı isteği hiç dönmeyebilir ve
+/// bot sunucu yeniden başlatılana kadar kapalı kalırdı.
+async fn gecide_baglan() -> Result<
+    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>,
+    String,
+> {
+    let istek = tokio_tungstenite::connect_async(adres("GMID_BOT_GECIT", GECIT));
+    match tokio::time::timeout(Duration::from_secs(20), istek).await {
+        Ok(Ok((ws, _))) => Ok(ws),
+        Ok(Err(e)) => Err(format!("bağlanılamadı: {e}")),
+        Err(_) => Err("bağlanılamadı: Discord yanıt vermiyor".into()),
+    }
+}
+
 async fn baglan(bot: &Arc<Bot>, token: &str, kuyruk: &std::sync::mpsc::Sender<Is>) -> Son {
-    let ws = match tokio_tungstenite::connect_async(adres("GMID_BOT_GECIT", GECIT)).await {
-        Ok((ws, _)) => ws,
-        Err(e) => return Son::Kopukluk(format!("bağlanılamadı: {e}")),
+    let ws = match gecide_baglan().await {
+        Ok(ws) => ws,
+        Err(e) => return Son::Kopukluk(e),
     };
     let (mut tx, mut rx) = ws.split();
     // Müzik botunun ses kanalına girme/çıkma istekleri (op 4) bu bağlantıdan gider.
@@ -1656,7 +1670,9 @@ async fn baglan(bot: &Arc<Bot>, token: &str, kuyruk: &std::sync::mpsc::Sender<Is
     let mut sira: Option<u64> = None;
     let mut cevap_geldi = true;
     let mut kalp: Option<tokio::time::Interval> = None;
+    let son_selam = tokio::time::Instant::now() + Duration::from_secs(30);
     loop {
+        let kalp_yok = kalp.is_none();
         let atis = async {
             match kalp.as_mut() {
                 Some(k) => {
@@ -1666,6 +1682,10 @@ async fn baglan(bot: &Arc<Bot>, token: &str, kuyruk: &std::sync::mpsc::Sender<Is
             }
         };
         tokio::select! {
+            // Bağlandı ama Discord hiç selam vermedi: kalp atışı da olmadığı için sonsuza kadar beklenirdi.
+            _ = tokio::time::sleep_until(son_selam), if kalp_yok => {
+                return Son::Kopukluk("Discord selam vermedi".into());
+            }
             _ = atis => {
                 if !cevap_geldi {
                     return Son::Kopukluk("Discord yanıt vermiyor".into());
@@ -1861,7 +1881,7 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
     let (b4, k4) = (bot.clone(), kuyruk.clone());
     tokio::spawn(async move {
         tokio::time::sleep(Duration::from_secs(60)).await;
-        let mut t = tokio::time::interval(Duration::from_secs(30 * 60));
+        let mut t = crate::aralikli(Duration::from_secs(30 * 60));
         let mut tur = 0u64;
         loop {
             t.tick().await;
@@ -1881,7 +1901,7 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
     let (b5, k5) = (bot.clone(), kuyruk.clone());
     tokio::spawn(async move {
         tokio::time::sleep(Duration::from_secs(60)).await;
-        let mut t = tokio::time::interval(Duration::from_secs(3 * 60));
+        let mut t = crate::aralikli(Duration::from_secs(3 * 60));
         let mut tur = 0u64;
         loop {
             t.tick().await;
@@ -1897,7 +1917,7 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
     // Müzik: biten şarkılar silinir, boş/yalnız kalan odadan çıkılır.
     let b3 = bot.clone();
     tokio::spawn(async move {
-        let mut t = tokio::time::interval(Duration::from_secs(5));
+        let mut t = crate::aralikli(Duration::from_secs(5));
         loop {
             t.tick().await;
             for (i, m) in b3.muzikler.iter().enumerate() {
@@ -1931,7 +1951,7 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
     // Oyuncu ilanlarının süresi (soru, kapanış, kartın silinmesi).
     let (b2, k2) = (bot.clone(), kuyruk.clone());
     tokio::spawn(async move {
-        let mut t = tokio::time::interval(Duration::from_secs(20));
+        let mut t = crate::aralikli(Duration::from_secs(20));
         loop {
             t.tick().await;
             for is in b2.durum().lfg_suresi_dolan(crate::db::simdi()) {

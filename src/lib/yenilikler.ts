@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 327, tarih: "2026-12-23", baslik: "Bilgisayar uyanınca her şey yeniden bağlanır", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Bilgisayar uyuyup uyanınca ya da internet yarım kopunca Sosyal ve bot kendiliğinden yeniden bağlanır.", git: "feed" },
+      { yazi: "Bilgisayarı kapanan ya da uyuyan arkadaşın çevrimiçi görünmeye devam etmez." },
+      { yazi: "O an internet yoksa güncelleme 6 saat beklemez, 10-15 dakika sonra yeniden denenir." },
+    ],
+  },
+  {
     v: 326, tarih: "2026-12-23", baslik: "Ses Paneli açıkken sesin kesilmez", nerede: "uygulama",
     maddeler: [
       { yazi: "Kulaklık çıkıp takılınca ya da bilgisayar uyanınca Ses Paneli kendiliğinden yeniden bağlanır; arkadaşların seni duymaya devam eder.", git: "soundpad" },

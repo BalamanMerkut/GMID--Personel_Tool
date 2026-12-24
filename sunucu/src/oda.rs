@@ -379,7 +379,7 @@ pub fn sakla(s: Arc<Sunucu>) {
     tokio::spawn(async move {
         let mut son = String::new();
         let mut son_yazma = 0;
-        let mut t = tokio::time::interval(Duration::from_secs(2));
+        let mut t = crate::aralikli(Duration::from_secs(2));
         loop {
             t.tick().await;
             let mut odalar = s.odalar.hepsi();

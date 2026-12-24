@@ -57,10 +57,17 @@ async fn oturum(mut sock: WebSocket, s: Arc<Sunucu>) {
     s.durum.kaydol(&kisi.id, ozel_tx.clone());
     let mut nabiz = tokio::time::interval(Duration::from_secs(30));
     nabiz.tick().await;
-    if gonder(&mut sock, s.durum.liste_mesaji()).await {
+    let mut son_ses = std::time::Instant::now();
+    let nabiz_mesaji = json!({ "tip": "nabiz" }).to_string();
+    // İlk nabız hemen: uygulama bu sunucunun nabız yolladığını baştan bilsin.
+    if gonder(&mut sock, s.durum.liste_mesaji()).await
+        && gonder(&mut sock, nabiz_mesaji.clone()).await
+    {
         loop {
             tokio::select! {
-                gelen = sock.recv() => match gelen {
+                gelen = sock.recv() => {
+                    son_ses = std::time::Instant::now();
+                    match gelen {
                     Some(Ok(Message::Text(t))) => {
                         if let Ok(v) = serde_json::from_str::<Value>(&t) {
                             if v["tip"] == "yayin-sinyal" {
@@ -80,6 +87,7 @@ async fn oturum(mut sock: WebSocket, s: Arc<Sunucu>) {
                     }
                     Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break,
                     Some(Ok(_)) => {}
+                    }
                 },
                 giden = rx.recv() => match giden {
                     Ok(m) => if !gonder(&mut sock, m).await { break },
@@ -89,7 +97,16 @@ async fn oturum(mut sock: WebSocket, s: Arc<Sunucu>) {
                 },
                 Some(m) = ozel.recv() => if !gonder(&mut sock, m).await { break },
                 // Arada modem/proxy bağlantıyı sessizce kesmesin.
-                _ = nabiz.tick() => if sock.send(Message::Ping(Vec::new().into())).await.is_err() { break },
+                // Uygulama ping'e kendiliğinden yanıt verir: 100 sn hiç ses yoksa karşı bilgisayar uyumuş ya da
+                // interneti gitmiştir, "çevrimiçi" kalmasın. `nabiz` mesajı uygulamanın aynı şeyi anlaması içindir.
+                _ = nabiz.tick() => {
+                    if son_ses.elapsed() > Duration::from_secs(100)
+                        || sock.send(Message::Ping(Vec::new().into())).await.is_err()
+                        || !gonder(&mut sock, nabiz_mesaji.clone()).await
+                    {
+                        break;
+                    }
+                }
             }
         }
     }

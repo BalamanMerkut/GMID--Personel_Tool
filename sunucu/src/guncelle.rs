@@ -167,7 +167,12 @@ pub async fn dongu(mesgul: impl Fn() -> bool) {
                     );
                 }
             }
-            Ok(Err(e)) => eprintln!("[güncelleme] {e}"),
+            Ok(Err(e)) => {
+                // İnternet o an yoksa 6 saat beklenmez.
+                eprintln!("[güncelleme] {e}; 10 dakika sonra yeniden denenecek");
+                tokio::time::sleep(Duration::from_secs(600)).await;
+                continue;
+            }
             Err(_) => {}
         }
         tokio::time::sleep(Duration::from_secs(6 * 3600)).await;
