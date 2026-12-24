@@ -878,3 +878,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.353 · Küçük pencere
 
 - [ ] Pencereyi küçült, menüyü genişlet, Ajanda → Hatırlatıcılar'ı aç: üstteki düğmeler üst üste binmemeli, hatırlatıcı adları tam okunmalı.
+
+## v0.354 · Oyun yükünü oyun kartından kopyala
+
+- [ ] En az 10 dakika oyna, oyundan çık, GMID'i kapatmadan Giriş Salonu'nu aç. Oyun kartının altındaki "Özeti kopyala"ya bas, sohbete Ctrl+V ile yapıştır.

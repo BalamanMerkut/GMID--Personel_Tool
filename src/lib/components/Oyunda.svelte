@@ -7,7 +7,7 @@
   import Icon from "../Icon.svelte";
   import type { IconName } from "../icons";
   import { ago } from "../time";
-  import { SON } from "../yenilikler";
+  import { oyunSuresi, yukKopyala, yukToplami, yuzde } from "../oyunYuku";
   import { notify } from "../toast.svelte";
   import type { OyundaDurum } from "../types";
   import Bilgi from "./Bilgi.svelte";
@@ -37,34 +37,11 @@
     { hafif: false, ad: "Normal", alt: "Klip kaydı, sesli komutlar ve indirmeler çalışır.", simge: "check" },
     { hafif: true, ad: "En hafif", alt: "Hepsi durur, oyun kapanınca geri gelir.", simge: "bolt" },
   ];
-  const yuzde = (v: number) => `%${v.toFixed(1).replace(".", ",")}`;
   const son = $derived(d?.son ?? null);
-  const toplam = $derived(son ? son.yuk.reduce((t, y) => ({ islemci: t.islemci + y.islemci, ekran: t.ekran + y.ekran }), { islemci: 0, ekran: 0 }) : null);
+  const toplam = $derived(son && yukToplami(son.yuk));
   /** Parça çubukları en çok yorana göre; hepsi çok küçükse dolu görünmesin diye en az %5'lik ölçek. */
   const olcek = $derived(son ? Math.max(5, ...[...son.yuk, ...(d?.digerleri ?? [])].map((y) => Math.max(y.ekran, y.islemci))) : 5);
 
-  /** Yapıştırılınca sebebi tek başına anlatan özet: ölçüm, klip kaydının ayarı ve varsa FPS denemesi. */
-  async function kopyala() {
-    if (!son || !toplam) return;
-    const [k, e] = await Promise.all([api.replay.status().catch(() => null), api.fps.etki().catch(() => null)]);
-    const satir = (y: { ad: string; ekran: number; islemci: number }) => `- ${y.ad}: ekran kartı ${yuzde(y.ekran)}, işlemci ${yuzde(y.islemci)}`;
-    const f = e?.sonuc;
-    const metin = [
-      `GMID oyun yükü · sürüm ${SON.v}`,
-      `${son.oyun} · ${sure(son.dakika)} · ${son.olcum} ölçüm · ${son.hafif ? "En hafif" : "Normal"}`,
-      d?.karar?.yazi,
-      `GMID toplam: ekran kartı ${yuzde(toplam.ekran)}, işlemci ${yuzde(toplam.islemci)}`,
-      ...son.yuk.map(satir),
-      ...(d?.digerleri.length ? ["Diğer programlar:", ...d.digerleri.map(satir)] : []),
-      k && `Klip kaydı: ${k.settings.enabled ? { light: "oyunda hafif", full: "oyunda tam", off: "oyunda kapalı" }[k.settings.game] : "kapalı"} · ${k.settings.fps ? `${k.settings.fps} FPS` : "ekran hızında"} · ${k.encoder ?? "kodlayıcı yok"}${k.settings.allMonitors ? " · bütün ekranlar" : ""}`,
-      f && `FPS denemesi (${f.oyun}): GMID açık ${Math.round(f.acik)} (en düşük ${Math.round(f.acikDip)}), uykuda ${Math.round(f.kapali)} (en düşük ${Math.round(f.kapaliDip)})`,
-    ];
-    await navigator.clipboard.writeText(metin.filter(Boolean).join("\n")).then(
-      () => notify("Özet kopyalandı, Ctrl+V ile yapıştırabilirsin", "check"),
-      () => notify("Kopyalanamadı", "info"),
-    );
-  }
-  const sure = (dk: number) => (dk < 1 ? "1 dk'dan kısa" : dk < 60 ? `${dk} dk` : `${Math.floor(dk / 60)} sa${dk % 60 ? ` ${dk % 60} dk` : ""}`);
 </script>
 
 <section class="panel oyunda">
@@ -85,9 +62,9 @@
   {#if son && toplam}
     <div class="rapor">
       <div class="rust">
-        <span class="small"><b>Son oyunda GMID'in yükü</b>{" "}<span class="sub">· {son.oyun} · {sure(son.dakika)} · {ago(son.at, Date.now())}{son.hafif ? " · en hafifte" : ""}</span></span>
+        <span class="small"><b>Son oyunda GMID'in yükü</b>{" "}<span class="sub">· {son.oyun} · {oyunSuresi(son.dakika)} · {ago(son.at, Date.now())}{son.hafif ? " · en hafifte" : ""}</span></span>
         <span class="tnum small topl">ekran kartı <b>{yuzde(toplam.ekran)}</b> · işlemci <b>{yuzde(toplam.islemci)}</b></span>
-        <button class="btn ghost sm" onclick={kopyala}><Icon name="copy" size={14} />Özeti kopyala</button>
+        <button class="btn ghost sm" onclick={() => yukKopyala(d)}><Icon name="copy" size={14} />Özeti kopyala</button>
       </div>
       {#if d?.karar}<p class="karar" class:iyi={d.karar.iyi}><Icon name={d.karar.iyi ? "check" : "bolt"} size={16} />{d.karar.yazi}</p>{/if}
       {#each son.yuk.slice(0, 5) as y (y.ad)}

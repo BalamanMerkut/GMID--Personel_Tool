@@ -9,6 +9,7 @@
   import { requestFocus } from "../../focus.svelte";
   import Icon from "../../Icon.svelte";
   import { oyunNotuAc } from "../../oyunNotu";
+  import { yukKopyala, yukToplami, yuzde } from "../../oyunYuku";
   import type { OyunSonu } from "../../oyunSonu";
   import { ago, playtime } from "../../time";
   import { notify } from "../../toast.svelte";
@@ -36,7 +37,7 @@
     return () => void stop.then((f) => f());
   });
   const rapor = $derived(yuk?.son && yuk.karar && yuk.son.at >= o.bas && yuk.son.at <= o.son + 120_000 ? yuk.son : null);
-  const yuzde = (n: "ekran" | "islemci") => `%${rapor!.yuk.reduce((t, y) => t + y[n], 0).toFixed(1).replace(".", ",")}`;
+  const toplam = $derived(rapor && yukToplami(rapor.yuk));
 
   const notAl = () => void oyunNotuAc(o.oyun.name, onnavigate).catch((e) => notify(String(e), "info"));
 </script>
@@ -73,13 +74,16 @@
     {#if o.oyun.launch}<button class="btn sm" onclick={() => void api.games.launch(o.oyun.id).catch((e) => notify(String(e), "info"))}><Icon name="play" size={14} />Yeniden oyna</button>{/if}
     <button class="btn ghost sm" onclick={notAl} title="Bu oyunun notunu aç"><Icon name="note" size={14} />Not al</button>
   </div>
-  {#if rapor && yuk?.karar}
-    <button class="yuk" class:iyi={yuk.karar.iyi} onclick={() => onnavigate("gamemode")} title="Oyun Modu'nda ayrıntısını gör">
+  {#if toplam && yuk?.karar}
+    <div class="yuk" class:iyi={yuk.karar.iyi}>
+      <button class="ac" onclick={() => onnavigate("gamemode")} title="Oyun Modu'nda ayrıntısını gör">
       <Icon name={yuk.karar.iyi ? "check" : "bolt"} size={16} />
       <span class="kr">{yuk.karar.yazi}</span>
-      <span class="gm tnum">GMID: ekran kartı <b>{yuzde("ekran")}</b> · işlemci <b>{yuzde("islemci")}</b></span>
+      <span class="gm tnum">GMID: ekran kartı <b>{yuzde(toplam.ekran)}</b> · işlemci <b>{yuzde(toplam.islemci)}</b></span>
       <Icon name="chevr" size={14} />
-    </button>
+      </button>
+      <button class="btn ghost sm" onclick={() => yukKopyala(yuk)} title="Oyun takılıyorsa sebebini anlatan yazıyı kopyalar"><Icon name="copy" size={14} />Özeti kopyala</button>
+    </div>
   {/if}
   <button class="kapat" onclick={onkapat} title="Özeti kapat" aria-label="Özeti kapat"><Icon name="x" size={16} /></button>
 </section>
@@ -108,8 +112,10 @@
   .oy { position: absolute; left: 6px; bottom: 6px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, 0.65); color: #fff; }
   .isler { display: flex; flex-direction: column; gap: 8px; }
   .isler .btn { justify-content: center; }
-  .yuk { flex: 1 0 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin-right: -32px; padding: 9px 14px; border: 1px solid rgba(227, 194, 112, 0.3); border-radius: 11px; background: rgba(0, 0, 0, 0.3); color: var(--gold); font-size: 13.5px; text-align: left; cursor: pointer; transition: border-color 0.15s; }
-  .yuk:hover { border-color: var(--gold); }
+  .yuk { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; margin-right: -32px; padding: 5px 6px 5px 4px; border: 1px solid rgba(227, 194, 112, 0.3); border-radius: 13px; background: rgba(0, 0, 0, 0.3); color: var(--gold); }
+  .yuk .btn { flex: none; }
+  .ac { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 6px 10px; border: 0; border-radius: 9px; background: none; color: inherit; font-size: 13.5px; text-align: left; cursor: pointer; transition: background 0.15s; }
+  .ac:hover { background: rgba(255, 255, 255, 0.06); }
   .yuk.iyi { color: var(--teal); border-color: rgba(255, 255, 255, 0.12); }
   .kr { font-weight: 600; }
   .gm { margin-left: auto; color: rgba(233, 236, 241, 0.72); }

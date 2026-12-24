@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 354, tarih: "2026-12-24", baslik: "Oyun yükü özeti oyun kartında", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Oyundan çıkınca Giriş Salonu'ndaki oyun kartında \"Özeti kopyala\" var: GMID'in ve diğer programların o oyundaki yükünü yazı olarak kopyalar.", git: "home" },
+      { yazi: "Altın Salonu'nda oyun kartları ve istatistik kutuları küçük pencerede yan yana sığıyor.", git: "salon" },
+    ],
+  },
+  {
     v: 353, tarih: "2026-12-24", baslik: "Küçük pencerede de her şey yerinde", nerede: "uygulama",
     maddeler: [
       { yazi: "Ajanda'nın üstündeki kısayollar, menü genişken arama düğmesinin üstüne binmiyor.", git: "reminders" },

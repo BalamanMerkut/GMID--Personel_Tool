@@ -86,7 +86,7 @@
   .ses-ayar { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
   .baslik { margin: 4px 2px 10px; font-family: var(--f-display); font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: var(--muted); }
   .kartlar { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
-  .kartlar.uc { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .kartlar.uc { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
   .oyun { container-type: inline-size; position: relative; display: flex; flex-direction: column; padding: 0; border-radius: 22px; overflow: hidden; text-align: left; border: 1px solid var(--line-2); background: var(--z); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35); transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s; }
   .oyun:hover, .oyun:focus-visible { transform: translateY(-5px); border-color: var(--gold); box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--gold); }
   .resim { position: relative; height: 172px; display: grid; place-items: center; overflow: hidden; }

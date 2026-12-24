@@ -124,7 +124,7 @@
   .bos { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 44px 20px; text-align: center; }
   .bos .sub { max-width: 460px; }
   .buyuk { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; color: var(--gold); background: rgba(227, 194, 112, 0.12); }
-  .kutular { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 12px; }
+  .kutular { text-align: center; display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 12px; }
   .kutular .panel { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 10px; }
   .kutular b { font-family: var(--f-display); font-size: 20px; white-space: nowrap; }
   .kutular span { font-size: 12.5px; color: var(--muted, #a2978a); }
