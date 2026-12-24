@@ -91,10 +91,11 @@ fn show_window(app: &AppHandle) {
                 .visible(false)
                 .build()?,
         };
+        let boyut = crate::boyut::kucuge(&w, SIZE);
         if let Ok(Some(m)) = w.primary_monitor() {
             let s = m.scale_factor();
             let area = m.work_area();
-            let (wd, ht) = ((SIZE.0 * s) as i32, (SIZE.1 * s) as i32);
+            let (wd, ht) = ((boyut.0 * s) as i32, (boyut.1 * s) as i32);
             let _ = w.set_position(tauri::PhysicalPosition::new(
                 area.position.x + (area.size.width as i32 - wd) / 2,
                 area.position.y + (area.size.height as i32 - ht) / 2,

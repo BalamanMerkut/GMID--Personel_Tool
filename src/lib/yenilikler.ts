@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 331, tarih: "2026-12-23", baslik: "Oyun paneli de büyük ekranda büyür", nerede: "uygulama",
+    maddeler: [
+      { yazi: "2K ve 4K ekranda Oyun İçi Panel, bildirimler, uyarılar ve sesle yazma göstergesi de büyür." },
+      { yazi: "Hepsi Ayarlar'daki yazı boyutu seçimine uyar.", git: "settings/gorunum" },
+    ],
+  },
+  {
     v: 330, tarih: "2026-12-23", baslik: "Büyük ekranda yazılar büyür", nerede: "uygulama",
     maddeler: [
       { yazi: "2K ve 4K ekranda pencere büyüyünce yazılar ve düğmeler de büyür." },

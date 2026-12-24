@@ -11,8 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{
-    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder,
+    AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
 
 pub const OSD: &str = "osd";
@@ -138,7 +137,8 @@ pub fn show_toast(app: &AppHandle, icon: &str, title: &str, text: impl Into<Stri
             .filter(|a| a.is_visible().unwrap_or(false))
             .and_then(|a| a.outer_size().ok())
             .map_or(0, |s| s.height as i32);
-        place_above(&w, OSD_SIZE, above);
+        let boyut = crate::boyut::kucuge(&w, OSD_SIZE);
+        place_above(&w, boyut, above);
         show_no_activate(&w);
         // Tıklamalar alttaki oyuna/pencereye geçsin. Pencere ekrana çıktıktan sonra yapılmalı
         // (bazı sistemlerde gizli pencerede bu işlem başarısız olur).
@@ -200,7 +200,8 @@ pub fn dictation_view(app: &AppHandle, state: &str, secs: u32) {
             None => tool_window(app, DICTATION, DICTATION_SIZE)?,
         };
         let _ = app.emit_to(DICTATION, "dikte", &view);
-        place(&w, DICTATION_SIZE, Corner::BottomCenter);
+        let boyut = crate::boyut::kucuge(&w, DICTATION_SIZE);
+        place(&w, boyut, Corner::BottomCenter);
         show_no_activate(&w);
         let _ = w.set_ignore_cursor_events(true);
         Ok(())
@@ -267,7 +268,8 @@ fn show_alerts(app: &AppHandle) {
             .ok()
             .and_then(|h| *h)
             .unwrap_or(160.0);
-        place(&w, (ALERTS_WIDTH, height), Corner::BottomRight);
+        let boyut = crate::boyut::kucuge(&w, (ALERTS_WIDTH, height));
+        place(&w, boyut, Corner::BottomRight);
         show_no_activate(&w);
         Ok(())
     });
@@ -297,10 +299,7 @@ pub fn fit_alerts(app: &AppHandle, height: f64) {
         *h = Some(height);
     }
     if let Some(w) = app.get_webview_window(ALERTS) {
-        // Bazı sistemlerde boyutu sabit pencereler yeniden boyutlandırılamaz; kısa süreliğine aç.
-        let _ = w.set_resizable(true);
-        let _ = w.set_size(LogicalSize::new(ALERTS_WIDTH, height));
-        let _ = w.set_resizable(false);
+        let boyut = crate::boyut::kucuge(&w, (ALERTS_WIDTH, height));
         // Bazı sistemler boyutu hemen ya da tam uygulamaz; yerleşimi gerçek boyuta göre yap.
         let actual = w
             .outer_size()
@@ -308,8 +307,8 @@ pub fn fit_alerts(app: &AppHandle, height: f64) {
             .zip(w.scale_factor().ok())
             .map(|(s, f)| s.height as f64 / f)
             .filter(|h| *h > 0.0)
-            .unwrap_or(height);
-        place(&w, (ALERTS_WIDTH, actual), Corner::BottomRight);
+            .unwrap_or(boyut.1);
+        place(&w, (boyut.0, actual), Corner::BottomRight);
     }
 }
 

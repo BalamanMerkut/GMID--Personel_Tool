@@ -145,6 +145,7 @@ pub fn show(app: &AppHandle) {
     crate::window::on_ui_thread(app, "Oyun paneli", move |app| {
         let w = window(app)?;
         place(&w, rect);
+        crate::boyut::panele(&w);
         let _ = tauri::Emitter::emit_to(app, PANEL, "panel-open", &info);
         // Önce odak almadan göster; etkileşim kipinde ardından odak alınır.
         crate::overlay::show_no_activate(&w);

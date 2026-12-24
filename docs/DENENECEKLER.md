@@ -772,3 +772,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 - [ ] GMID'i tam ekran yap: yazılar rahat okunmalı, küçültünce normale dönmeli.
 - [ ] Ayarlar → Genel → Görünüm'de boyutu değiştir: hemen uygulanmalı.
+
+## v0.331 · Oyun paneli
+
+- [ ] Oyundayken paneli aç: yazılar rahat okunmalı, kenarda kesilen yer olmamalı.
+- [ ] Bir sayaç kur, süresi dolunca çıkan uyarı ve köşe bildirimi kesilmeden görünmeli.

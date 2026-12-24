@@ -1,10 +1,11 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Yazı ve düğme boyutu: ana pencerenin yakınlaştırması. "Otomatik"te pencere büyüdükçe (2K ve 4K ekranlar)
-//! arayüz de büyür; elle seçilen boyut, pencere daraltılınca ekrana sığacak kadar küçülür.
+//! arayüz de büyür; elle seçilen boyut, pencere daraltılınca ekrana sığacak kadar küçülür. Oyun İçi Panel,
+//! bildirimler, uyarılar ve sesle yazma göstergesi de aynı ayara uyar.
 
 use crate::db::Db;
 use std::sync::atomic::{AtomicU32, Ordering};
-use tauri::{Manager, WebviewWindow};
+use tauri::{LogicalSize, Manager, WebviewWindow};
 
 /// Yüzde olarak seçilen boyut; 0 = otomatik.
 const KEY: &str = "ui.boyut";
@@ -27,27 +28,74 @@ fn yuzde(secim: u32, en: f64, boy: f64) -> u32 {
     secim.clamp(100, 150).min(sigan.max(100))
 }
 
-/// Pencerenin boyutuna göre yakınlaştırır. `zorla`: pencere yeni açıldı ya da ayar değişti.
-pub fn uygula(w: &WebviewWindow, zorla: bool) {
-    let (Ok(b), Ok(olcek)) = (w.inner_size(), w.scale_factor()) else {
-        return;
-    };
+fn secim(w: &WebviewWindow) -> u32 {
+    w.try_state::<Db>()
+        .and_then(|d| d.setting_json::<u32>(KEY))
+        .unwrap_or(0)
+}
+
+/// Pencerenin şu anki boyutuna göre yüzde; simge durumundaysa `None`.
+fn pencereye_gore(w: &WebviewWindow) -> Option<u32> {
+    let (b, olcek) = (w.inner_size().ok()?, w.scale_factor().ok()?);
     // Simge durumuna küçülünce boyut 0 gelir.
     if b.width == 0 || b.height == 0 || olcek <= 0.0 {
-        return;
+        return None;
     }
-    let secim = w
-        .try_state::<Db>()
-        .and_then(|d| d.setting_json::<u32>(KEY))
-        .unwrap_or(0);
-    let y = yuzde(
-        secim,
+    Some(yuzde(
+        secim(w),
         f64::from(b.width) / olcek,
         f64::from(b.height) / olcek,
-    );
-    if (SON.swap(y, Ordering::SeqCst) != y || zorla) && w.set_zoom(f64::from(y) / 100.0).is_err() {
-        crate::log!("Yazı boyutu uygulanamadı (%{y})");
+    ))
+}
+
+fn yakinlastir(w: &WebviewWindow, y: u32) {
+    if w.set_zoom(f64::from(y) / 100.0).is_err() {
+        crate::log!("Yazı boyutu uygulanamadı ({}: %{y})", w.label());
     }
+}
+
+/// Ana pencereyi boyutuna göre yakınlaştırır. `zorla`: pencere yeni açıldı ya da ayar değişti.
+pub fn uygula(w: &WebviewWindow, zorla: bool) {
+    if let Some(y) = pencereye_gore(w) {
+        if SON.swap(y, Ordering::SeqCst) != y || zorla {
+            yakinlastir(w, y);
+        }
+    }
+}
+
+/// Oyun İçi Panel ekranı kaplar: yerine konduktan sonra çağrılır.
+pub fn panele(w: &WebviewWindow) {
+    if let Some(y) = pencereye_gore(w) {
+        yakinlastir(w, y);
+    }
+}
+
+/// Bildirim, uyarı ve gösterge gibi küçük pencereler ekrana göre büyür. Pencerenin boyutu da bu oranla
+/// çarpılmalı (`mantiksal`: %100'deki boyutu); büyütülmüş boyutu döner.
+pub fn kucuge(w: &WebviewWindow, mantiksal: (f64, f64)) -> (f64, f64) {
+    let Ok(Some(m)) = w.primary_monitor() else {
+        return mantiksal;
+    };
+    let olcek = m.scale_factor();
+    let y = yuzde(
+        secim(w),
+        f64::from(m.size().width) / olcek,
+        f64::from(m.size().height) / olcek,
+    );
+    yakinlastir(w, y);
+    let k = f64::from(y) / 100.0;
+    let yeni = (mantiksal.0 * k, mantiksal.1 * k);
+    let ayni = w.inner_size().is_ok_and(|b| {
+        (f64::from(b.width) - yeni.0 * olcek).abs() < 2.0
+            && (f64::from(b.height) - yeni.1 * olcek).abs() < 2.0
+    });
+    if !ayni {
+        // Bazı sistemlerde boyutu sabit pencereler yeniden boyutlandırılamaz; kısa süreliğine açılır.
+        let _ = w.set_resizable(true);
+        let _ = w.set_size(LogicalSize::new(yeni.0, yeni.1));
+        let _ = w.set_resizable(false);
+    }
+    yeni
 }
 
 #[cfg(test)]
