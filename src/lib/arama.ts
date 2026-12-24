@@ -46,6 +46,7 @@ const DERIN: Yer[] = [
 const AYAR: Yer[] = [
   y("settings/genel", "Windows'la başlat ve pencere", "Ayarlar → Genel", "gear", "başlangıç açılışta başlat windows açılış tepsi pencere kapat kapatınca"),
   y("settings/genel", "Bilgisayarı zamanla kapat", "Ayarlar → Genel", "power", "bilgisayarı kapat zamanla kapat yeniden başlat uyku uyut kapanış shutdown pc kapat"),
+  y("settings/gorunum", "Yazı ve düğme boyutu", "Ayarlar → Genel", "palette", "yazı boyutu büyüt küçült yakınlaştır zoom punto büyük yazı küçük yazı ölçek 2k 4k okunmuyor"),
   y("settings/gorunum", "Görünüm ve menü", "Ayarlar → Genel", "palette", "arka plan resim gif video renk tema duvar kağıdı görünüm menü düzenle eski menü sırala gizle"),
   y("settings/bildirimler", "Bildirimler", "Ayarlar → Genel", "bell", "bildirim uyarı ses sustur kapat haber"),
   y("settings/topluluk", "Hesap ve paylaşım", "Ayarlar → Hesap", "users", "hesap gizlilik paylaşım discord giriş çıkış yap neyi görsünler sunucu aç davet"),

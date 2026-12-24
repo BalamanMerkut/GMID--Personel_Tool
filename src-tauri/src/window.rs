@@ -62,6 +62,7 @@ fn show_main_now(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .expect("tauri.conf.json içinde 'main' penceresi tanımlı olmalı");
     let w = WebviewWindowBuilder::from_config(app, &config)?.build()?;
     keep_on_screen(&w);
+    crate::boyut::uygula(&w, true);
     w.set_focus()?;
     Ok(w)
 }

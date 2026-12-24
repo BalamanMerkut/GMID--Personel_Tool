@@ -4,6 +4,7 @@ mod audio;
 mod backup;
 mod belge;
 mod borderless;
+mod boyut;
 mod chime;
 mod clips;
 mod commands;
@@ -125,6 +126,16 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .on_window_event(|w, e| {
+            if w.label() == window::MAIN
+                && matches!(
+                    e,
+                    tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. }
+                )
+            {
+                if let Some(w) = w.app_handle().get_webview_window(w.label()) {
+                    boyut::uygula(&w, false);
+                }
+            }
             if matches!(e, tauri::WindowEvent::Focused(true)) {
                 if let Some(w) = w.app_handle().get_webview_window(w.label()) {
                     uyku::uyandir(&w);
@@ -295,6 +306,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
             commands::set_setting,
+            commands::boyut_uygula,
             commands::take_splash,
             commands::take_pending_route,
             commands::app_info,

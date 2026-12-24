@@ -767,3 +767,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 - [ ] Oyun Modu açıkken Görev Yöneticisi'nden GMID'i sonlandır, yeniden aç: güç planı ve ses çıkışı eski haline dönmeli.
 - [ ] Oyun Modu açıkken Windows'tan başka bir ses çıkışı seç, Oyun Modu'nu kapat: seçtiğin çıkış kalmalı.
+
+## v0.330 · Yazı boyutu
+
+- [ ] GMID'i tam ekran yap: yazılar rahat okunmalı, küçültünce normale dönmeli.
+- [ ] Ayarlar → Genel → Görünüm'de boyutu değiştir: hemen uygulanmalı.

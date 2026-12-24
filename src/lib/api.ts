@@ -65,6 +65,9 @@ export const api = {
     }
   },
 
+  /** Ayarlar'da yazı boyutu değişti: pencere hemen yakınlaşır. */
+  boyutUygula: async (): Promise<void> => (inTauri ? invoke("boyut_uygula") : undefined),
+
   takeSplash: (): Promise<boolean> => (inTauri ? invoke("take_splash") : Promise.resolve(true)),
 
   takePendingRoute: (): Promise<string | null> =>

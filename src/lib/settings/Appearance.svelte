@@ -8,7 +8,7 @@
   import Switch from "../components/Switch.svelte";
   import Icon from "../Icon.svelte";
   import { eskiMenu, menu, menuSifirla } from "../menu.svelte";
-  import { save, settings, type BgFocus, type BgKind, type Quality } from "../settings.svelte";
+  import { getJson, save, setJson, settings, type BgFocus, type BgKind, type Quality } from "../settings.svelte";
   import { notify } from "../toast.svelte";
   import { mevsim, yilbasi, yilbasiAc } from "../yilbasi.svelte";
   import type { Download } from "../types";
@@ -35,6 +35,15 @@
   ];
   const SWATCHES = ["#16181c", "#0b203e", "#1d1a12", "#1f1430", "#0f2422", "#2a1214", "#101820"];
   const FOCUS_POS: Record<BgFocus, string> = { center: "50% 50%", top: "50% 18%", bottom: "50% 82%", left: "18% 50%", right: "82% 50%" };
+
+  /** Yazı ve düğme boyutu, yüzde; 0 = otomatik (`src-tauri/src/boyut.rs` okur). */
+  const BOYUTLAR: [number, string][] = [[0, "Otomatik"], [100, "Normal"], [110, "Büyük"], [125, "Daha büyük"], [150, "En büyük"]];
+  let boyut = $state(getJson<number>("ui.boyut", 0));
+  async function boyutSec(b: number) {
+    boyut = b;
+    await setJson("ui.boyut", b);
+    await api.boyutUygula();
+  }
 
   let library = $state<{ path: string; size: number }[]>([]);
   let armed = $state<string | null>(null);
@@ -154,6 +163,17 @@
 
 <section class="panel">
   <h3 class="h2"><Icon name="palette" />Görünüm</h3>
+
+  <div class="field">
+    <span class="label">Yazı ve düğme boyutu</span>
+    <div class="seg">
+      {#each BOYUTLAR as [b, l] (b)}
+        <button aria-pressed={boyut === b} onclick={() => boyutSec(b)}>{l}</button>
+      {/each}
+    </div>
+    <span class="sub small">Otomatik'te pencere büyüdükçe yazılar da büyür.</span>
+  </div>
+  <div class="divider"></div>
 
   <div class="top">
     <div class="kinds">

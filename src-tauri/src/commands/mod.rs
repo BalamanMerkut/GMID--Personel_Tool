@@ -52,6 +52,15 @@ pub fn set_setting(db: State<'_, Db>, key: String, value: String) -> CmdResult<(
     db.set_setting(&key, &value).map_err(|e| e.to_string())
 }
 
+/// Ayarlar'da yazı boyutu değişti: ana pencere hemen yakınlaşır.
+#[tauri::command]
+pub fn boyut_uygula(app: AppHandle) {
+    use tauri::Manager;
+    if let Some(w) = app.get_webview_window(crate::window::MAIN) {
+        crate::boyut::uygula(&w, true);
+    }
+}
+
 /// Açılış animasyonu sadece uygulama kapalıyken açıldığında, bir kez oynar.
 #[tauri::command]
 pub fn take_splash(launch: State<'_, Launch>) -> bool {
