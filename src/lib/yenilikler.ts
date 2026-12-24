@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 349, tarih: "2026-12-24", baslik: "Oyundan çıkınca yük özeti", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Oyundan çıkınca Giriş Salonu'ndaki özette arkada en çok neyin yorduğu ve GMID'in payı yazıyor; tıklayınca ayrıntısı açılıyor.", git: "home" },
+      { yazi: "Masadan ayrılıp ana ekrana dönersen Kaldığın yer'de \"Masana dön\" var.", git: "home" },
+    ],
+  },
+  {
     v: 348, tarih: "2026-12-24", baslik: "Sıra sende", nerede: "uygulama",
     maddeler: [
       { yazi: "Okey, tavla, emlak ya da poker masasından başka ekrana ya da başka pencereye geçersen sıran gelince haber gelir; \"Masaya git\" seni geri götürür.", git: "salon" },

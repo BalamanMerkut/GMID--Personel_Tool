@@ -856,3 +856,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 - [ ] Bilgisayara karşı okey ya da emlak başlat, Giriş Salonu'na geç: sıran gelince "Masaya git" düğmeli haber çıkıyor mu?
 - [ ] Aynısını tarayıcıya ya da başka bir programa geçip dene: sağ altta kart çıkıyor mu?
+
+## v0.349 · Oyundan çıkınca yük özeti
+
+- [ ] En az 10 dakika oyna, çık, Giriş Salonu'na bak: özetin altında yük satırı var mı? Ekran görüntüsünü gönder.

@@ -77,6 +77,12 @@
   // --- Kaldığın yer ---
   const kaldigin = $derived.by((): Satir[] => {
     const l: Satir[] = [];
+    // Masadan ayrılıp buraya gelen, koltuğu dururken geri dönebilsin.
+    const masam = masalar.liste.find((m) => masadaMi(m, sosyal.ben?.id));
+    if (masam) {
+      const masa = () => masayaGit(masam.oyun, masam.id);
+      l.push({ id: "masa", simge: "dice", ad: `${MASA_ADI[masam.oyun]} masan`, alt: masam.oynaniyor ? "Oyun sürüyor, koltuğun duruyor" : "Koltuğun duruyor", vurgu: true, yap: masa, dugme: ["Masana dön", masa] });
+    }
     const acik = oyunlar.find((g) => g.runningSince);
     const son = acik ?? [...oyunlar].filter((g) => g.lastPlayed && !g.hidden).sort((a, b) => b.lastPlayed! - a.lastPlayed!)[0];
     const git = (tur: string, id: string, ekran: string) => () => (requestFocus(tur, id), onnavigate(ekran));

@@ -1,13 +1,17 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // Oyun kapanınca Giriş Salonu'nda çıkan özet: kapak, süre, haftalık toplam, seri ve o oturumun klipleri.
+  // Oyun kapanınca Giriş Salonu'nda çıkan özet: kapak, süre, haftalık toplam, seri, o oturumun
+  // klipleri ve GMID'in o oyunda bilgisayarı ne kadar yorduğu.
   import { klipAdi } from "../../klipAdi";
+  import { onMount } from "svelte";
   import { api } from "../../api";
+  import { on } from "../../bus";
   import { requestFocus } from "../../focus.svelte";
   import Icon from "../../Icon.svelte";
   import type { OyunSonu } from "../../oyunSonu";
   import { ago, span } from "../../time";
   import { notify } from "../../toast.svelte";
+  import type { OyundaDurum } from "../../types";
 
   let { o, simdi, onnavigate, onkapat }: { o: OyunSonu; simdi: number; onnavigate: (id: string) => void; onkapat: () => void } = $props();
 
@@ -16,6 +20,16 @@
   const goruntu = $derived(o.klipler.length - klip);
   const klipYazi = $derived([klip && `${klip} klip`, goruntu && `${goruntu} ekran görüntüsü`].filter(Boolean).join(", "));
   const git = (tur: string, id: string, ekran: string) => (requestFocus(tur, id), onnavigate(ekran));
+
+  // Son ölçüm bu oyuna aitse gösterilir (kısa oyunda ölçüm olmayabilir).
+  let yuk = $state<OyundaDurum | null>(null);
+  onMount(() => {
+    void api.fps.oyunda().then((x) => (yuk = x)).catch(() => {});
+    const stop = on<OyundaDurum>("oyunda", (x) => (yuk = x));
+    return () => void stop.then((f) => f());
+  });
+  const rapor = $derived(yuk?.son && yuk.karar && yuk.son.at >= o.bas && yuk.son.at <= o.son + 120_000 ? yuk.son : null);
+  const yuzde = (n: "ekran" | "islemci") => `%${rapor!.yuk.reduce((t, y) => t + y[n], 0).toFixed(1).replace(".", ",")}`;
 
   async function notAl() {
     try {
@@ -59,6 +73,14 @@
     {#if o.oyun.launch}<button class="btn sm" onclick={() => void api.games.launch(o.oyun.id).catch((e) => notify(String(e), "info"))}><Icon name="play" size={14} />Yeniden oyna</button>{/if}
     <button class="btn ghost sm" onclick={notAl}><Icon name="note" size={14} />Not al</button>
   </div>
+  {#if rapor && yuk?.karar}
+    <button class="yuk" class:iyi={yuk.karar.iyi} onclick={() => onnavigate("gamemode")} title="Oyun Modu'nda ayrıntısını gör">
+      <Icon name={yuk.karar.iyi ? "check" : "bolt"} size={16} />
+      <span class="kr">{yuk.karar.yazi}</span>
+      <span class="gm tnum">GMID: ekran kartı <b>{yuzde("ekran")}</b> · işlemci <b>{yuzde("islemci")}</b></span>
+      <Icon name="chevr" size={14} />
+    </button>
+  {/if}
   <button class="kapat" onclick={onkapat} title="Özeti kapat" aria-label="Özeti kapat"><Icon name="x" size={16} /></button>
 </section>
 
@@ -86,6 +108,12 @@
   .oy { position: absolute; left: 6px; bottom: 6px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, 0.65); color: #fff; }
   .isler { display: flex; flex-direction: column; gap: 8px; }
   .isler .btn { justify-content: center; }
+  .yuk { flex: 1 0 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin-right: -32px; padding: 9px 14px; border: 1px solid rgba(227, 194, 112, 0.3); border-radius: 11px; background: rgba(0, 0, 0, 0.3); color: var(--gold); font-size: 13.5px; text-align: left; cursor: pointer; transition: border-color 0.15s; }
+  .yuk:hover { border-color: var(--gold); }
+  .yuk.iyi { color: var(--teal); border-color: rgba(255, 255, 255, 0.12); }
+  .kr { font-weight: 600; }
+  .gm { margin-left: auto; color: rgba(233, 236, 241, 0.72); }
+  .gm b { color: var(--text); }
   .kapat { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 9px; background: rgba(0, 0, 0, 0.3); color: rgba(233, 236, 241, 0.8); cursor: pointer; }
   .kapat:hover { background: rgba(0, 0, 0, 0.55); color: #fff; }
   @keyframes gel { from { opacity: 0; transform: translateY(-8px); } }
