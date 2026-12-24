@@ -797,3 +797,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 - [ ] 1 Ocak'ta genel sohbette tek bir kutlama olmalı.
 - [ ] 31 Aralık 20.00'den sonra Malikâne Ödülleri kartı bir kez yazılmalı.
+
+## v0.336 · Kaybolmayan duyurular
+
+- [ ] Botun çalıştığı bilgisayarda internet kısa kesilip gelince o sırada çıkan duyuru yine kanala düşmeli.

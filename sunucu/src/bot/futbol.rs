@@ -14,6 +14,7 @@ use super::lfg::gizli;
 use super::Bot;
 use image::{Rgba, RgbaImage};
 use serde_json::{json, Value};
+use std::sync::Arc;
 
 const LIG: &str = "https://site.api.espn.com/apis/site/v2/sports/soccer/tur.1";
 const KOK: &str = "https://site.api.espn.com/apis/site/v2/sports/soccer";
@@ -619,6 +620,7 @@ impl Bot {
         govde: Value,
         png: Option<Vec<u8>>,
     ) {
+        let png = png.map(Arc::new);
         for (sunucu, kanal) in kanallar {
             let takip = self.futbol_takipte(sunucu);
             if !takip.is_empty()
@@ -628,11 +630,12 @@ impl Bot {
             {
                 continue;
             }
-            let yol = format!("/channels/{kanal}/messages");
-            let r = match &png {
-                Some(p) => self.rest.iste_dosya("POST", &yol, &govde, "mac.png", p),
-                None => self.rest.iste("POST", &yol, Some(&govde)),
-            };
+            let r = self.rest.duyur(
+                kanal,
+                govde.clone(),
+                png.clone().map(|p| ("mac.png", p)),
+                std::time::Duration::from_secs(3600),
+            );
             if let Err(e) = r {
                 eprintln!("[bot] Futbol bildirimi gönderilemedi: {e}");
             }

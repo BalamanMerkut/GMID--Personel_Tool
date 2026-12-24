@@ -861,12 +861,12 @@ impl Bot {
     }
 
     pub(super) fn kart_gonder(&self, kanal: &str, (m, png): &Kart) -> Result<(), String> {
-        let yol = format!("/channels/{kanal}/messages");
-        match png {
-            Some(p) => self.rest.iste_dosya("POST", &yol, m, afis::DOSYA, p),
-            None => self.rest.iste("POST", &yol, Some(m)),
-        }
-        .map(|_| ())
+        self.rest.duyur(
+            kanal,
+            m.clone(),
+            png.clone().map(|p| (afis::DOSYA, p)),
+            std::time::Duration::from_secs(24 * 3600),
+        )
     }
 
     pub(super) fn takip_edilen(&self) -> Vec<(u64, String)> {

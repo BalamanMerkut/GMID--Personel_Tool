@@ -58,7 +58,7 @@ use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio_tungstenite::tungstenite::Message;
 
 const API: &str = "https://discord.com/api/v10";
@@ -963,7 +963,20 @@ fn oda_izinleri(kur: Option<&Kanal>, sahip: &str) -> Value {
 struct Rest {
     ajan: ureq::Agent,
     yetki: String,
+    /// İnternet kesikken gönderilemeyen duyurular; dakikada bir sırayla yeniden denenir.
+    bekleyen: Mutex<std::collections::VecDeque<Bekleyen>>,
 }
+
+struct Bekleyen {
+    kanal: String,
+    govde: Value,
+    dosya: Option<(&'static str, Arc<Vec<u8>>)>,
+    /// Bundan sonra yazmanın anlamı kalmaz ("yayında", "gol").
+    son: Instant,
+}
+
+/// Bekleyen duyuru sınırı: uzun kesintiden sonra kanallar dolmasın.
+const EN_COK_BEKLEYEN: usize = 40;
 
 /// Yeniden denemenin yararı yok mu (izin yok, kanal silinmiş…)? İnternet ve sunucu hataları geçicidir.
 fn kalici_hata(e: &str) -> bool {
@@ -986,6 +999,70 @@ impl Rest {
                 .build()
                 .into(),
             yetki: format!("Bot {token}"),
+            bekleyen: Mutex::default(),
+        }
+    }
+
+    /// Kanala duyuru: internet yoksa kaybolmaz, `omur` içinde gelirse yazılır. Bekleyen varsa sırasını bozmaz.
+    fn duyur(
+        &self,
+        kanal: &str,
+        govde: Value,
+        dosya: Option<(&'static str, Arc<Vec<u8>>)>,
+        omur: Duration,
+    ) -> Result<(), String> {
+        let mut r = [0u8; 12];
+        let _ = getrandom::fill(&mut r);
+        let kimlik: String = r.iter().map(|b| format!("{b:02x}")).collect();
+        let b = Bekleyen {
+            kanal: kanal.into(),
+            govde: tek_sefer(govde, &kimlik),
+            dosya,
+            son: Instant::now() + omur,
+        };
+        if self.sira().is_empty() {
+            match self.gonder(&b) {
+                Err(e) if !kalici_hata(&e) => eprintln!("[bot] Duyuru bekletiliyor: {e}"),
+                r => return r,
+            }
+        }
+        let mut s = self.sira();
+        if s.len() >= EN_COK_BEKLEYEN {
+            s.pop_front();
+        }
+        s.push_back(b);
+        Ok(())
+    }
+
+    fn sira(&self) -> std::sync::MutexGuard<'_, std::collections::VecDeque<Bekleyen>> {
+        self.bekleyen.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn gonder(&self, b: &Bekleyen) -> Result<(), String> {
+        let yol = format!("/channels/{}/messages", b.kanal);
+        match &b.dosya {
+            Some((ad, p)) => self.iste_dosya("POST", &yol, &b.govde, ad, p),
+            None => self.iste("POST", &yol, Some(&b.govde)),
+        }
+        .map(|_| ())
+    }
+
+    /// Bekleyen duyuruları sırayla yazar; internet hâlâ yoksa ilkinde durur.
+    fn bekleyenleri_yaz(&self) {
+        loop {
+            let Some(b) = self.sira().pop_front() else {
+                return;
+            };
+            if Instant::now() >= b.son {
+                continue;
+            }
+            if let Err(e) = self.gonder(&b) {
+                if !kalici_hata(&e) {
+                    self.sira().push_front(b);
+                    return;
+                }
+                eprintln!("[bot] Bekleyen duyuru yazılamadı: {e}");
+            }
         }
     }
 
@@ -1508,10 +1585,8 @@ impl Bot {
                 self.kart_sil(&kanal, &mesaj);
             }
             Is::Yaz { kanal, govde } => {
-                if let Err(e) =
-                    self.rest
-                        .iste("POST", &format!("/channels/{kanal}/messages"), Some(&govde))
-                {
+                let omur = Duration::from_secs(3 * 3600);
+                if let Err(e) = self.rest.duyur(&kanal, govde, None, omur) {
                     eprintln!("[bot] Kanala yazılamadı: {e} (botun o kanalı görme, Mesaj Gönder ve Bağlantı Yerleştir izni var mı?)");
                 }
             }
@@ -1964,6 +2039,7 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
     let b4 = bot.clone();
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_secs(60));
+        b4.rest.bekleyenleri_yaz();
         b4.anket_suresi_dolan();
         b4.yilbasi_kutla();
         b4.odul_duyur();
@@ -2072,6 +2148,61 @@ impl Bot {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Sahte Discord önce hata verir, sonra düzelir: duyurular sırayla ve birer kez gider.
+    #[test]
+    fn gonderilemeyen_duyuru_bekler() {
+        use std::io::{Read, Write};
+        let d = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        std::env::set_var(
+            "GMID_BOT_API",
+            format!("http://{}", d.local_addr().unwrap()),
+        );
+        let (tx, rx) = std::sync::mpsc::channel::<String>();
+        let kod = Arc::new(std::sync::atomic::AtomicU16::new(503));
+        let k2 = kod.clone();
+        std::thread::spawn(move || {
+            for mut c in d.incoming().flatten() {
+                let (mut b, mut p) = (Vec::new(), [0u8; 4096]);
+                while !String::from_utf8_lossy(&b).contains('}') {
+                    match c.read(&mut p) {
+                        Ok(n) if n > 0 => b.extend_from_slice(&p[..n]),
+                        _ => break,
+                    }
+                }
+                let y = String::from_utf8_lossy(&b).to_string();
+                let ad = y
+                    .split_once("\"ad\"")
+                    .and_then(|x| x.1.chars().find(|c| c.is_ascii_alphabetic()));
+                let kod = k2.load(std::sync::atomic::Ordering::SeqCst);
+                let _ = tx.send(format!("{}{kod}", ad.unwrap_or('?')));
+                let _ = write!(
+                    c,
+                    "HTTP/1.1 {kod} X\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}"
+                );
+            }
+        });
+        let r = Rest::new("t");
+        let saat = Duration::from_secs(3600);
+        let yaz = |ad: &str, omur| r.duyur("1", json!({ "ad": ad }), None, omur);
+        assert!(yaz("a", saat).is_ok());
+        assert!(yaz("b", Duration::ZERO).is_ok());
+        assert!(yaz("c", saat).is_ok());
+        r.bekleyenleri_yaz();
+        assert_eq!(r.sira().len(), 3);
+        kod.store(200, std::sync::atomic::Ordering::SeqCst);
+        r.bekleyenleri_yaz();
+        assert!(r.sira().is_empty());
+        // Süresi geçen "b" yazılmaz; izin hatası bekletilmez.
+        kod.store(403, std::sync::atomic::Ordering::SeqCst);
+        assert!(yaz("d", saat).is_err());
+        assert!(r.sira().is_empty());
+        std::env::remove_var("GMID_BOT_API");
+        assert_eq!(
+            rx.try_iter().collect::<Vec<_>>(),
+            ["a503", "a503", "a200", "c200", "d403"]
+        );
+    }
 
     #[test]
     fn base64_dogru() {

@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 336, tarih: "2026-12-23", baslik: "Bot duyuruları internet kesilince kaybolmaz", nerede: "discord",
+    maddeler: [
+      { yazi: "Yayın, yeni video, gol, yama ve ücretsiz oyun duyurusu o an gönderilemezse internet gelince yazılır." },
+      { yazi: "Geç kalan haber yazılmaz: gol 1, yayın 3, ücretsiz oyun 24 saat bekler." },
+    ],
+  },
+  {
     v: 335, tarih: "2026-12-23", baslik: "Yılbaşı duyuruları kaçmaz", nerede: "discord",
     maddeler: [
       { yazi: "Gece yarısı internet kesikse bot yılbaşı kutlamasını gelince yazar, iki kez yazmaz." },
