@@ -263,7 +263,7 @@ pub fn start(app: &AppHandle) {
         loop {
             crate::panel::oyun_bitsin(&app);
             app.state::<Drivers>().check(&app);
-            std::thread::sleep(Duration::from_secs(12 * 3600));
+            crate::util::bekle(Duration::from_secs(12 * 3600));
         }
     });
 }

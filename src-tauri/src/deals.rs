@@ -480,7 +480,14 @@ fn enc(s: &str) -> String {
         .collect()
 }
 
-fn wish_deal(w: &Wish) -> Option<WishDeal> {
+/// Oyunun en iyi indirimi. `Err`: indirim bulunamadı ama bir mağaza yanıt vermedi, yani bilinmiyor.
+fn wish_deal(w: &Wish) -> Result<Option<WishDeal>, ()> {
+    let mut eksik = false;
+    let mut sor = |u: &str| {
+        let r = get_json(u);
+        eksik |= r.is_err();
+        r.ok()
+    };
     let mut best: Option<WishDeal> = None;
     let mut consider = |d: WishDeal| {
         if d.discount > 0 && best.as_ref().map_or(true, |b| d.discount > b.discount) {
@@ -488,10 +495,9 @@ fn wish_deal(w: &Wish) -> Option<WishDeal> {
         }
     };
     if let Some(appid) = w.steam {
-        if let Some((price, regular, discount)) = get_json(&format!(
+        if let Some((price, regular, discount)) = sor(&format!(
             "https://store.steampowered.com/api/appdetails?appids={appid}&cc=tr&filters=price_overview"
         ))
-        .ok()
         .and_then(|j| parse_steam_price(&j, appid))
         {
             consider(WishDeal {
@@ -515,7 +521,7 @@ fn wish_deal(w: &Wish) -> Option<WishDeal> {
             enc(&w.name)
         ),
     };
-    let game_id = get_json(&search).ok().and_then(|j| {
+    let game_id = sor(&search).and_then(|j| {
         j.as_array()?.iter().find(|g| {
             w.steam.is_some()
                 || g["external"]
@@ -527,10 +533,9 @@ fn wish_deal(w: &Wish) -> Option<WishDeal> {
     });
     if let Some(gid) = game_id {
         std::thread::sleep(Duration::from_millis(400));
-        if let Some((store, price, regular, discount, url)) = get_json(&format!(
+        if let Some((store, price, regular, discount, url)) = sor(&format!(
             "https://www.cheapshark.com/api/1.0/games?id={gid}"
         ))
-        .ok()
         .and_then(|j| parse_cheapshark(&j))
         {
             consider(WishDeal {
@@ -545,7 +550,10 @@ fn wish_deal(w: &Wish) -> Option<WishDeal> {
             });
         }
     }
-    best
+    if best.is_none() && eksik {
+        return Err(());
+    }
+    Ok(best)
 }
 
 impl Deals {
@@ -584,9 +592,24 @@ impl Deals {
             .filter(|g| g.ends.map_or(true, |e| e > now))
             .collect();
         let wishes = wishlist(&db);
-        let mut deals: Vec<WishDeal> = wishes.iter().filter_map(wish_deal).collect();
-        deals.sort_by_key(|d| std::cmp::Reverse(d.discount));
         let previous = self.snapshot(&db);
+        // Fiyatı sorulamayan oyunun bilinen indirimi durur: yoksa internet gelince aynı indirim yeniden haber
+        // verilirdi. İki kaynak da yanıt vermediyse internet yoktur, tek tek denenmez.
+        let internet_yok = errors.len() == 2;
+        let mut deals: Vec<WishDeal> = wishes
+            .iter()
+            .filter_map(|w| {
+                let sonuc = if internet_yok { Err(()) } else { wish_deal(w) };
+                sonuc.unwrap_or_else(|()| {
+                    previous
+                        .wishlist
+                        .iter()
+                        .find(|d| d.game_id == w.id)
+                        .cloned()
+                })
+            })
+            .collect();
+        deals.sort_by_key(|d| std::cmp::Reverse(d.discount));
         let snap = Snapshot {
             // Kaynak yanıt vermediyse eldekini koru.
             free: if free.is_empty() && !errors.is_empty() {
@@ -825,6 +848,10 @@ pub fn open_app_link(link: &str) -> Result<(), String> {
 
 /// Yeni ücretsiz oyun ve yeni / daha büyük istek listesi indirimi için bildirim.
 fn notify(app: &AppHandle, db: &Db, snap: &Snapshot) {
+    // İlk bakışta internet yoksa "görülenler" boş yazılmaz: sonraki bakışta her şey yeni sanılırdı.
+    if snap.error.is_some() && snap.free.is_empty() && snap.wishlist.is_empty() {
+        return;
+    }
     let prefs: Prefs = db.setting_json(PREFS_KEY).unwrap_or_default();
     let first = db.setting(SEEN_KEY).ok().flatten().is_none();
     let mut seen: HashMap<String, u32> = db.setting_json(SEEN_KEY).unwrap_or_default();
@@ -882,8 +909,8 @@ pub fn start(app: &AppHandle) {
         std::thread::sleep(Duration::from_secs(60));
         loop {
             crate::panel::oyun_bitsin(&app);
-            app.state::<Deals>().refresh(&app);
-            std::thread::sleep(Duration::from_secs(3 * 3600));
+            let olmadi = app.state::<Deals>().refresh(&app).error.is_some();
+            crate::util::bekle(Duration::from_secs(if olmadi { 30 * 60 } else { 3 * 3600 }));
         }
     });
 }

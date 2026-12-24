@@ -1,6 +1,6 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Şu an, Unix zamanı (milisaniye).
 pub fn now_ms() -> i64 {
@@ -163,6 +163,26 @@ pub fn run_elevated_ps(_name: &str, _body: &str) -> Result<u32, String> {
     Err("Yalnızca Windows'ta".into())
 }
 
+/// Uzun bekleme, bilgisayarın saatine göre: uykuda geçen süre de sayılır, uyanınca iş gecikmez. Uykudan yeni
+/// kalkıldıysa internet bağlansın diye biraz daha beklenir.
+pub fn bekle(ne_kadar: Duration) {
+    const ADIM: Duration = Duration::from_secs(30);
+    let hedef = now_ms() + ne_kadar.as_millis() as i64;
+    let basla = std::time::Instant::now();
+    loop {
+        let once = now_ms();
+        let kalan = (hedef - once).max(0) as u64;
+        // Saat geri alındıysa iki kez beklenmez.
+        if kalan == 0 || basla.elapsed() >= ne_kadar {
+            return;
+        }
+        std::thread::sleep(ADIM.min(Duration::from_millis(kalan)));
+        if now_ms() - once > 3 * ADIM.as_millis() as i64 {
+            std::thread::sleep(Duration::from_secs(20));
+        }
+    }
+}
+
 /// FFmpeg'in hata çıktısı diskin dolduğunu mu söylüyor?
 pub fn disk_dolu(cikti: &str) -> bool {
     let c = cikti.to_lowercase();
@@ -174,6 +194,17 @@ pub const DISK_DOLU: &str = "Diskte yer kalmadı; yer açıp yeniden dene.";
 #[cfg(test)]
 mod script_tests {
     use super::*;
+
+    #[test]
+    fn bekleme_sureye_uyar_ve_disk_dolmasi_taninir() {
+        let t = std::time::Instant::now();
+        bekle(Duration::from_millis(60));
+        assert!((50..2_000).contains(&(t.elapsed().as_millis() as u64)));
+        assert!(disk_dolu(
+            "[out#0/mp4] Error writing trailer: No space left on device"
+        ));
+        assert!(!disk_dolu("Conversion failed!"));
+    }
 
     #[test]
     fn scripts_are_readable_files() {

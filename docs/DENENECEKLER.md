@@ -758,3 +758,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 - [ ] Panel açıkken kulaklığı çıkar, tak: birkaç saniyede arkadaşların seni yine duymalı.
 - [ ] Bilgisayarı uyut, uyandır: aynı şekilde.
+
+## v0.328 · Yedek
+
+- [ ] GMID birkaç gün kapanmadan açık kaldıktan sonra Ayarlar → Bilgisayar ve yedek → Yedekler'de her günün yedeği olmalı.

@@ -1396,7 +1396,7 @@ pub fn start(app: &tauri::AppHandle) {
             } else {
                 app.state::<Football>().tick(&app, &favs)
             };
-            std::thread::sleep(Duration::from_secs(wait));
+            crate::util::bekle(Duration::from_secs(wait));
         }
     });
 }

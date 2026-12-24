@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 328, tarih: "2026-12-23", baslik: "Bildirimler ve yedekler gecikmez", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Bilgisayar uyuyup uyanınca indirim, oyun duyurusu ve maç bildirimleri saatlerce beklemez." },
+      { yazi: "GMID günlerce açık kalsa da yedek her gün alınır." },
+      { yazi: "İnternet bir an kopunca aynı indirim yeniden haber verilmez." },
+    ],
+  },
+  {
     v: 327, tarih: "2026-12-23", baslik: "Bilgisayar uyanınca her şey yeniden bağlanır", nerede: "uygulama",
     maddeler: [
       { yazi: "Bilgisayar uyuyup uyanınca ya da internet yarım kopunca Sosyal ve bot kendiliğinden yeniden bağlanır.", git: "feed" },

@@ -274,8 +274,13 @@ pub fn run() {
             let h = handle.clone();
             std::thread::spawn(move || {
                 let (db, dir) = (h.state::<db::Db>(), h.state::<paths::DataDir>());
-                if let Err(e) = backup::auto_if_needed(&db, &dir.backups()) {
-                    log!("{e}");
+                // Uygulama tepside günlerce açık kalabilir: saatte bir bakılır, o günün yedeği yoksa alınır.
+                loop {
+                    if let Err(e) = backup::auto_if_needed(&db, &dir.backups()) {
+                        log!("{e}");
+                    }
+                    util::bekle(std::time::Duration::from_secs(3600));
+                    panel::oyun_bitsin(&h);
                 }
             });
 

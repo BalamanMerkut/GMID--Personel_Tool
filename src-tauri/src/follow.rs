@@ -386,10 +386,12 @@ pub fn start(app: &AppHandle) {
         std::thread::sleep(Duration::from_secs(120));
         loop {
             crate::panel::oyun_bitsin(&app);
+            let mut olmadi = false;
             if !list(&app.state::<Db>()).is_empty() {
-                app.state::<Follow>().refresh(&app, None);
+                let l = app.state::<Follow>().refresh(&app, None);
+                olmadi = !l.is_empty() && l.iter().all(|f| f.error.is_some());
             }
-            std::thread::sleep(Duration::from_secs(4 * 3600));
+            crate::util::bekle(Duration::from_secs(if olmadi { 15 * 60 } else { 4 * 3600 }));
         }
     });
 }

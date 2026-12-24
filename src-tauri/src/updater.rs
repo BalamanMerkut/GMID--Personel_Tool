@@ -396,7 +396,7 @@ pub fn start(app: &AppHandle) {
             }
             // İnternet o an yoksa 6 saat beklenmez.
             let olmadi = auto && app.state::<Updater>().status().error.is_some();
-            std::thread::sleep(Duration::from_secs(if olmadi { 15 * 60 } else { 6 * 3600 }));
+            crate::util::bekle(Duration::from_secs(if olmadi { 15 * 60 } else { 6 * 3600 }));
         }
     });
 }
