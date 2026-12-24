@@ -740,3 +740,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.322 · Hatırlatıcı
 
 - [ ] Her ay 31'ine bir hatırlatıcı kur, Tamam'a bas: şubatta 28, martta yine 31 olmalı.
+
+## v0.323 · Oyun süresi
+
+- [ ] Bir oyun açıkken bilgisayarı 5 dakika uyut, uyandır: oturum süresi 5 dakika artmamalı.

@@ -31,6 +31,8 @@ use tauri::{AppHandle, Emitter, Manager};
 /// Bu kadar kısa süren oturumlar (yanlışlıkla açıp kapama, başlatıcı) kaydedilmez.
 const MIN_SESSION_SECS: i64 = 30;
 const TICK: Duration = Duration::from_secs(5);
+/// İki tur arası bundan uzunsa bilgisayar uyumuştur (ya da saati değişmiştir): o ara oynama süresi sayılmaz.
+const EN_UZUN_TUR: i64 = 60_000;
 pub const TRACK_KEY: &str = "games.track";
 
 #[derive(Serialize, Clone, Debug)]
@@ -88,8 +90,21 @@ pub struct Session {
 
 struct Running {
     session: String,
-    started: i64,
-    saved: i64,
+    /// Bu oturumda gerçekten oynanan (ms) ve en son sayıldığı an.
+    oynanan: i64,
+    son: i64,
+    /// Veritabanına en son yazılan süre (sn).
+    yazilan: i64,
+}
+
+impl Running {
+    fn say(&mut self, now: i64) {
+        let gecen = now - self.son;
+        if (0..=EN_UZUN_TUR).contains(&gecen) {
+            self.oynanan += gecen;
+        }
+        self.son = now;
+    }
 }
 
 /// Algılama için oyunun izleri.
@@ -406,14 +421,13 @@ impl Games {
             rows
         };
         let running = self.running.lock().unwrap_or_else(|e| e.into_inner());
-        let now = now_ms();
         for g in &mut games {
             if let Some(r) = running.get(&g.id) {
-                g.running_since = Some(r.started);
+                // Arayüz "şu an − başlangıç" gösterir; uykuda geçen süre çıkmasın diye başlangıç oynanan süreden bulunur.
+                g.running_since = Some(r.son - r.oynanan);
                 // Veritabanındaki süre dakikada bir yazılır; arayüz anlık görsün.
-                let saved = (r.saved - r.started) / 1000;
-                g.played_seconds += ((now - r.started) / 1000 - saved).max(0);
-                g.last_played = Some(now);
+                g.played_seconds += r.oynanan / 1000 - r.yazilan;
+                g.last_played = Some(now_ms());
             }
         }
         Ok(games)
@@ -861,6 +875,10 @@ impl Games {
     /// Bir tur: çalışan oyunları bulur, oturumları açar/kapatır.
     fn tick(&self, app: &AppHandle) {
         let procs = procs::list();
+        // Liste bir an alınamadıysa (hiç program yok olamaz) açık oyunlar kapanmış sayılmaz.
+        if procs.is_empty() {
+            return;
+        }
         // Pencere başlıkları yalnızca başlıkla tanınan bir oyun varsa okunur.
         let need_titles = self
             .matchers(&app.state::<Db>())
@@ -874,7 +892,7 @@ impl Games {
             HashMap::new()
         };
         self.suggest_tick(app, &procs, &titles);
-        if self.step(&app.state::<Db>(), &procs, &titles) {
+        if self.step(&app.state::<Db>(), &procs, &titles, now_ms()) {
             let _ = app.emit("games-changed", ());
         }
         let running = self.running_ids();
@@ -883,7 +901,13 @@ impl Games {
     }
 
     /// Algılamanın kendisi; bir oyun açıldı ya da kapandıysa `true`.
-    fn step(&self, db: &Db, procs: &[procs::Proc], titles: &HashMap<u32, String>) -> bool {
+    fn step(
+        &self,
+        db: &Db,
+        procs: &[procs::Proc],
+        titles: &HashMap<u32, String>,
+        now: i64,
+    ) -> bool {
         let me = std::process::id();
         let now_running: Vec<String> = {
             let guard = self.matchers(db);
@@ -895,9 +919,11 @@ impl Games {
                 .map(|m| m.id.clone())
                 .collect()
         };
-        let now = now_ms();
         let mut changed = false;
         let mut running = self.running.lock().unwrap_or_else(|e| e.into_inner());
+        for r in running.values_mut() {
+            r.say(now);
+        }
         for id in &now_running {
             if !running.contains_key(id) {
                 let session = new_id();
@@ -909,8 +935,9 @@ impl Games {
                     id.clone(),
                     Running {
                         session,
-                        started: now,
-                        saved: now,
+                        oynanan: 0,
+                        son: now,
+                        yazilan: 0,
                     },
                 );
                 changed = true;
@@ -929,12 +956,12 @@ impl Games {
         }
         // Çökme ya da kapanmaya karşı süre dakikada bir yazılır.
         for r in running.values_mut() {
-            if now - r.saved >= 60_000 {
+            if r.oynanan / 1000 - r.yazilan >= 60 {
+                r.yazilan = r.oynanan / 1000;
                 let _ = db.conn().execute(
                     "UPDATE play_sessions SET seconds = ?2 WHERE id = ?1",
-                    params![r.session, (now - r.started) / 1000],
+                    params![r.session, r.yazilan],
                 );
-                r.saved = now;
             }
         }
         changed
@@ -1199,12 +1226,13 @@ impl Games {
     /// Uygulama kapanırken açık oturumları bitirir.
     pub fn shutdown(&self, db: &Db) {
         let now = now_ms();
-        for (_, r) in self
+        for (_, mut r) in self
             .running
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .drain()
         {
+            r.say(now);
             finish(db, &r, now);
         }
     }
@@ -1271,7 +1299,7 @@ fn matches(m: &Matcher, p: &procs::Proc, titles: &HashMap<u32, String>) -> bool 
 }
 
 fn finish(db: &Db, r: &Running, now: i64) {
-    let secs = (now - r.started) / 1000;
+    let secs = r.oynanan / 1000;
     if secs < MIN_SESSION_SECS {
         let _ = db
             .conn()
@@ -1644,38 +1672,48 @@ mod tests {
             name: "hades2.exe".into(),
             path: r"d:\steam\common\hades ii\hades2.exe".into(),
         };
-        assert!(
-            games.step(&db, std::slice::from_ref(&game), &HashMap::new()),
-            "oyun açıldı"
-        );
-        assert!(
-            !games.step(&db, std::slice::from_ref(&game), &HashMap::new()),
-            "değişiklik yok"
-        );
-        assert!(games.list(&db).unwrap()[0].running_since.is_some());
+        let bos = HashMap::new();
+        let acik = |t: i64| games.step(&db, std::slice::from_ref(&game), &bos, t);
+        let kapali = |t: i64| games.step(&db, &[], &bos, t);
+        assert!(acik(0), "oyun açıldı");
+        assert!(!acik(5_000), "değişiklik yok");
+        assert_eq!(games.list(&db).unwrap()[0].running_since, Some(0));
         // Kısa oturum (yanlışlıkla açma) kaydedilmez.
-        assert!(games.step(&db, &[], &HashMap::new()));
+        assert!(kapali(10_000));
         assert!(games.sessions(&db, 0).unwrap().is_empty());
-        // Uzun oturum: 40 dk önce başlamış gibi.
-        games.step(&db, std::slice::from_ref(&game), &HashMap::new());
-        games
-            .running
-            .lock()
-            .unwrap()
-            .values_mut()
-            .for_each(|r| r.started -= 40 * 60_000);
-        games.step(&db, &[], &HashMap::new());
-        let s = games.sessions(&db, 0).unwrap();
-        assert_eq!(s.len(), 1);
-        assert!((s[0].seconds - 2400).abs() <= 1, "{:?}", s[0]);
+        // 20 dk oyun, 8 saat uyku, 20 dk oyun daha: uyku oynama süresi sayılmaz.
+        let t0 = 1_000_000;
+        let uyku = 8 * 3_600_000;
+        acik(t0);
+        for k in 1..=240 {
+            acik(t0 + k * 5_000);
+        }
+        for k in 240..480 {
+            acik(t0 + uyku + k * 5_000);
+        }
         let g = &games.list(&db).unwrap()[0];
-        assert_eq!((g.sessions, g.running_since), (1, None));
+        assert_eq!(g.played_seconds, 2395);
+        let son = t0 + uyku + 479 * 5_000;
+        assert_eq!(g.running_since, Some(son - 2_395_000));
+        kapali(son + 5_000);
+        let s = games.sessions(&db, 0).unwrap();
+        assert_eq!((s.len(), s[0].seconds), (1, 2400));
+        // Saat geri alınırsa süre eksiye düşmez.
+        acik(t0);
+        for k in 1..=10 {
+            acik(t0 + k * 5_000);
+        }
+        acik(t0 - 9_000_000);
+        kapali(t0 - 9_000_000 + 5_000);
+        assert_eq!(games.list(&db).unwrap()[0].played_seconds, 2455);
+        let g = &games.list(&db).unwrap()[0];
+        assert_eq!((g.sessions, g.running_since), (2, None));
         // Gizlenen oyun izlenmez.
         db.conn()
             .execute("UPDATE games SET hidden = 1", [])
             .unwrap();
         games.invalidate();
-        assert!(!games.step(&db, std::slice::from_ref(&game), &HashMap::new()));
+        assert!(!acik(t0));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

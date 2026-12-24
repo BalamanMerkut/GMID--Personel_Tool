@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 323, tarih: "2026-12-23", baslik: "Uyuyan bilgisayar oynama süreni şişirmez", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Oyun açıkken bilgisayar uykuya geçerse uyunan saatler oynama süresine yazılmaz.", git: "library" },
+      { yazi: "Güncelleme başlatılamazsa ekran \"indiriliyor\"da takılı kalmaz, nedenini söyler." },
+    ],
+  },
+  {
     v: 322, tarih: "2026-12-23", baslik: "Hatırlatıcılar kaymaz, notlar kaybolmaz", nerede: "uygulama",
     maddeler: [
       { yazi: "Ayın 31'ine kurulan hatırlatıcı şubattan sonra yine 31'ine döner.", git: "reminders" },

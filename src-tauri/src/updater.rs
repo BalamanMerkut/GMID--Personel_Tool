@@ -210,6 +210,9 @@ impl Updater {
 
     /// İndirir, doğrular, kurulumu başlatır ve uygulamayı kapatır.
     pub fn install(&self, app: &AppHandle) -> Result<(), String> {
+        if self.status().progress.is_some() {
+            return Err("Güncelleme zaten iniyor".into());
+        }
         let rel = self
             .status()
             .latest
@@ -219,7 +222,11 @@ impl Updater {
         std::fs::create_dir_all(&dir).map_err(|e| format!("Klasör açılamadı: {e}"))?;
         let dest = dir.join(format!("GMID-Tool-Kurulum-{}.exe", rel.build));
         self.set(app, |s| s.progress = Some(0.0));
-        let res = download(&rel, &dest, |p| self.set(app, |s| s.progress = Some(p)));
+        let res =
+            download(&rel, &dest, |p| self.set(app, |s| s.progress = Some(p))).and_then(|_| {
+                crate::log!("Güncelleme kuruluyor: derleme {}", rel.build);
+                launch_installer(&dest)
+            });
         if let Err(e) = res {
             self.set(app, |s| {
                 s.progress = None;
@@ -228,8 +235,6 @@ impl Updater {
             let _ = std::fs::remove_file(&dest);
             return Err(e);
         }
-        crate::log!("Güncelleme kuruluyor: derleme {}", rel.build);
-        launch_installer(&dest)?;
         // Kurulum açık uygulamayı kendisi kapatır; biz de kapanırız (kapanışta Oyun Modu vb. geri alınır).
         app.exit(0);
         Ok(())
