@@ -17,6 +17,12 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 343, tarih: "2026-12-23", baslik: "Masada tepkiler", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Arkadaşınla aynı masadayken \"Tepki\" düğmesiyle 😂 👏 🔥 ya da \"Şansa bak!\" gibi hazır sözler gönderebilirsin; resminin üstünde herkes görür.", git: "salon" },
+    ],
+  },
+  {
     v: 342, tarih: "2026-12-23", baslik: "Emlak'ta takas", nerede: "uygulama",
     maddeler: [
       { yazi: "Malikâne Emlak'ta sıran gelince \"Takas teklif et\" ile başka oyuncuyla mülk ve para değiş tokuş edebilirsin; semtini böyle tamamlarsın.", git: "salon" },

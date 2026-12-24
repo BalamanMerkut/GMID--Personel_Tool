@@ -1,6 +1,6 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Altın Salonu'nda birlikte oynama: bütün oyunların açık masaları tek listede, ve masadayken çevrim içi bir
-//! arkadaşı masaya çağırma (ona bildirim gider; aynı kişi aynı masaya dakikada bir çağrılabilir).
+//! arkadaşı masaya çağırma (ona bildirim gider; aynı kişi aynı masaya dakikada bir çağrılabilir), masadakilere hızlı tepki.
 
 use crate::api::{hata, Sonuc};
 use crate::db::{simdi, Db};
@@ -15,6 +15,13 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 const ARALIK_MS: i64 = 60_000;
+/// Bir kişi bu kadar arayla tepki gönderebilir (uygulamada da aynı).
+const TEPKI_MS: i64 = 1_800;
+/// Uygulamadaki `Tepkiler.svelte` ile aynı anahtarlar; başkası yollanamaz (serbest yazı yok).
+const TEPKILER: [&str; 12] = [
+    "gul", "alkis", "ates", "sok", "agla", "hava", "sans", "hadi", "eyvah", "tebrik", "iyioyun",
+    "bidaha",
+];
 
 fn oyun_adi(oyun: &str) -> Option<&'static str> {
     Some(match oyun {
@@ -44,7 +51,33 @@ fn sira_geldi(c: Cagri, t: i64) -> bool {
     true
 }
 
+/// Kişi şimdi tepki gönderebilir mi (gönderecekse zamanını yazar).
+fn tepki_sirasi(kim: &str, t: i64) -> bool {
+    static S: OnceLock<Mutex<HashMap<String, i64>>> = OnceLock::new();
+    let mut m = S
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    m.retain(|_, z| t - *z < TEPKI_MS);
+    if m.contains_key(kim) {
+        return false;
+    }
+    m.insert(kim.into(), t);
+    true
+}
+
 impl Db {
+    /// Masada oturan insanlar.
+    fn masadakiler(&self, oyun: &str, id: i64) -> R<Vec<String>> {
+        let mut q = self.0.prepare(if oyun == "poker" {
+            "SELECT kullanici FROM salon_oturan WHERE masa = ?1"
+        } else {
+            "SELECT kullanici FROM salon_oda_oturan WHERE oda = ?1"
+        })?;
+        let l = q.query_map([id], |r| r.get(0))?;
+        Ok(l.collect::<Result<_, _>>()?)
+    }
+
     /// Bütün oyunların açık masaları: `{oyun, id, sahip, alt, durum, oynaniyor, koltuklar}`.
     pub fn butun_masalar(&self) -> R<Vec<Value>> {
         let mut v = Vec::new();
@@ -130,6 +163,37 @@ pub async fn cagir(State(s): State<Arc<Sunucu>>, h: HeaderMap, Json(i): Json<Ist
     Ok(Json(json!({ "tamam": true })))
 }
 
+#[derive(Deserialize)]
+pub struct TepkiIstek {
+    oyun: String,
+    id: i64,
+    tepki: String,
+}
+
+/// POST /api/salon/tepki {oyun, id, tepki}: masadaki herkeste gönderenin resminin üstünde görünür; saklanmaz.
+pub async fn tepki(State(s): State<Arc<Sunucu>>, h: HeaderMap, Json(i): Json<TepkiIstek>) -> Sonuc {
+    let ben = oyuncu(&s, &h)?;
+    let red = |y: &str| Err(hata(StatusCode::BAD_REQUEST, y));
+    if oyun_adi(&i.oyun).is_none() || !TEPKILER.contains(&i.tepki.as_str()) {
+        return red("Böyle bir tepki yok");
+    }
+    let kisiler = {
+        let db = s.db();
+        if !db.masada_mi(&ben.id, &i.oyun, i.id).map_err(hata_cevir)? {
+            return red("Tepki göndermek için masaya otur");
+        }
+        db.masadakiler(&i.oyun, i.id).map_err(hata_cevir)?
+    };
+    // Çok sık basılırsa sessizce geçilir.
+    if tepki_sirasi(&ben.id, simdi()) {
+        let v = json!({ "tip": "tepki", "oyun": i.oyun, "masa": i.id, "kisi": ben.id, "tepki": i.tepki });
+        for k in &kisiler {
+            s.durum.kisiye(k, &v);
+        }
+    }
+    Ok(Json(json!({ "tamam": true })))
+}
+
 #[cfg(test)]
 mod testler {
     use super::*;
@@ -156,6 +220,14 @@ mod testler {
     }
 
     #[test]
+    fn tepki_araligi() {
+        assert!(tepki_sirasi("x", 1000));
+        assert!(!tepki_sirasi("x", 2000));
+        assert!(tepki_sirasi("y", 2000));
+        assert!(tepki_sirasi("x", 1000 + TEPKI_MS));
+    }
+
+    #[test]
     fn butun_oyunlar_tek_listede() {
         let db = Db::bellekte();
         let (a, b) = (kisi(&db, "a"), kisi(&db, "b"));
@@ -173,5 +245,7 @@ mod testler {
         assert!(!db.masada_mi("a", "rulet", okey).unwrap());
         assert!(!db.masada_mi("a", "poker", poker).unwrap());
         assert!(db.masada_mi("b", "poker", poker).unwrap());
+        assert_eq!(db.masadakiler("okey", okey).unwrap(), ["a"]);
+        assert_eq!(db.masadakiler("poker", poker).unwrap(), ["b"]);
     }
 }

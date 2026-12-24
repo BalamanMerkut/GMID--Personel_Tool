@@ -8,6 +8,7 @@
   import Icon from "../../Icon.svelte";
   import Avatar from "../social/Avatar.svelte";
   import Cagir from "./Cagir.svelte";
+  import Tepkiler from "./Tepkiler.svelte";
   import MasaYani from "./MasaYani.svelte";
   import Switch from "../Switch.svelte";
   import OkeyTas from "./OkeyTas.svelte";
@@ -279,6 +280,7 @@
       {/if}
       {#if ben !== null}
         {#if m.odaId !== null && o.asama !== "oyun" && (o.bos_var || o.bot_var)}<Cagir oyun="okey" id={m.odaId} oturan={o.oyuncular.map((x) => x.koltuk?.kullanici)} />{/if}
+        {#if m.odaId !== null}<Tepkiler oyun="okey" id={m.odaId} oturan={o.oyuncular.map((x) => x.koltuk?.kullanici)} />{/if}
         <button class="btn ghost sm" aria-pressed={m.listeAcik} onclick={() => (m.listeAcik = !m.listeAcik)}><Icon name="grid" size={14} />Masalar</button>
         <button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>
       {/if}

@@ -828,3 +828,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 - [ ] Sıranda bir arkadaşına takas teklif et: onda kart çıkıyor mu, kabul edince mülkler değişiyor mu?
 - [ ] Bilgisayarların teklif sıklığı ve istediği para makul mü?
+
+## v0.343 · Masada tepkiler
+
+- [ ] Bir arkadaşınla aynı masaya oturup tepki gönderin: balon doğru kişinin üstünde çıkıyor mu?

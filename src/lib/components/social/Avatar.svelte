@@ -9,7 +9,7 @@
   let kirik = $state(false);
 </script>
 
-<span class="av" style:width="{boy}px" style:height="{boy}px">
+<span class="av" data-kisi={kisi.id} style:width="{boy}px" style:height="{boy}px">
   {#if kisi.id === "gmid"}<img src={gmidLogo} alt="GMID" />{:else if kisi.avatar && !kirik}<img src={kisi.avatar} alt="" loading="lazy" onerror={() => (kirik = true)} />{:else}<span class="bas" style:font-size="{boy * 0.36}px">{bas}</span>{/if}
   {#if nokta && c}<i class:oyunda={!!c.oyun} title={c.oyun ? `${c.oyun} oynuyor` : "Çevrim içi"}></i>{/if}
 </span>

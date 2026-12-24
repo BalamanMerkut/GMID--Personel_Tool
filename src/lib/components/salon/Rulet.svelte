@@ -8,6 +8,7 @@
   import Icon from "../../Icon.svelte";
   import Avatar from "../social/Avatar.svelte";
   import Cagir from "./Cagir.svelte";
+  import Tepkiler from "./Tepkiler.svelte";
   import MasaYani from "./MasaYani.svelte";
   import { kisa, type LobiKoltuk, type OdaOyunu } from "../../salon-oda";
   import { OdaMasasi, oturulur } from "../../salon-masa.svelte";
@@ -277,6 +278,7 @@
     {#if m.oturuyor}
       <div class="acts">
         {#if m.odaId !== null && o.koltuklar.some((x) => !x)}<Cagir oyun="rulet" id={m.odaId} oturan={o.koltuklar.map((x) => x?.kullanici)} />{/if}
+        {#if m.odaId !== null}<Tepkiler oyun="rulet" id={m.odaId} oturan={o.koltuklar.map((x) => x?.kullanici)} />{/if}
         <button class="btn ghost sm" aria-pressed={m.listeAcik} onclick={() => (m.listeAcik = !m.listeAcik)}><Icon name="grid" size={14} />Masalar</button>
         <span class="sub small">Tur {o.tur} · masadaki bahsin <b class="altin-yazi">{sayi(o.benim_toplam)}</b></span>
         <button class="btn ghost sm" disabled={mesgul} onclick={() => m.hamle("kalk")}>Masadan kalk</button>

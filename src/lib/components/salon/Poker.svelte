@@ -10,6 +10,7 @@
   import Bilgi from "../Bilgi.svelte";
   import Switch from "../Switch.svelte";
   import Cagir from "./Cagir.svelte";
+  import Tepkiler from "./Tepkiler.svelte";
   import MasaYani from "./MasaYani.svelte";
   import PokerOgretici from "./PokerOgretici.svelte";
   import { kisa, type LobiOda } from "../../salon-oda";
@@ -307,6 +308,7 @@
       <button class="btn ghost sm" onclick={() => (ogretici = true)}><Icon name="book" size={14} />Kurallar</button>
       {#if ben}
         {#if masaId !== null && m.oyuncular.length < 6}<Cagir oyun="poker" id={masaId} oturan={m.oyuncular.map((x) => x.kullanici)} />{/if}
+        {#if masaId !== null}<Tepkiler oyun="poker" id={masaId} oturan={m.oyuncular.map((x) => x.kullanici)} />{/if}
         <button class="btn ghost sm" aria-pressed={listeAcik} onclick={() => { listeAcik = !listeAcik; if (listeAcik) void listeYukle(); }}><Icon name="grid" size={14} />Masalar</button>
         <button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>
       {/if}

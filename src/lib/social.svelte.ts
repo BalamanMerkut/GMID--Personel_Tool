@@ -592,6 +592,7 @@ function baglan() {
       case "sec":
       case "dinle":
       case "oda":
+      case "tepki":
         for (const f of wsEk) f(v);
         break;
       case "hata":
