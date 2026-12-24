@@ -95,6 +95,9 @@
         {/each}
       {/if}
       {#if son.yuk.length || d?.digerleri.length}<span class="sub small lej"><i class="nk e"></i>Ekran kartı <i class="nk c"></i>İşlemci</span>{/if}
+      {#if d?.ustte.length}
+        <span class="small ustte"><b>Oyunun üstünde duran:</b> {d.ustte.map((u) => u.ad).join(", ")}<Bilgi>Oyunun üstünde açık duran pencere, saydam bile olsa FPS'i düşürebilir. O programın oyun içi katmanını (overlay) kapatıp farka bakabilirsin.</Bilgi></span>
+      {/if}
     </div>
   {/if}
 </section>

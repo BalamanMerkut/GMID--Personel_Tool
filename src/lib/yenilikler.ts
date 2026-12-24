@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 355, tarih: "2026-12-24", baslik: "Oyunun üstünde ne duruyor", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Oyun Modu artık oyunun üstünde duran pencereleri de söylüyor (Discord ya da NVIDIA katmanı gibi); bunlar FPS'i düşürebilir ama ekran kartı yüzdesinde görünmez.", git: "gamemode" },
+      { yazi: "\"Özeti kopyala\" bunu da yazıyor.", git: "home" },
+    ],
+  },
+  {
     v: 354, tarih: "2026-12-24", baslik: "Oyun yükü özeti oyun kartında", nerede: "uygulama",
     maddeler: [
       { yazi: "Oyundan çıkınca Giriş Salonu'ndaki oyun kartında \"Özeti kopyala\" var: GMID'in ve diğer programların o oyundaki yükünü yazı olarak kopyalar.", git: "home" },

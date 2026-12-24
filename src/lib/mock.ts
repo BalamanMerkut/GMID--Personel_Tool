@@ -1474,7 +1474,7 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
       if (a.id === "xbox") xboxKayit = false;
       return;
     case "oyunda_durum":
-      return { hafif: oyundaHafif, etkin: false, oyun: null, son: { at: Date.now() - 38 * 60_000, oyun: "VALORANT", dakika: 72, olcum: 70, hafif: false, yuk: [{ ad: "Klip kaydı", islemci: 0.8, ekran: 3.9 }, { ad: "GMID çekirdeği (ses dinleme dahil)", islemci: 1.2, ekran: 0 }, { ad: "GMID pencereleri", islemci: 0.2, ekran: 0.1 }] }, digerleri: [{ ad: "Chrome", islemci: 3.1, ekran: 14.6 }, { ad: "Discord", islemci: 2.4, ekran: 1.2 }], karar: { iyi: false, yazi: "Arkada en çok Chrome yormuş (ekran kartı %15)." } };
+      return { hafif: oyundaHafif, etkin: false, oyun: null, son: { at: Date.now() - 38 * 60_000, oyun: "VALORANT", dakika: 72, olcum: 70, hafif: false, yuk: [{ ad: "Klip kaydı", islemci: 0.8, ekran: 3.9 }, { ad: "GMID çekirdeği (ses dinleme dahil)", islemci: 1.2, ekran: 0 }, { ad: "GMID pencereleri", islemci: 0.2, ekran: 0.1 }] }, digerleri: [{ ad: "Chrome", islemci: 3.1, ekran: 14.6 }, { ad: "Discord", islemci: 2.4, ekran: 1.2 }], ustte: [{ ad: "Discord", oran: 96 }, { ad: "NVIDIA kaydı", oran: 100 }], karar: { iyi: false, yazi: "Arkada en çok Chrome yormuş (ekran kartı %15)." } };
     case "oyunda_sec":
       oyundaHafif = !!a.hafif;
       return handle("oyunda_durum", {});

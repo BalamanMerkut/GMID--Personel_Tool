@@ -68,6 +68,7 @@ mod transcript;
 mod tray;
 mod uninstall;
 mod updater;
+mod ustte;
 mod util;
 mod uyku;
 mod voicefx;

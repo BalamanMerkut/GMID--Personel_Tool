@@ -411,7 +411,7 @@ fn bulgular(g: &Girdi) -> Vec<Bulgu> {
 }
 
 /// Süreç adından tanıdık ad ("chrome.exe" → "Chrome"); GMID'in süreçleri tek ad altında.
-fn program_adi(exe: &str) -> String {
+pub(crate) fn program_adi(exe: &str) -> String {
     let e = exe.to_lowercase();
     let e = e.strip_suffix(".exe").unwrap_or(&e);
     let bilinen = [

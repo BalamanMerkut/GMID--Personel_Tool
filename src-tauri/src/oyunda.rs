@@ -32,6 +32,9 @@ static ETKIN: AtomicBool = AtomicBool::new(false);
 /// Aynı ölçümlerde oyun ve GMID dışındaki programların ortalaması; adları saklanmaz, GMID kapanınca silinir.
 static DIGERLERI: Mutex<Option<Vec<Yuk>>> = Mutex::new(None);
 
+/// O oyunun üstünde duran pencereler; bu da yalnız bellekte.
+static USTTE: Mutex<Option<crate::ustte::Sayim>> = Mutex::new(None);
+
 pub fn etkin() -> bool {
     ETKIN.load(Ordering::Relaxed)
 }
@@ -63,6 +66,8 @@ pub struct Durum {
     pub son: Option<Rapor>,
     /// Son oyunda GMID'den başka en çok yoran programlar.
     pub digerleri: Vec<Yuk>,
+    /// Son oyunda oyunun üstünde duran pencerelerin sahibi programlar.
+    pub ustte: Vec<crate::ustte::Ustteki>,
     pub karar: Option<Karar>,
 }
 
@@ -150,6 +155,12 @@ pub fn durum(app: &AppHandle) -> Durum {
         oyun: crate::panel::oyun_acik(app).then(|| oyun_adi(app)),
         son,
         digerleri: digerleri.unwrap_or_default(),
+        ustte: USTTE
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .map(|s| s.duranlar())
+            .unwrap_or_default(),
     }
 }
 
@@ -337,6 +348,7 @@ pub fn start_watch(app: &AppHandle) {
                 let simdi = Instant::now();
                 let (basla, sonraki, rapor) = oyun.get_or_insert_with(|| {
                     *DIGERLERI.lock().unwrap_or_else(|e| e.into_inner()) = Some(Vec::new());
+                    *USTTE.lock().unwrap_or_else(|e| e.into_inner()) = None;
                     let r = Rapor {
                         at: 0,
                         oyun: oyun_adi(&app),
@@ -360,6 +372,13 @@ pub fn start_watch(app: &AppHandle) {
                     .state::<crate::games::Games>()
                     .surecler(&app.state::<Db>());
                 oyunlar.extend(crate::games::procs::tam_ekran_oyun());
+                if let Some(l) = crate::ustte::bak(&oyunlar) {
+                    USTTE
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .get_or_insert_with(Default::default)
+                        .ekle(&l);
+                }
                 ortala(
                     DIGERLERI
                         .lock()

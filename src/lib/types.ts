@@ -1019,6 +1019,8 @@ export interface OyundaDurum {
   son: { at: number; oyun: string; dakika: number; olcum: number; hafif: boolean; yuk: FpsEtkiSonuc["yuk"] } | null;
   /** Son oyunda GMID'den başka en çok yoran programlar (GMID kapanınca unutulur). */
   digerleri: FpsEtkiSonuc["yuk"];
+  /** Son oyunda oyunun üstünde duran pencereler; oran: bakışların yüzdesi. */
+  ustte: { ad: string; oran: number }[];
   karar: { iyi: boolean; yazi: string } | null;
 }
 

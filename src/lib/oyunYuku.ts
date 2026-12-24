@@ -25,6 +25,7 @@ export async function yukKopyala(d: OyundaDurum | null) {
     `GMID toplam: ekran kartı ${yuzde(toplam.ekran)}, işlemci ${yuzde(toplam.islemci)}`,
     ...son.yuk.map(satir),
     ...(d.digerleri.length ? ["Diğer programlar:", ...d.digerleri.map(satir)] : []),
+    d.ustte.length > 0 && `Oyunun üstünde duran: ${d.ustte.map((u) => `${u.ad} %${u.oran}`).join(", ")}`,
     k && `Klip kaydı: ${k.settings.enabled ? { light: "oyunda hafif", full: "oyunda tam", off: "oyunda kapalı" }[k.settings.game] : "kapalı"} · ${k.settings.fps ? `${k.settings.fps} FPS` : "ekran hızında"} · ${k.encoder ?? "kodlayıcı yok"}${k.settings.allMonitors ? " · bütün ekranlar" : ""}`,
     f && `FPS denemesi (${f.oyun}): GMID açık ${Math.round(f.acik)} (en düşük ${Math.round(f.acikDip)}), uykuda ${Math.round(f.kapali)} (en düşük ${Math.round(f.kapaliDip)})`,
   ];

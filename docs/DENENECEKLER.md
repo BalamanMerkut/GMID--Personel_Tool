@@ -882,3 +882,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.354 · Oyun yükünü oyun kartından kopyala
 
 - [ ] En az 10 dakika oyna, oyundan çık, GMID'i kapatmadan Giriş Salonu'nu aç. Oyun kartının altındaki "Özeti kopyala"ya bas, sohbete Ctrl+V ile yapıştır.
+
+## v0.355 · Oyunun üstünde ne duruyor
+
+- [ ] En az 5 dakika tam ekran oyna, çık, Oyun Modu → "Oyun açıkken GMID": varsa "Oyunun üstünde duran" satırında program adları yazmalı.
