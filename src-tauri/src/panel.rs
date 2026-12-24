@@ -441,6 +441,9 @@ pub fn hide(app: &AppHandle) {
     let _ = tauri::Emitter::emit_to(app, PANEL, "panel-close", ());
     let h = app.clone();
     std::thread::spawn(move || {
+        if h.state::<crate::etki::Etki>().olcuyor() {
+            return;
+        }
         h.state::<crate::perf::Perf>()
             .presentmon
             .stop(h.state::<crate::paths::DataDir>().root());

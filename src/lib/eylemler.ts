@@ -5,6 +5,7 @@ import { saatOku, sade, sureOku } from "./arama";
 import type { IconName } from "./icons";
 import { getJson } from "./settings.svelte";
 import { relative, span, when } from "./time";
+import { nav } from "./player.svelte";
 import { notify } from "./toast.svelte";
 
 export interface Eylem {
@@ -99,6 +100,8 @@ export function eylemBul(soru: string): Eylem[] {
     const on = !kapat(t);
     out.push({ id: "oyunmodu", ad: on ? "Oyun Modu'nu aç" : "Oyun Modu'nu kapat", alt: on ? "Oyuna göre hazırlanır" : "Değişenler geri alınır", simge: "bolt", yap: () => api.gamemode.set(on).then(() => notify(on ? "Oyun Modu açık" : "Oyun Modu kapalı", "bolt")) });
   }
+  if (has(/fps (test|olc)|gmid.*(yavas|kasi)|yavaslatiyor mu/))
+    out.push({ id: "fpstest", ad: "GMID oyunu yavaşlatıyor mu? Ölç", alt: "Başlatıp oyununa geç, bir dakika sabit dur", simge: "bolt", yap: () => api.fps.status().then((s) => (["ready", "running"].includes(s.state) ? api.fps.etkiBasla().then(() => notify("Şimdi oyununa geç ve sabit bir yerde dur", "bolt")) : nav.go("gamemode"))) });
   if (has(/en hafif|fps (dus|art)|oyun(um)? (kasiyor|takiliyor|yavas)/)) {
     const on = !has(/en hafif/) || !kapat(t);
     out.push({ id: "enhafif", ad: on ? "Oyunda GMID'i en hafife al" : "Oyunda GMID'i normale döndür", alt: on ? "Oyun açıkken klip, sesli komut ve indirmeler durur" : "Klip, sesli komut ve indirmeler oyunda da sürer", simge: "bolt", yap: () => api.fps.oyundaSec(on).then(() => notify(on ? "Oyunda en hafif: açık" : "Oyunda en hafif: kapalı", "bolt")) });

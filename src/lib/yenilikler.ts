@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 357, tarih: "2026-12-24", baslik: "FPS testi oyunun içinden başlıyor", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Oyun İçi Panel'de FPS'in altındaki \"Test et\", GMID'in oyununu ne kadar yavaşlattığını bir dakikada ölçer; sonuç oyunun üstünde çıkar." },
+      { yazi: "Aramaya \"fps testi\" ya da \"gmid kasıyor\" yazınca aynı test oradan da başlar.", git: "gamemode" },
+      { yazi: "Dar pencerede Film ve Arşiv süzgeci Esc ile kapanır." },
+    ],
+  },
+  {
     v: 356, tarih: "2026-12-24", baslik: "Esc her pencereyi kapatır", nerede: "uygulama",
     maddeler: [
       { yazi: "Kütüphane, Puanlarım, Film ve Dizi, Sunucular ve Program Kaldırıcı'daki pencereler artık Esc ile kapanıyor; üst üste açıksa yalnız en üstteki kapanır.", git: "library" },

@@ -890,3 +890,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.356 · Esc ile kapatma
 
 - [ ] Kütüphanede bir oyuna tıkla, Esc'ye bas: pencere kapanmalı. Film ve Dizi → Film ekle: tıklamadan yazmaya başla.
+
+## v0.357 · FPS testi (oyunun içinden)
+
+- [ ] Oyundayken Ctrl+Shift+G → FPS sayısının altındaki "Test et"e bas; panel kapanmalı ve "FPS testi başladı" yazmalı.
+- [ ] Bir dakika sabit bir yerde dur; "FPS testi bitti" bildirimi GMID açıkken ve uykudayken kaç FPS aldığını söylemeli.
+- [ ] Ayrıntı Oyun Modu ekranında: hangi parçanın ne kadar yorduğu yazmalı.

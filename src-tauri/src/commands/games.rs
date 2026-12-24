@@ -354,7 +354,9 @@ pub async fn panel_perf(app: AppHandle) -> CmdResult<crate::perf::Sample> {
             .and_then(|w| w.is_visible().ok())
             .unwrap_or(false);
         if !visible {
-            app.state::<crate::perf::Perf>().presentmon.stop(&root);
+            if !app.state::<crate::etki::Etki>().olcuyor() {
+                app.state::<crate::perf::Perf>().presentmon.stop(&root);
+            }
             return crate::perf::Sample::default();
         }
         let pid = crate::panel::game_pid(&app);

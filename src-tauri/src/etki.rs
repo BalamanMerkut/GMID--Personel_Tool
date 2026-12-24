@@ -192,6 +192,12 @@ impl Etki {
         let _ = app.emit("fps-etki", self.durum(app));
     }
 
+    /// Test şu an ölçüyor mu (oyun beklenirken değil): ölçüm aracını başkası kapatmasın.
+    pub fn olcuyor(&self) -> bool {
+        let g = self.kilit();
+        g.calisiyor && g.durum.asama == "olcuyor"
+    }
+
     pub fn iptal(&self) {
         self.kilit().iptal = true;
     }
@@ -324,6 +330,7 @@ impl Etki {
 
     fn calis(&self, app: &AppHandle) -> Result<Sonuc, String> {
         let pid = self.oyunu_bekle(app)?;
+        self.yaz(app, "olcuyor", "Hazırlanıyor", 0);
         crate::overlay::show_toast(
             app,
             "bolt",
@@ -350,6 +357,9 @@ impl Etki {
         } else {
             (0, String::new())
         };
+        // Test panelden başlatıldıysa panelin az önce kapattığı ölçüm aracının kapanışı bitsin: geç kalan kapatma
+        // yeni ölçümü de durdururdu.
+        std::thread::sleep(Duration::from_secs(3));
         // Bildirim ekrandan gitsin, ölçüm aracı açılsın.
         let root = app.state::<crate::paths::DataDir>().root().to_path_buf();
         let perf = app.state::<crate::perf::Perf>();

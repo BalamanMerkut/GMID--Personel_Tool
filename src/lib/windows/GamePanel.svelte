@@ -392,6 +392,18 @@
     }
   }
 
+  /** "GMID oyunu yavaşlatıyor mu?": panel kapanır, bir dakika sonra sonuç oyunun üstünde çıkar. */
+  async function fpsTesti() {
+    try {
+      const st = await api.fps.status();
+      if (st.state !== "ready" && st.state !== "running") return flash("Önce Oyun Modu'nda FPS ölçümünü aç");
+      await api.fps.etkiBasla();
+      close();
+    } catch (e) {
+      flash(String(e));
+    }
+  }
+
   async function makeBorderless() {
     if (!openInfo.exe) return;
     try {
@@ -481,6 +493,7 @@
         <div class="perf tnum" title={perf.gpuName ?? ""}>
           <span class:dim={perf.fps == null} title={perf.fps != null ? `${perf.fpsSource === "rtss" ? "RivaTuner" : "PresentMon"} · ${perf.fpsApp ?? ""}` : (fpsWhy ?? "Ölçülüyor…")}>
             <b>{perf.fps != null ? Math.round(perf.fps) : "—"}</b><i>FPS</i>
+            {#if game && perf.fps != null}<button class="testet" onclick={fpsTesti} aria-label="GMID oyunu yavaşlatıyor mu? Test et" title="GMID oyunu yavaşlatıyor mu? Panel kapanır; bir dakika sabit dur, sonuç oyunun üstünde çıkar.">Test et</button>{/if}
           </span>
           <span title={perf.cpuTemp != null ? "Sıcaklık ACPI sensöründen (yaklaşık)" : ""}>
             <b>{perf.cpu != null ? `%${Math.round(perf.cpu)}` : "—"}</b><i>CPU{perf.cpuMhz != null ? ` · ${(perf.cpuMhz / 1000).toFixed(1).replace(".", ",")} GHz` : ""}{perf.cpuTemp != null ? ` · ${Math.round(perf.cpuTemp)}°C` : ""}</i>
@@ -773,12 +786,15 @@
   .game { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
   .game img { width: 32px; height: 48px; object-fit: cover; border-radius: 6px; }
   .game div { display: flex; flex-direction: column; min-width: 0; }
+  .game div .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .game b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .top > .sub { flex: 1; }
   .perf { display: flex; gap: 16px; padding: 4px 14px; border-left: 1px solid var(--line-2); border-right: 1px solid var(--line-2); }
   .perf span { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
   .perf b { font-family: var(--f-display); font-size: 18px; color: var(--text); }
   .perf i { font-style: normal; font-size: 12px; color: var(--muted); letter-spacing: 0.04em; }
+  .testet { margin-top: 3px; border: 0; background: none; padding: 1px 4px; font-size: 12px; font-weight: 600; line-height: 1.2; color: var(--gold); cursor: pointer; white-space: nowrap; }
+  .testet:hover { text-decoration: underline; }
   .perf .dim b { color: var(--dim); }
   .clock { font-family: var(--f-display); font-size: 22px; font-weight: 700; color: var(--gold-glow); }
   .x { border: 0; background: rgba(255, 255, 255, 0.06); color: var(--muted); padding: 8px; border-radius: 10px; display: grid; }

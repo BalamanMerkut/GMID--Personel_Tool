@@ -386,7 +386,7 @@
       {/if}
     </section>
 
-    {#if drawer}<div class="shade" role="presentation" onclick={() => (drawer = false)}></div>{/if}
+    {#if drawer}<div class="shade" role="presentation" use:pencere={() => (drawer = false)} onclick={() => (drawer = false)}></div>{/if}
     <aside class="panel filters" class:open={drawer} aria-label="Filtreler">
       <div class="spread fhead">
         <h3 class="fh"><Icon name="filter" size={17} />Filtrele</h3>
