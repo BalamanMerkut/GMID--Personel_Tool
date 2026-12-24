@@ -251,7 +251,7 @@
       return;
     }
     armed = null;
-    void act(api.videos.remove(d.id, true).then(() => notify("Silindi", "trash")));
+    void act(api.videos.remove(d.id, true).then(() => notify("Geri Dönüşüm Kutusu'na gönderildi", "trash")));
   }
 
   const thumbSrc = (t: string | null) => (!t ? null : /^(https?:|data:)/.test(t) ? t : api.fileSrc(t));

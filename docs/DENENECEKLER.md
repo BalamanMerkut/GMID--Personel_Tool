@@ -744,3 +744,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.323 · Oyun süresi
 
 - [ ] Bir oyun açıkken bilgisayarı 5 dakika uyut, uyandır: oturum süresi 5 dakika artmamalı.
+
+## v0.324 · Silinen video
+
+- [ ] Medya'dan bir şarkı sil: Geri Dönüşüm Kutusu'nda görünmeli ve geri yüklenebilmeli.

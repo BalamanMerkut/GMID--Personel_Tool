@@ -23,7 +23,12 @@ pub fn recycle(path: &Path) -> Result<(), String> {
         SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FO_DELETE,
         SHFILEOPSTRUCTW,
     };
-    let from = wide_list(&[path]);
+    // Çöp kutusu 260 karakterden uzun yolu kabul etmez; böyle bir dosya doğrudan silinir.
+    if path.is_file() && path.as_os_str().len() >= 260 {
+        return std::fs::remove_file(path).map_err(|e| format!("Silinemedi: {e}"));
+    }
+    let duz = std::path::PathBuf::from(path.to_string_lossy().replace('/', "\\"));
+    let from = wide_list(&[&duz]);
     let mut op = SHFILEOPSTRUCTW {
         wFunc: FO_DELETE,
         pFrom: PCWSTR(from.as_ptr()),
@@ -31,7 +36,8 @@ pub fn recycle(path: &Path) -> Result<(), String> {
         ..Default::default()
     };
     let r = unsafe { SHFileOperationW(&mut op) };
-    if r != 0 {
+    // Windows bazen başarılı der ama dosya durur.
+    if r != 0 || path.exists() {
         return Err(format!("Silinemedi (kod {r}); dosya açık olabilir"));
     }
     Ok(())

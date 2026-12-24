@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 324, tarih: "2026-12-23", baslik: "Sildiğin video geri alınabilir", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Medya'dan silinen video ve şarkılar artık Geri Dönüşüm Kutusu'na gider; yanlışlıkla silersen geri alırsın.", git: "media" },
+      { yazi: "Disk dolunca yarım kalan klip \"kaydedildi\" diye görünmez, nedenini söyler.", git: "clips" },
+      { yazi: "Klasörüyle birlikte sildiğin klibin boş kartı listede kalmaz." },
+    ],
+  },
+  {
     v: 323, tarih: "2026-12-23", baslik: "Uyuyan bilgisayar oynama süreni şişirmez", nerede: "uygulama",
     maddeler: [
       { yazi: "Oyun açıkken bilgisayar uykuya geçerse uyunan saatler oynama süresine yazılmaz.", git: "library" },

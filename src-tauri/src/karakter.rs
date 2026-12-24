@@ -121,7 +121,12 @@ pub fn parca_sil(root: &Path, id: &str, dosya: &str) -> Result<Karakter, String>
     // Yalnız listedeki parçalar silinir.
     if let Some(i) = k.parcalar.iter().position(|p| p.dosya == dosya) {
         let p = k.parcalar.remove(i);
-        std::fs::remove_file(&p.yol).map_err(|e| format!("Parça silinemedi: {e}"))?;
+        // Dosyası zaten yoksa listeden çıkar.
+        if let Err(e) = std::fs::remove_file(&p.yol) {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                return Err(format!("Parça silinemedi: {e}"));
+            }
+        }
         yaz(root, &k)?;
     }
     Ok(k)

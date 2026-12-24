@@ -1244,15 +1244,10 @@ impl Downloader {
                 .as_deref()
                 .filter(|f| inside(f, &videos_dir(&dir)))
             {
-                std::fs::remove_file(f)
-                    .or_else(|e| {
-                        if Path::new(f).exists() {
-                            Err(e)
-                        } else {
-                            Ok(())
-                        }
-                    })
-                    .map_err(|e| format!("Dosya silinemedi (açık olabilir): {e}"))?;
+                // Geri Dönüşüm Kutusu'na: yanlışlıkla silinen film geri alınabilsin.
+                if Path::new(f).exists() {
+                    crate::clips::win::recycle(Path::new(f))?;
+                }
                 // Yanındaki yazı dosyaları (Whisper / altyazılar) da gitsin.
                 subs::remove_all(Path::new(f));
                 let _ = std::fs::remove_file(Path::new(f).with_extension("lrc"));

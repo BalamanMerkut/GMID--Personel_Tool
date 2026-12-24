@@ -631,6 +631,22 @@ pub fn settings(app: &AppHandle) -> Settings {
         .clamped()
 }
 
+/// Kaydedilemeyen klibin yarım dosyaları (video, diğer ekranlar, ayrı sesler) ve boş kalan klasörü.
+fn yarim_sil(klasor: &Path, ad: &str) {
+    for e in std::fs::read_dir(klasor).into_iter().flatten().flatten() {
+        let n = e.file_name().to_string_lossy().into_owned();
+        let ses = audio::SOURCES
+            .iter()
+            .any(|s| n == format!("{}.m4a", s.title()));
+        let video = n == format!("{ad}.mp4")
+            || (n.starts_with(&format!("{ad} - Ekran ")) && n.ends_with(".mp4"));
+        if ses || video {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+    let _ = std::fs::remove_dir(klasor);
+}
+
 fn last_line(s: &str) -> String {
     s.lines()
         .rev()
@@ -1233,13 +1249,18 @@ impl Replay {
         }
         let o = o?;
         let _ = std::fs::remove_file(&list);
-        let ok = out.metadata().map(|m| m.len() > 0).unwrap_or(false);
+        // Hata verdiyse dosya var diye güvenilmez: disk dolunca yarım kalan video açılmaz.
+        let ok = out.metadata().is_ok_and(|m| m.len() > 0)
+            && (o.status.success() || crate::clips::media::probe(&ff, &out).0.is_some());
         if !ok {
-            let _ = std::fs::remove_file(&out);
-            return Err(format!(
-                "Klip birleştirilemedi: {}",
-                last_line(&String::from_utf8_lossy(&o.stderr))
-            ));
+            yarim_sil(&folder, &stem);
+            let err = String::from_utf8_lossy(&o.stderr);
+            crate::log!("Klip birleştirilemedi: {}", last_line(&err));
+            return Err(if crate::util::disk_dolu(&err) {
+                "Klip kaydedilemedi: diskte yer kalmadı.".into()
+            } else {
+                format!("Klip birleştirilemedi: {}", last_line(&err))
+            });
         }
         crate::log!(
             "Klip kaydedildi ({} ms): {}",
@@ -1287,7 +1308,9 @@ impl Replay {
                 std::fs::read_to_string(buffer_dir(app).join("ffmpeg.log")).unwrap_or_default();
             let line = last_line(&err);
             crate::log!("Klip kaydı beklenmedik durdu: {line}");
-            self.lock().error = Some(if line.is_empty() {
+            self.lock().error = Some(if crate::util::disk_dolu(&err) {
+                "Kayıt durdu: diskte yer kalmadı.".into()
+            } else if line.is_empty() {
                 "Kayıt beklenmedik durdu.".into()
             } else {
                 format!("Kayıt durdu: {line}")
@@ -1418,6 +1441,26 @@ pub fn start_watch(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn yarim_klip_temizlenir_baska_dosya_kalir() {
+        let d = std::env::temp_dir().join(format!("gmid-yarim-{}", std::process::id()));
+        let k = d.join("Hades 1");
+        let ses = format!("{}.m4a", audio::SOURCES[0].title());
+        let yap = |adlar: &[&str]| {
+            std::fs::create_dir_all(&k).unwrap();
+            for a in adlar {
+                std::fs::write(k.join(a), b"x").unwrap();
+            }
+        };
+        yap(&["Hades 1.mp4", "Hades 1 - Ekran 2.mp4", &ses]);
+        yarim_sil(&k, "Hades 1");
+        assert!(!k.exists());
+        yap(&["Hades 1.mp4", "tatil.mp4"]);
+        yarim_sil(&k, "Hades 1");
+        assert!(k.join("tatil.mp4").is_file() && !k.join("Hades 1.mp4").exists());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 
     #[test]
     fn concat_list_is_safe() {

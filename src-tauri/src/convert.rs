@@ -690,6 +690,9 @@ impl Converter {
 }
 
 fn friendly_error(err: &str) -> String {
+    if util::disk_dolu(err) {
+        return util::DISK_DOLU.into();
+    }
     let last = err
         .lines()
         .map(str::trim)

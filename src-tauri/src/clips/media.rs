@@ -364,6 +364,8 @@ fn run(mut cmd: Command, duration: f64, done: &dyn Fn(f32)) -> Result<(), String
     let err = err_reader.join().unwrap_or_default();
     if status.success() {
         Ok(())
+    } else if crate::util::disk_dolu(&err) {
+        Err(crate::util::DISK_DOLU.into())
     } else {
         Err(err
             .lines()

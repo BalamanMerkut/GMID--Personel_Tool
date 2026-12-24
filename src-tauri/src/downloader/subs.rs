@@ -253,7 +253,7 @@ pub fn sidecar_path(video: &Path, file: &str) -> Option<PathBuf> {
 /// Video silinirken yanındaki altyazılar da silinir.
 pub fn remove_all(video: &Path) {
     for d in dubs(video) {
-        let _ = std::fs::remove_file(d.path);
+        let _ = crate::clips::win::recycle(Path::new(&d.path));
     }
     for s in sidecars(video) {
         if let Some(dir) = video.parent() {

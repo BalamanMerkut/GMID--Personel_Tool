@@ -291,6 +291,17 @@ fn insert(db: &Db, f: &FoundFile, game: Option<String>) -> Result<String, String
     Ok(id)
 }
 
+/// Dosya silinmiş mi? Klasörü duruyorsa evet; klasörü de yoksa yalnız GMID klibinin kendi klasörü (klip adıyla
+/// aynı adda) bütünüyle silinmişse. Çıkarılmış diskteki klibe dokunulmaz.
+fn silinmis(p: &Path) -> bool {
+    if !matches!(p.try_exists(), Ok(false)) {
+        return false;
+    }
+    p.parent().is_some_and(|d| {
+        d.is_dir() || (d.file_name() == p.file_stem() && d.parent().is_some_and(|ust| ust.is_dir()))
+    })
+}
+
 impl Clips {
     /// Bir tarama turu: yeni dosyaları ekler, silinenleri çıkarır. Yeni eklenen kliplerin kimlikleri.
     pub fn scan(&self, app: &AppHandle) -> Vec<String> {
@@ -359,8 +370,7 @@ impl Clips {
                 .map(|rows| {
                     rows.filter_map(Result::ok)
                         .filter(|(_, p, _): &(String, String, Option<String>)| {
-                            let p = Path::new(p);
-                            !p.exists() && p.parent().is_some_and(|d| d.exists())
+                            silinmis(Path::new(p))
                         })
                         .collect()
                 })
@@ -1401,6 +1411,22 @@ mod tests {
             cut.iter().all(|x| x.key != "akici-10"),
             "30 fps kaynakta akıcı yok"
         );
+    }
+
+    #[test]
+    fn silinen_klip_ile_cikarilmis_disk_ayrilir() {
+        let kok = std::env::temp_dir().join(format!("gmid-silinmis-{}", std::process::id()));
+        let klip = kok.join("Hades").join("Hades 1").join("Hades 1.mp4");
+        std::fs::create_dir_all(klip.parent().unwrap()).unwrap();
+        std::fs::write(&klip, b"x").unwrap();
+        assert!(!silinmis(&klip), "yerinde");
+        std::fs::remove_file(&klip).unwrap();
+        assert!(silinmis(&klip), "yalnız dosya silinmiş");
+        std::fs::remove_dir(klip.parent().unwrap()).unwrap();
+        assert!(silinmis(&klip), "klibin klasörü silinmiş");
+        std::fs::remove_dir_all(&kok).unwrap();
+        assert!(!silinmis(&klip), "disk çıkarılmış olabilir");
+        assert!(!silinmis(&kok.join("Baska").join("a.mp4")));
     }
 
     #[test]

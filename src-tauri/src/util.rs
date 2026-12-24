@@ -163,6 +163,14 @@ pub fn run_elevated_ps(_name: &str, _body: &str) -> Result<u32, String> {
     Err("Yalnızca Windows'ta".into())
 }
 
+/// FFmpeg'in hata çıktısı diskin dolduğunu mu söylüyor?
+pub fn disk_dolu(cikti: &str) -> bool {
+    let c = cikti.to_lowercase();
+    c.contains("no space left") || c.contains("enospc")
+}
+
+pub const DISK_DOLU: &str = "Diskte yer kalmadı; yer açıp yeniden dene.";
+
 #[cfg(test)]
 mod script_tests {
     use super::*;
