@@ -172,6 +172,25 @@ fn sorular(
     v
 }
 
+#[derive(Debug, PartialEq)]
+enum Hal {
+    Acik,
+    /// İlgi alanı sorumuz duruyor ama ekran kapalı: yönetici kapatmış.
+    Kapatilmis,
+    Yok,
+}
+
+fn giris_hali(d: &Value) -> Hal {
+    let bizim = d["prompts"]
+        .as_array()
+        .is_some_and(|p| p.iter().any(|p| p["title"] == ILGI_SORUSU));
+    match (bizim, d["enabled"] == true) {
+        (true, true) => Hal::Acik,
+        (true, false) => Hal::Kapatilmis,
+        _ => Hal::Yok,
+    }
+}
+
 fn ozellik(g: &Value, ad: &str) -> bool {
     g["features"]
         .as_array()
@@ -394,6 +413,7 @@ impl Bot {
         let sorular = self
             .sorulari_kur(g, (!onay).then_some(kanal.as_str()), zorla)
             .map_err(|e| format!("İlgi alanı soruları kurulamadı: {e}"))?;
+        self.s.db().ayar_yaz(&format!("giris-tamam:{g}"), "1");
         let mut m = match (sorular, onay) {
             (true, _) => format!("🚪 **Giriş ekranı hazır, efendim.** Yeni gelen önce <#{kanal}> maddelerini onaylar, sonra ilgi alanlarını seçer; rolleri kendiliğinden gelir."),
             (false, true) => format!("🚪 **Kural onayı hazır, efendim.** Yeni gelen önce <#{kanal}> maddelerini onaylar. Sizin kurduğunuz giriş sorularına dokunmadım; ilgi alanlarını da eklemem için `/kur giriş` yazın."),
@@ -404,6 +424,41 @@ impl Bot {
         }
         m += "\n-# Kuralları değiştirmek için: `/kur kurallar`. Eski üyelere bu ekran çıkmaz.";
         Ok(m)
+    }
+
+    /// Bot her bağlandığında: giriş ekranı hiç kurulamadıysa yeniden dener. Kurulduktan sonra karışmaz; yöneticinin
+    /// kapattığını kendiliğinden açmaz. Dönüş: yetkililere yazılacak mesaj (aynı hata ikinci kez yazılmaz).
+    pub(super) fn giris_denetle(&self, g: &str) -> Option<String> {
+        let tamam = format!("giris-tamam:{g}");
+        let oku = |k: &str| self.s.db().ayar_oku(k);
+        if oku(&tamam).is_some() {
+            return None;
+        }
+        // Discord'a ulaşılamadıysa bir sonraki bağlanışta bakılır.
+        let d = self
+            .rest
+            .iste("GET", &format!("/guilds/{g}/onboarding"), None)
+            .ok()?;
+        match giris_hali(&d) {
+            Hal::Acik => {
+                self.s.db().ayar_yaz(&tamam, "1");
+                return None;
+            }
+            Hal::Kapatilmis => {
+                self.s.db().ayar_yaz(&tamam, "1");
+                return Some("🚪 Giriş ekranı (kural onayı ve ilgi alanı seçimi) hazır ama kapalı duruyor, efendim. Açmak için: `/kur giriş`".into());
+            }
+            Hal::Yok => {}
+        }
+        let hata = format!("giris-hata:{g}");
+        match self.giris_kur(g, false) {
+            Ok(m) => Some(m),
+            Err(e) if oku(&hata).as_deref() == Some(e.as_str()) => None,
+            Err(e) => {
+                self.s.db().ayar_yaz(&hata, &e);
+                Some(format!("🚪 Giriş ekranını kuramadım, efendim. {e}\n-# Her açılışta yeniden denerim; hemen denemek için: `/kur giriş`"))
+            }
+        }
     }
 
     pub(super) fn giris_komutu(&self, id: &str, token: &str, g: &str) {
@@ -511,6 +566,18 @@ mod tests {
                 .chars()
                 .count()
                 <= 45
+        );
+    }
+
+    #[test]
+    fn giris_ekraninin_hali() {
+        let d = |acik: bool, b: &str| json!({ "enabled": acik, "prompts": [{ "title": b }] });
+        assert_eq!(giris_hali(&d(true, ILGI_SORUSU)), Hal::Acik);
+        assert_eq!(giris_hali(&d(false, ILGI_SORUSU)), Hal::Kapatilmis);
+        assert_eq!(giris_hali(&d(true, "Başka")), Hal::Yok);
+        assert_eq!(
+            giris_hali(&json!({ "enabled": false, "prompts": [] })),
+            Hal::Yok
         );
     }
 

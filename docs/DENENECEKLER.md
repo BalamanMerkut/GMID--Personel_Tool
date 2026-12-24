@@ -494,7 +494,6 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 ## v0.283 · İlk açılış, sağ tık menüsü
 
-- [ ] Ayarlar → Bilgisayar ve yedek → Güncelleme ve hakkında → Menünü baştan kur: seçince menü doğru diziliyor mu, "yer gizli" yazısından geri getirebiliyor musun?
 - [ ] Bir klibe sağ tıkla: Discord'a sığdır, kırp, paylaş, sil çalışıyor mu?
 - [ ] Notta bir sözcüğü seç: üstünde kalın/başlık araçları çıkıyor mu? "Ekle"den liste ve resim ekleniyor mu?
 - [ ] Format'ta listedeki programa sağ tıkla: yukarı/aşağı al, çıkar.
@@ -896,3 +895,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Oyundayken Ctrl+Shift+G → FPS sayısının altındaki "Test et"e bas; panel kapanmalı ve "FPS testi başladı" yazmalı.
 - [ ] Bir dakika sabit bir yerde dur; "FPS testi bitti" bildirimi GMID açıkken ve uykudayken kaç FPS aldığını söylemeli.
 - [ ] Ayrıntı Oyun Modu ekranında: hangi parçanın ne kadar yorduğu yazmalı.
+
+## v0.358 · İlgi alanı seçimi Discord'da
+
+- [ ] Uygulamayı ilk kez kuran bir arkadaşın soru görmeden Giriş Salonu'na giriyor mu?
+- [ ] Sunucuda olmayan bir hesapla davetten gir: önce kural onayı, sonra "Neyle ilgileniyorsun?" çıkıyor mu, seçtiği roller geliyor mu?
+- [ ] Çıkmıyorsa Discord'da `/kur giriş` yaz; bot hazır olduğunu ya da neyin eksik olduğunu söylemeli.

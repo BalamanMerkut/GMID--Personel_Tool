@@ -564,62 +564,63 @@ impl Bot {
         ))
     }
 
-    /// Bot yeni düzenle ilk kez açıldığında bir kez kendiliğinden toparlar.
+    /// Bot yeni düzenle ilk kez açıldığında bir kez kendiliğinden toparlar; giriş ekranı kurulana kadar her
+    /// bağlanışta denenir.
     pub(super) fn oto_duzen(&self, g: &str) {
         let g = g.to_string();
         std::thread::spawn(move || {
             let Some(b) = BOT.get() else { return };
             let _k = kilit();
+            // Sunucu ayarları değiştiği için sonuçlar yetkililere de yazılır.
+            let yaz = |m: String| {
+                eprintln!("[bot] {m}");
+                if let Some(k) = b.yetkili_kanali(&g) {
+                    let govde = json!({ "content": m, "allowed_mentions": { "parse": [] } });
+                    let _ = b
+                        .rest
+                        .iste("POST", &format!("/channels/{k}/messages"), Some(&govde));
+                }
+            };
             let ad = format!("toparla-surum:{g}");
             let eski = b.s.db().ayar_oku(&ad);
-            if eski.as_deref() == Some(SURUM) {
-                return;
+            if eski.as_deref() != Some(SURUM) {
+                // Önceki sürümle toparlandıysa yalnız yeni gelenler: silinen kanallar geri açılmaz, liste yeniden sorulmaz.
+                let sonuc = if let Some(e) = &eski {
+                    let yeni: Vec<&str> = SONRADAN
+                        .iter()
+                        .filter(|(s, _)| *s > e.as_str())
+                        .map(|(_, ad)| *ad)
+                        .collect();
+                    for ad in &yeni {
+                        b.kurulum_yap_yalniz(&g, Some(ad));
+                    }
+                    b.sirala(&g).map(|_| {
+                        b.karsilama_yazisi(&g);
+                        format!("yeni kanallar: {}", yeni.join(", "))
+                    })
+                } else {
+                    b.toparla(&g)
+                };
+                match sonuc {
+                    Ok(m) => {
+                        b.s.db().ayar_yaz(&ad, SURUM);
+                        eprintln!("[bot] Sunucu toparlandı: {m}");
+                    }
+                    // Bir sonraki bağlanışta yeniden denenir.
+                    Err(e) => {
+                        eprintln!("[bot] Sunucu toparlanamadı: {e}");
+                        return;
+                    }
+                }
+                if eski.as_deref() == Some("2") {
+                    yaz("🏰 **Malikâneyi yeni düzene geçirdim, efendim.** Haberler ve yayıncılar üstte, destek ortada, sohbet ve oyun altta.\n\
+                         ➕ Eklenenler: **oyun-sohbet** ve **Sohbet Odası Kur** (içine girene sohbet odası açılır, boşalınca silinir).\n\
+                         -# Hiçbir kanal silinmedi. Şablonda olmayanları görmek için `/kur öneri`, onaylayıp kaldırmak için `/kur düzenle`."
+                        .to_string());
+                }
             }
-            // Önceki sürümle toparlandıysa yalnız yeni gelenler: silinen kanallar geri açılmaz, liste yeniden sorulmaz.
-            let sonuc = if let Some(e) = &eski {
-                let yeni: Vec<&str> = SONRADAN
-                    .iter()
-                    .filter(|(s, _)| *s > e.as_str())
-                    .map(|(_, ad)| *ad)
-                    .collect();
-                for ad in &yeni {
-                    b.kurulum_yap_yalniz(&g, Some(ad));
-                }
-                b.sirala(&g).map(|_| {
-                    b.karsilama_yazisi(&g);
-                    format!("yeni kanallar: {}", yeni.join(", "))
-                })
-            } else {
-                b.toparla(&g)
-            };
-            match sonuc {
-                Ok(m) => {
-                    b.s.db().ayar_yaz(&ad, SURUM);
-                    eprintln!("[bot] Sunucu toparlandı: {m}");
-                }
-                // Bir sonraki bağlanışta yeniden denenir.
-                Err(e) => {
-                    eprintln!("[bot] Sunucu toparlanamadı: {e}");
-                    return;
-                }
-            }
-            // Sunucu ayarları değiştiği için sonuç yetkililere de yazılır.
-            let m = if eski.as_deref() == Some("2") {
-                "🏰 **Malikâneyi yeni düzene geçirdim, efendim.** Haberler ve yayıncılar üstte, destek ortada, sohbet ve oyun altta.\n\
-                 ➕ Eklenenler: **oyun-sohbet** ve **Sohbet Odası Kur** (içine girene sohbet odası açılır, boşalınca silinir).\n\
-                 -# Hiçbir kanal silinmedi. Şablonda olmayanları görmek için `/kur öneri`, onaylayıp kaldırmak için `/kur düzenle`."
-                    .to_string()
-            } else {
-                b.giris_kur(&g, false).unwrap_or_else(|e| {
-                    format!("🚪 Giriş ekranını kuramadım, efendim. {e}\n-# Yeniden denemek için: `/kur giriş`")
-                })
-            };
-            eprintln!("[bot] {m}");
-            if let Some(k) = b.yetkili_kanali(&g) {
-                let govde = json!({ "content": m, "allowed_mentions": { "parse": [] } });
-                let _ = b
-                    .rest
-                    .iste("POST", &format!("/channels/{k}/messages"), Some(&govde));
+            if let Some(m) = b.giris_denetle(&g) {
+                yaz(m);
             }
         });
     }

@@ -65,7 +65,6 @@ const AYAR: Yer[] = [
   y("settings/veri", "Yedek al, geri yükle", "Ayarlar → Bilgisayar ve yedek", "shield", "yedek geri yükle klasör günlük log veri taşı"),
   y("settings/hakkinda", "Güncelleme ve sürüm", "Ayarlar → Bilgisayar ve yedek", "download", "güncelle güncelleme sürüm hakkında yeni sürüm"),
   y("settings/hakkinda", "Sorun bildir", "Ayarlar → Bilgisayar ve yedek", "flag", "sorun hata rapor bozuk çalışmıyor destek şikayet"),
-  y("tanitim", "Menünü baştan kur", "Ne için kullanacağını yeniden seç", "sparkle", "rehber tanıtım nasıl kullanılır yardım başlangıç tur öğret"),
 ];
 
 export const YERLER: Yer[] = [

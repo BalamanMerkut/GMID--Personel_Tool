@@ -65,16 +65,14 @@
   import Zil from "./lib/components/Zil.svelte";
   import BirlikteSec from "./lib/components/social/BirlikteSec.svelte";
   import { sec, secAc } from "./lib/sec.svelte";
-  import Welcome from "./lib/components/Welcome.svelte";
   import DictationToggle from "./lib/components/DictationToggle.svelte";
-  import { maybeShowWelcome, welcome } from "./lib/welcome.svelte";
   import Player from "./lib/components/Player.svelte";
   import { nav, player, stopPlayer } from "./lib/player.svelte";
   import { activeSummary, downloads, startDownloadsSync } from "./lib/downloads.svelte";
   import Icon from "./lib/Icon.svelte";
   import Settings from "./lib/screens/Settings.svelte";
   import Timer from "./lib/screens/Timer.svelte";
-  import { effectiveQuality, getJson, loadSettings, settings } from "./lib/settings.svelte";
+  import { effectiveQuality, getJson, loadSettings, setJson, settings } from "./lib/settings.svelte";
 
   let route = $state("home");
   let ready = $state(false);
@@ -138,10 +136,6 @@
       return;
     }
     if (target === "sec-oyun" || target === "sec-film") return secAc(target === "sec-film" ? "film" : "oyun");
-    if (target === "tanitim") {
-      welcome.open = true;
-      return;
-    }
     // "salon:rulet", "photo:sticker": ekranın içindeki yer.
     const [ekran, ic] = target.split(":");
     if (ic) requestFocus(ekran, ic);
@@ -188,12 +182,13 @@
       kurtarma = getJson("veri.kurtarma", null);
       menuYukle();
       yilbasiYukle();
-      yenilikYukle(!getJson("ui.welcomed", false));
+      const ilkAcilis = !getJson("ui.welcomed", false);
+      yenilikYukle(ilkAcilis);
+      if (ilkAcilis) void setJson("ui.welcomed", true).catch(() => {});
       const splash = await api.takeSplash().catch(() => false);
       showSplash = splash && settings.splash;
       revealed = !showSplash;
       ready = true;
-      maybeShowWelcome();
 
       const pending = await api.takePendingRoute().catch(() => null);
       if (pending) navigate(pending);
@@ -369,12 +364,9 @@
   {/if}
 
   <SagMenu />
-{#if welcome.open && !showSplash && !sosyal.davet}
-    <Welcome onnavigate={navigate} />
-  {/if}
 
   {#if revealed && kurtarma}<KurtarmaKarti yedek={kurtarma.yedek} onkapat={() => (kurtarma = null)} />
-  {:else if revealed && route === "home" && !welcome.open && !sosyal.davet}<YenilikKarti onnavigate={navigate} />{/if}
+  {:else if revealed && route === "home" && !sosyal.davet}<YenilikKarti onnavigate={navigate} />{/if}
 
   {#if showSplash}
     <Splash onleave={() => (revealed = true)} ondone={() => (showSplash = false)} />

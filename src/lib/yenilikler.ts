@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 358, tarih: "2026-12-24", baslik: "İlgi alanı seçimi Discord'da", nerede: "discord",
+    maddeler: [
+      { yazi: "Uygulamanın ilk açılışındaki \"Ne için kullanacaksın?\" sorusu kalktı; herkes tam menüyle doğrudan Giriş Salonu'na girer." },
+      { yazi: "İlgi alanı ve rol seçimi yalnız Discord sunucusuna girerken: önce kurallar onaylanır, sonra ilgi alanları seçilir, roller kendiliğinden gelir." },
+      { yazi: "Bot giriş ekranını kuramadıysa artık her bağlandığında yeniden dener." },
+    ],
+  },
+  {
     v: 357, tarih: "2026-12-24", baslik: "FPS testi oyunun içinden başlıyor", nerede: "uygulama",
     maddeler: [
       { yazi: "Oyun İçi Panel'de FPS'in altındaki \"Test et\", GMID'in oyununu ne kadar yavaşlattığını bir dakikada ölçer; sonuç oyunun üstünde çıkar." },
@@ -597,7 +605,6 @@ export const YENILIKLER: Surum[] = [
     maddeler: [
       { yazi: "Klipler, Notlar ve Format sadeleşti: bir klibe, nota ya da programa sağ tıkla, yapılabilecekler çıksın.", git: "clips" },
       { yazi: "Notta yazıyı seçince biçim araçları üstünde beliriyor; liste, başlık ve resim “Ekle”de.", git: "notes" },
-      { yazi: "Menünü baştan kur: ne için kullandığını seç, menü ona göre dizilsin.", git: "tanitim" },
     ],
   },
   {

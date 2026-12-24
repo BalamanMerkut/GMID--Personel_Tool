@@ -54,13 +54,6 @@ export function gizle(id: string, v: boolean) {
   yaz();
 }
 
-/** İlk açılıştaki seçim: istenenler üstte, istenmeyenler gizli. */
-export function menuKur(sira: string[], gizli: string[]) {
-  menu.sira = [...sira, ...NAV.map((g) => g.id).filter((x) => !sira.includes(x))];
-  menu.gizli = gizli;
-  yaz();
-}
-
 export function menuSifirla() {
   menu.sira = [];
   menu.gizli = [];
