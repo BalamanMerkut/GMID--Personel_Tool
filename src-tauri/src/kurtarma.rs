@@ -29,8 +29,19 @@ fn bozuk_mu(e: &rusqlite::Error) -> bool {
     )
 }
 
-/// Veritabanını açar; bozuksa en yeni sağlam yedekle açar.
-pub fn ac(yol: &Path, yedekler: &Path) -> Result<Db, String> {
+/// Veritabanını açar; bozuksa en yeni sağlam yedekle açar. Kurtarma olduysa yedekten sonraki notlar da
+/// `notlar` klasöründeki kopyalarından geri alınır.
+pub fn ac(yol: &Path, yedekler: &Path, notlar: &Path) -> Result<Db, String> {
+    let (db, kurtarildi) = ac_ya_da_kurtar(yol, yedekler)?;
+    if kurtarildi {
+        let n = crate::notes::kopyalardan_al(&db, notlar);
+        crate::log!("{n} not klasördeki kopyasından geri alındı");
+    }
+    Ok(db)
+}
+
+/// İkinci değer: bozuk bulunup kurtarıldı mı.
+fn ac_ya_da_kurtar(yol: &Path, yedekler: &Path) -> Result<(Db, bool), String> {
     let hata = |e: rusqlite::Error| format!("Veritabanı açılamadı: {e}");
     // Düzgün kapanan veritabanının yanında -wal kalmaz; kalmışsa son sefer yarıda kesilmiştir, içi de denetlenir.
     let yarim = PathBuf::from(format!("{}-wal", yol.display())).is_file();
@@ -42,7 +53,7 @@ pub fn ac(yol: &Path, yedekler: &Path) -> Result<Db, String> {
                     Err(e) => !bozuk_mu(&e),
                 };
             if iyi {
-                return Ok(db);
+                return Ok((db, false));
             }
         }
         Err(e) if bozuk_mu(&e) => {}
@@ -66,14 +77,14 @@ pub fn ac(yol: &Path, yedekler: &Path) -> Result<Db, String> {
                 .and_then(|z| z.split_once('_'))
                 .map(|(g, s)| format!("{g} {}", s.replace('-', ":")));
             let _ = db.set_setting(BILGI, &serde_json::json!({ "yedek": zaman }).to_string());
-            return Ok(db);
+            return Ok((db, true));
         }
     }
     let _ = std::fs::remove_file(yol);
     let db = Db::open(yol).map_err(hata)?;
     crate::log!("Sağlam yedek yok; veritabanı baştan kuruldu");
     let _ = db.set_setting(BILGI, &serde_json::json!({ "yedek": null }).to_string());
-    Ok(db)
+    Ok((db, true))
 }
 
 #[cfg(test)]
@@ -114,7 +125,7 @@ mod tests {
                 icini_boz(&yol);
                 std::fs::write(format!("{}-wal", yol.display()), b"").unwrap();
             }
-            let db = ac(&yol, &y).unwrap();
+            let db = ac(&yol, &y, &d).unwrap();
             assert_eq!(db.setting("not").unwrap().as_deref(), Some("\"eski\""));
             assert_eq!(
                 db.setting(BILGI).unwrap().as_deref(),
@@ -136,16 +147,19 @@ mod tests {
     #[test]
     fn yedek_yoksa_bos_acilir_saglamsa_dokunulmaz() {
         let (yol, y, d) = kur("yok");
+        std::fs::write(d.join("Liste.md"), "# Liste\n\nçay\n").unwrap();
         std::fs::write(
             &yol,
             b"bu bir veritabani degil, en az bir sayfa kadar uzun olmali".repeat(100),
         )
         .unwrap();
-        let db = ac(&yol, &y).unwrap();
+        let db = ac(&yol, &y, &d).unwrap();
         assert_eq!(
             db.setting(BILGI).unwrap().as_deref(),
             Some(r#"{"yedek":null}"#)
         );
+        let notlar = crate::notes::list(&db, false).unwrap();
+        assert_eq!((notlar.len(), notlar[0].title.as_str()), (1, "Liste"));
         db.set_setting(BILGI, "null").unwrap();
         db.set_setting("a", "1").unwrap();
         // Yarıda kesilmiş ama sağlam: WAL'daki son kayıt da durur.
@@ -157,7 +171,7 @@ mod tests {
             )
             .unwrap();
         }
-        let k = ac(&kopya, &y).unwrap();
+        let k = ac(&kopya, &y, &d).unwrap();
         assert_eq!(k.setting("a").unwrap().as_deref(), Some("1"));
         assert_eq!(k.setting(BILGI).unwrap().as_deref(), Some("null"));
         let _ = std::fs::remove_dir_all(&d);
@@ -176,7 +190,7 @@ mod tests {
         crate::restore::stage_daily(&ad, &d).unwrap();
         crate::restore::confirm(&d).unwrap();
         assert!(crate::restore::apply_pending(&d).unwrap());
-        let db = ac(&yol, &y).unwrap();
+        let db = ac(&yol, &y, &d).unwrap();
         assert_eq!(db.setting("a").unwrap().as_deref(), Some("1"));
         assert_eq!(db.setting(BILGI).unwrap(), None);
         drop(db);

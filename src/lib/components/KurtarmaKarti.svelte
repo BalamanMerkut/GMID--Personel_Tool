@@ -20,7 +20,7 @@
   <header><Icon name="shield" size={18} /><b>{yedek ? "Verilerin yedekten kurtarıldı" : "GMID baştan başladı"}</b></header>
   <p>
     {#if yedek}Veri dosyası bozulmuştu; <b>{tarih}</b> yedeği yerine kondu.{:else}Veri dosyası bozulmuştu ve sağlam yedek yoktu.{/if}
-    <Bilgi>Bu genelde elektrik kesilince ya da bilgisayar donup kapanınca olur. {yedek ? "Yedekten sonra eklediklerin gelmemiş olabilir." : "Notlarının kopyası Notlar klasöründe durur."} Bozulan dosya silinmedi, Yedekler klasöründe duruyor.</Bilgi>
+    <Bilgi>Bu genelde elektrik kesilince ya da bilgisayar donup kapanınca olur. Notların, Notlar klasöründeki kopyalarından geri alındı.{yedek ? " Yedekten sonra eklediğin başka şeyler gelmemiş olabilir." : ""} Bozulan dosya silinmedi, Yedekler klasöründe duruyor.</Bilgi>
   </p>
   <div class="alt">
     <button class="btn sm" onclick={kapat}>Tamam</button>

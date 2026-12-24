@@ -736,3 +736,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.320 · Yedekler
 
 - [ ] Ayarlar, Yedekler'de bir yedeğin yanındaki Geri yükle'ye bas, Vazgeç'e bas: hiçbir şey değişmemeli.
+
+## v0.322 · Hatırlatıcı
+
+- [ ] Her ay 31'ine bir hatırlatıcı kur, Tamam'a bas: şubatta 28, martta yine 31 olmalı.

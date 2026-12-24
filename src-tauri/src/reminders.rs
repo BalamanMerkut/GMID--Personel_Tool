@@ -113,7 +113,11 @@ pub fn save(db: &Db, input: ReminderInput) -> rusqlite::Result<Reminder> {
          VALUES (?1, ?2, ?3, ?4, ?4, ?5, 0, 0, ?6)
          ON CONFLICT(id) DO UPDATE SET
             title = excluded.title, note = excluded.note, due_at = excluded.due_at,
-            anchor_at = excluded.anchor_at, repeat = excluded.repeat, notified = 0, done = 0",
+            -- Zamanı değişmediyse (yalnız başlık düzeltildi) asıl zaman korunur: ertelenmiş ya da \"ayın 31'i\"
+            -- olan hatırlatıcı kaymasın. Arayüz dakika hassasiyetinde yollar.
+            anchor_at = CASE WHEN repeat = excluded.repeat AND due_at / 60000 = excluded.due_at / 60000
+                        THEN anchor_at ELSE excluded.anchor_at END,
+            repeat = excluded.repeat, notified = 0, done = 0",
         params![
             id,
             input.title.trim(),
@@ -172,10 +176,13 @@ pub fn complete(db: &Db, id: &str, now: i64) -> rusqlite::Result<()> {
         [id],
         |row| row.get(0),
     )?;
-    match next_occurrence(anchor, r.repeat, now) {
+    // Aylıkta asıl gün saklanır: 31 Ocak'a kurulan, 28 Şubat'tan sonra 31 Mart'a döner (28 Mart'a kaymaz).
+    let aylik = r.repeat == Repeat::Monthly;
+    let sonra = if aylik { now.max(r.due_at) } else { now };
+    match next_occurrence(anchor, r.repeat, sonra) {
         Some(next) => db.conn().execute(
-            "UPDATE reminders SET due_at = ?2, anchor_at = ?2, notified = 0, done = 0 WHERE id = ?1",
-            params![id, next],
+            "UPDATE reminders SET due_at = ?2, anchor_at = ?3, notified = 0, done = 0 WHERE id = ?1",
+            params![id, next, if aylik { anchor } else { next }],
         )?,
         None => db.conn().execute(
             "UPDATE reminders SET done = 1, notified = 0 WHERE id = ?1",
@@ -196,14 +203,15 @@ pub fn snooze(db: &Db, id: &str, minutes: i64, now: i64) -> rusqlite::Result<()>
 fn local(ms: i64) -> Option<NaiveDateTime> {
     Local
         .timestamp_millis_opt(ms)
-        .single()
+        .earliest()
         .map(|d| d.naive_local())
 }
 
+/// Yaz saatine geçişte atlanan saat (ör. 02:30) bir saat sonraya düşer; tekrar yarıda kesilmez.
 fn to_ms(t: NaiveDateTime) -> Option<i64> {
-    Local
-        .from_local_datetime(&t)
-        .earliest()
+    let yerel = |t: NaiveDateTime| Local.from_local_datetime(&t).earliest();
+    yerel(t)
+        .or_else(|| yerel(t + Duration::hours(1)))
         .map(|d| d.timestamp_millis())
 }
 
@@ -284,6 +292,56 @@ mod tests {
             Some(at(2026, 10, 12, 8))
         );
         assert_eq!(next_occurrence(d, Repeat::None, d), None);
+    }
+
+    #[test]
+    fn ayin_31i_subattan_sonra_kaymaz() {
+        let dir = std::env::temp_dir().join(format!("gmid-rem31-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = Db::open(&dir.join("t.db")).unwrap();
+        let kaydet = |id: Option<String>, title: &str, due_at: i64, repeat: Repeat| {
+            save(
+                &db,
+                ReminderInput {
+                    id,
+                    title: title.into(),
+                    note: String::new(),
+                    due_at,
+                    repeat,
+                },
+            )
+            .unwrap()
+        };
+        let zaman = |id: &str| get(&db, id).unwrap().unwrap().due_at;
+        let r = kaydet(None, "Kira", at(2026, 1, 31, 9), Repeat::Monthly);
+        complete(&db, &r.id, at(2026, 1, 31, 9)).unwrap();
+        assert_eq!(zaman(&r.id), at(2026, 2, 28, 9));
+        // Yalnız başlığı düzeltmek asıl günü değiştirmez; erken "Tamam" aynı güne kurmaz.
+        kaydet(
+            Some(r.id.clone()),
+            "Ev kirası",
+            at(2026, 2, 28, 9),
+            Repeat::Monthly,
+        );
+        complete(&db, &r.id, at(2026, 2, 20, 9)).unwrap();
+        assert_eq!(zaman(&r.id), at(2026, 3, 31, 9));
+        // Günü bilerek değiştirince yeni gün geçerli.
+        kaydet(
+            Some(r.id.clone()),
+            "Ev kirası",
+            at(2026, 4, 5, 9),
+            Repeat::Monthly,
+        );
+        complete(&db, &r.id, at(2026, 4, 5, 9)).unwrap();
+        assert_eq!(zaman(&r.id), at(2026, 5, 5, 9));
+        // Ertelenmiş günlük hatırlatıcının adını düzeltmek saatini kaydırmaz.
+        let g = kaydet(None, "İlaç", at(2026, 1, 1, 9), Repeat::Daily);
+        snooze(&db, &g.id, 10, at(2026, 1, 1, 9)).unwrap();
+        kaydet(Some(g.id.clone()), "Vitamin", zaman(&g.id), Repeat::Daily);
+        complete(&db, &g.id, at(2026, 1, 1, 10)).unwrap();
+        assert_eq!(zaman(&g.id), at(2026, 1, 2, 9));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

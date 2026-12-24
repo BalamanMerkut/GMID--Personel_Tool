@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 322, tarih: "2026-12-23", baslik: "Hatırlatıcılar kaymaz, notlar kaybolmaz", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Ayın 31'ine kurulan hatırlatıcı şubattan sonra yine 31'ine döner.", git: "reminders" },
+      { yazi: "Ertelediğin hatırlatıcının adını düzeltmek saatini kaydırmaz.", git: "reminders" },
+      { yazi: "Veri dosyası bozulsa bile notların ve içlerindeki resimler geri gelir.", git: "notes" },
+    ],
+  },
+  {
     v: 321, tarih: "2026-12-23", baslik: "Altınlar ve puanlar da korunur", nerede: "discord",
     maddeler: [
       { yazi: "Sunucunun veri dosyası bozulursa sunucu ve bot en yeni sağlam yedekten kendiliğinden açılır." },

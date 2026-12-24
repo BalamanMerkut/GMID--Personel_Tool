@@ -283,6 +283,15 @@ pub fn cleanup_images(db: &Db, notes_dir: &Path) -> usize {
     {
         return 0;
     }
+    // Notların .md kopyalarında geçen resim de kullanılıyordur: veritabanı eski bir yedekten ya da baştan
+    // açıldıysa o notlar burada yoktur ama dosyaları durur.
+    let mut bodies = bodies;
+    for (_, p) in md_dosyalari(notes_dir) {
+        match std::fs::read(&p) {
+            Ok(b) => bodies.push_str(&String::from_utf8_lossy(&b)),
+            Err(_) => return 0,
+        }
+    }
     let mut n = 0;
     for e in rd.flatten() {
         let name = e.file_name().to_string_lossy().into_owned();
@@ -365,19 +374,95 @@ pub fn slug(title: &str) -> String {
     }
 }
 
+/// `Notlar` klasöründeki .md dosyaları: (dosya adı, yol).
+fn md_dosyalari(dir: &Path) -> Vec<(String, std::path::PathBuf)> {
+    std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .map(|e| (e.file_name().to_string_lossy().into_owned(), e.path()))
+        .filter(|(n, _)| n.to_lowercase().ends_with(".md"))
+        .collect()
+}
+
+/// Veritabanı bozulup yedekten (ya da baştan) açıldıktan sonra: yedekte olmayan ya da yedekten sonra
+/// değişen notlar `Notlar` klasöründeki kopyalarından geri alınır. Dönen: geri gelen not sayısı.
+pub fn kopyalardan_al(db: &Db, dir: &Path) -> usize {
+    let bilinen: Vec<(String, String, i64)> = db
+        .conn()
+        .prepare("SELECT id, file_name, updated_at FROM notes WHERE file_name IS NOT NULL")
+        .and_then(|mut st| {
+            st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut n = 0;
+    for (ad, yol) in md_dosyalari(dir) {
+        let Ok(yazi) = std::fs::read_to_string(&yol) else {
+            continue;
+        };
+        let zaman = std::fs::metadata(&yol)
+            .and_then(|m| m.modified())
+            .map(|t| chrono::DateTime::<chrono::Local>::from(t).timestamp_millis())
+            .unwrap_or_else(|_| now_ms());
+        let yazi = yazi.trim_start_matches('\u{feff}').replace("\r\n", "\n");
+        // `write_mirror` başlığı "# Başlık" ve boş satırla yazar.
+        let (baslik, govde) = match yazi.strip_prefix("# ").and_then(|t| t.split_once("\n\n")) {
+            Some((b, g)) if !b.contains('\n') => (b.trim().to_string(), g.trim_end().to_string()),
+            _ => (String::new(), yazi.trim_end().to_string()),
+        };
+        let eski = bilinen
+            .iter()
+            .find(|(_, f, _)| f.to_lowercase() == ad.to_lowercase());
+        let sonuc = match eski {
+            // Dosya notla birlikte yazılır; belirgin biçimde daha yeniyse yedekten sonra değişmiştir.
+            Some((_, _, t)) if zaman <= t + 5_000 => continue,
+            Some((id, _, _)) => db.conn().execute(
+                "UPDATE notes SET title = ?2, body = ?3, updated_at = ?4 WHERE id = ?1 AND (title <> ?2 OR body <> ?3)",
+                params![id, baslik, govde, zaman],
+            ),
+            None => db.conn().execute(
+                "INSERT INTO notes (id, title, body, created_at, updated_at, file_name)
+                 VALUES (?1, ?2, ?3, ?4, ?4, ?5)",
+                params![new_id(), baslik, govde, zaman, ad],
+            ),
+        };
+        match sonuc {
+            Ok(k) => n += k,
+            Err(e) => crate::log!("Not kopyadan alınamadı ({ad}): {e}"),
+        }
+    }
+    n
+}
+
 fn write_mirror(db: &Db, dir: &Path, note: &Note) {
     let base = slug(&note.title);
+    let old: Option<String> = db
+        .conn()
+        .query_row(
+            "SELECT file_name FROM notes WHERE id = ?1",
+            [&note.id],
+            |r| r.get(0),
+        )
+        .ok()
+        .flatten();
+    // Windows'ta "Market.md" ile "market.md" aynı dosyadır.
+    let ayni = |a: &str, b: &str| a.to_lowercase() == b.to_lowercase();
+    // Başka notun ya da kullanıcının kendi koyduğu dosyanın üstüne yazılmaz.
     let taken = |name: &str| -> bool {
-        db.conn()
-            .query_row(
-                "SELECT 1 FROM notes WHERE file_name = ?1 AND id <> ?2",
-                params![name, note.id],
-                |_| Ok(()),
-            )
-            .optional()
-            .ok()
-            .flatten()
-            .is_some()
+        if old.as_deref().is_some_and(|o| ayni(o, name)) {
+            return false;
+        }
+        let baskasi = db
+            .conn()
+            .prepare("SELECT file_name FROM notes WHERE file_name IS NOT NULL AND id <> ?1")
+            .and_then(|mut st| {
+                st.query_map([&note.id], |r| r.get::<_, String>(0))?
+                    .collect::<rusqlite::Result<Vec<_>>>()
+            })
+            .unwrap_or_default();
+        baskasi.iter().any(|b| ayni(b, name)) || dir.join(name).exists()
     };
     let mut name = format!("{base}.md");
     if taken(&name) {
@@ -395,16 +480,7 @@ fn write_mirror(db: &Db, dir: &Path, note: &Note) {
         crate::log!("Not dosyası yazılamadı: {e}");
         return;
     }
-    let old: Option<String> = db
-        .conn()
-        .query_row(
-            "SELECT file_name FROM notes WHERE id = ?1",
-            [&note.id],
-            |r| r.get(0),
-        )
-        .ok()
-        .flatten();
-    if let Some(old) = old.filter(|o| *o != name) {
+    if let Some(old) = old.filter(|o| !ayni(o, &name)) {
         let _ = std::fs::remove_file(dir.join(old));
     }
     let _ = db.conn().execute(
@@ -469,6 +545,81 @@ mod tests {
     fn preview_strips_markdown() {
         let body = "# Başlık\n\n- [ ] çay al\n- [x] **ekmek**\n";
         assert_eq!(preview(body), "Başlık · çay al · ekmek");
+    }
+
+    #[test]
+    fn kopyalar_korunur_ve_kaybolan_not_geri_gelir() {
+        let d = std::env::temp_dir().join(format!("gmid-notkopya-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let dir = d.join("Notlar");
+        std::fs::create_dir_all(dir.join(IMAGES)).unwrap();
+        let db = Db::open(&d.join("t.db")).unwrap();
+        let yaz = |db: &Db, id: Option<String>, title: &str, body: &str| {
+            save(
+                db,
+                &dir,
+                NoteInput {
+                    id,
+                    title: title.into(),
+                    body: body.into(),
+                    color: "default".into(),
+                    font: "inter".into(),
+                    pinned: false,
+                },
+            )
+            .unwrap()
+        };
+        // Yalnız harf büyüklüğü değişince kopya silinmez; başka notla aynı dosyayı paylaşmaz.
+        let a = yaz(&db, None, "market", "çay");
+        yaz(&db, Some(a.id.clone()), "Market", "çay\n\nkahve");
+        let b = yaz(&db, None, "MARKET", "süt");
+        let ad = |id: &str| -> String {
+            db.conn()
+                .query_row("SELECT file_name FROM notes WHERE id = ?1", [id], |r| {
+                    r.get(0)
+                })
+                .unwrap()
+        };
+        assert_ne!(ad(&a.id).to_lowercase(), ad(&b.id).to_lowercase());
+        assert!(dir.join("Market.md").exists());
+        // Linux'ta harf büyüklüğü ayrı dosya demek; Windows'ta bu ikisi zaten tek dosyadır.
+        if cfg!(not(windows)) {
+            std::fs::remove_file(dir.join("market.md")).unwrap();
+        }
+        // Kullanıcının kendi dosyasının üstüne yazılmaz.
+        std::fs::write(dir.join("Benim.md"), "elle").unwrap();
+        yaz(&db, None, "Benim", "not");
+        assert_eq!(
+            std::fs::read_to_string(dir.join("Benim.md")).unwrap(),
+            "elle"
+        );
+        std::fs::remove_file(dir.join("Benim.md")).unwrap();
+        yaz(&db, None, "", "![](Resimler/eski.png)\n\nbaşlıksız");
+
+        // Veritabanı baştan kuruldu: notlardaki eski resim temizlikte silinmez, notlar geri gelir.
+        let resim = dir.join(IMAGES).join("eski.png");
+        let bos = dir.join(IMAGES).join("bos.png");
+        for r in [&resim, &bos] {
+            let f = std::fs::File::create(r).unwrap();
+            f.set_modified(
+                std::time::SystemTime::now() - std::time::Duration::from_secs(9 * 86_400),
+            )
+            .unwrap();
+        }
+        let yeni = Db::open(&d.join("yeni.db")).unwrap();
+        assert_eq!(cleanup_images(&yeni, &dir), 1);
+        assert!(resim.exists() && !bos.exists());
+        assert_eq!(kopyalardan_al(&yeni, &dir), 4);
+        assert_eq!(kopyalardan_al(&yeni, &dir), 0);
+        let l = list(&yeni, false).unwrap();
+        let m = l.iter().find(|n| n.title == "Market").unwrap();
+        assert_eq!(get(&yeni, &m.id).unwrap().unwrap().body, "çay\n\nkahve");
+        assert!(l.iter().any(|n| n.title.is_empty() && n.images == 1));
+        // Geri gelen not düzenlenince kendi dosyasını kullanır, ikinci kopya oluşmaz.
+        let once = md_dosyalari(&dir).len();
+        yaz(&yeni, Some(m.id.clone()), "Market", "çay");
+        assert_eq!(md_dosyalari(&dir).len(), once);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

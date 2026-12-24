@@ -142,7 +142,7 @@ pub fn run() {
                 Ok(false) => {}
                 Err(e) => log!("Yedek geri yüklenemedi: {e}"),
             }
-            let db = kurtarma::ac(&dir.db(), &dir.backups())?;
+            let db = kurtarma::ac(&dir.db(), &dir.backups(), &dir.folder(Some("Notlar")))?;
             // Yedekten açıldıysa (Format Kiti ya da Ayarlar) yollar bu bilgisayara çevrilir.
             if let Ok(home) = app.path().home_dir() {
                 restore::finish(&db, dir.root(), &home);
