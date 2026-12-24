@@ -22,6 +22,7 @@
   import { ses } from "../../oyunSes";
   import { getJson, setJson } from "../../settings.svelte";
   import BahisCubugu from "./BahisCubugu.svelte";
+  import NasilOynanir from "./NasilOynanir.svelte";
 
   let { altin = $bindable(0), bahis = $bindable(100), el = $bindable(null) }: { altin: number; bahis: number; el: El | null } = $props();
 
@@ -106,6 +107,7 @@
     {#if el}<span class="etiket sen" class:kotu={el.oyuncu_deger > 21}>Sen <b class="tnum">{el.oyuncu_deger}</b></span>{:else}<span class="etiket sen">21'e en yakın ol, geçme</span>{/if}
   </div>
   <div class="kose">
+    <NasilOynanir oyun="blackjack" />
     {#if skor.iyi + skor.esit + skor.kotu}<span class="skor" title="Bu oturumda biten eller"><b class="iyi">{skor.iyi}</b> sen<i></i><b>{skor.esit}</b> eşit<i></i><b class="kotu">{skor.kotu}</b> krupiye</span>{/if}
     <label title="Kitaba göre en iyi hamlenin düğmesi parlar"><input type="checkbox" bind:checked={ipucu} onchange={() => void setJson("bj.ipucu", ipucu)} />Hamle öner</label>
   </div>

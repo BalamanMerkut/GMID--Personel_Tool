@@ -17,6 +17,12 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 347, tarih: "2026-12-24", baslik: "Oyunlar resimle anlatılıyor", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Okey, tavla, rulet, blackjack ve Malikâne Emlak'ta \"Nasıl oynanır?\" düğmesi var: oyunu dört resimli kartta anlatıyor.", git: "salon" },
+    ],
+  },
+  {
     v: 346, tarih: "2026-12-23", baslik: "Aranızdaki skor", nerede: "uygulama",
     maddeler: [
       { yazi: "Tavlada rakibinle bugüne kadar kaç kaç olduğunuz masada yazıyor.", git: "salon:tavla" },

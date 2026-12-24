@@ -10,6 +10,7 @@
   import Avatar from "../social/Avatar.svelte";
   import Cagir from "./Cagir.svelte";
   import MasaYani from "./MasaYani.svelte";
+  import NasilOynanir from "./NasilOynanir.svelte";
   import TavlaZar from "./TavlaZar.svelte";
   import Tepkiler from "./Tepkiler.svelte";
   import type { LobiKoltuk, OdaOyunu } from "../../salon-oda";
@@ -308,6 +309,7 @@
   {@const o = oda}
   <div class="ust">
     <span class="sub">{m.onizleme ? "Tavla · 2 kişi" : `${o.giris ? `Giriş ${sayi(o.giris)} altın` : "Altınsız"} · ${o.hedef === 1 ? "tek el" : `${o.hedef} sayılık oyun${o.el_no ? `, ${o.el_no}. el` : ""}`}`}</span>
+    <NasilOynanir oyun="tavla" />
     <div class="acts">
       {#if ben !== null}
         {#if m.odaId !== null && (o.asama === "bekliyor" || o.asama === "bitti") && (o.bos_var || o.bot_var)}<Cagir oyun="tavla" id={m.odaId} oturan={o.oyuncular.map((x) => x?.kullanici)} />{/if}

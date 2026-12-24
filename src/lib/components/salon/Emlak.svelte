@@ -12,6 +12,7 @@
   import Tepkiler from "./Tepkiler.svelte";
   import EmlakTakas, { type Takas } from "./EmlakTakas.svelte";
   import MasaYani from "./MasaYani.svelte";
+  import NasilOynanir from "./NasilOynanir.svelte";
   import OyunSimge from "./OyunSimge.svelte";
   import kahyaResmi from "../../../../assets/marka/gmid-bot-kahya.svg";
   import type { LobiKoltuk, OdaOyunu } from "../../salon-oda";
@@ -238,6 +239,7 @@
   {@const o = oda}
   <div class="ust">
     <span class="sub">{m.onizleme ? "Malikâne Emlak · 2-6 kişi" : `${o.giris ? `Giriş ${sayi(o.giris)} altın` : "Altınsız masa"} · ${o.asama === "oyun" ? `${o.tur_no}/${o.tur_siniri}. tur` : `${o.tur_siniri} tur`}`}</span>
+    <NasilOynanir oyun="emlak" />
     <div class="acts">
       {#if sahip && ben !== null && o.asama !== "oyun"}
         <button class="btn ghost sm" disabled={mesgul || !o.bos_var} onclick={() => hamle("bot_ekle")}>+ Bilgisayar</button>

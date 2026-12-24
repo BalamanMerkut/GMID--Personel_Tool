@@ -10,6 +10,7 @@
   import Cagir from "./Cagir.svelte";
   import Tepkiler from "./Tepkiler.svelte";
   import MasaYani from "./MasaYani.svelte";
+  import NasilOynanir from "./NasilOynanir.svelte";
   import { kisa, type LobiKoltuk, type OdaOyunu } from "../../salon-oda";
   import { OdaMasasi, oturulur } from "../../salon-masa.svelte";
   import { notify } from "../../toast.svelte";
@@ -275,6 +276,7 @@
         {:else}<button class="oyuncu bos" disabled={mesgul || o.oturdum} onclick={() => m.otur(i)} title={o.oturdum ? "Boş koltuk: arkadaşın masayı açıp oturabilir" : "Bu koltuğa otur"} aria-label="Boş koltuk"><Icon name="plus" size={12} /></button>{/if}
       {/each}
     </div>
+    <NasilOynanir oyun="rulet" />
     {#if m.oturuyor}
       <div class="acts">
         {#if m.odaId !== null && o.koltuklar.some((x) => !x)}<Cagir oyun="rulet" id={m.odaId} oturan={o.koltuklar.map((x) => x?.kullanici)} />{/if}
@@ -284,7 +286,7 @@
         <button class="btn ghost sm" disabled={mesgul} onclick={() => m.hamle("kalk")}>Masadan kalk</button>
       </div>
     {:else}
-      <span class="sub">Fişini tabloya bırakman da yeter, masaya oturmuş olursun<Bilgi>Avrupa ruleti (tek sıfır). Sayı 36 kat, düzine ve sütun 3 kat, renk / tek-çift / yarı 2 kat öder. Çark masadaki herkes için aynı anda döner.</Bilgi></span>
+      <span class="sub">Fişini tabloya bırakman da yeter, masaya oturmuş olursun</span>
     {/if}
   </div>
 

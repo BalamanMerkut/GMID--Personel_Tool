@@ -10,6 +10,7 @@
   import Cagir from "./Cagir.svelte";
   import Tepkiler from "./Tepkiler.svelte";
   import MasaYani from "./MasaYani.svelte";
+  import NasilOynanir from "./NasilOynanir.svelte";
   import Switch from "../Switch.svelte";
   import OkeyTas from "./OkeyTas.svelte";
   import OyunSimge from "./OyunSimge.svelte";
@@ -273,6 +274,7 @@
   {@const o = oda}
   <div class="ust">
     <span class="sub">{m.onizleme ? "Okey · 4 kişi" : o.giris ? `Giriş ${sayiYaz(o.giris)} altın / el` : "Altınsız masa"} · {o.el_no ? `${o.el_no}. el` : "başlamadı"}</span>
+    <NasilOynanir oyun="okey" />
     <div class="acts">
       {#if sahip && o.asama !== "oyun"}
         <button class="btn ghost sm" disabled={mesgul || !o.bos_var} onclick={() => hamle("bot_ekle")}>+ Bilgisayar</button>

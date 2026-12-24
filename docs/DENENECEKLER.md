@@ -846,3 +846,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.346 · Aranızdaki skor
 
 - [ ] Bir arkadaşınla iki tavla oyna: ikinci oyunda "Aranızda 1 – 0" gibi doğru skor yazıyor mu?
+
+## v0.347 · Oyunlar resimle anlatılıyor
+
+- [ ] Altın Salonu → Okey (sonra tavla, rulet, blackjack, Malikâne Emlak) → "Nasıl oynanır?": dört kart çıkıyor, anlaşılıyor mu?
+- [ ] Kart açıkken Esc: yalnız anlatım kapanıyor, oyunda kalıyorsun.
