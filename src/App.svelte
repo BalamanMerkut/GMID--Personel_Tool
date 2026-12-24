@@ -282,7 +282,7 @@
         {:else if route === "media" || route === "mvideos"}
           <Media section={route === "mvideos" ? "video" : "music"} onnavigate={navigate} />
         {:else if route === "library"}
-          <Library />
+          <Library onnavigate={navigate} />
         {:else if route === "films"}
           <Films />
         {:else if route === "football"}

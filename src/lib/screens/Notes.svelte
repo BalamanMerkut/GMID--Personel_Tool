@@ -1,6 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  import { onMount, untrack } from "svelte";
+  import { onMount, untrack, tick } from "svelte";
   import { api, inTauri } from "../api";
   import { focus, takeFocus } from "../focus.svelte";
   import { on } from "../bus";
@@ -85,7 +85,12 @@
     if (id) {
       focused = true;
       if (trash) void showTrash(false);
-      void open(id);
+      void open(id).then(async () => {
+        // Oyun notuna yazmak için gelinir: imleç hazır, sondan devam.
+        if (!current?.title.startsWith("🎮")) return;
+        await tick();
+        editor?.yaz();
+      });
     }
   });
 

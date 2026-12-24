@@ -8,6 +8,7 @@
   import { on } from "../../bus";
   import { requestFocus } from "../../focus.svelte";
   import Icon from "../../Icon.svelte";
+  import { oyunNotuAc } from "../../oyunNotu";
   import type { OyunSonu } from "../../oyunSonu";
   import { ago, playtime } from "../../time";
   import { notify } from "../../toast.svelte";
@@ -37,14 +38,7 @@
   const rapor = $derived(yuk?.son && yuk.karar && yuk.son.at >= o.bas && yuk.son.at <= o.son + 120_000 ? yuk.son : null);
   const yuzde = (n: "ekran" | "islemci") => `%${rapor!.yuk.reduce((t, y) => t + y[n], 0).toFixed(1).replace(".", ",")}`;
 
-  async function notAl() {
-    try {
-      const n = await api.notes.save({ id: null, title: `${o.oyun.name} · ${new Date(o.bas).toLocaleDateString("tr-TR", { day: "numeric", month: "long" })}`, body: "", color: "default", font: "inter", pinned: false });
-      git("note", n.id, "notes");
-    } catch (e) {
-      notify(String(e), "info");
-    }
-  }
+  const notAl = () => void oyunNotuAc(o.oyun.name, onnavigate).catch((e) => notify(String(e), "info"));
 </script>
 
 <section class="son" aria-label="Son oyunun özeti">
@@ -77,7 +71,7 @@
   {/if}
   <div class="isler">
     {#if o.oyun.launch}<button class="btn sm" onclick={() => void api.games.launch(o.oyun.id).catch((e) => notify(String(e), "info"))}><Icon name="play" size={14} />Yeniden oyna</button>{/if}
-    <button class="btn ghost sm" onclick={notAl}><Icon name="note" size={14} />Not al</button>
+    <button class="btn ghost sm" onclick={notAl} title="Bu oyunun notunu aç"><Icon name="note" size={14} />Not al</button>
   </div>
   {#if rapor && yuk?.karar}
     <button class="yuk" class:iyi={yuk.karar.iyi} onclick={() => onnavigate("gamemode")} title="Oyun Modu'nda ayrıntısını gör">

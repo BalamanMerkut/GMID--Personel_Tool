@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 352, tarih: "2026-12-24", baslik: "Her oyunun bir notu var", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Kütüphanede oyuna tıklayınca oyun notun ve son kliplerin de görünüyor.", git: "library" },
+      { yazi: "Oyun sonu özetindeki \"Not al\" artık yeni not açmıyor: oyunda panelden yazdığın notu açıyor, imleç hazır bekliyor.", git: "home" },
+      { yazi: "Ana ekrandan açılan oyun penceresinde son oturumlar artık görünüyor.", git: "library" },
+    ],
+  },
+  {
     v: 351, tarih: "2026-12-24", baslik: "Oyun yükünü tek tıkla kopyala", nerede: "uygulama",
     maddeler: [
       { yazi: "Oyun Modu'nda \"Özeti kopyala\": son oyunda GMID'in ve diğer programların yükü yazı olarak kopyalanır.", git: "gamemode" },

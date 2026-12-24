@@ -17,7 +17,10 @@
   import { getJson, setJson } from "../settings.svelte";
   import { ago, playtime } from "../time";
   import { notify } from "../toast.svelte";
+  import OyunAnilari from "../components/OyunAnilari.svelte";
   import type { FoundGame, Game, GameSuggestion, PlaySession, Review, RunningApp } from "../types";
+
+  let { onnavigate }: { onnavigate: (id: string) => void } = $props();
 
   type Source = "all" | "steam" | "epic" | "riot" | "xbox" | "other" | "manual";
   type Sort = "recent" | "played" | "name" | "platform";
@@ -65,7 +68,7 @@
     if (!loaded) return;
     const id = untrack(() => takeFocus("game"));
     const g = id ? untrack(() => games.find((x) => x.id === id)) : null;
-    if (g) detail = g;
+    if (g) void openDetail(g);
   });
 
   onMount(() => {
@@ -170,7 +173,9 @@
   async function openDetail(g: Game) {
     detail = g;
     armedRemove = false;
-    detailSessions = (await api.games.sessions(0).catch(() => [] as PlaySession[])).filter((s) => s.gameId === g.id).slice(0, 12);
+    detailSessions = [];
+    const l = await api.games.sessions(0).catch(() => [] as PlaySession[]);
+    if (detail?.id === g.id) detailSessions = l.filter((s) => s.gameId === g.id).slice(0, 12);
   }
 
   async function act(p: Promise<unknown>, ok?: string) {
@@ -380,9 +385,10 @@
       <Kunye oyun={g} />
       <div class="tiles">
         <div class="tile"><span class="sub small">Gerçek oynama</span><b class="tnum">{playtime(g.playedSeconds)}</b><span class="sub small">GMID'in ölçtüğü</span></div>
-        <div class="tile"><span class="sub small">Steam'deki süre</span><b class="tnum">{g.platformMinutes ? playtime(g.platformMinutes * 60) : "—"}</b><span class="sub small">kart programlarıyla şişebilir</span></div>
+        {#if g.platformMinutes}<div class="tile"><span class="sub small">Steam'deki süre</span><b class="tnum">{playtime(g.platformMinutes * 60)}</b><span class="sub small">kart programlarıyla şişebilir</span></div>{/if}
         <div class="tile"><span class="sub small">Oturum</span><b class="tnum">{g.sessions}</b><span class="sub small">{g.lastPlayed ? `son: ${ago(g.lastPlayed, now)}` : "henüz yok"}</span></div>
       </div>
+      <OyunAnilari oyun={g} {onnavigate} />
       {#if detailSessions.length}
         <div class="sess">
           <span class="sub small up">Son oturumlar</span>
@@ -477,7 +483,7 @@
   .tags { display: flex; flex-wrap: wrap; gap: 6px; }
   .desc { margin: 0; color: var(--muted); }
   .sm { padding: 6px 11px; font-size: 13px; }
-  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
   .tile { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); }
   .tile b { font-family: var(--f-display); font-size: 22px; color: var(--gold-glow); }
   .sess { display: flex; flex-direction: column; gap: 4px; }

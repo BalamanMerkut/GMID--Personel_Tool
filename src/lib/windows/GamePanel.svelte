@@ -14,6 +14,7 @@
   import Icon from "../Icon.svelte";
   import { msText, summary, tone } from "../ping";
   import { clock, playtime } from "../time";
+  import { oyunNotuAdi } from "../oyunNotu";
   import type { AppVolume, FootballMatch, GmidPlayerState, NetReport, NowPlaying, AudioState, Clip, Countdown, Game, GameModeStatus, NoteSummary, PanelOpen, PerfSample, Reminder, SoundpadStatus } from "../types";
 
   let audio = $state<AudioState | null>(null);
@@ -257,7 +258,7 @@
 
   const out = $derived(audio?.outputs.find((d) => d.isDefault) ?? null);
   const mic = $derived(audio?.inputs.find((d) => d.isDefault) ?? null);
-  const noteTitle = $derived(game ? `🎮 ${game.name}` : "🎮 Oyun notları");
+  const noteTitle = $derived(oyunNotuAdi(game?.name));
 
   async function refresh() {
     now = Date.now();

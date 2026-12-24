@@ -158,10 +158,19 @@
         sonMd = md;
         onchange(editor.getMarkdown());
       },
-      onTransaction: () => tick++,
+      // Ekran kapanırken imleç de çıkar; o sırada durum doğrudan değiştirilemez, bir an sonra değişir.
+      onTransaction: () => queueMicrotask(() => tick++),
     });
     loadedKey = docKey;
     sonMd = editor.getMarkdown().trimEnd();
+    if (yazBekliyor) yaz();
+  }
+
+  let yazBekliyor = false;
+  /** İmleci notun sonuna koyar (düzenleyici henüz hazır değilse hazır olunca). */
+  export function yaz(): void {
+    yazBekliyor = !editor;
+    editor?.commands.focus("end");
   }
 
   // Başka bir nota geçildiyse içeriği değiştir (kaydetme olayı tetiklemeden).

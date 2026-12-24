@@ -869,3 +869,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.351 · Oyun yükü özeti
 
 - [ ] Oyundan çıkınca Oyun Modu > Özeti kopyala'ya bas, sohbete yapıştır.
+
+## v0.352 · Oyun notu
+
+- [ ] Oyundan çıkınca özetteki "Not al"a bas: oyunda yazdığın not mu açılıyor?
+- [ ] Oyunlar'da ROB RUN'a tıkla: notun, kliplerin ve son oturumların görünüyor mu?

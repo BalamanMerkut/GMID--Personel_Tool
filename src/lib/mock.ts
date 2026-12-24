@@ -1684,7 +1684,7 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
       return id;
     }
     case "games_sessions":
-      return playSessions.filter((s) => (s.endedAt ?? s.startedAt) >= (a.since as number));
+      return playSessions.filter((s) => (s.endedAt ?? s.startedAt) >= (a.since as number)).sort((x, y) => y.startedAt - x.startedAt);
     case "playlists_list":
       return userPlaylists;
     case "playlist_save": {
