@@ -1,5 +1,5 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-//! `/istatistik [kişi]`: Altın Salonu karnesi. Oyun oyun galibiyet, altın farkı ve seri; en çok düello edilen rakip
+//! `/istatistik [kişi]`: Altın Salonu karnesi. Oyun oyun galibiyet, altın farkı ve seri; en çok karşılaşılan rakip
 //! ve (başkasına bakılıyorsa) aradaki skor. Veri `crate::istatistik` defterinden gelir.
 
 use super::bakiye::binlik;
@@ -182,8 +182,8 @@ impl Bot {
             let db = self.s.db();
             (
                 db.istatistik(kim).unwrap_or_default(),
-                db.duello_rakipleri(kim, 3).unwrap_or_default(),
-                db.duello_skoru(basan, kim).unwrap_or_default(),
+                db.rakipler(kim, 3).unwrap_or_default(),
+                db.karsilikli_skor(basan, kim, None).unwrap_or_default(),
             )
         };
         let sonuc = if l.is_empty() {
@@ -206,7 +206,7 @@ impl Bot {
                     .iter()
                     .map(|r| format!("<@{}> **{} – {}**", r.id, r.galibiyet, r.maglubiyet))
                     .collect();
-                yazi.push(format!("🎲 En çok düello ettikleri: {}", r.join(" · ")));
+                yazi.push(format!("🎲 En çok karşılaştıkları: {}", r.join(" · ")));
             }
             let avatar = kayit::avatar(u).and_then(|a| cizim::resim_indir(&a));
             let png = ciz(ad, avatar.as_ref(), &l);

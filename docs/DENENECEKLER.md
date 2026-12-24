@@ -842,3 +842,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 - [ ] Tavla masası aç, Arkadaş çağır → Discord'da duyur'a bas: #oyuncu-ara'da kart çıkıyor mu?
 - [ ] Bir arkadaşın karttaki Masaya otur'a bassın: GMID Tool açılıp masaya geliyor mu?
+
+## v0.346 · Aranızdaki skor
+
+- [ ] Bir arkadaşınla iki tavla oyna: ikinci oyunda "Aranızda 1 – 0" gibi doğru skor yazıyor mu?

@@ -1,7 +1,8 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // Altın Salonu karnesi: oyun oyun galibiyet, altın farkı ve seri; düello rakiplerine karşı skor ve son düellolar.
+  // Altın Salonu karnesi: oyun oyun galibiyet, altın farkı ve seri; rakiplere karşı skor (düello, tavla) ve son düellolar.
   // Rakibe tıklayınca onun karnesi açılır. Sayım sunucuda (`istatistik.rs`).
+  import Bilgi from "../Bilgi.svelte";
   import Icon from "../../Icon.svelte";
   import type { IconName } from "../../icons";
   import { istek } from "../../social.svelte";
@@ -88,7 +89,7 @@
     {#if v.rakipler.length}
       <div class="iki">
         <section class="panel">
-          <h3 class="h2"><Icon name="shield" size={18} />Düello rakipleri</h3>
+          <h3 class="h2"><Icon name="shield" size={18} />{kim === "ben" ? "Rakiplerin" : "Rakipleri"}<Bilgi>Düellolar ve arkadaşına karşı oynadığın tavlalar sayılır.</Bilgi></h3>
           {#each v.rakipler as r (r.id)}
             <button class="rakip" onclick={() => (kim = r.id)} title={`${r.ad} karnesi`}>
               <Avatar kisi={r} boy={32} nokta={false} /><span class="ad">{r.ad}</span>
@@ -97,6 +98,7 @@
             </button>
           {/each}
         </section>
+        {#if v.duellolar.length}
         <section class="panel">
           <h3 class="h2"><Icon name="dice" size={18} />Son düellolar</h3>
           {#each v.duellolar as d, i (i)}
@@ -107,6 +109,7 @@
             </div>
           {/each}
         </section>
+        {/if}
       </div>
     {/if}
   {/if}

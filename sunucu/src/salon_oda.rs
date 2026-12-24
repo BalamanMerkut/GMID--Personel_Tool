@@ -251,6 +251,16 @@ impl Db {
     }
 
     fn odeme_isle(&self, o: Vec<Odeme>) -> R<()> {
+        // Tavla: iki insanın birbirine karşı skoru da tutulur (bilgisayara karşı sayılmaz).
+        let biten = |b: Bitis| {
+            o.iter().find_map(|x| match x.sonuc {
+                Some(("tavla", net, y)) if y == b => Some((x.kullanici.as_str(), net)),
+                _ => None,
+            })
+        };
+        if let (Some((g, net)), Some((m, _))) = (biten(Bitis::Kazandi), biten(Bitis::Kaybetti)) {
+            self.mac_yaz("tavla", g, m, net);
+        }
         for x in o {
             if x.miktar < 0 {
                 self.ekle(&x.kullanici, x.miktar, x.neden)?;
@@ -463,10 +473,18 @@ impl Db {
 }
 
 fn oda_cevap(db: &Db, id: i64, o: &Oda, ben: &Kullanici) -> R<Value> {
+    let mut oda = o.o().gorunum(Some(&ben.id), simdi());
+    if o.ad() == "tavla" {
+        let mut l = o.o().koltuklar().iter().flatten();
+        let rakip = l.find_map(|k| k.kullanici.as_ref().filter(|u| **u != ben.id));
+        if let (Some(r), Some(_)) = (rakip, koltugu(o.o().koltuklar(), &ben.id)) {
+            oda["aramizda"] = json!(db.karsilikli_skor(&ben.id, r, Some("tavla"))?);
+        }
+    }
     Ok(json!({
         "id": id,
         "oyun": o.ad(),
-        "oda": o.o().gorunum(Some(&ben.id), simdi()),
+        "oda": oda,
         "sahip": o.o().sahip() == ben.id,
         "altin": db.altin(&ben.id)?,
     }))

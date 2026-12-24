@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 346, tarih: "2026-12-23", baslik: "Aranızdaki skor", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Tavlada rakibinle bugüne kadar kaç kaç olduğunuz masada yazıyor.", git: "salon:tavla" },
+      { yazi: "Altın Salonu → İstatistik'te Rakiplerin: düello ve tavla birlikte sayılır. Discord'da /istatistik de aynı skoru gösterir.", git: "salon:istatistik" },
+    ],
+  },
+  {
     v: 345, tarih: "2026-12-23", baslik: "Masanı Discord'da duyur", nerede: "discord",
     maddeler: [
       { yazi: "Masadayken Arkadaş çağır → Discord'da duyur: #oyuncu-ara kanalına koltukları gösteren kart düşer.", git: "salon" },

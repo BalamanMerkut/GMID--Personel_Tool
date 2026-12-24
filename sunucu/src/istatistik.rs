@@ -1,7 +1,7 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Altın Salonu istatistikleri: her oyunun bitişi `oyun_sonucu` ile deftere yazılır (oynanan, kazanan, altın, en
 //! büyük kazanç, seri). Düellolar ayrıca tek tek saklanır (`salon_duello`): kim kiminle, bahis, zarlar, kazanan;
-//! iki kişinin birbirine karşı skoru buradan çıkar. İstatistik yazılamazsa oyun etkilenmez, yalnız günlüğe düşer.
+//! iki kişilik masa oyunları (tavla) `salon_mac`ta durur. İki kişinin birbirine karşı skoru ikisinden çıkar. İstatistik yazılamazsa oyun etkilenmez, yalnız günlüğe düşer.
 
 use crate::api::{hata, Sonuc};
 use crate::db::{simdi, Db};
@@ -46,7 +46,17 @@ pub fn kur(c: &Connection) -> rusqlite::Result<()> {
            kaybeden TEXT NOT NULL REFERENCES kullanicilar(id) ON DELETE CASCADE,
            bahis INTEGER NOT NULL, zar_kazanan TEXT NOT NULL, zar_kaybeden TEXT NOT NULL);
          CREATE INDEX IF NOT EXISTS salon_duello_kazanan ON salon_duello (kazanan, id);
-         CREATE INDEX IF NOT EXISTS salon_duello_kaybeden ON salon_duello (kaybeden, id);",
+         CREATE INDEX IF NOT EXISTS salon_duello_kaybeden ON salon_duello (kaybeden, id);
+         CREATE TABLE IF NOT EXISTS salon_mac (
+           id INTEGER PRIMARY KEY AUTOINCREMENT, zaman INTEGER NOT NULL, oyun TEXT NOT NULL,
+           kazanan TEXT NOT NULL REFERENCES kullanicilar(id) ON DELETE CASCADE,
+           kaybeden TEXT NOT NULL REFERENCES kullanicilar(id) ON DELETE CASCADE,
+           altin INTEGER NOT NULL);
+         CREATE INDEX IF NOT EXISTS salon_mac_kazanan ON salon_mac (kazanan, kaybeden);
+         CREATE INDEX IF NOT EXISTS salon_mac_kaybeden ON salon_mac (kaybeden, kazanan);
+         CREATE VIEW IF NOT EXISTS salon_karsilasma AS
+           SELECT 'duello' AS oyun, kazanan, kaybeden, bahis AS altin FROM salon_duello
+           UNION ALL SELECT oyun, kazanan, kaybeden, altin FROM salon_mac;",
     )
 }
 
@@ -237,12 +247,34 @@ impl Db {
         Ok((say(a, b)?, say(b, a)?))
     }
 
-    /// En çok düello edilen rakipler ve onlara karşı skor.
-    pub fn duello_rakipleri(&self, k: &str, sayi: i64) -> R<Vec<Rakip>> {
+    /// İki kişilik masa oyununun sonucu (karşılıklı skor için).
+    pub(crate) fn mac_yaz(&self, oyun: &str, kazanan: &str, kaybeden: &str, altin: i64) {
+        let r = self.0.execute(
+            "INSERT INTO salon_mac (zaman, oyun, kazanan, kaybeden, altin) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![simdi(), oyun, kazanan, kaybeden, altin],
+        );
+        if let Err(e) = r {
+            eprintln!("[istatistik] {oyun} maçı yazılamadı: {e}");
+        }
+    }
+
+    /// `a`nın `b`ye karşı skoru; `oyun` boşsa düello ve tavla birlikte.
+    pub fn karsilikli_skor(&self, a: &str, b: &str, oyun: Option<&str>) -> R<(i64, i64)> {
+        Ok(self.0.query_row(
+            "SELECT COALESCE(SUM(kazanan = ?1), 0), COALESCE(SUM(kaybeden = ?1), 0) FROM salon_karsilasma
+             WHERE ((kazanan = ?1 AND kaybeden = ?2) OR (kazanan = ?2 AND kaybeden = ?1))
+               AND (?3 IS NULL OR oyun = ?3)",
+            params![a, b, oyun],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?)
+    }
+
+    /// En çok karşılaşılan rakipler ve onlara karşı skor (düello ve tavla).
+    pub fn rakipler(&self, k: &str, sayi: i64) -> R<Vec<Rakip>> {
         let mut q = self.0.prepare(
             "SELECT u.id, u.ad, u.avatar, SUM(d.kazanan = ?1), SUM(d.kaybeden = ?1),
-                    SUM(CASE WHEN d.kazanan = ?1 THEN d.bahis ELSE -d.bahis END)
-             FROM salon_duello d
+                    SUM(CASE WHEN d.kazanan = ?1 THEN d.altin ELSE -d.altin END)
+             FROM salon_karsilasma d
              JOIN kullanicilar u ON u.id = CASE WHEN d.kazanan = ?1 THEN d.kaybeden ELSE d.kazanan END
              WHERE d.kazanan = ?1 OR d.kaybeden = ?1
              GROUP BY u.id ORDER BY COUNT(*) DESC, u.ad LIMIT ?2",
@@ -310,13 +342,13 @@ pub async fn oku(State(s): State<Arc<Sunucu>>, h: HeaderMap, Path(id): Path<Stri
         })
         .collect();
     let skor = (kim != ben.id)
-        .then(|| db.duello_skoru(&ben.id, &kim))
+        .then(|| db.karsilikli_skor(&ben.id, &kim, None))
         .transpose()
         .map_err(hata_cevir)?;
     Ok(Json(json!({
         "kisi": kisi,
         "oyunlar": oyunlar,
-        "rakipler": db.duello_rakipleri(&kim, 8).map_err(hata_cevir)?,
+        "rakipler": db.rakipler(&kim, 8).map_err(hata_cevir)?,
         "duellolar": db.son_duellolar(&kim, 10).map_err(hata_cevir)?,
         "aramizda": skor,
     })))
@@ -371,7 +403,7 @@ mod testler {
         d.duello("c", "a", 10, [[4, 4], [3, 2]]).unwrap();
         assert_eq!(d.duello_skoru("a", "b").unwrap(), (2, 1));
         assert_eq!(d.duello_skoru("b", "a").unwrap(), (1, 2));
-        let r = d.duello_rakipleri("a", 5).unwrap();
+        let r = d.rakipler("a", 5).unwrap();
         assert_eq!(
             (r[0].id.as_str(), r[0].galibiyet, r[0].maglubiyet, r[0].net),
             ("b", 2, 1, 120)
@@ -384,6 +416,22 @@ mod testler {
         // Altın yetmezse ne altın ne defter değişir.
         assert!(d.duello("a", "b", 100_000, [[6, 5], [1, 2]]).is_err());
         assert_eq!(satir(&d, "a", "duello").oynanan, 4);
+    }
+
+    #[test]
+    fn tavla_ve_duello_ayni_skorda() {
+        let d = db();
+        d.duello("a", "b", 100, [[6, 5], [1, 2]]).unwrap();
+        d.mac_yaz("tavla", "b", "a", 50);
+        d.mac_yaz("tavla", "b", "a", 0);
+        d.mac_yaz("tavla", "c", "a", 0);
+        assert_eq!(d.karsilikli_skor("a", "b", None).unwrap(), (1, 2));
+        assert_eq!(d.karsilikli_skor("a", "b", Some("tavla")).unwrap(), (0, 2));
+        assert_eq!(d.karsilikli_skor("b", "c", None).unwrap(), (0, 0));
+        let r = d.rakipler("a", 5).unwrap();
+        assert_eq!((r[0].id.as_str(), r[0].net, r.len()), ("b", 50, 2));
+        // Olmayan kişi sessizce geçilir.
+        d.mac_yaz("tavla", "yok", "a", 0);
     }
 
     #[test]

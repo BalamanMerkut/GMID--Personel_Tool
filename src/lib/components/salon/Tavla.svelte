@@ -26,7 +26,7 @@
     zar: [number, number]; kalan_zar: number[]; hamleler: [number, number][]; gidis: [number, number][]; geri_al: boolean;
     kalan: number; sure: number; oyuncular: Kol[]; galibiyet: [number, number]; hazir: [boolean, boolean];
     sonuc: { kazanan: number; mars: boolean; hukmen: boolean; mac: boolean; kazanc: number } | null;
-    olaylar: string[]; bot_var: boolean; bos_var: boolean;
+    aramizda?: [number, number]; olaylar: string[]; bot_var: boolean; bos_var: boolean;
   };
 
   const GIRISLER = [0, 50, 100, 250, 500, 1000];
@@ -253,7 +253,7 @@
   });
   const durum = $derived.by(() => {
     if (!oda || oda.asama !== "oyun") return "";
-    if (oda.faz === "acilis") return `Büyük atan başlar: ${ad(oda.sira)}`;
+    if (oda.faz === "acilis") return siram ? "Büyük attın, sen başlıyorsun" : `Büyük atan başlar: ${ad(oda.sira)}`;
     if (oda.faz === "gele") return siram ? "Gele! Oynayacak yerin yok" : `${ad(oda.sira)}: gele`;
     if (!siram) return `${ad(oda.sira)} ${oda.faz === "zar" ? "zar atıyor" : "oynuyor"}`;
     if (oda.faz === "zar") return "Sıra sende";
@@ -421,6 +421,7 @@
                 <b class="buyuk">{s.mac ? "👑 " : ""}{s.kazanan === ben ? (s.mac ? "Kazandın!" : "Eli sen aldın") : `${o.oyuncular[s.kazanan]?.ad ?? "Rakip"} ${s.mac ? "kazandı" : "eli aldı"}`}</b>
                 {#if s.mars}<span class="mars">{o.hedef > 1 ? "Mars! İki sayı" : "Mars!"}</span>{:else if s.hukmen}<span>Rakip oyunu bıraktı</span>{/if}
                 {#if o.hedef > 1}<span class="skor">{o.skor[bakan]} – {o.skor[1 - bakan]}</span>{/if}
+                {#if s.mac && o.aramizda}<span>Aranızda: <b>{o.aramizda[0]} – {o.aramizda[1]}</b></span>{/if}
                 {#if s.kazanc > 0}<span class="kazanc">{s.kazanan === ben || ben === null ? `+${sayi(s.kazanc)} altın` : `−${sayi(o.giris)} altın`}</span>{/if}
                 {#if o.asama === "ara"}<span>Sonraki el {Math.ceil(Math.max(0, kalan) / 1000)} sn içinde</span>
                 {:else if ben !== null}
@@ -440,7 +441,8 @@
       <aside class="yan">
         {@render oyuncu(1 - bakan)}
         <div class="orta-yazi">
-          {#if durum}<b class:sende={siram}>{durum}</b>{#if siram && o.faz !== "gele"}<span>{Math.ceil(Math.max(0, kalan) / 1000)} sn</span>{/if}{/if}
+          {#if o.aramizda && o.aramizda[0] + o.aramizda[1] > 0}<em title="Bugüne kadar bu rakibe karşı kazandığın ve kaybettiğin tavla">Aranızda {o.aramizda[0]} – {o.aramizda[1]}</em>{/if}
+          {#if durum}<b class:sende={siram}>{durum}</b>{#if siram && o.faz !== "gele" && o.faz !== "acilis"}<span>{Math.ceil(Math.max(0, kalan) / 1000)} sn</span>{/if}{/if}
           {#each o.olaylar.slice(0, 4) as y, i (i)}<small>{y}</small>{/each}
         </div>
         {@render oyuncu(bakan)}
@@ -520,6 +522,7 @@
   .orta-yazi b { font: 700 16px var(--f-display); color: #f6efd9; }
   .orta-yazi b.sende { color: var(--gold-glow); }
   .orta-yazi span { font-size: 14px; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .orta-yazi em { align-self: center; margin-bottom: 6px; padding: 4px 14px; border-radius: 999px; font: 700 13px var(--f-display); font-variant-numeric: tabular-nums; color: var(--gold-glow); background: rgba(227, 194, 112, 0.13); }
   .orta-yazi small { font-size: 12px; line-height: 1.4; color: rgba(255, 255, 255, 0.55); }
   .alan.dar .kim { gap: 8px; }
   .alan.dar .yuz { width: 40px; height: 40px; font-size: 20px; }
