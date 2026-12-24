@@ -37,6 +37,26 @@
       bekleyen = null;
     }
   }
+  /** Discord'da duyurma: bot ve oyuncu arama kanalı varsa görünür. */
+  let discord = $state<{ var: boolean; duyuruldu: boolean } | null>(null);
+  let duyuruyor = $state(false);
+  $effect(() => {
+    if (!acik) return;
+    // Eski sunucuda bu yok: düğme görünmez.
+    istek<{ var: boolean; duyuruldu: boolean }>("GET", `/api/salon/duyur?oyun=${oyun}&id=${id}`).then((v) => (discord = v), () => (discord = null));
+  });
+  async function duyur() {
+    duyuruyor = true;
+    try {
+      await istek("POST", "/api/salon/duyur", { oyun, id });
+      discord = { var: true, duyuruldu: true };
+      notify("Masan Discord'da duyuruldu", "discord");
+    } catch (e) {
+      notify(String((e as Error).message ?? e), "discord");
+    } finally {
+      duyuruyor = false;
+    }
+  }
   function tus(e: KeyboardEvent) {
     if (e.key !== "Escape" || !acik) return;
     e.preventDefault();
@@ -50,6 +70,14 @@
   <button class="btn sm" class:ghost={!yalniz} aria-expanded={acik} onclick={() => (acik = !acik)}><Icon name="users" size={14} />Arkadaş çağır</button>
   {#if acik}
     <div class="pan" role="dialog" aria-label="Arkadaş çağır" transition:fly={{ y: -6, duration: 140 }}>
+      {#if discord?.var}
+        <div class="satir dc">
+          <span class="dc-s"><Icon name="discord" size={20} /></span>
+          <span class="tx"><b>Discord'da duyur</b><small>Kanala kart düşer</small></span>
+          {#if discord.duyuruldu}<span class="tamam"><Icon name="check" size={14} />Duyuruldu</span>
+          {:else}<button class="btn sm" disabled={duyuruyor} onclick={duyur}>{duyuruyor ? "Yazılıyor…" : "Duyur"}</button>{/if}
+        </div>
+      {/if}
       {#each kisiler as k (k.id)}
         <div class="satir">
           <Avatar kisi={k} boy={34} />
@@ -70,6 +98,8 @@
   .pan { position: absolute; top: calc(100% + 8px); right: 0; z-index: 20; width: 300px; max-height: 340px; overflow-y: auto; padding: 8px; border-radius: 16px; border: 1px solid rgba(227, 194, 112, 0.4); background: linear-gradient(180deg, #221e18, #141312); box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6); }
   .satir { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 11px; }
   .satir:hover { background: rgba(255, 255, 255, 0.05); }
+  .dc { margin-bottom: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.09); border-radius: 11px 11px 0 0; }
+  .dc-s { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: #fff; background: #5865f2; }
   .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .tx b, .tx small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tx b { font-size: 14px; color: #f6f1e4; }

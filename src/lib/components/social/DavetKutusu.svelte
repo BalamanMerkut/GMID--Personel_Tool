@@ -1,15 +1,13 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Davet bağlantısını yapıştırma alanı; geçerliyse onay penceresini (DavetOnay) açar.
-  import { davetCoz, sosyal } from "../../social.svelte";
+  import { davetAc } from "../../social.svelte";
   import { notify } from "../../toast.svelte";
 
   let davet = $state("");
   function ac() {
-    const d = davetCoz(davet);
-    if (!d) return notify("Bu bir GMID daveti değil. Discord'daki karttan Bağlan'a basınca gelen bağlantıyı yapıştır", "info");
+    if (!davetAc(davet)) return notify("Bu bir GMID daveti değil. Discord'daki karttan Bağlan'a basınca gelen bağlantıyı yapıştır", "info");
     davet = "";
-    sosyal.davet = d;
   }
 </script>
 

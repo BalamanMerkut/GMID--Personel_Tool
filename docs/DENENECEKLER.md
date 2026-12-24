@@ -837,3 +837,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 - [ ] Bilgisayara karşı bir el oyna: pulu sürüklemek rahat mı, bilgisayar iyi oynuyor mu?
 - [ ] Bir arkadaşınla 3 sayılık oyun oyna.
+
+## v0.345 · Masanı Discord'da duyur
+
+- [ ] Tavla masası aç, Arkadaş çağır → Discord'da duyur'a bas: #oyuncu-ara'da kart çıkıyor mu?
+- [ ] Bir arkadaşın karttaki Masaya otur'a bassın: GMID Tool açılıp masaya geliyor mu?

@@ -60,25 +60,30 @@ impl Bot {
         }
     }
 
-    fn davet_baglantisi(&self, u: &Value) -> Value {
+    /// Kişiye özel, tek kullanımlık bağlantı; verilemiyorsa nedenini söyleyen yanıt.
+    pub(super) fn davet_adresi(&self, u: &Value) -> Result<String, Value> {
         let Some(adres) = self.s.tunel.adres() else {
-            return lfg::gizli(if self.s.tunel.istenen() {
-                "Sunucu şu an dışarı açılıyor, efendim. Yarım dakika sonra yeniden **Bağlan**'a basın."
+            return Err(lfg::gizli(if self.s.tunel.istenen() {
+                "Sunucu şu an dışarı açılıyor, efendim. Yarım dakika sonra yeniden basın."
             } else {
                 "Sunucu şu an dışarıya kapalı, efendim. Sunucu sahibi GMID Tool → Ayarlar → Hesap ve paylaşım'dan açabilir."
-            });
+            }));
         };
-        let kod = discord::kullanici_oku(u)
+        discord::kullanici_oku(u)
             .ok_or_else(|| "kişi okunamadı".to_string())
-            .and_then(|k| self.s.tunel.davet_yaz(k, crate::db::simdi()));
-        let kod = match kod {
-            Ok(k) => k,
-            Err(e) => {
+            .and_then(|k| self.s.tunel.davet_yaz(k, crate::db::simdi()))
+            .map(|kod| baglanti(&adres, &kod))
+            .map_err(|e| {
                 eprintln!("[bot] Davet kodu üretilemedi: {e}");
-                return lfg::gizli("Davet hazırlanamadı, efendim; yeniden deneyin.");
-            }
+                lfg::gizli("Davet hazırlanamadı, efendim; yeniden deneyin.")
+            })
+    }
+
+    fn davet_baglantisi(&self, u: &Value) -> Value {
+        let url = match self.davet_adresi(u) {
+            Ok(u) => u,
+            Err(e) => return e,
         };
-        let url = baglanti(&adres, &kod);
         let mut v = lfg::gizli(&format!(
             "Bağlantınız hazır, efendim. Yalnız sizin için, 15 dakika ve bir kez geçerli; başkasıyla paylaşmayın.\n\nSayfa GMID Tool'u açmazsa şunu kopyalayıp GMID Tool → Ayarlar → Hesap ve paylaşım → **Davetle bağlan** kutusuna yapıştırın:\n```\n{url}\n```"
         ));

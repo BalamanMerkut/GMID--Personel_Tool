@@ -224,6 +224,10 @@ pub fn uygulama(s: Arc<Sunucu>) -> Router {
         .route("/api/salon/masalar", get(cagir::masalar))
         .route("/api/salon/cagir", post(cagir::cagir))
         .route("/api/salon/tepki", post(cagir::tepki))
+        .route(
+            "/api/salon/duyur",
+            get(cagir::duyuru_hali).post(cagir::duyur),
+        )
         .route("/api/salon/oda", get(salon_oda::liste).post(salon_oda::ac))
         .route(
             "/api/salon/oda/{id}",

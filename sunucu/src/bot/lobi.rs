@@ -88,8 +88,10 @@ pub fn ciz(oyun: &str, durum: &str, koltuklar: &[Option<Kisi>], kapali: bool) ->
         22.0,
         BEYAZ,
     );
+    // İki kişilik masada koltuklar ortada dursun.
+    let kay = (sutun - (n as u32).min(sutun)) * (KARE + ARA) / 2;
     for (i, k) in koltuklar.iter().enumerate() {
-        let ox = KENAR + (i as u32 % sutun) * (KARE + ARA);
+        let ox = KENAR + kay + (i as u32 % sutun) * (KARE + ARA);
         let oy = BASLIK + KENAR + (i as u32 / sutun) * (KARE + AD + ARA);
         let orta = ox as f32 + KARE as f32 / 2.0;
         let ad_taban = (oy + KARE + 24) as f32;
@@ -197,7 +199,7 @@ pub fn ciz(oyun: &str, durum: &str, koltuklar: &[Option<Kisi>], kapali: bool) ->
 
 impl Bot {
     /// Kişinin adı ve profil resmi (önbellekten ya da Discord'dan).
-    fn kisi(&self, id: &str) -> (String, Option<RgbaImage>) {
+    pub(super) fn kisi(&self, id: &str) -> (String, Option<RgbaImage>) {
         if let Some(k) = KISILER
             .lock()
             .ok()

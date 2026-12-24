@@ -38,6 +38,7 @@ mod kayit;
 mod lfg;
 mod lobi;
 mod malikane;
+pub mod masa_karti;
 mod muzik;
 mod oda;
 mod odul;
@@ -220,6 +221,8 @@ enum Is {
     Slot(Value),
     /// `/davet` ya da kartındaki "Bağlan" (etkileşimin tamamı).
     Davet(Value),
+    /// Masa kartındaki "Masaya otur".
+    MasaDugmesi(Value),
     /// `/blackjack` ya da kartındaki düğmeler (etkileşimin tamamı).
     Blackjack(Value),
     /// `/profil [kişi]` (etkileşimin tamamı).
@@ -550,6 +553,9 @@ impl Durum {
                     || (d["type"] == 3 && davet::dugme_mi(d)) =>
             {
                 isler.push(Is::Davet(d.clone()));
+            }
+            "INTERACTION_CREATE" if d["type"] == 3 && masa_karti::dugme_mi(d) => {
+                isler.push(Is::MasaDugmesi(d.clone()));
             }
             "INTERACTION_CREATE"
                 if (d["type"] == 2 && d["data"]["name"] == "blackjack")
@@ -1414,6 +1420,7 @@ impl Bot {
             Is::Malikane(d) => self.malikane(&d),
             Is::Slot(d) => self.slot(&d),
             Is::Davet(d) => self.davet(&d),
+            Is::MasaDugmesi(d) => self.masa_dugmesi(&d),
             Is::Blackjack(d) => self.blackjack(&d),
             Is::Profil(d) => self.profil(&d),
             Is::Oduller(d) => self.oduller(&d),
@@ -1907,7 +1914,7 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
     {
         let db = s.db();
         let _ = db.0.execute_batch(
-            &(oda::TABLO.to_string() + lfg::TABLO + duello_oda::TABLO + anket::TABLO + futbol::TAKIM_TABLOSU + "CREATE TABLE IF NOT EXISTS bot_odalar (
+            &(oda::TABLO.to_string() + lfg::TABLO + masa_karti::TABLO + duello_oda::TABLO + anket::TABLO + futbol::TAKIM_TABLOSU + "CREATE TABLE IF NOT EXISTS bot_odalar (
                kanal TEXT PRIMARY KEY, sunucu TEXT NOT NULL, sahip TEXT NOT NULL, acilis INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS bot_ilanlar (
                id TEXT PRIMARY KEY, kanal TEXT NOT NULL, mesaj TEXT NOT NULL);
@@ -1984,6 +1991,7 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
     temizlik::zamanla(bot.clone());
     oyun_durum::zamanla(bot.clone());
     duello_oda::zamanla(bot.clone());
+    masa_karti::zamanla(bot.clone());
     // Yayıncılar: açılıştan 1 dk sonra, sonra 3 dakikada bir (YouTube 9 dakikada bir).
     let (b5, k5) = (bot.clone(), kuyruk.clone());
     tokio::spawn(async move {

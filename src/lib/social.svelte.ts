@@ -171,6 +171,8 @@ const OYUN_HABERI = "social.notifyGames";
 export interface Davet {
   adres: string;
   kod: string | null;
+  /** Bağlanınca gidilecek masa: "tavla-5" (Discord'daki masa kartından gelindi). */
+  masa: string | null;
 }
 
 /** Uygulamanın konuşmasına izin verilen adresler (tauri.conf.json'daki güvenlik kuralıyla aynı). */
@@ -191,10 +193,22 @@ export function davetCoz(metin: string): Davet | null {
     const adres = u.protocol === "gmid:" ? (p.get("u") ?? "") : u.origin;
     const kod = p.get("k");
     if (!adresUygun(adres) || (kod !== null && !/^[0-9a-f]{64}$/.test(kod))) return null;
-    return { adres, kod };
+    const m = p.get("m") ?? "";
+    return { adres, kod, masa: /^(okey|tavla|rulet|emlak|poker)-\d{1,9}$/.test(m) ? m : null };
   } catch {
     return null;
   }
+}
+
+/** Zaten bu sunucuya bağlıyız: masaya sormadan gidilir (sunucunun kendi bilgisayarı ona yerel adresle bağlanır). */
+const zatenBagli = (d: Davet) => !!sosyal.anahtar && sosyal.bagli && (sosyal.sunucu === d.adres || /^http:\/\/(127\.|localhost)/.test(sosyal.sunucu));
+
+/** Davet bağlantısını açar: zaten bağlıysa masaya gider, değilse onay penceresi çıkar. Geçersizse `false`. */
+export function davetAc(metin: string): boolean {
+  const d = davetCoz(metin);
+  if (d?.masa && zatenBagli(d)) nav.go(`salon:${d.masa}`);
+  else if (d) sosyal.davet = d;
+  return !!d;
 }
 
 export async function oyunHaberiDegistir(v: boolean) {

@@ -42,7 +42,7 @@
   import Feed from "./lib/screens/Feed.svelte";
   import Profile from "./lib/screens/Profile.svelte";
   import DavetOnay from "./lib/components/social/DavetOnay.svelte";
-  import { davetCoz, sosyal } from "./lib/social.svelte";
+  import { davetAc, sosyal } from "./lib/social.svelte";
   import { notify } from "./lib/toast.svelte";
   import FriendsDock from "./lib/components/social/FriendsDock.svelte";
   import BirlikteCubuk from "./lib/components/social/BirlikteCubuk.svelte";
@@ -126,8 +126,7 @@
   function navigate(target: string) {
     // Davet bağlantısı (gmid://…): ekran değişmez, onay penceresi açılır.
     if (target.startsWith("gmid://")) {
-      sosyal.davet = davetCoz(target);
-      if (!sosyal.davet) notify("Bu davet bağlantısı geçersiz", "info");
+      if (!davetAc(target)) notify("Bu davet bağlantısı geçersiz", "info");
       return;
     }
     // Ses & Mikrofon Ayarlar'a taşındı; eski bağlantılar oraya gider.

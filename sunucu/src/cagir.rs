@@ -6,7 +6,7 @@ use crate::api::{hata, Sonuc};
 use crate::db::{simdi, Db};
 use crate::salon::{hata_cevir, oyuncu, R};
 use crate::Sunucu;
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
 use serde::Deserialize;
@@ -162,6 +162,49 @@ pub async fn cagir(State(s): State<Arc<Sunucu>>, h: HeaderMap, Json(i): Json<Ist
         &json!({ "tip": "bildirim", "tur": "masa", "kisi": ben, "metin": ad, "oyun": i.oyun, "masa": i.id }),
     );
     Ok(Json(json!({ "tamam": true })))
+}
+
+#[derive(Deserialize)]
+pub struct MasaIstek {
+    oyun: String,
+    id: i64,
+}
+
+/// GET /api/salon/duyur?oyun=…&id=…: masa Discord'da duyurulabilir mi, duyuruldu mu.
+pub async fn duyuru_hali(
+    State(s): State<Arc<Sunucu>>,
+    h: HeaderMap,
+    Query(i): Query<MasaIstek>,
+) -> Sonuc {
+    oyuncu(&s, &h)?;
+    let (var, duyuruldu) = crate::bot::masa_karti::hal(&s.db(), &i.oyun, i.id);
+    Ok(Json(json!({ "var": var, "duyuruldu": duyuruldu })))
+}
+
+/// POST /api/salon/duyur {oyun, id}: oturduğum masanın kartını Discord'daki oyuncu arama kanalına koyar.
+pub async fn duyur(State(s): State<Arc<Sunucu>>, h: HeaderMap, Json(i): Json<MasaIstek>) -> Sonuc {
+    let ben = oyuncu(&s, &h)?;
+    let red = |y: &str| Err(hata(StatusCode::BAD_REQUEST, y));
+    if oyun_adi(&i.oyun).is_none() {
+        return red("Böyle bir oyun yok");
+    }
+    if !s
+        .db()
+        .masada_mi(&ben.id, &i.oyun, i.id)
+        .map_err(hata_cevir)?
+    {
+        return red("Duyurmak için önce masaya otur");
+    }
+    // Masa açıp kapatarak kanal doldurulmasın.
+    if !sira_geldi((ben.id, "#discord".into(), String::new(), 0), simdi()) {
+        return red("Az önce bir masa duyurdun, bir dakika bekle");
+    }
+    let r = tokio::task::spawn_blocking(move || crate::bot::masa_karti::duyur(&i.oyun, i.id)).await;
+    match r {
+        Ok(Ok(())) => Ok(Json(json!({ "tamam": true }))),
+        Ok(Err(e)) => red(e),
+        Err(_) => red("Discord'a yazılamadı, biraz sonra yeniden dene"),
+    }
 }
 
 #[derive(Deserialize)]

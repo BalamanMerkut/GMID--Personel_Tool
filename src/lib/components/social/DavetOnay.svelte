@@ -3,6 +3,7 @@
   // Arkadaşının sunucusuna davet: adres gösterilir, onaylanınca bağlanır.
   import Bilgi from "../Bilgi.svelte";
   import { onMount } from "svelte";
+  import { nav } from "../../player.svelte";
   import Icon from "../../Icon.svelte";
   import { davetleBaglan, gecici, sosyal, type Davet } from "../../social.svelte";
 
@@ -18,10 +19,13 @@
 
   async function baglan() {
     baglaniyor = true;
+    // Pencere kapanınca `davet` boşalır; masa önceden alınır.
+    const { masa } = davet;
     hata = "";
     try {
       await davetleBaglan(davet);
       sosyal.davet = null;
+      if (masa) nav.go(`salon:${masa}`);
     } catch (e) {
       hata = String(e instanceof Error ? e.message : e);
     } finally {
@@ -35,7 +39,7 @@
 <div class="perde">
   <div class="kart" role="dialog" aria-modal="true" aria-labelledby="davet-baslik">
     <span class="muhur"><Icon name="link" size={26} /></span>
-    <h3 id="davet-baslik">Malikâneye davet</h3>
+    <h3 id="davet-baslik">{davet.masa ? "Masaya davet" : "Malikâneye davet"}</h3>
     <p>{gecici(davet.adres) ? "Arkadaşının bilgisayarındaki GMID sunucusuna" : "Bu GMID sunucusuna"} bağlanılsın mı?</p>
     <code>{davet.adres.replace("https://", "")}</code>
     <p class="sub small">Sohbet, akış, dinleme odaları ve Altın Salonu bu sunucudan yürür. Profilinde paylaşmayı seçtiklerin ona gider. Tanımadığın birinin davetine bağlanma.<Bilgi>Neyin gideceğini Ayarlar → Hesap ve paylaşım'dan seçersin: oyunların, puanların.</Bilgi></p>

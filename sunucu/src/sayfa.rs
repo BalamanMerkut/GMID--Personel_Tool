@@ -53,9 +53,9 @@ const BAGLAN: &str = r##"<!doctype html>
 </head>
 <body>
 <main>
-  <h1>Malikâneye bağlan</h1>
+  <h1 id="ust">Malikâneye bağlan</h1>
   <div id="var" hidden>
-    <p>Tarayıcı izin isterse <b>Aç</b>'a bas; GMID Tool açılıp bağlanmak için sana soracak.</p>
+    <p>Tarayıcı izin isterse <b>Aç</b>'a bas; <span id="ne">GMID Tool açılıp bağlanmak için sana soracak</span>.</p>
     <a class="ac" id="ac">GMID Tool'u aç</a><br>
     <button id="kopya">Açılmadı mı? Daveti kopyala</button>
   </div>
@@ -65,9 +65,14 @@ const BAGLAN: &str = r##"<!doctype html>
 </main>
 <script>
   const kod = /[#&]k=([0-9a-f]{64})/.exec(location.hash)?.[1];
+  const masa = /[#&]m=((?:okey|tavla|rulet|emlak|poker)-\d{1,9})(?:&|$)/.exec(location.hash)?.[1];
   document.getElementById(kod ? "var" : "yok").hidden = false;
   if (kod) {
-    document.getElementById("ac").href = "gmid://baglan?u=" + encodeURIComponent(location.origin) + "&k=" + kod;
+    document.getElementById("ac").href = "gmid://baglan?u=" + encodeURIComponent(location.origin) + "&k=" + kod + (masa ? "&m=" + masa : "");
+    if (masa) {
+      document.getElementById("ust").textContent = "Masan seni bekliyor";
+      document.getElementById("ne").textContent = "GMID Tool açılıp seni doğruca masaya götürecek";
+    }
     const k = document.getElementById("kopya");
     k.onclick = () => navigator.clipboard.writeText(location.href).then(() => (k.textContent = "Kopyalandı"), () => (k.textContent = "Kopyalanamadı: adres çubuğundan kopyala"));
   }
