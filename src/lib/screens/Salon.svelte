@@ -8,6 +8,7 @@
   import { onMount, untrack } from "svelte";
   import Icon from "../Icon.svelte";
   import Avatar from "../components/social/Avatar.svelte";
+  import SunucuYok from "../components/social/SunucuYok.svelte";
   import BlackjackOyunu, { type El } from "../components/salon/BlackjackOyunu.svelte";
   import Emlak from "../components/salon/Emlak.svelte";
   import Okey from "../components/salon/Okey.svelte";
@@ -113,6 +114,10 @@
   $effect(() => {
     if (sosyal.anahtar && !o) void yukle();
   });
+  // Bağlantı kopup geri gelince kasa tazelenir.
+  $effect(() => {
+    if (sosyal.donus) void untrack(yukle);
+  });
 </script>
 
 {#if !sosyal.anahtar}
@@ -128,7 +133,7 @@
       <span class="para"><Icon name="coin" size={30} /></span>
       <div class="tx">
         <span class="sub small">Altının</span>
-        <b class="miktar">{o ? altin(o.altin) : "…"}</b>
+        <b class="miktar">{o ? altin(o.altin) : sosyal.ulasilamiyor ? "—" : "…"}</b>
         <span class="sub small">Oyun parası: gerçek para değildir, satılmaz, alınmaz.</span>
       </div>
       <div class="oduller">
@@ -142,8 +147,9 @@
         {/each}
       </div>
     </section>
-    {#if hata}<p class="err">{hata}</p>{/if}
+    {#if sosyal.ulasilamiyor}<SunucuYok buyuk={!o} />{:else if hata}<p class="err">{hata}</p>{/if}
 
+    {#if o || !sosyal.ulasilamiyor}
     <nav class="sekme-sira">
       <Sekmeler
         sekmeler={[
@@ -160,11 +166,11 @@
     </nav>
 
     {#if sekme === "malikane" && o}
-      <Malikanem bind:altin={o.altin} />
+      {#key sosyal.donus}<Malikanem bind:altin={o.altin} />{/key}
     {:else if sekme === "istatistik" && o}
-      <Istatistik />
+      {#key sosyal.donus}<Istatistik />{/key}
     {:else if sekme === "kupalar" && o}
-      <Kupalar bind:altin={o.altin} bind:hazir={hazirKupa} />
+      {#key sosyal.donus}<Kupalar bind:altin={o.altin} bind:hazir={hazirKupa} />{/key}
     {:else if sekme === "yonetim" && sosyal.yonetici}
       <SalonYonetim />
     {:else}
@@ -188,6 +194,7 @@
         {/each}
       </section>
     </div>
+    {/if}
     {/if}
   </div>
 

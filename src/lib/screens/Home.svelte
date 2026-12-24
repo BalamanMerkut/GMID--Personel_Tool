@@ -17,7 +17,7 @@
   import { GECMIS, oyunSonu } from "../oyunSonu";
   import { play } from "../player.svelte";
   import { effectiveQuality, getJson, setJson, settings } from "../settings.svelte";
-  import { gecelerYukle, sohbetAc, sosyal } from "../social.svelte";
+  import { gecelerYukle, sohbetAc, sosyal, yenidenBaglan } from "../social.svelte";
   import { klipAdi } from "../klipAdi";
   import { ago, clock, relative, span, when } from "../time";
   import { notify } from "../toast.svelte";
@@ -217,6 +217,8 @@
       {#if icerde.length > 5}<p class="sub small">ve {icerde.length - 5} arkadaşın daha</p>{/if}
       {#if !sosyal.anahtar}
         <div class="bos"><p>Arkadaşların ne oynuyor, kim çevrim içi: Discord ile girince burada görünür.</p><button class="btn ghost sm" onclick={() => onnavigate("social")}><Icon name="discord" size={15} />Giriş yap</button></div>
+      {:else if !icerde.length && sosyal.ulasilamiyor}
+        <div class="bos"><p>GMID sunucusuna ulaşılamıyor; geri gelince arkadaşların burada görünür.</p><button class="btn ghost sm" onclick={yenidenBaglan}><Icon name="refresh" size={15} />Yeniden dene</button></div>
       {:else if !icerde.length}
         <div class="bos"><p>Şu an içeride arkadaşın yok{baskalari ? `, ama ${baskalari} üye çevrim içi` : ""}.</p><button class="btn ghost sm" onclick={() => onnavigate("feed")}><Icon name="users" size={15} />Oyuncu ara</button></div>
       {/if}

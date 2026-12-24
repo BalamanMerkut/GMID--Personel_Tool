@@ -10,6 +10,7 @@
   import logo from "../../assets/gmid-logo.webp";
   import Somine from "../components/social/Somine.svelte";
   import Avatar from "../components/social/Avatar.svelte";
+  import SunucuYok from "../components/social/SunucuYok.svelte";
   import FeedCard from "../components/social/FeedCard.svelte";
   import GeceKart from "../components/social/GeceKart.svelte";
   import GecePlanla from "../components/social/GecePlanla.svelte";
@@ -129,7 +130,8 @@
       olaylar = devam ? [...olaylar, ...yeni] : yeni;
       son = yeni.length < 30;
     } catch (e) {
-      hata(e);
+      // Sunucu kapalıysa ekrandaki kart zaten söylüyor.
+      if (!sosyal.ulasilamiyor) hata(e);
     } finally {
       yukleniyor = false;
     }
@@ -294,6 +296,16 @@
       void gundemYukle();
     }
   });
+  // Bağlantı kopup geri gelince arada olanlar da görünür.
+  let sonDonus = sosyal.donus;
+  $effect(() => {
+    if (sosyal.donus !== sonDonus) {
+      sonDonus = sosyal.donus;
+      void yukle();
+      void gundemYukle();
+      void uyelerYukle();
+    }
+  });
   // Konu (#etiket / gündem) değişince akış ona göre yeniden yüklenir.
   let sonKonu = sosyal.konu;
   $effect(() => {
@@ -342,6 +354,7 @@
   <div class="duzen">
     <main class="zaman-tuneli" bind:this={tunel}>
       {@render sekmeBar()}
+      {#if sosyal.ulasilamiyor && olaylar.length}<div class="kopuk"><SunucuYok /></div>{/if}
       {#if yeniVar}
         <div class="yeni-yer"><button class="yeni-dugme" onclick={yenileriGoster}><Icon name="arrow" size={14} />Yeni gönderiler</button></div>
       {/if}
@@ -431,11 +444,11 @@
         {#each olaylar as o (o.id)}
           <FeedCard {o} ondegisti={() => yukle()} onsil={sil} />
         {:else}
-          <div class="bos">
+          {#if sosyal.ulasilamiyor}<div class="kopuk"><SunucuYok buyuk /></div>{:else}<div class="bos">
             <Icon name="sparkle" size={28} />
             <b>Akış şimdilik sessiz</b>
             <span class="sub">{yalnizArkadas ? "Arkadaşların bir şey paylaşınca burada görünür." : "İlk gönderiyi sen yaz: bu akşam kim ne oynuyor?"}</span>
-          </div>
+          </div>{/if}
         {/each}
         {#if olaylar.length && !son}
           <button class="devam" disabled={yukleniyor} onclick={() => yukle(true)}>{yukleniyor ? "Yükleniyor…" : "Daha fazla göster"}</button>
@@ -672,4 +685,5 @@
     .duzen { grid-template-columns: minmax(0, 640px); }
     .yan { display: none; }
   }
+  .kopuk { padding: 12px 14px 4px; }
 </style>

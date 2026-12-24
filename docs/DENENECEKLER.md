@@ -805,3 +805,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.337 · Boş sayfalar
 
 - [ ] Hiç klip yokken Klipler'i aç: klip tuşu doğru yazıyor mu?
+
+## v0.338 · Sunucu kapalıyken
+
+- [ ] Sunucu penceresini kapat, Akış ve Altın Salonu'na bak: ışıkları sönük malikâne çıkıyor mu?
+- [ ] Sunucuyu yeniden aç: ekranlar kendiliğinden geliyor mu?

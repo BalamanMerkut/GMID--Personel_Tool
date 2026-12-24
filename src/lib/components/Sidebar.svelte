@@ -231,7 +231,7 @@
         <Avatar kisi={sosyal.ben} boy={36} />
         <span class="ben-yazi">
           <b>{sosyal.ben.ad}</b>
-          <span class:oyun={!!benOyun} class:acik={sosyal.bagli && !benOyun}>{benOyun ? `${benOyun} oynuyor` : sosyal.bagli ? "Çevrim içi" : "Bağlanıyor…"}</span>
+          <span class:oyun={!!benOyun} class:acik={sosyal.bagli && !benOyun}>{benOyun ? `${benOyun} oynuyor` : sosyal.bagli ? "Çevrim içi" : sosyal.ulasilamiyor ? "Sunucu kapalı" : "Bağlanıyor…"}</span>
         </span>
         <span class="ben-ok"><Icon name="next" size={14} /></span>
       </button>

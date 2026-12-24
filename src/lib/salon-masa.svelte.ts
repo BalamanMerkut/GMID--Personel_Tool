@@ -3,6 +3,7 @@
 // yoksa oturulabilir açık bir masa (izleyerek), o da yoksa boş masanın kendisi. Oturup oturmamaya masada karar
 // verilir; boş masaya oturunca gerçek oda açılır. Masa açıkken saniyede bir yenilenir.
 import { odaAc, odaGetir, odaHamle, odaListe, type LobiOda, type OdaCevap, type OdaOyunu } from "./salon-oda";
+import { BaglantiYok } from "./social.svelte";
 import { notify } from "./toast.svelte";
 
 /** Şu an oturulabilir mi: boş koltuk var ve (rulet dışında) oyun sürmüyor. Okeyde bilgisayarın yerine de oturulur. */
@@ -91,7 +92,8 @@ export class OdaMasasi<T extends object> {
         this.sahip = false;
       }
     } catch (e) {
-      if (!this.oda) this.hata(e);
+      // Sunucu kapalıyken her saniye uyarı çıkmasın: sahnedeki kart söylüyor.
+      if (!this.oda && !(e instanceof BaglantiYok)) this.hata(e);
     } finally {
       this.yuklendi = true;
     }
@@ -119,7 +121,8 @@ export class OdaMasasi<T extends object> {
       const v = await odaGetir<T>(id);
       if (this.odaId === id && !this.mesgul) this.#yaz(v);
     } catch (e) {
-      if (this.odaId !== id) return;
+      // Kısa kopmada masa ekranda kalır, bağlantı gelince kaldığı yerden sürer.
+      if (this.odaId !== id || (e instanceof BaglantiYok && this.oda)) return;
       const oturuyordum = this.#oturuyor;
       this.odaId = null;
       this.oda = null;

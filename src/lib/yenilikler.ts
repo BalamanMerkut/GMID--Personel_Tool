@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 338, tarih: "2026-12-23", baslik: "Sunucu kapalıyken malikâne haber verir", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Sunucu kapalıyken Akış, Üyeler, Profil ve Altın Salonu bunu açıkça söyler, sunucu gelince kendiliğinden yenilenir.", git: "feed" },
+      { yazi: "Oyun masasında kısa kopmada masa ekranda kalır, art arda uyarı çıkmaz.", git: "salon" },
+    ],
+  },
+  {
     v: 337, tarih: "2026-12-23", baslik: "Boş sayfalar ne yapacağını söyler", nerede: "uygulama",
     maddeler: [
       { yazi: "Klipler boşken GMID'in klip tuşunu gösterir, klip ayarına tek düğmeyle gider.", git: "clips" },

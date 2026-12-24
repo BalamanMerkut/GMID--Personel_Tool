@@ -2,12 +2,13 @@
 <script lang="ts">
   // Topluluk: GMID'in tanıtımı, Discord sunucusuna katılma, Discord ile giriş, üyeler (arkadaş ekle, profil).
   import Bilgi from "../components/Bilgi.svelte";
-  import { onMount } from "svelte";
+  import { untrack } from "svelte";
   import logo from "../../assets/gmid-logo.webp";
   import Neler, { type Nel } from "../components/Neler.svelte";
   import Icon from "../Icon.svelte";
   import DavetKutusu from "../components/social/DavetKutusu.svelte";
   import Avatar from "../components/social/Avatar.svelte";
+  import SunucuYok from "../components/social/SunucuYok.svelte";
   import { once } from "../components/social/metin";
   import { community, joinDiscord } from "../community.svelte";
   import { arkadasEkle, arkadasSil, girisYap, istek, profilGoster, sohbetAc, sosyal, type Kisi } from "../social.svelte";
@@ -23,7 +24,7 @@
     try {
       kisiler = (await istek<{ kisiler: Kisi[] }>("GET", "/api/kisiler")).kisiler;
     } catch (e) {
-      hata(e);
+      if (!sosyal.ulasilamiyor) hata(e);
     }
   }
 
@@ -53,7 +54,11 @@
   const cevrimici = $derived(Object.keys(sosyal.cevrimici).length);
   const oyunda = $derived(Object.values(sosyal.cevrimici).filter((k) => k.oyun).length);
 
-  onMount(() => void yukle());
+  // İlk açılışta ve bağlantı kopup geri gelince.
+  $effect(() => {
+    void sosyal.donus;
+    void untrack(yukle);
+  });
 
   const NELER: Nel[] = [
     { ikon: "users", renk: "#5cc08a", ad: "Arkadaşlar ve sohbet", yazi: "Her ekranda sağ altta: kim çevrim içi, kim ne oynuyor; özel mesaj." },
@@ -90,7 +95,7 @@
         {/if}
       </div>
     </div>
-    {#if sosyal.anahtar}
+    {#if sosyal.anahtar && !sosyal.ulasilamiyor}
       <div class="sayilar">
         <div><b class="tnum">{kisiler.length}</b><span>üye</span></div>
         <div><b class="tnum yesil">{cevrimici}</b><span>çevrim içi</span></div>
@@ -111,7 +116,8 @@
       <p class="gizli-not"><Icon name="shield" size={16} /><span>Discord hesabınla girersin, şifre yok. Neyin paylaşılacağını Ayarlar → Hesap ve paylaşım'dan sen seçersin; notların ve dosyaların hiç paylaşılmaz.</span></p>
     </section>
   {:else}
-    <section class="panel">
+    <SunucuYok buyuk={!kisiler.length} />
+    {#if kisiler.length || !sosyal.ulasilamiyor}<section class="panel">
       <div class="spread">
         <h3 class="h2"><Icon name="users" />Üyeler</h3>
         <input class="ara" bind:value={ara} placeholder="Üye ara…" aria-label="Üye ara" />
@@ -143,7 +149,7 @@
           <p class="sub">Kimse bulunamadı.</p>
         {/each}
       </div>
-    </section>
+    </section>{/if}
   {/if}
 </div>
 

@@ -162,7 +162,7 @@
       <section class="liste" aria-label="Arkadaşlar">
         <header class="ben">
           {#if sosyal.ben}<Avatar kisi={sosyal.ben} boy={38} />{/if}
-          <div class="ben-yazi"><b>{sosyal.ben?.ad}</b><span class="small">{sosyal.bagli ? "Çevrim içi" : "Bağlanıyor…"}</span></div>
+          <div class="ben-yazi"><b>{sosyal.ben?.ad}</b><span class="small">{sosyal.bagli ? "Çevrim içi" : sosyal.ulasilamiyor ? "Sunucu kapalı" : "Bağlanıyor…"}</span></div>
           <button class="ic" class:on={ekle} title="Arkadaş ekle" aria-label="Arkadaş ekle" onclick={ekleAc}><Icon name="plus" size={17} /></button>
           <button class="ic" title="Kapat" aria-label="Arkadaş listesini kapat" onclick={() => (sosyal.liste = false)}><Icon name="x" size={16} /></button>
         </header>

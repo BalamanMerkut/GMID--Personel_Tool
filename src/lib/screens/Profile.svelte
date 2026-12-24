@@ -6,10 +6,12 @@
   import Icon from "../Icon.svelte";
   import type { IconName } from "../icons";
   import Avatar from "../components/social/Avatar.svelte";
+  import SunucuYok from "../components/social/SunucuYok.svelte";
   import Cover from "../components/social/Cover.svelte";
   import FeedCard from "../components/social/FeedCard.svelte";
   import { once, puanYaz, saat } from "../components/social/metin";
   import { api } from "../api";
+  import { untrack } from "svelte";
   import { nav } from "../player.svelte";
   import { arkadasEkle, arkadasSil, gorunumKaydet, istek, kapakResmiYukle, sohbetAc, sosyal, tamAdres, type Gorunum, type Kisi, type Olay, type Profil, type Puan } from "../social.svelte";
   import { notify } from "../toast.svelte";
@@ -103,6 +105,10 @@
 
   $effect(() => {
     if (id && sosyal.anahtar) void yukle(id);
+  });
+  // Sunucu kapalıyken açılamadıysa geri gelince kendisi açılır.
+  $effect(() => {
+    if (sosyal.donus) untrack(() => id && !veri && void yukle(id));
   });
   $effect(() => {
     void api.games.list().then((g) => (benimOyunlarim = g.filter((x) => x.inLibrary).map((x) => x.name.toLocaleLowerCase("tr")))).catch(() => {});
@@ -218,6 +224,8 @@
       aciklama="Profilin; oyun saatlerin, puanların ve başarılarınla arkadaşlarına görünür."
       ozellikler={["Oyun ve film vitrinin", "Seviye, rozet ve istatistikler", "Arkadaşlarının profillerine göz at"]}
     />
+  {:else if hataMetni && sosyal.ulasilamiyor}
+    <SunucuYok buyuk />
   {:else if hataMetni}
     <section class="panel bos"><Icon name="info" size={26} /><span>{hataMetni}</span></section>
   {:else if !veri}

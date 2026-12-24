@@ -4,6 +4,8 @@
   // Üstte yalnız sol üstte "geri" vardır; Esc de menüye döner.
   import { onMount, type Snippet } from "svelte";
   import Icon from "../../Icon.svelte";
+  import SunucuYok from "../social/SunucuYok.svelte";
+  import { sosyal } from "../../social.svelte";
 
   let { ad, tema, kapat, children }: { ad: string; tema: string; kapat: () => void; children: Snippet } = $props();
 
@@ -34,12 +36,14 @@
     {/if}
   </div>
   <button class="geri" onclick={kapat} title="Oyunlara dön (Esc)"><Icon name="back" size={20} /><span>Oyunlar</span></button>
+  {#if sosyal.ulasilamiyor}<div class="kopuk"><SunucuYok /></div>{/if}
   <div class="ic">{@render children()}</div>
 </div>
 
 <style>
   .sahne-tam { position: fixed; inset: 0; z-index: 66; overflow: auto; outline: none; user-select: none; color: var(--text); background: var(--z, #101215); animation: ac 0.28s ease-out; }
   @keyframes ac { from { opacity: 0; transform: scale(1.02); } }
+  .kopuk { position: relative; width: min(680px, calc(100% - 280px)); margin: 14px auto 0; }
   .zemin { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
   .ic { position: relative; min-height: 100%; display: flex; flex-direction: column; justify-content: safe center; gap: 16px; width: min(1320px, 100%); margin: 0 auto; padding: 70px 28px 28px; }
   .ic :global(.panel) { background: rgba(14, 15, 18, 0.78); }

@@ -209,6 +209,8 @@ export const sosyal = $state({
   bagli: false,
   /** Oturum açık ama sunucuya bir süredir ulaşılamıyor. */
   ulasilamiyor: false,
+  /** Kopan bağlantı her geri geldiğinde artar: açık ekranlar buna bakıp kendini yeniler. */
+  donus: 0,
   /** Yeni sorun raporu geldikçe artar (yönetici). */
   raporSurum: 0,
   /** Onay bekleyen davet (arkadaşının sunucusu). */
@@ -337,18 +339,30 @@ export function mesajlariDinle(f: MesajDinleyici): () => void {
   return () => mesajDinleyiciler.delete(f);
 }
 
+/** Sunucuya hiç ulaşılamadı (kapalı, internet yok ya da yanıt gelmedi); sunucunun verdiği hatalardan ayrı. */
+export class BaglantiYok extends Error {}
+
 export async function istek<T>(yontem: string, yol: string, govde?: unknown): Promise<T> {
   if (!sosyal.anahtar) throw new Error("Giriş yapılmadı");
   const bin = govde instanceof Blob;
   const r = await fetch(sosyal.sunucu + yol, {
     method: yontem,
+    // Yarım kopan internette istek sonsuza kadar asılı kalmasın (dosya yüklemesi uzun sürebilir).
+    signal: bin ? undefined : AbortSignal.timeout(30_000),
     headers: {
       authorization: `Bearer ${sosyal.anahtar}`,
       ...(govde !== undefined ? { "content-type": bin ? govde.type : "application/json" } : {}),
     },
     body: govde === undefined ? undefined : bin ? govde : JSON.stringify(govde),
-  });
-  const v = await r.json().catch(() => ({}));
+  }).catch(() => null);
+  const v = await r?.json().catch(() => ({}));
+  // Bilgisayar kapalıyken tünel kendi hata sayfasını (502–504, 530) döndürür: bu da "ulaşılamadı"dır.
+  if (!r || (!(v as { hata?: string }).hata && (r.status === 502 || r.status === 503 || r.status === 504 || r.status >= 520))) {
+    if (sosyal.anahtar && !sosyal.bagli) sosyal.ulasilamiyor = true;
+    throw new BaglantiYok("GMID sunucusuna ulaşılamadı, birazdan yeniden dene");
+  }
+  // Sunucu geri gelmiş: canlı bağlantı sıradaki denemeyi (1 dk'ya kadar) beklemesin.
+  if (sosyal.ulasilamiyor) yenidenBaglan();
   if (r.status === 401) {
     cikis(false);
     throw new Error("Oturum sona erdi, yeniden giriş yap");
@@ -427,11 +441,22 @@ export function disaridaysaGoster(ikon: string, baslik: string, metin: string) {
 let ws: WebSocket | null = null;
 let yeniden: ReturnType<typeof setTimeout> | undefined;
 let bekleme = 2000;
+/** Son bağlanıştan beri kopma oldu mu (geri gelince ekranlar yenilensin). */
+let koptuMu = false;
+/** "Arkadaşının sunucusuna ulaşılamıyor" bu kopuşta söylendi mi. */
+let kopukSoylendi = false;
 let calisiyor = false;
 let sonOyun: string | null | undefined;
 
 function gonder(v: unknown) {
   if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(v));
+}
+
+/** Kopuksa hemen dener (sıradaki denemeyi beklemeden). */
+export function yenidenBaglan() {
+  if (!calisiyor || ws) return;
+  bekleme = 2000;
+  baglan();
 }
 
 function baglan() {
@@ -452,6 +477,7 @@ function baglan() {
   }, 10_000);
   w.onopen = () => {
     sosyal.ulasilamiyor = false;
+    kopukSoylendi = false;
     w.send(JSON.stringify({ tip: "merhaba", anahtar: sosyal.anahtar }));
     sosyal.bagli = true;
     bekleme = 2000;
@@ -459,6 +485,8 @@ function baglan() {
     void durumGonder();
     void bildirimleriYukle();
     for (const f of wsEk) f({ tip: "baglandi" });
+    if (koptuMu) sosyal.donus++;
+    koptuMu = false;
   };
   w.onmessage = (e) => {
     sonSes = Date.now();
@@ -570,12 +598,14 @@ function baglan() {
     ws = null;
     sosyal.bagli = false;
     sosyal.cevrimici = {};
+    koptuMu = true;
     if (sosyal.anahtar && calisiyor) {
+      clearTimeout(yeniden);
       yeniden = setTimeout(baglan, bekleme);
       bekleme = Math.min(bekleme * 2, 60_000);
       // Üçüncü denemeden sonra bir kez söylenir (kısa kopmalarda değil).
-      if (bekleme >= 16_000 && !sosyal.ulasilamiyor) {
-        sosyal.ulasilamiyor = true;
+      if (bekleme >= 16_000 && !kopukSoylendi) {
+        sosyal.ulasilamiyor = kopukSoylendi = true;
         if (gecici(sosyal.sunucu)) notify("Arkadaşının sunucusuna ulaşılamıyor. Kapalı olabilir ya da adresi değişti: Discord'daki karttan yeniden Bağlan'a bas", "info");
       }
     }
