@@ -18,6 +18,7 @@
   import { getJson, setJson } from "../../settings.svelte";
   import { notify } from "../../toast.svelte";
   import { ses } from "../../oyunSes";
+  import { masadayim } from "../../siram";
 
   let { altin = $bindable(0), masaNo = null }: { altin: number; masaNo?: number | null } = $props();
 
@@ -41,6 +42,8 @@
 
   let masalar = $state<Liste[]>([]);
   let masaId = $state<number | null>(null);
+  /** Ekran kapandıktan sonra gelen son cevap "masaya bakıyor" saydırmasın. */
+  let ekranda = true;
   let masa = $state<Masa | null>(null);
   let sahip = $state(false);
   let ogretici = $state(false);
@@ -123,6 +126,7 @@
       else if (yeniSira) ses("sira", 250);
     }
     masa = v.masa;
+    if (ekranda) masadayim(`poker-${v.id}`);
     sahip = !!v.sahip;
     alindi = Date.now();
     if (yeniSira) artis = v.masa.min_artis;
@@ -222,6 +226,8 @@
       if (masaId === null || ((listeAcik || !ben) && ++tur % 2 === 0)) void listeYukle();
     }, 1500);
     return () => {
+      ekranda = false;
+      masadayim(null);
       clearInterval(t);
       clearInterval(y);
     };

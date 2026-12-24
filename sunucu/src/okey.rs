@@ -15,7 +15,7 @@
 use crate::db::Kullanici;
 use crate::istatistik::Bitis;
 use crate::salon::zar;
-use crate::salon_oda::{koltugu, koltuk_json, Koltuk, Odeme, Oyun, Sonucu, IADE};
+use crate::salon_oda::{koltugu, koltuk_json, Bekleyen, Koltuk, Odeme, Oyun, Sonucu, IADE};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -637,6 +637,9 @@ impl Oyun for Masa {
     }
     fn sahip(&self) -> &str {
         &self.sahip
+    }
+    fn bekleyen(&self) -> Option<Bekleyen> {
+        (self.asama == Asama::Oyun).then_some(Bekleyen::Sira(self.sira))
     }
 
     fn otur(&mut self, ben: &Kullanici, yer: Option<usize>, bakiye: i64, t: i64) -> Sonucu {

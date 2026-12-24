@@ -5,6 +5,8 @@ import { toBlob } from "./photo/io";
 import { api, inTauri } from "./api";
 import { on } from "./bus";
 import { getJson, setJson } from "./settings.svelte";
+import { ses } from "./oyunSes";
+import { siraHaberi } from "./siram";
 import { notify } from "./toast.svelte";
 import { nav } from "./player.svelte";
 import type { Game, Review, Title } from "./types";
@@ -601,6 +603,16 @@ function baglan() {
         // Masa daveti hemen yanıtlanabilsin.
         notify(yazi, ikon, v.tur === "masa" ? { ad: "Masaya git", yap: () => masayaGit(String(v.oyun), Number(v.masa)) } : null);
         disaridaysaGoster(ikon, "GMID", yazi);
+        break;
+      }
+      case "sira": {
+        const h = siraHaberi(v);
+        if (!h) break;
+        if (!h.ekranda) {
+          ses("sira");
+          notify(h.yazi, "dice", { ad: "Masaya git", yap: () => masayaGit(String(v.oyun), Number(v.masa)) });
+        }
+        disaridaysaGoster("dice", "Altın Salonu", h.yazi);
         break;
       }
       case "sec":

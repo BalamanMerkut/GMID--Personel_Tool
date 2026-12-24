@@ -15,7 +15,7 @@ use crate::db::Kullanici;
 use crate::ekler::{bulunma, yonelme};
 use crate::istatistik::Bitis;
 use crate::salon::zar;
-use crate::salon_oda::{koltugu, koltuk_json, Koltuk, Odeme, Oyun, Sonucu, IADE};
+use crate::salon_oda::{koltugu, koltuk_json, Bekleyen, Koltuk, Odeme, Oyun, Sonucu, IADE};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -28,6 +28,8 @@ pub const KAPI_PARASI: i64 = 200;
 pub const KEFALET: i64 = 50;
 pub const SURE_MS: i64 = 30_000;
 pub const BOT_MS: i64 = 1_300;
+/// Süresi dolan insanın aynı sıradaki sonraki adımları: masa uzaktaki kişiyi üç kez 30 sn beklemesin.
+const GEC_MS: i64 = 6_000;
 pub const GIRISLER: [i64; 5] = [0, 100, 250, 500, 1_000];
 pub const TURLAR: [u32; 3] = [15, 25, 40];
 const BOT_ADLARI: [&str; 8] = [
@@ -529,7 +531,11 @@ impl Masa {
                 let n = self.kumbara;
                 self.oyuncular[i].para += n;
                 self.kumbara = 0;
-                self.olay(format!("🔥 {ad} şömine başında kumbarayı aldı: +{n}"));
+                self.olay(if n > 0 {
+                    format!("🔥 {ad} şömine başında kumbarayı aldı: +{n}")
+                } else {
+                    format!("🔥 {ad} şömine başında ısındı, kumbara boş")
+                });
             }
             Tur::Muhafiz => self.mahzene(i),
             Tur::Kahya => {
@@ -892,7 +898,11 @@ impl Masa {
                 return;
             }
         }
-        self.bitis = self.sure(x);
+        self.bitis = if self.bot_mu(self.sira) {
+            self.sure(x)
+        } else {
+            x + GEC_MS
+        };
     }
 }
 
@@ -905,6 +915,12 @@ impl Oyun for Masa {
     }
     fn sahip(&self) -> &str {
         &self.sahip
+    }
+    fn bekleyen(&self) -> Option<Bekleyen> {
+        (self.asama == Asama::Oyun).then_some(match &self.teklif {
+            Some(t) => Bekleyen::Teklif(t.kime),
+            None => Bekleyen::Sira(self.sira),
+        })
     }
 
     fn otur(&mut self, ben: &Kullanici, yer: Option<usize>, bakiye: i64, t: i64) -> Sonucu {
@@ -1329,5 +1345,26 @@ mod testler {
         }
         // Para yaratılmadı / kaybolmadı denetimi yerine: kimse eksiye düşmedi.
         assert!(m.oyuncular.iter().all(|o| o.para >= 0));
+    }
+
+    #[test]
+    fn uzaktaki_kisi_masayi_bir_kez_bekletir() {
+        let mut m = Masa::yeni("a", &json!({}), 0).unwrap();
+        m.otur(&kisi("a"), None, 1000, 0).unwrap();
+        m.otur(&kisi("b"), None, 1000, 0).unwrap();
+        m.hamle("a", &json!({"eylem":"basla"}), 1000, 0).unwrap();
+        m.zaman(0, &|_| 1000);
+        let i = m.sira;
+        m.zaman(SURE_MS - 1, &|_| 1000);
+        assert!(m.sira == i && m.faz == Faz::Zar);
+        // Çift gelirse yeniden atar: en çok üç atış, her biri üç kısa adım.
+        let mut t = SURE_MS;
+        while m.sira == i {
+            m.zaman(t, &|_| 1000);
+            t += 1_000;
+        }
+        assert!(t <= SURE_MS + 9 * GEC_MS, "{t}");
+        // Sıradaki kişinin süresi tam.
+        assert!(m.bitis - t > SURE_MS - 3_000);
     }
 }

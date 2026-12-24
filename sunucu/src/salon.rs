@@ -926,7 +926,7 @@ impl Db {
     }
 
     /// Masa ve son işlendiği an. Okunamayan kayıt silinir: yoksa oturanlar "zaten bir masadasın" diye kilitli kalır.
-    fn masa_ani(&self, id: i64) -> R<Option<(Masa, i64)>> {
+    pub(crate) fn masa_ani(&self, id: i64) -> R<Option<(Masa, i64)>> {
         let s: Option<(String, i64)> = self
             .0
             .query_row(
@@ -1024,7 +1024,7 @@ impl Db {
     }
 
     /// Masanın zamanla olanlarını işler (süre, yeni el, uzaktakileri kaldırma) ve yazar.
-    fn masa_isle(&self, id: i64, ben: Option<&str>, rng: &mut Rng) -> R<Option<Masa>> {
+    pub(crate) fn masa_isle(&self, id: i64, ben: Option<&str>, rng: &mut Rng) -> R<Option<Masa>> {
         self.masa_isle_bosluk(id, ben, rng, KAPALI_MS)
     }
 

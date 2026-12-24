@@ -122,6 +122,14 @@ impl Odeme {
 
 pub type Sonucu = Result<Vec<Odeme>, &'static str>;
 
+/// Masanın hamlesini beklediği koltuk.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Bekleyen {
+    Sira(usize),
+    /// Emlak: kendisine takas teklif edildi.
+    Teklif(usize),
+}
+
 /// Her oyunun odaya sunduğu yüz.
 pub trait Oyun {
     fn koltuklar(&self) -> &[Option<Koltuk>];
@@ -140,6 +148,10 @@ pub trait Oyun {
     fn gorunum(&self, ben: Option<&str>, t: i64) -> Value;
     /// Lobi satırı için: {alt, durum, oynaniyor}.
     fn ozet(&self) -> Value;
+    /// Kimin hamlesi bekleniyor (koltuk). Sırayla oynanmayan oyunda yok.
+    fn bekleyen(&self) -> Option<Bekleyen> {
+        None
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -291,7 +303,7 @@ impl Db {
     }
 
     /// Zamanı işler, uzaktakileri kaldırır, yazar.
-    fn oda_isle(&self, id: i64, ben: Option<&str>) -> R<Option<Oda>> {
+    pub(crate) fn oda_isle(&self, id: i64, ben: Option<&str>) -> R<Option<Oda>> {
         self.oda_isle_bosluk(id, ben, KAPALI_MS)
     }
 

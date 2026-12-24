@@ -851,3 +851,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 - [ ] Altın Salonu → Okey (sonra tavla, rulet, blackjack, Malikâne Emlak) → "Nasıl oynanır?": dört kart çıkıyor, anlaşılıyor mu?
 - [ ] Kart açıkken Esc: yalnız anlatım kapanıyor, oyunda kalıyorsun.
+
+## v0.348 · Sıra sende
+
+- [ ] Bilgisayara karşı okey ya da emlak başlat, Giriş Salonu'na geç: sıran gelince "Masaya git" düğmeli haber çıkıyor mu?
+- [ ] Aynısını tarayıcıya ya da başka bir programa geçip dene: sağ altta kart çıkıyor mu?

@@ -35,6 +35,7 @@ mod salon;
 mod salon_oda;
 mod sayfa;
 mod sec;
+mod sira;
 mod sosyal;
 mod sosyal_api;
 mod tavla;
@@ -413,6 +414,7 @@ async fn main() {
     tokio::task::spawn_blocking(acilis::tazele);
     oda::sakla(s.clone());
     sec::sakla(s.clone());
+    sira::baslat(s.clone());
     let s9 = s.clone();
     if let Err(e) = axum::serve(dinleyici, uygulama(s))
         .with_graceful_shutdown(kapanis())

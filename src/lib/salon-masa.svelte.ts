@@ -3,6 +3,7 @@
 // yoksa oturulabilir açık bir masa (izleyerek), o da yoksa boş masanın kendisi. Oturup oturmamaya masada karar
 // verilir; boş masaya oturunca gerçek oda açılır. Masa açıkken saniyede bir ve başkası oynadığı an yenilenir.
 import { odaAc, odaGetir, odaHamle, odaListe, type LobiOda, type OdaCevap, type OdaOyunu } from "./salon-oda";
+import { masadayim } from "./siram";
 import { BaglantiYok, wsEk } from "./social.svelte";
 import { notify } from "./toast.svelte";
 
@@ -42,6 +43,7 @@ export class OdaMasasi<T extends object> {
   /** Masa kendisi seçilsin mi: ilk açılışta ve masadan kalkınca; kişi boş masayı seçtiyse hayır. */
   #sec = true;
   #sayac = 0;
+  #ekranda = false;
   #istenen: number | null = null;
 
   constructor(
@@ -53,6 +55,7 @@ export class OdaMasasi<T extends object> {
 
   /** `onMount` içinden: yenilemeyi başlatır, durduran işlevi döndürür. */
   baslat(saat = 250): () => void {
+    this.#ekranda = true;
     void this.liste();
     const t = setInterval(() => (this.zaman = Date.now()), saat);
     const y = setInterval(() => {
@@ -67,6 +70,8 @@ export class OdaMasasi<T extends object> {
     };
     wsEk.add(oynandi);
     return () => {
+      this.#ekranda = false;
+      masadayim(null);
       wsEk.delete(oynandi);
       clearInterval(t);
       clearInterval(y);
@@ -160,6 +165,8 @@ export class OdaMasasi<T extends object> {
     }
     const onceki = this.odaId === v.id ? this.oda : null;
     this.odaId = v.id;
+    // Ekran kapandıktan sonra gelen son cevap "masaya bakıyor" saydırmasın.
+    if (this.#ekranda) masadayim(`${this.oyun}-${v.id}`);
     this.oda = v.oda;
     this.sahip = !!v.sahip;
     this.alindi = this.zaman = Date.now();

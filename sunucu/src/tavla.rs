@@ -13,7 +13,7 @@ use crate::db::Kullanici;
 use crate::ekler::yonelme;
 use crate::istatistik::Bitis;
 use crate::salon::zar;
-use crate::salon_oda::{koltugu, koltuk_json, Koltuk, Odeme, Oyun, Sonucu, IADE};
+use crate::salon_oda::{koltugu, koltuk_json, Bekleyen, Koltuk, Odeme, Oyun, Sonucu, IADE};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -24,6 +24,8 @@ pub const GIRISLER: [i64; 6] = [0, 50, 100, 250, 500, 1_000];
 pub const HEDEFLER: [u8; 3] = [1, 3, 5];
 const ZAR_MS: i64 = 20_000;
 const OYNA_MS: i64 = 60_000;
+/// Zarını süresinde atmayan büyük olasılıkla masada değil: rakibi bir dakika daha beklemesin.
+const GEC_OYNA_MS: i64 = 20_000;
 /// Son puldan sonra geri alma payı.
 const ONAY_MS: i64 = 4_000;
 const GELE_MS: i64 = 2_600;
@@ -407,6 +409,10 @@ impl Oyun for Masa {
     fn sahip(&self) -> &str {
         &self.sahip
     }
+    fn bekleyen(&self) -> Option<Bekleyen> {
+        (self.asama == Asama::Oyun && matches!(self.faz, Faz::Zar | Faz::Oyna))
+            .then_some(Bekleyen::Sira(self.sira))
+    }
 
     fn otur(&mut self, ben: &Kullanici, yer: Option<usize>, bakiye: i64, t: i64) -> Sonucu {
         if koltugu(&self.koltuklar, &ben.id).is_some() {
@@ -494,7 +500,12 @@ impl Oyun for Masa {
                 (Asama::Ara, _) => self.el_baslat(x),
                 (Asama::Bitti, _) => break,
                 (Asama::Oyun, Faz::Acilis) => self.sira_ver(self.sira, x),
-                (Asama::Oyun, Faz::Zar) => self.zar_at(x),
+                (Asama::Oyun, Faz::Zar) => {
+                    self.zar_at(x);
+                    if !bot && self.faz == Faz::Oyna {
+                        self.bitis = x + GEC_OYNA_MS;
+                    }
+                }
                 (Asama::Oyun, Faz::Oyna) => odeme.extend(self.oto_oyna(!bot, x)),
                 (Asama::Oyun, Faz::Onay | Faz::Gele) => self.sira_ver(1 - self.sira, x),
             }

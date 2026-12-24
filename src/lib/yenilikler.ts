@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 348, tarih: "2026-12-24", baslik: "Sıra sende", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Okey, tavla, emlak ya da poker masasından başka ekrana ya da başka pencereye geçersen sıran gelince haber gelir; \"Masaya git\" seni geri götürür.", git: "salon" },
+      { yazi: "Emlak ve tavlada masadan uzaklaşan kişinin sırası daha çabuk geçer, kimse bir buçuk dakika beklemez." },
+    ],
+  },
+  {
     v: 347, tarih: "2026-12-24", baslik: "Oyunlar resimle anlatılıyor", nerede: "uygulama",
     maddeler: [
       { yazi: "Okey, tavla, rulet, blackjack ve Malikâne Emlak'ta \"Nasıl oynanır?\" düğmesi var: oyunu dört resimli kartta anlatıyor.", git: "salon" },
