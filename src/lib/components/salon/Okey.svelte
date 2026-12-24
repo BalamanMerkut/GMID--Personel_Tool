@@ -315,7 +315,7 @@
         {/if}
         {#if atabilir}<span class="orta-ipucu">{hedef === "bitir" ? "Bırak: eli bitir" : "Bitirmek için son taşı buraya sürükle"}</span>{/if}
       {:else if ben === null}
-        <div class="bekle"><OyunSimge ad="okey" boy={46} /><b>{m.onizleme ? "Masa boş" : `${m.bakilan?.sahip ?? "Arkadaş"} masası`}</b><span class="sub">Boş bir koltuğa bas ya da sağdan masa seç</span></div>
+        <div class="bekle"><OyunSimge ad="okey" boy={46} /><b>{m.onizleme ? "Masa boş" : `${m.bakilan?.sahip ?? "Arkadaş"} masası`}</b><span class="sub">Boş bir koltuğa bas ya da açık bir masa seç</span></div>
       {:else}
         <div class="bekle">
           <OyunSimge ad="okey" boy={40} />

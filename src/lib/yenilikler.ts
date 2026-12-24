@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 332, tarih: "2026-12-23", baslik: "Küçük pencerede oyun düğmeleri kaybolmaz", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Slot ve Blackjack'te bahis ve oyna düğmesi, pencere küçükken de hep görünür." },
+      { yazi: "Pencereyi küçültünce yan menünün bütün simgeleri sığar." },
+    ],
+  },
+  {
     v: 331, tarih: "2026-12-23", baslik: "Oyun paneli de büyük ekranda büyür", nerede: "uygulama",
     maddeler: [
       { yazi: "2K ve 4K ekranda Oyun İçi Panel, bildirimler, uyarılar ve sesle yazma göstergesi de büyür." },

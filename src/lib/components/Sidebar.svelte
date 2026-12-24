@@ -406,4 +406,12 @@
     .mini .brand { padding: 12px 8px; gap: 8px; }
     .mini button.nav, .mini .sub { padding: 9px; }
   }
+  /* En küçük pencere: daraltılmış menünün son simgeleri de kaydırmadan görünsün. */
+  @media (max-height: 680px) {
+    .mini .brand { padding: 8px 8px 4px; gap: 6px; }
+    .mini .brand img { width: 32px; height: 32px; }
+    .mini nav { gap: 1px; padding: 2px 10px; }
+    .mini button.nav, .mini .sub { padding: 8px; }
+    .mini .badge { top: 0; right: 0; }
+  }
 </style>

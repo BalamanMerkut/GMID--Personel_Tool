@@ -287,7 +287,7 @@
     {/each}
     <div class="orta">
       <div class="kartlar">{#each [0, 1, 2, 3, 4] as i (i)}<span class="bos-kart"></span>{/each}</div>
-      <span class="bos-yazi">Boş bir koltuğa bas ya da sağdan masa seç</span>
+      <span class="bos-yazi">Boş bir koltuğa bas ya da açık bir masa seç</span>
     </div>
   </section>
 {:else}

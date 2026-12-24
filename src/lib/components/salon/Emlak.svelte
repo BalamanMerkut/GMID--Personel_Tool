@@ -286,7 +286,7 @@
                 <div class="koltuklar">
                   {#each o.oyuncular as x, i (i)}<button class="yer-k" class:dolu={x.koltuk} disabled={!!x.koltuk || ben !== null || mesgul} onclick={() => m.otur(i)} style:--renk={RENK[i]} title={x.koltuk?.ad ?? (ben === null ? "Bu koltuğa otur" : "Boş koltuk")}>{#if x.koltuk}{@render yuz(x.koltuk, i, 38)}{:else}<Icon name="plus" size={14} />{/if}</button>{/each}
                 </div>
-                {#if ben === null}<span class="sub">Semtleri topla, köşk dik, kirayı topla. Boş bir koltuğa bas ya da sağdan masa seç.</span>
+                {#if ben === null}<span class="sub">Semtleri topla, köşk dik, kirayı topla. Boş bir koltuğa bas ya da açık bir masa seç.</span>
                 {:else if sahip}
                   <span class="sub">En az 2 oyuncu gerekir; boş yerlere bilgisayar ekleyebilirsin.</span>
                   <div class="acts">

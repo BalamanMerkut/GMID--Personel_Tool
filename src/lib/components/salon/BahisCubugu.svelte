@@ -43,7 +43,8 @@
 {#if !gecerli && !kilitli}<p class="uyari">{altin < EN_AZ ? "Kasanda yeterli altın yok; saatlik ödülünü almayı dene." : `Bahis ${EN_AZ} ile ${yaz(ust)} arasında olmalı.`}</p>{/if}
 
 <style>
-  .cubuk { align-self: center; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px 26px; padding: 14px 22px; border-radius: 24px; border: 1px solid rgba(227, 194, 112, 0.4); background: linear-gradient(180deg, rgba(20, 21, 24, 0.94), rgba(10, 11, 13, 0.94)); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+  /* Küçük pencerede oyun uzasa da bahis ve oyna düğmesi hep görünür. */
+  .cubuk { position: sticky; bottom: 12px; z-index: 3; align-self: center; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px 26px; padding: 14px 22px; border-radius: 24px; border: 1px solid rgba(227, 194, 112, 0.4); background: linear-gradient(180deg, rgb(20, 21, 24), rgb(10, 11, 13)); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06); }
   small { font-size: 12px; font-weight: 800; letter-spacing: 0.16em; color: var(--gold-dim); }
   .kasa { display: flex; align-items: center; gap: 10px; color: var(--gold); min-width: 118px; }
   .kasa span { display: flex; flex-direction: column; line-height: 1.15; }
