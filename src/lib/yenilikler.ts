@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 337, tarih: "2026-12-23", baslik: "Boş sayfalar ne yapacağını söyler", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Klipler boşken GMID'in klip tuşunu gösterir, klip ayarına tek düğmeyle gider.", git: "clips" },
+      { yazi: "Müzik ve Videolarım boşken indirme düğmesi ortada durur.", git: "media" },
+    ],
+  },
+  {
     v: 336, tarih: "2026-12-23", baslik: "Bot duyuruları internet kesilince kaybolmaz", nerede: "discord",
     maddeler: [
       { yazi: "Yayın, yeni video, gol, yama ve ücretsiz oyun duyurusu o an gönderilemezse internet gelince yazılır." },

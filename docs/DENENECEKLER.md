@@ -801,3 +801,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.336 · Kaybolmayan duyurular
 
 - [ ] Botun çalıştığı bilgisayarda internet kısa kesilip gelince o sırada çıkan duyuru yine kanala düşmeli.
+
+## v0.337 · Boş sayfalar
+
+- [ ] Hiç klip yokken Klipler'i aç: klip tuşu doğru yazıyor mu?

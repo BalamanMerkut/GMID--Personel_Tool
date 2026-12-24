@@ -18,7 +18,7 @@
   import { ago } from "../time";
   import { notify } from "../toast.svelte";
   import { sosyal } from "../social.svelte";
-  import type { Clip, ClipRoot, Game } from "../types";
+  import type { Clip, ClipRoot, Game, ReplayStatus } from "../types";
   import { handOff } from "../handoff";
 
   interface Props {
@@ -42,6 +42,13 @@
   let games: Game[] = $state([]);
   let roots: ClipRoot[] = $state([]);
   let loaded = $state(false);
+  /** Boş ekranda gösterilir: GMID'in kendi klip kaydı açık mı, hangi tuşla. */
+  let kayit = $state<ReplayStatus | null>(null);
+  let kayitTusu = $state("Ctrl+Alt+K");
+  const kayitSuresi = $derived.by(() => {
+    const sn = kayit?.settings.seconds ?? 60;
+    return sn < 60 ? `${sn} saniye` : `${Math.round(sn / 60)} dakika`;
+  });
   let kind: Kind = $state("all");
   let game = $state("");
   let search = $state("");
@@ -119,7 +126,12 @@
     games = g;
     loaded = true;
     if (view) view = clips.find((x) => x.id === view?.id) ?? null;
-    if (!clips.length) roots = await api.clips.roots().catch(() => []);
+    if (!clips.length) {
+      roots = await api.clips.roots().catch(() => []);
+      kayit = await api.replay.status().catch(() => null);
+      const tus = (await api.hotkeys.list().catch(() => [])).find((x) => x.id === "replay.save")?.accel;
+      if (tus) kayitTusu = tus;
+    }
   }
 
   onMount(() => {
@@ -364,8 +376,11 @@
         <Icon name="clip" size={40} />
         <h3>Henüz klip yok</h3>
         <p class="sub">
-          NVIDIA'da <b>Alt+F10</b>, Xbox Game Bar'da <b>Win+Alt+G</b> ya da Steam'de <b>F12</b> ile kaydettiğin klipler ve ekran
-          görüntüleri burada, oyuna göre görünür.<Bilgi>Dosyalar taşınmaz; GMID yalnızca bulur ve gösterir.</Bilgi></p>
+          {#if kayit?.supported && kayit.settings.enabled}
+            Oyunda güzel bir an olunca <b>{kayitTusu}</b> tuşlarına bas; son {kayitSuresi} klip olup buraya düşer.
+          {:else}
+            Klip kaydını aç, oyunda <b>{kayitTusu}</b> tuşlarına basınca son dakikalar klip olup buraya düşer.
+          {/if}<Bilgi>NVIDIA (Alt+F10), Xbox Game Bar (Win+Alt+G) ve Steam (F12) ile kaydettiğin klipler ve ekran görüntüleri de burada, oyuna göre görünür. Dosyalar taşınmaz.</Bilgi></p>
         {#if roots.length}
           <div class="roots">
             {#each roots as r (r.path)}
@@ -373,7 +388,7 @@
             {/each}
           </div>
         {/if}
-        <button class="btn" onclick={() => onnavigate("settings/oyunlar")}><Icon name="plus" size={16} />Başka bir klasör ekle</button>
+        <button class="btn" onclick={() => onnavigate("settings/klip")}><Icon name="clip" size={16} />{kayit?.settings.enabled ? "Klip ayarları" : "Klip kaydını aç"}</button>
       </div>
     {:else}
       {#each groups as [k, list] (k)}

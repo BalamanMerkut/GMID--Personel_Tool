@@ -472,7 +472,7 @@
               {/snippet}
             </SanalListe>
             {:else}
-              <p class="sub nothing">{@render emptyText()}</p>
+              {@render bos()}
             {/if}
           </div>
         {:else}
@@ -500,7 +500,7 @@
               {/snippet}
             </SanalListe>
             {:else}
-              <p class="sub nothing">{@render emptyText()}</p>
+              {@render bos()}
             {/if}
           </div>
         {/if}
@@ -578,20 +578,37 @@
           {/snippet}
         </SanalListe>
         {:else}
-          <p class="sub nothing">{videos.length ? "Bu süzgeçte video yok." : "Henüz video yok. İndirici'de bir bağlantı yapıştırarak başla."}</p>
+          {#if videos.length}
+            <p class="sub nothing">Bu süzgeçte video yok.</p>
+          {:else}
+            <div class="bos">
+              <Icon name="film" size={40} />
+              <h3>Henüz video yok</h3>
+              <p class="sub">YouTube, Instagram ya da başka bir siteden bağlantı yapıştır; inen videolar burada durur.</p>
+              <button class="btn" onclick={() => onnavigate("videos")}><Icon name="download" size={16} />Video indir</button>
+            </div>
+          {/if}
         {/if}
       </div>
     </section>
   {/if}
-  {#if !library.length}
-    <button class="btn ghost" onclick={() => onnavigate("videos")}><Icon name="download" size={17} />İndirici'ye git</button>
-  {/if}
 </div>
 
+{#snippet bos()}
+  {#if music.length}
+    <p class="sub nothing">{@render emptyText()}</p>
+  {:else}
+    <div class="bos">
+      <Icon name="headphones" size={40} />
+      <h3>Henüz şarkı yok</h3>
+      <p class="sub">İndirici'de bir bağlantıyı <b>MP3</b> olarak indir; şarkılar ve çalma listeleri burada çalar.</p>
+      <button class="btn" onclick={() => onnavigate("videos")}><Icon name="download" size={16} />Şarkı indir</button>
+    </div>
+  {/if}
+{/snippet}
+
 {#snippet emptyText()}
-  {#if !music.length}
-    Henüz şarkı yok. İndirici'de "MP3" ya da bir çalma listesi indir.
-  {:else if search.trim()}
+  {#if search.trim()}
     Aramaya uyan şarkı yok.
   {:else if view === "favs"}
     Henüz favori yok. Şarkının yanındaki kalbe dokun.
@@ -626,6 +643,9 @@
   .search { background: var(--coal-2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; width: 180px; }
   .btn.danger { color: var(--bad); border-color: rgba(224, 106, 106, 0.5); }
   .nothing { grid-column: 1 / -1; margin: 10px 4px; }
+  .bos { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 40px 20px; color: var(--muted); }
+  .bos h3 { margin: 0; color: var(--text); }
+  .bos p { max-width: 520px; }
   .r { text-align: right; justify-self: end; }
 
   /* Müzik: solda listeler, sağda içerik */
