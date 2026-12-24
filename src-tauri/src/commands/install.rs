@@ -127,6 +127,12 @@ pub async fn backup_restore_stage(app: AppHandle, path: String) -> CmdResult<Man
     blocking(move || restore::stage(Path::new(&path), app.state::<DataDir>().root())).await
 }
 
+/// Ayarlar → Veri: listedeki günlük yedeği hazırlar (henüz hiçbir şey değişmez).
+#[tauri::command]
+pub async fn backup_restore_daily(app: AppHandle, name: String) -> CmdResult<Manifest> {
+    blocking(move || restore::stage_daily(&name, app.state::<DataDir>().root())).await
+}
+
 #[tauri::command]
 pub fn backup_restore_cancel(dir: State<'_, DataDir>) {
     restore::cancel_staged(dir.root());

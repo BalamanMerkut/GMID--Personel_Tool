@@ -597,6 +597,8 @@ export const api = {
     },
     /** Yedeği doğrular ve hazırlar; henüz hiçbir şey değişmez. */
     stage: (path: string) => call<BackupManifest>("backup_restore_stage", { path }),
+    /** Listedeki günlük yedeği hazırlar (`name`: dosya adı). */
+    daily: (name: string) => call<BackupManifest>("backup_restore_daily", { name }),
     cancel: () => call<void>("backup_restore_cancel"),
     /** Uygulama yeniden başlar ve yedek yerine konur. */
     apply: () => call<void>("backup_restore_apply"),

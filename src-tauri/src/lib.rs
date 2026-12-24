@@ -29,6 +29,7 @@ mod hotkeys;
 mod install;
 mod karakter;
 mod karaoke;
+mod kurtarma;
 mod lecture;
 mod livecc;
 mod log;
@@ -141,7 +142,7 @@ pub fn run() {
                 Ok(false) => {}
                 Err(e) => log!("Yedek geri yüklenemedi: {e}"),
             }
-            let db = db::Db::open(&dir.db()).map_err(|e| format!("Veritabanı açılamadı: {e}"))?;
+            let db = kurtarma::ac(&dir.db(), &dir.backups())?;
             // Yedekten açıldıysa (Format Kiti ya da Ayarlar) yollar bu bilgisayara çevrilir.
             if let Ok(home) = app.path().home_dir() {
                 restore::finish(&db, dir.root(), &home);
@@ -341,6 +342,7 @@ pub fn run() {
             commands::install::install_export,
             commands::install::install_open_kit,
             commands::install::backup_restore_stage,
+            commands::install::backup_restore_daily,
             commands::install::backup_restore_cancel,
             commands::install::backup_restore_apply,
             commands::sound::audio_state,

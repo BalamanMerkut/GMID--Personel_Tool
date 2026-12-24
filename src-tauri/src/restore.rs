@@ -239,6 +239,12 @@ pub fn stage(zip_path: &Path, root: &Path) -> Result<Manifest, String> {
     let dest = root.join(STAGING);
     let _ = std::fs::remove_dir_all(&dest);
     std::fs::create_dir_all(&dest).map_err(|e| e.to_string())?;
+    ac(&mut z, &dest).inspect_err(|_| cancel_staged(root))?;
+    Ok(manifest)
+}
+
+/// Zip'i ara klasöre açar ve içindeki veritabanının sağlam olduğuna bakar.
+fn ac(z: &mut zip::ZipArchive<std::fs::File>, dest: &Path) -> Result<(), String> {
     for i in 0..z.len() {
         let mut f = z.by_index(i).map_err(|e| e.to_string())?;
         // enclosed_name: "../" ya da mutlak yol içeren adlar dışarı yazamasın.
@@ -255,11 +261,36 @@ pub fn stage(zip_path: &Path, root: &Path) -> Result<Manifest, String> {
         let mut out = std::fs::File::create(&target).map_err(|e| e.to_string())?;
         std::io::copy(&mut f, &mut out).map_err(|e| e.to_string())?;
     }
-    if !dest.join(DB_NAME).is_file() {
-        let _ = std::fs::remove_dir_all(&dest);
-        return Err("Yedek açılamadı".into());
+    if !crate::kurtarma::saglam(&dest.join(DB_NAME)) {
+        return Err("Yedekteki veritabanı bozuk".into());
     }
-    Ok(manifest)
+    Ok(())
+}
+
+/// Ayarlar'daki listeden seçilen günlük yedeği hazırlar (`ad`: dosya adı).
+pub fn stage_daily(ad: &str, root: &Path) -> Result<Manifest, String> {
+    let kaynak = crate::backup::backup_files(&root.join("Yedekler"))
+        .into_iter()
+        .find(|p| p.file_name().is_some_and(|n| n.to_string_lossy() == ad))
+        .ok_or("Bu yedek artık yok")?;
+    let dest = root.join(STAGING);
+    let _ = std::fs::remove_dir_all(&dest);
+    std::fs::create_dir_all(&dest).map_err(|e| e.to_string())?;
+    let kopya = std::fs::copy(&kaynak, dest.join(DB_NAME)).map_err(|e| e.to_string());
+    if kopya.is_err() || !crate::kurtarma::saglam(&dest.join(DB_NAME)) {
+        cancel_staged(root);
+        return Err(kopya
+            .err()
+            .unwrap_or_else(|| "Bu yedek bozuk, başka birini seç".into()));
+    }
+    Ok(Manifest {
+        app: "GMID Tool".into(),
+        created: std::fs::metadata(&kaynak)
+            .and_then(|m| m.modified())
+            .map(|t| chrono::DateTime::<chrono::Local>::from(t).timestamp_millis())
+            .unwrap_or_default(),
+        ..Default::default()
+    })
 }
 
 pub fn cancel_staged(root: &Path) {
@@ -286,6 +317,18 @@ fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
     })
 }
 
+/// Veritabanını yanındaki `-wal` ve `-shm` dosyalarıyla taşır.
+pub(crate) fn tasi_db(from: &Path, to: &Path) -> std::io::Result<()> {
+    move_file(from, to)?;
+    for ext in ["-wal", "-shm"] {
+        let yan = |p: &Path| PathBuf::from(format!("{}{ext}", p.display()));
+        if yan(from).is_file() {
+            move_file(&yan(from), &yan(to))?;
+        }
+    }
+    Ok(())
+}
+
 /// Uygulama içinden geri yükleme, 2. adım (açılışta, veritabanı açılmadan): bekleyen yedek varsa
 /// mevcut veritabanını `Yedekler\geri-yukleme-oncesi-….db` olarak saklar ve yedeği yerine koyar.
 pub fn apply_pending(root: &Path) -> Result<bool, String> {
@@ -304,19 +347,24 @@ pub fn apply_pending(root: &Path) -> Result<bool, String> {
     ));
     let current = root.join(DB_NAME);
     if current.is_file() {
-        move_file(&current, &keep).map_err(|e| format!("Mevcut veritabanı saklanamadı: {e}"))?;
-        for ext in ["-wal", "-shm"] {
-            let side = PathBuf::from(format!("{}{ext}", current.display()));
-            if side.is_file() {
-                let _ = move_file(&side, &PathBuf::from(format!("{}{ext}", keep.display())));
-            }
-        }
+        tasi_db(&current, &keep).map_err(|e| format!("Mevcut veritabanı saklanamadı: {e}"))?;
     }
+    // Önce veritabanı; yerine konamazsa eskisi geri gelir, uygulama boş açılmaz.
+    if let Err(e) = move_file(&staged.join(DB_NAME), &current) {
+        if keep.is_file() {
+            let _ = tasi_db(&keep, &current);
+        }
+        let _ = std::fs::remove_dir_all(&staged);
+        return Err(format!("Yedek yerine konamadı: {e}"));
+    }
+    // Tek bir dosya (ör. açık duran bir kapak) taşınamadı diye gerisi yarıda kalmaz.
     let mut files = Vec::new();
     files_under(&staged, &mut files);
     for f in files {
         if let Ok(rel) = f.strip_prefix(&staged) {
-            move_file(&f, &root.join(rel)).map_err(|e| format!("{}: {e}", rel.display()))?;
+            if let Err(e) = move_file(&f, &root.join(rel)) {
+                crate::log!("Geri yükleme: {} taşınamadı: {e}", rel.display());
+            }
         }
     }
     let _ = std::fs::remove_dir_all(&staged);

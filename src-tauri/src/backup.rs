@@ -55,9 +55,18 @@ pub fn backup_now(db: &Db, dir: &Path) -> Result<PathBuf, String> {
         "{PREFIX}{}.db",
         Local::now().format("%Y-%m-%d_%H-%M-%S")
     ));
-    db.conn()
-        .execute("VACUUM INTO ?1", [path.to_string_lossy()])
-        .map_err(|e| format!("Yedek alınamadı: {e}"))?;
+    // Önce geçici adla yazılır: disk dolarsa ya da bilgisayar kapanırsa yarım dosya yedek sayılıp sağlamını silmesin.
+    let part = path.with_extension("part");
+    let _ = std::fs::remove_file(&part);
+    let yaz = db
+        .conn()
+        .execute("VACUUM INTO ?1", [part.to_string_lossy()])
+        .map_err(|e| e.to_string())
+        .and_then(|_| std::fs::rename(&part, &path).map_err(|e| e.to_string()));
+    if let Err(e) = yaz {
+        let _ = std::fs::remove_file(&part);
+        return Err(format!("Yedek alınamadı: {e}"));
+    }
     rotate(dir, Policy::of(db).keep);
     Ok(path)
 }
@@ -86,7 +95,8 @@ fn due(newest: Option<&str>, today: chrono::NaiveDate, days: i64) -> bool {
     else {
         return true;
     };
-    (today - date).num_days() >= days
+    // Bilgisayarın saati bir ara ilerideyse yedeğin tarihi gelecekte kalır; o güne dek yedeksiz kalınmasın.
+    !(0..days).contains(&(today - date).num_days())
 }
 
 /// Ayarı değiştirir ve fazla yedekleri hemen siler.
@@ -122,7 +132,7 @@ fn rotate(dir: &Path, keep: usize) {
 }
 
 /// `gmid-*.db` dosyaları; ad tarih içerdiği için ada göre ters sıra = en yeni başta.
-fn backup_files(dir: &Path) -> Vec<PathBuf> {
+pub(crate) fn backup_files(dir: &Path) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
         .map(|rd| {
             rd.filter_map(|e| e.ok().map(|e| e.path()))
@@ -184,6 +194,7 @@ mod tests {
             7
         ));
         assert!(due(Some("gmid-2026-10-07_10-00-00.db"), d("2026-10-14"), 7));
+        assert!(due(Some("gmid-2031-01-01_10-00-00.db"), d("2026-10-14"), 1));
         assert_eq!(
             Policy::new(None, None),
             Policy {

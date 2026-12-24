@@ -8,6 +8,7 @@
   import SayfaSekmeleri from "./lib/components/SayfaSekmeleri.svelte";
   import Sekmeler from "./lib/components/Sekmeler.svelte";
   import YenilikKarti from "./lib/components/YenilikKarti.svelte";
+  import KurtarmaKarti from "./lib/components/KurtarmaKarti.svelte";
   import Yenilikler from "./lib/screens/Yenilikler.svelte";
   import Dosya from "./lib/screens/Dosya.svelte";
   import Splash from "./lib/components/Splash.svelte";
@@ -77,6 +78,7 @@
 
   let route = $state("home");
   let ready = $state(false);
+  let kurtarma = $state<{ yedek: string | null } | null>(null);
   let showSplash = $state(false);
   /** Uygulama görünür mü (açılış animasyonu karardıysa). */
   let revealed = $state(false);
@@ -182,6 +184,7 @@
       } catch (e) {
         console.error("Ayarlar okunamadı", e);
       }
+      kurtarma = getJson("veri.kurtarma", null);
       menuYukle();
       yilbasiYukle();
       yenilikYukle(!getJson("ui.welcomed", false));
@@ -369,7 +372,8 @@
     <Welcome onnavigate={navigate} />
   {/if}
 
-  {#if revealed && route === "home" && !welcome.open && !sosyal.davet}<YenilikKarti onnavigate={navigate} />{/if}
+  {#if revealed && kurtarma}<KurtarmaKarti yedek={kurtarma.yedek} onkapat={() => (kurtarma = null)} />
+  {:else if revealed && route === "home" && !welcome.open && !sosyal.davet}<YenilikKarti onnavigate={navigate} />{/if}
 
   {#if showSplash}
     <Splash onleave={() => (revealed = true)} ondone={() => (showSplash = false)} />

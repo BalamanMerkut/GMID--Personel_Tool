@@ -732,3 +732,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.319 · Belge
 
 - [ ] Telefonla yan çektiğin bir fotoğrafı PDF yap: PDF'te dik durmalı.
+
+## v0.320 · Yedekler
+
+- [ ] Ayarlar, Yedekler'de bir yedeğin yanındaki Geri yükle'ye bas, Vazgeç'e bas: hiçbir şey değişmemeli.

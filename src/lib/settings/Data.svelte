@@ -53,6 +53,20 @@
   // Tam yedekten (GMID-Yedek.zip) geri yükleme: önce doğrulanır, onaylanınca uygulama yeniden başlar.
   let staged = $state<BackupManifest | null>(null);
   let restoring = $state(false);
+  /** Hazırlanan, listedeki günlük yedek mi (soru listenin altında çıkar). */
+  let gunluk = $state(false);
+
+  async function restoreDaily(name: string) {
+    restoring = true;
+    try {
+      staged = await api.restore.daily(name);
+      gunluk = true;
+    } catch (e) {
+      notify(String(e), "info");
+    } finally {
+      restoring = false;
+    }
+  }
 
   async function pickRestore() {
     const path = await api.restore.pick();
@@ -60,6 +74,7 @@
     restoring = true;
     try {
       staged = await api.restore.stage(path);
+      gunluk = false;
     } catch (e) {
       notify(String(e), "info");
     } finally {
@@ -93,6 +108,19 @@
     }
   }
 </script>
+
+  {#snippet onay(m: BackupManifest)}
+    <div class="restore">
+      <span>
+        <b>{fmtDate(m.created)}</b> yedeğine dönülsün mü? GMID yeniden başlar.<Bilgi>{m.version ? `Yedek GMID ${m.version} ile alınmış. ` : ""}Bu
+          yedekten sonra eklediklerin gider. Şu anki verilerin silinmez, <b>Yedekler</b> klasörüne saklanır.</Bilgi>
+      </span>
+      <div class="row">
+        <button class="btn" disabled={restoring} onclick={applyRestore}><Icon name="restore" />Geri yükle ve yeniden başlat</button>
+        <button class="btn ghost" disabled={restoring} onclick={cancelRestore}>Vazgeç</button>
+      </div>
+    </div>
+  {/snippet}
 
   <section class="panel">
     <h3 class="h2"><Icon name="shield" />Veri ve yedekler</h3>
@@ -129,12 +157,13 @@
       {#if backups.length}
         <ul class="backups">
           {#each backups as b (b.name)}
-            <li><span class="tnum">{b.created}</span><span class="sub small tnum">{formatSize(b.size)}</span></li>
+            <li><span class="tnum">{b.created}</span><span class="sub small tnum">{formatSize(b.size)}</span><button class="btn ghost sm" disabled={restoring} onclick={() => restoreDaily(b.name)}>Geri yükle</button></li>
           {/each}
         </ul>
       {:else}
         <p class="sub small">Henüz yedek yok.</p>
       {/if}
+      {#if staged && gunluk}{@render onay(staged)}{/if}
       <div class="row">
         <button class="btn" disabled={busy} onclick={backupNow}><Icon name="shield" />Şimdi yedekle</button>
         <button class="btn ghost" onclick={() => api.openDataFolder("Yedekler")}><Icon name="folder" />Yedekler klasörü</button>
@@ -142,17 +171,8 @@
     </div>
     <div class="field">
       <span class="label">Tam yedek <span class="sub small">· formattan önce ya da başka bilgisayara geçerken</span></span>
-      {#if staged}
-        <div class="restore">
-          <span>
-            <b>{fmtDate(staged.created)}</b> tarihli yedek hazır{staged.version ? ` (GMID ${staged.version})` : ""}.
-            Uygulama yeniden başlayacak; şu anki verilerin <code>Yedekler</code> klasörüne saklanır, sonra yedek yerine konur.
-          </span>
-          <div class="row">
-            <button class="btn" disabled={restoring} onclick={applyRestore}><Icon name="restore" />Geri yükle ve yeniden başlat</button>
-            <button class="btn ghost" disabled={restoring} onclick={cancelRestore}>Vazgeç</button>
-          </div>
-        </div>
+      {#if staged && !gunluk}
+        {@render onay(staged)}
       {:else}
         <span class="sub small">
           Ayarlar, notlar, kütüphane, geçmiş ve kapaklarla birlikte tek dosya: <b>Format → Format Kiti</b>
@@ -179,7 +199,8 @@
   .pol { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); }
   .pr { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13.5px; }
   .backups { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-  .backups li { display: flex; justify-content: space-between; padding: 6px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.03); }
+  .backups li { display: flex; align-items: center; gap: 12px; padding: 5px 6px 5px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.03); }
+  .backups li > :first-child { flex: 1; }
   code { padding: 1px 6px; }
   .restore { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--gold-dim); background: rgba(227, 194, 112, 0.06); }
 </style>

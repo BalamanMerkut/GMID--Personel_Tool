@@ -1936,6 +1936,9 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
     case "backup_restore_stage":
       await wait(600);
       return { app: "GMID Tool", version: "0.1.0", created: now() - 3 * 86_400_000, root: "C:\\Users\\Sen\\Documents\\GMID Tool", home: "C:\\Users\\Sen", folders: ["Notlar", "Arkaplanlar", "Kapaklar", "Sunucular", "Eklenti"] };
+    case "backup_restore_daily":
+      await wait(300);
+      return { app: "GMID Tool", version: "", created: now() - 86_400_000, root: "", home: "", folders: [] };
     case "backup_restore_cancel":
     case "backup_restore_apply":
     case "ozur_dinle":

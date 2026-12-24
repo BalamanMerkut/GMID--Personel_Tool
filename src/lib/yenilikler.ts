@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 320, tarih: "2026-12-23", baslik: "Verilerin kaybolmaz", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Elektrik kesilip veri dosyası bozulursa GMID kendini en yeni sağlam yedekten kurtarır." },
+      { yazi: "Listedeki her yedeğin yanında \"Geri yükle\" var: tek tıkla o güne dönersin.", git: "settings" },
+      { yazi: "Yarım kalmış yedek artık sağlam yedeğin yerini almaz.", git: "settings" },
+    ],
+  },
+  {
     v: 319, tarih: "2026-12-23", baslik: "Belge ve fotoğraf araçları zor dosyalarda şaşmaz", nerede: "uygulama",
     maddeler: [
       { yazi: "Yan çekilmiş telefon fotoğrafı PDF'e dik girer.", git: "belge" },
