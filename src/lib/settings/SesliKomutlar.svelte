@@ -1,7 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // Kendi sesli komutların: bir cümle ve duyunca açılacak bağlantı ya da program. Tuşsuz dinleyici (Vosk,
-  // tamamen bu bilgisayarda) cümleyi duyunca hedefi açar. Hangi cümle, neyi açacağı tamamen kullanıcının seçimi.
+  // Kendi sesli komutların: bir cümle ve duyunca açılacak bağlantı ya da program. Whisper (tamamen bu
+  // bilgisayarda) cümleyi duyunca hedefi açar. Hangi cümle, neyi açacağı tamamen kullanıcının seçimi.
   import Bilgi from "../components/Bilgi.svelte";
   import { api } from "../api";
   import Switch from "../components/Switch.svelte";
@@ -20,6 +20,16 @@
   let tur = $state<"url" | "app">("url");
   let hedef = $state("");
   let durum = $state<string | null>(null);
+
+  /** Tek tıkla eklenen komutlar (aynı adrese komut varsa gösterilmez). */
+  const HAZIR: [string, string, string][] = [
+    ["YouTube", "YouTube'u aç", "https://www.youtube.com"],
+    ["Spotify", "Spotify'ı aç", "https://open.spotify.com"],
+    ["Discord", "Discord'u aç", "https://discord.com/app"],
+    ["Twitch", "Twitch'i aç", "https://www.twitch.tv"],
+    ["Netflix", "Netflix'i aç", "https://www.netflix.com"],
+    ["WhatsApp", "WhatsApp'ı aç", "https://web.whatsapp.com"],
+  ];
 
   const normal = (s: string) =>
     s
@@ -77,6 +87,15 @@
     cumle = hedef = "";
   }
 
+  const hazirlar = $derived(HAZIR.filter(([, c, t]) => !komutlar.some((k) => k.target === t || normal(k.phrase) === normal(c))));
+
+  function hazirEkle(phrase: string, target: string) {
+    if (komutlar.length >= EN_COK) return notify(`En çok ${EN_COK} komut`, "info");
+    komutlar = [...komutlar, { phrase, kind: "url", target, on: true }];
+    kaydet();
+    notify(`Eklendi: “${phrase}” de, açılsın`, "check");
+  }
+
   function sil(i: number) {
     komutlar = komutlar.filter((_, j) => j !== i);
     kaydet();
@@ -102,8 +121,8 @@
       <b><Icon name="mic" size={15} /> Kendi sesli komutların</b>
       <span class="sub small">
         Bir cümle yaz; duyunca seçtiğin site ya da program açılsın. Açıkken mikrofon sürekli <b>bu bilgisayarda</b> dinlenir, ses
-        hiçbir yere gitmez.<Bilgi>Küçük dinleyici emin olamazsa ve Whisper kuruluysa (Sesle yazma), son birkaç saniye
-        Whisper'la doğrulanır (yine bu bilgisayarda); böylece hızlı ya da kısık söylenen cümle de kaçmaz.</Bilgi></span>
+        hiçbir yere gitmez.<Bilgi>Whisper dinler ve yalnız konuşma duyunca çalışır. Cümleyi kelimesi kelimesine
+        söylemen gerekmez: “müzik aç” için “müziği açar mısın” da olur. Cümleyi söylemeden önce ve sonra kısacık sus.</Bilgi></span>
       {#if acik && durum}<span class="sub small durum">{durum}</span>{/if}
     </div>
     <Switch label="Kendi sesli komutların" checked={acik} onchange={ac} />
@@ -124,13 +143,21 @@
         {/each}
       </ul>
     {:else}
-      <p class="sub small">Henüz komut yok. Aşağıdan ilkini ekle.</p>
+      <p class="sub small">Henüz komut yok. Birine dokun ya da aşağıdan kendin yaz.</p>
+    {/if}
+
+    {#if hazirlar.length}
+      <div class="hazir" role="group" aria-label="Hazır komutlar">
+        {#each hazirlar as [ad, c, t] (t)}
+          <button class="chip" onclick={() => hazirEkle(c, t)} title={`“${c}” deyince açılır`}><Icon name="plus" size={13} />{ad}</button>
+        {/each}
+      </div>
     {/if}
 
     <div class="ekle">
       <label>
         <span class="sub small">Söyleyeceğin cümle</span>
-        <input bind:value={cumle} maxlength="60" placeholder="ör. video sitesini aç" onkeydown={(e) => e.key === "Enter" && ekle()} />
+        <input bind:value={cumle} maxlength="60" placeholder="ör. YouTube'u aç" onkeydown={(e) => e.key === "Enter" && ekle()} />
       </label>
       <div class="seg" role="group" aria-label="Ne açılsın">
         <button aria-pressed={tur === "url"} onclick={() => ((tur = "url"), (hedef = ""))}><Icon name="link" size={13} />Bağlantı</button>
@@ -148,7 +175,7 @@
         </div>
       {/if}
       <div class="alt">
-        {#if sorun}<span class="sub small uyari">{sorun}</span>{:else}<span class="sub small">Türkçe kelimeler daha iyi tanınır: “YouTube aç” yerine “video sitesini aç” gibi.</span>{/if}
+        {#if sorun}<span class="sub small uyari">{sorun}</span>{:else}<span class="sub small">İki üç kelimelik, günlük konuşmada geçmeyen bir cümle seç.</span>{/if}
         <button class="btn ghost sm" disabled={!hedefi()} onclick={() => dene({ kind: tur, target: hedefi() })}>Dene</button>
         <button class="btn sm" disabled={!normal(cumle) || !!sorun || !hedefi()} onclick={ekle}><Icon name="plus" size={14} />Ekle</button>
       </div>
@@ -176,8 +203,19 @@
   li input { accent-color: var(--gold); width: 16px; height: 16px; flex: none; }
   .cumle { font-weight: 600; color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
   .hedef { display: inline-flex; align-items: center; gap: 5px; flex: 1; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hazir { display: flex; flex-wrap: wrap; gap: 6px; }
+  .hazir .chip { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
   .ekle { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: rgba(0, 0, 0, 0.18); }
   .ekle label { display: flex; flex-direction: column; gap: 4px; }
+  .ekle input {
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: rgba(0, 0, 0, 0.25);
+    color: inherit;
+    font: inherit;
+  }
+  .ekle input:focus-visible { outline: none; border-color: var(--gold); }
   .seg { align-self: flex-start; }
   .seg button { display: inline-flex; align-items: center; gap: 5px; }
   .sec { display: flex; align-items: center; gap: 10px; min-width: 0; }

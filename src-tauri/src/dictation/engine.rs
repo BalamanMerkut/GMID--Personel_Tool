@@ -29,6 +29,11 @@ pub const IDLE_STOP_GAME: Duration = Duration::from_secs(5 * 60);
 /// sürerken yeniden yükler (birkaç saniye).
 pub const IDLE_STOP: Duration = Duration::from_secs(30 * 60);
 
+/// Sesli komutların sunucusu bu kadar süre konuşma duymayınca kapanır (yeniden açılması 1-2 sn).
+const KOMUT_BOS: Duration = Duration::from_secs(5 * 60);
+/// Bir komut en çok bu kadar bekler: geç gelen komut işe yaramaz.
+const KOMUT_SINIR: Duration = Duration::from_secs(15);
+
 /// Oyun açılınca modeli atmadan önce beklenen süre (yanlışlıkla açılıp kapanan oyunlar için).
 const OYUN_OTURMA: Duration = Duration::from_secs(30);
 
@@ -116,6 +121,9 @@ pub struct Ic {
     kart: Mutex<Option<Server>>,
     islemci: Mutex<Option<Server>>,
     llama: Mutex<Option<Server>>,
+    /// Sesli komutların işlemcideki küçük Whisper'ı; sesle yazmadan bağımsız açılır ve kapanır.
+    komut: Mutex<Option<Server>>,
+    komut_son: Mutex<Option<Instant>>,
     last_used: Mutex<Option<Instant>>,
     /// NVIDIA sürümü çalışmadıysa nedeni (işlemciye geçildi).
     pub gpu_failed: Mutex<Option<String>>,
@@ -280,6 +288,7 @@ fn deneme_istegi(child: &mut Child, port: u16, limit: Duration) -> Result<Durati
         true,
         false,
         None,
+        None,
     );
     let gecen = started.elapsed();
     if r.is_err() {
@@ -346,6 +355,40 @@ pub fn islemci_modeli(root: &Path, secilen: &str) -> Option<&'static Model> {
         .find(kurulu)
 }
 
+/// Sesli komutların işlemcideki modeli: hep en küçüğü (sık çalışır; büyükleri konuştukça işlemciyi doldurur).
+fn komut_modeli(root: &Path) -> Option<&'static Model> {
+    let m = whisper::find_model("small");
+    (whisper::model_path(root, m).is_file() && whisper::server_exe(root, false).is_file())
+        .then_some(m)
+}
+
+/// Komut isteği: yeniden denemesiz (gürültüde uydurma artmasın, beklenmesin). İşlemcide Whisper'ın 30 sn'lik
+/// penceresinin yarısına bakılır: komutlar kısa, süre yarıya yakın iner.
+fn komut_istegi(
+    port: u16,
+    wav: &[u8],
+    prompt: &str,
+    lang: &str,
+    gpu: bool,
+) -> Result<Heard, String> {
+    let v = post_inference_as(
+        port,
+        wav,
+        prompt,
+        KOMUT_SINIR,
+        "verbose_json",
+        false,
+        gpu,
+        false,
+        Some(lang),
+        (!gpu).then_some(768),
+    )?;
+    Ok(Heard {
+        text: verbose_text(&v),
+        words: heard_words(&v),
+    })
+}
+
 /// Bu model bu bilgisayarda en son kaç saniyede hazır olduydu (hiç olmadıysa dosya yok).
 fn iz_dosyasi(root: &Path, model: &Model) -> PathBuf {
     whisper::cuda_dir(root).join(format!("hazir-{}.txt", model.id))
@@ -371,6 +414,7 @@ fn spawn_whisper(
     model: &Path,
     lang: &str,
     gpu: bool,
+    komut: bool,
     limit: Duration,
     ic: &Ic,
 ) -> Result<(Child, u16), String> {
@@ -380,8 +424,15 @@ fn spawn_whisper(
     }
     let port = free_port()?;
     // Normal öncelik: düşük öncelikte, işlemci doluyken açılışı dakikalarca sürüyordu.
+    // Sesli komutlar az iş parçacığıyla: konuşurken oyun ve başka programlar takılmasın.
     let threads = std::thread::available_parallelism()
-        .map(|n| n.get().clamp(1, 8))
+        .map(|n| {
+            if komut {
+                (n.get() / 3).clamp(2, 4)
+            } else {
+                n.get().clamp(1, 8)
+            }
+        })
         .unwrap_or(4)
         .to_string();
     let mut cmd = Command::new(&program);
@@ -398,10 +449,10 @@ fn spawn_whisper(
         .stdout(Stdio::null())
         .stderr(log_file(
             root,
-            if gpu {
-                "whisper-sunucu.log"
-            } else {
-                "whisper-sunucu-islemci.log"
+            match (gpu, komut) {
+                (true, _) => "whisper-sunucu.log",
+                (false, false) => "whisper-sunucu-islemci.log",
+                (false, true) => "whisper-sunucu-komut.log",
             },
         ));
     if let Some(d) = program.parent() {
@@ -423,7 +474,8 @@ fn spawn_whisper(
     ) {
         Ok(()) => {
             crate::log!(
-                "Sesle yazma: Whisper sunucusu hazır ({}, {:.1} sn)",
+                "{}: Whisper sunucusu hazır ({}, {:.1} sn)",
+                if komut { "Sesli komut" } else { "Sesle yazma" },
                 if gpu { "NVIDIA" } else { "işlemci" },
                 started.elapsed().as_secs_f64()
             );
@@ -483,7 +535,12 @@ impl Ic {
     pub fn shutdown(&self) {
         kilit(&self.istenen).1 += 1;
         self.hazirligi_birak(None);
-        for (m, sn) in [(&self.kart, 10), (&self.islemci, 5), (&self.llama, 5)] {
+        for (m, sn) in [
+            (&self.kart, 10),
+            (&self.islemci, 5),
+            (&self.komut, 5),
+            (&self.llama, 5),
+        ] {
             let s = kilit_en_cok(m, Duration::from_secs(sn)).and_then(|mut g| g.take());
             if let Some(s) = s {
                 s.stop();
@@ -623,7 +680,8 @@ impl Ic {
     ) -> Result<(Child, u16, String), String> {
         let started = Instant::now();
         let yol = whisper::model_path(root, m);
-        let (mut child, port) = spawn_whisper(root, &yol, &cfg.lang, true, KART_ACILIS, self)?;
+        let (mut child, port) =
+            spawn_whisper(root, &yol, &cfg.lang, true, false, KART_ACILIS, self)?;
         let sina = |child: &mut Child| -> Result<String, String> {
             let log = std::fs::read(tools::dir(root).join("whisper-sunucu.log"))
                 .map(|b| String::from_utf8_lossy(&b).into_owned())
@@ -681,9 +739,16 @@ impl Ic {
             s.stop();
         }
         let yol = whisper::model_path(root, model);
-        let (child, port) =
-            spawn_whisper(root, &yol, &cfg.lang, false, Duration::from_secs(60), self)
-                .map_err(|e| format!("Whisper sunucusu açılamadı: {e}"))?;
+        let (child, port) = spawn_whisper(
+            root,
+            &yol,
+            &cfg.lang,
+            false,
+            false,
+            Duration::from_secs(60),
+            self,
+        )
+        .map_err(|e| format!("Whisper sunucusu açılamadı: {e}"))?;
         crate::log!("Sesle yazma: {} modeli işlemci üzerinde", model.label);
         *guard = Some(Server {
             child,
@@ -732,6 +797,87 @@ impl Ic {
         self.kart
             .try_lock()
             .is_ok_and(|g| g.as_ref().is_some_and(|s| s.hafif))
+    }
+
+    /// Sesli komutları yazacak bir şey var mı: ekran kartında hazır model ya da kurulu hafif model.
+    pub fn komut_yazabilir(&self, root: &Path, cfg: &WhisperCfg) -> bool {
+        self.kart_hazir(&kart_anahtari(cfg)).is_some() || komut_modeli(root).is_some()
+    }
+
+    /// Kısa bir komutu yazıya döker. Sesle yazmanın ekran kartındaki modeli hazırsa ve oyun açık değilse o
+    /// yazar; değilse işlemcideki küçük model. Ekran kartına yalnız komut için model yüklenmez.
+    pub fn komut_yaz(
+        &self,
+        root: &Path,
+        cfg: &WhisperCfg,
+        wav: &[u8],
+        prompt: &str,
+        lang: &str,
+    ) -> Result<Heard, String> {
+        if !cfg.oyunda {
+            if let Some(port) = self.kart_hazir(&kart_anahtari(cfg)) {
+                match komut_istegi(port, wav, prompt, lang, true) {
+                    Ok(h) => {
+                        self.komut_kapat();
+                        return Ok(h);
+                    }
+                    Err(e) => {
+                        crate::log!("Sesli komut: ekran kartı yazamadı ({e}), işlemci yazıyor")
+                    }
+                }
+            }
+        }
+        let port = self.komut_port(root, lang)?;
+        *kilit(&self.komut_son) = Some(Instant::now());
+        let r = komut_istegi(port, wav, prompt, lang, false);
+        if r.is_err() {
+            // Çöktüyse ya da takıldıysa bir sonraki komutta temiz açılsın.
+            self.komut_kapat();
+        }
+        r
+    }
+
+    fn komut_port(&self, root: &Path, lang: &str) -> Result<u16, String> {
+        let mut g = kilit(&self.komut);
+        if let Some(s) = g.as_mut() {
+            if s.key == lang && s.alive() {
+                return Ok(s.port);
+            }
+        }
+        if let Some(s) = g.take() {
+            s.stop();
+        }
+        let model = komut_modeli(root).ok_or("WHISPER_MISSING")?;
+        let yol = whisper::model_path(root, model);
+        let (child, port) =
+            spawn_whisper(root, &yol, lang, false, true, Duration::from_secs(40), self)?;
+        crate::util::onceligi_dusur(&child);
+        *g = Some(Server {
+            child,
+            port,
+            key: lang.to_string(),
+            bilgi: Running {
+                model: model.label.to_string(),
+                card: None,
+            },
+            hafif: false,
+        });
+        Ok(port)
+    }
+
+    /// Komut sunucusu bir süredir iş görmediyse bellekten atılır.
+    pub fn komut_bossa_kapat(&self) {
+        if kilit(&self.komut_son).is_some_and(|t| t.elapsed() > KOMUT_BOS) {
+            self.komut_kapat();
+        }
+    }
+
+    pub fn komut_kapat(&self) {
+        *kilit(&self.komut_son) = None;
+        let s = kilit_en_cok(&self.komut, Duration::from_secs(2)).and_then(|mut g| g.take());
+        if let Some(s) = s {
+            s.stop();
+        }
     }
 
     /// Şu an NVIDIA ile mi çalışıyor? (`None`: sunucu kapalı ya da yükleniyor)
@@ -873,6 +1019,7 @@ impl Engine {
 
     /// 16 kHz tek kanal WAV → yazı ve her sözcükte Whisper'ın ne kadar emin olduğu (sözlüğe ne zaman
     /// danışılacağı için).
+    #[cfg(test)]
     pub fn transcribe(
         &self,
         root: &Path,
@@ -904,6 +1051,7 @@ impl Engine {
                 false,
                 true,
                 Some(language),
+                None,
             )
         })?;
         let lang = v["language"].as_str().unwrap_or_default().to_string();
@@ -1291,13 +1439,14 @@ fn post_inference(
         beam,
         true,
         None,
+        None,
     ) {
         Ok(v) => Ok(Heard {
             text: verbose_text(&v),
             words: heard_words(&v),
         }),
         Err(e) if e.starts_with("sunucu ") => post_inference_as(
-            port, wav, prompt, timeout, "json", careful, beam, true, None,
+            port, wav, prompt, timeout, "json", careful, beam, true, None, None,
         )
         .map(|v| Heard {
             text: v["text"].as_str().unwrap_or_default().to_string(),
@@ -1318,6 +1467,7 @@ fn post_inference_as(
     beam: bool,
     fallback: bool,
     language: Option<&str>,
+    pencere: Option<u32>,
 ) -> Result<serde_json::Value, String> {
     let boundary = format!("gmid{}", crate::util::new_id());
     let mut body: Vec<u8> = Vec::with_capacity(wav.len() + 1024);
@@ -1348,6 +1498,10 @@ fn post_inference_as(
     field("response_format", format);
     if let Some(l) = language {
         field("language", l);
+    }
+    // Bakılan ses penceresi (50 = 1 sn); eski sunucular bu alanı yok sayar, yalnız daha uzun sürer.
+    if let Some(p) = pencere {
+        field("audio_ctx", &p.to_string());
     }
     if !prompt.trim().is_empty() {
         field("prompt", prompt.trim());
@@ -1537,9 +1691,9 @@ class H(BaseHTTPRequestHandler):
             msg = email.message_from_bytes(b'Content-Type: ' + self.headers['Content-Type'].encode() + b'\r\n\r\n' + body)
             parts = {p.get_param('name', header='content-disposition'): p.get_payload(decode=True) for p in msg.get_payload()}
             wav = parts['file']
-            self.reply({'text': ' merhaba ıı dünya [BLANK_AUDIO] prompt=%s wav=%d riff=%s fmt=%s lang=%s' % (
+            self.reply({'text': ' merhaba ıı dünya [BLANK_AUDIO] prompt=%s wav=%d riff=%s fmt=%s lang=%s pencere=%s dil=%s' % (
                 parts.get('prompt', b'').decode(), len(wav), wav[:4] == b'RIFF', parts['response_format'].decode(),
-                sys.argv[sys.argv.index('-l') + 1])})
+                sys.argv[sys.argv.index('-l') + 1], parts.get('audio_ctx', b'-').decode(), parts.get('language', b'-').decode())})
         else:
             req = json.loads(body)
             text = req['messages'][1]['content'].replace('<metin>', '').replace('</metin>', '').strip()
@@ -1584,6 +1738,38 @@ HTTPServer(('127.0.0.1', port), H).serve_forever()
         assert!(!cleaned.contains("BLANK_AUDIO"));
         let tidy = engine.tidy(&root, &cleaned, "tr").unwrap();
         assert!(tidy.starts_with("merhaba dünya prompt="), "{tidy}");
+        // Sesli komut: kendi küçük modeli ve sunucusu; sesle yazmanınkine karışmaz, tek başına kapanır.
+        assert_eq!(
+            engine
+                .komut_yaz(&root, &cfg, &wav, "Müzik aç.", "tr")
+                .unwrap_err(),
+            "WHISPER_MISSING"
+        );
+        std::fs::write(
+            whisper::model_path(&root, whisper::find_model("small")),
+            "x",
+        )
+        .unwrap();
+        let oyunda = WhisperCfg {
+            oyunda: true,
+            ..cfg.clone()
+        };
+        let h = engine
+            .komut_yaz(&root, &oyunda, &wav, "Müzik aç.", "tr")
+            .unwrap();
+        assert!(h.text.contains("prompt=Müzik aç."), "{}", h.text);
+        assert!(h.text.contains("pencere=768 dil=tr"), "{}", h.text);
+        let pid = engine.komut.lock().unwrap().as_ref().unwrap().child.id();
+        engine.komut_yaz(&root, &cfg, &wav, "", "tr").unwrap();
+        assert_eq!(
+            engine.komut.lock().unwrap().as_ref().unwrap().child.id(),
+            pid
+        );
+        engine.komut_bossa_kapat();
+        assert!(engine.komut.lock().unwrap().is_some());
+        engine.komut_kapat();
+        assert!(engine.komut.lock().unwrap().is_none());
+        assert_eq!(engine.running_on_gpu(), Some(false));
         engine.shutdown();
         assert_eq!(engine.running_on_gpu(), None);
         let _ = std::fs::remove_dir_all(&root);

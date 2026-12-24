@@ -1,84 +1,30 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-//! Sesli klip komutu: kayıt açıkken mikrofonda "Bana haset getir, sana kaset getirdim" denince klip
-//! kaydedilir (uzun cümle: sohbette yanlışlıkla tetiklenmez).
+//! Tuşsuz sesli komutlar: "Bana haset getir, sana kaset getirdim" (klip), "hesapla …", "çizim tahtası",
+//! Altın Salonu'nun "özür dilerim" sayacı ve kullanıcının kendi cümleleri.
 //!
-//! Tanıma Vosk ile, tamamen bilgisayarda (internete ses gitmez): küçük Türkçe model (~35 MB) ve yalnız bu
-//! cümleyi arayan dilbilgisi; işlemciye yükü çok az. Kütüphane ve model ilk açılışta bir kez indirilir
-//! (`<veri>\Vosk`). Kütüphane çalışırken yüklenir (derlemeye bağlı değil).
+//! Hepsini Whisper dinler, tamamen bilgisayarda (internete ses gitmez). Whisper ağırdır, sürekli çalıştırılmaz:
+//! 1. `Ayirici` mikrofonu ses seviyesinden izler, konuşmanın başını ve sonunu bulur (işlemciye yükü yok gibi).
+//! 2. `sure_uygun`: komut olamayacak kadar uzun ya da kısa konuşmalar atılır.
+//! 3. Kalan parçayı Whisper yazıya döker (`dictation::komut_duy`), `coz` yazıda komut arar: Türkçe ekler
+//!    ("müziği açar mısın") ve küçük yazım farkları sayılır.
+//!
+//! Konuşulanlar günlüğe yazılmaz; son duyulan yalnız ayar ekranında görünsün diye bellekte durur.
 
 #![cfg_attr(not(windows), allow(dead_code, unused_imports))]
 
 use super::{save_clip, settings, Replay};
+use crate::dictation::{calc, engine::Heard, Dictation};
 use crate::paths::DataDir;
-use std::ffi::{c_char, c_int, c_void, CStr, CString};
-use std::path::{Path, PathBuf};
+use std::collections::VecDeque;
+use std::path::Path;
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 
-/// Sesli hesap makinesinin dilbilgisi: "hesapla" ve ardından gelebilecek sayı/işlem sözcükleri.
-const CALC_WORDS: [&str; 50] = [
-    "hesapla", "sıfır", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz", "on",
-    "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan", "yüz", "bin",
-    "milyon", "milyar", "artı", "eksi", "çarpı", "bölü", "kere", "çarp", "böl", "topla", "çıkar",
-    "yüzde", "virgül", "karekök", "karesi", "küpü", "parantez", "aç", "kapat", "kaç", "eder",
-    "eşittir", "ile", "dörde", "ikiye", "üçe", "beşe", "ona",
-];
-/// Çizim tahtasını açan cümleler (sohbette geçmeyecek kadar belirgin).
-const DRAW_PHRASES: [&str; 3] = ["çizim tahtası", "çizim tahtasını aç", "çizim tahtasını"];
-
-/// Çizim tahtası cümlesi duyuldu mu (dilbilgisinde kelimeler en az %75 güvenle).
-pub fn draw_heard(json: &str, grammar: bool) -> bool {
-    let Ok(v) = serde_json::from_str::<serde_json::Value>(json) else {
-        return false;
-    };
-    let text = v["text"].as_str().unwrap_or("").to_lowercase();
-    if !grammar {
-        return text.contains("çizim tahta");
-    }
-    if !DRAW_PHRASES.iter().any(|p| text.contains(p)) {
-        return false;
-    }
-    let confs: Vec<f64> = v["result"]
-        .as_array()
-        .map(|a| {
-            a.iter()
-                .filter(|w| {
-                    let s = w["word"].as_str().unwrap_or("");
-                    s == "çizim" || s.starts_with("tahta")
-                })
-                .filter_map(|w| w["conf"].as_f64())
-                .collect()
-        })
-        .unwrap_or_default();
-    confs.is_empty() || confs.iter().sum::<f64>() / confs.len() as f64 >= CALC_CONF
-}
-
-/// Çizim tahtası cümlesi en az bu güvenle duyulmalı (sohbette benzer sözler tetiklemesin).
-const CALC_CONF: f64 = 0.75;
-/// "hesapla" için daha düşük: kaçırmak (5-6 kez tekrar) yanlışlıkla tetiklenmekten (bir "Anlaşılmadı"
-/// bildirimi) daha can sıkıcı. İşlemi Whisper ayrıca anlıyor.
-const HESAPLA_CONF: f64 = 0.45;
-
 /// Söylenince klip kaydedilen cümle.
 pub const PHRASE: &str = "bana haset getir sana kaset getirdim";
-const WORDS: [&str; 6] = ["bana", "haset", "getir", "sana", "kaset", "getirdim"];
-/// Dilbilgisi modunda kelimelerin ortalama en az bu güvenle duyulması gerekir (benzer sesler tetiklemesin).
-const MIN_CONF: f64 = 0.7;
-/// Kendi komutlarında bu güvenle `MIN_CONF` arası "belki": Whisper kuruluysa son sesle doğrulanır.
-const ADAY_CONF: f64 = 0.4;
-#[cfg_attr(not(windows), allow(dead_code))]
-const RATE: f32 = 16_000.0;
-
-const MODEL_URL: &str = "https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip";
-#[cfg(windows)]
-const LIB_URL: &str =
-    "https://github.com/alphacep/vosk-api/releases/download/v0.3.45/vosk-win64-0.3.45.zip";
-const LIB_NAME: &str = if cfg!(windows) {
-    "libvosk.dll"
-} else {
-    "libvosk.so"
-};
+const CIZIM: &str = "çizim tahtası";
 
 /// Ayar ekranında gösterilen durum ("Dinliyor…", "İndiriliyor %40", hata).
 static STATE: Mutex<Option<String>> = Mutex::new(None);
@@ -112,353 +58,162 @@ pub fn ozur_durum() -> (u32, Option<String>) {
     )
 }
 
-/// Bir sonuçta kaç kez "özür dilerim" denmiş. Dilbilgisinde iki kelime de en az %60 güvenle; serbest tanımada
-/// "özür" kökü sayılır.
-pub fn ozur_say(json: &str, grammar: bool) -> u32 {
-    let Ok(v) = serde_json::from_str::<serde_json::Value>(json) else {
-        return 0;
-    };
-    let Some(words) = v["result"].as_array() else {
-        let text = v["text"].as_str().unwrap_or("").to_lowercase();
-        return text
-            .split_whitespace()
-            .filter(|w| w.starts_with("özür"))
-            .count() as u32;
-    };
-    let w: Vec<(&str, f64)> = words
-        .iter()
-        .map(|w| {
-            (
-                w["word"].as_str().unwrap_or(""),
-                w["conf"].as_f64().unwrap_or(1.0),
-            )
-        })
-        .collect();
-    if !grammar {
-        return w.iter().filter(|(x, _)| x.starts_with("özür")).count() as u32;
-    }
-    w.windows(2)
-        .filter(|p| p[0].0 == "özür" && p[1].0 == "dilerim" && p[0].1 >= 0.6 && p[1].1 >= 0.6)
-        .count() as u32
-}
-
-/// Tanıma sonucunda (Vosk JSON) cümle var mı. `grammar`: yalnız bu cümleyi arayan tanıma (kelime
-/// güvenleri de bakılır); değilse serbest tanımada kökler aranır ("kaset getir" ve "haset"/"sana"/"bana").
-pub fn heard(json: &str, grammar: bool) -> bool {
-    let Ok(v) = serde_json::from_str::<serde_json::Value>(json) else {
-        return false;
-    };
-    let text = v["text"].as_str().unwrap_or("").to_lowercase();
-    if grammar {
-        if !text.contains(PHRASE) {
-            return false;
-        }
-        let confs: Vec<f64> = v["result"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .filter(|w| WORDS.contains(&w["word"].as_str().unwrap_or("")))
-                    .filter_map(|w| w["conf"].as_f64())
-                    .collect()
-            })
-            .unwrap_or_default();
-        confs.is_empty() || confs.iter().sum::<f64>() / confs.len() as f64 >= MIN_CONF
-    } else {
-        let has = |root: &str| text.split_whitespace().any(|w| w.starts_with(root));
-        has("kaset") && has("getir") && (has("haset") || has("sana") || has("bana"))
-    }
-}
-
 /// 48 kHz stereo → 16 kHz mono (üç karenin ortalaması). Artakalan örnekler kuyrukta kalır.
-/// Sonuçtaki metin ("[unk]" atılır); boşsa hiçbir şey duyulmamıştır.
-pub fn said(json: &str) -> String {
-    serde_json::from_str::<serde_json::Value>(json)
-        .ok()
-        .and_then(|v| v["text"].as_str().map(str::to_owned))
-        .unwrap_or_default()
-        .split_whitespace()
-        .filter(|w| *w != "[unk]")
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-pub fn downsample(q: &mut std::collections::VecDeque<i16>, out: &mut Vec<i16>) {
+pub fn downsample(q: &mut VecDeque<i16>, out: &mut Vec<i16>) {
     while q.len() >= 6 {
         let s: i32 = q.drain(..6).map(i32::from).sum();
         out.push((s / 6) as i16);
     }
 }
 
-type ModelNew = unsafe extern "C" fn(*const c_char) -> *mut c_void;
-type Free = unsafe extern "C" fn(*mut c_void);
-type FindWord = unsafe extern "C" fn(*mut c_void, *const c_char) -> c_int;
-type RecNew = unsafe extern "C" fn(*mut c_void, f32) -> *mut c_void;
-type RecNewGrm = unsafe extern "C" fn(*mut c_void, f32, *const c_char) -> *mut c_void;
-type SetInt = unsafe extern "C" fn(*mut c_void, c_int);
-type Accept = unsafe extern "C" fn(*mut c_void, *const i16, c_int) -> c_int;
-type Text = unsafe extern "C" fn(*mut c_void) -> *const c_char;
-type LogLevel = unsafe extern "C" fn(c_int);
+/// 16 kHz'de 30 ms.
+const KARE: usize = 480;
+const SN: usize = 16_000;
+/// Konuşmanın bittiği bu kadar sessizlikten anlaşılır (18 kare: 0,54 sn).
+const BITIS: usize = 18;
+/// Konuşma sayılması için gereken sesli kare (0,24 sn): tık, nefes, klavye elensin.
+const EN_AZ_SESLI: usize = 8;
+/// Konuşmanın başına eklenen önceki ses (0,3 sn): ilk hece kesilmesin.
+const ON_PAY: usize = 10;
 
-/// Yüklenmiş Vosk ve Türkçe model.
-pub struct Engine {
-    _lib: libloading::Library,
-    model: *mut c_void,
-    model_free: Free,
-    find_word: FindWord,
-    rec_new: RecNew,
-    rec_new_grm: RecNewGrm,
-    set_words: SetInt,
-    accept: Accept,
-    result: Text,
-    rec_free: Free,
+/// Bitmiş bir konuşma parçası.
+pub struct Parca {
+    pub ses: Vec<i16>,
+    /// Konuşmanın süresi (saniye; başındaki pay ve sonundaki sessizlik hariç).
+    pub sn: f64,
 }
 
-impl Engine {
-    pub fn load(lib: &Path, model: &Path) -> Result<Engine, String> {
-        unsafe {
-            #[cfg(windows)]
-            let l: libloading::Library = libloading::os::windows::Library::load_with_flags(
-                lib,
-                libloading::os::windows::LOAD_WITH_ALTERED_SEARCH_PATH,
-            )
-            .map_err(|e| format!("Vosk yüklenemedi: {e}"))?
-            .into();
-            #[cfg(not(windows))]
-            let l = libloading::Library::new(lib).map_err(|e| format!("Vosk yüklenemedi: {e}"))?;
-            macro_rules! sym {
-                ($t:ty, $n:literal) => {
-                    *l.get::<$t>($n).map_err(|e| format!("Vosk eksik ({e})"))?
-                };
-            }
-            let log: LogLevel = sym!(LogLevel, b"vosk_set_log_level\0");
-            log(-1);
-            let model_new: ModelNew = sym!(ModelNew, b"vosk_model_new\0");
-            let path = CString::new(native_path(model)).map_err(|e| e.to_string())?;
-            let m = model_new(path.as_ptr());
-            if m.is_null() {
-                return Err("Ses modeli açılamadı".into());
-            }
-            Ok(Engine {
-                model: m,
-                model_free: sym!(Free, b"vosk_model_free\0"),
-                find_word: sym!(FindWord, b"vosk_model_find_word\0"),
-                rec_new: sym!(RecNew, b"vosk_recognizer_new\0"),
-                rec_new_grm: sym!(RecNewGrm, b"vosk_recognizer_new_grm\0"),
-                set_words: sym!(SetInt, b"vosk_recognizer_set_words\0"),
-                accept: sym!(Accept, b"vosk_recognizer_accept_waveform_s\0"),
-                result: sym!(Text, b"vosk_recognizer_result\0"),
-                rec_free: sym!(Free, b"vosk_recognizer_free\0"),
-                _lib: l,
-            })
+/// Mikrofon akışını konuşma parçalarına böler. Eşik ortama uyar: son 10 saniyenin sessiz yerlerinin 2,5 katı.
+pub struct Ayirici {
+    /// Bundan uzun konuşma komut değildir: bitene kadar atılır (`kes` ise bölünerek verilir).
+    en_cok: usize,
+    kes: bool,
+    artik: Vec<i16>,
+    seviye: VecDeque<f64>,
+    on: VecDeque<i16>,
+    ses: Vec<i16>,
+    konusuyor: bool,
+    tasti: bool,
+    sesli: usize,
+    sessiz: usize,
+}
+
+impl Ayirici {
+    pub fn new(en_cok_sn: f64, kes: bool) -> Ayirici {
+        Ayirici {
+            en_cok: (en_cok_sn * SN as f64) as usize,
+            kes,
+            artik: Vec::new(),
+            seviye: VecDeque::new(),
+            on: VecDeque::new(),
+            ses: Vec::new(),
+            konusuyor: false,
+            tasti: false,
+            sesli: 0,
+            sessiz: 0,
         }
     }
 
-    fn knows(&self, w: &str) -> bool {
-        CString::new(w).is_ok_and(|c| unsafe { (self.find_word)(self.model, c.as_ptr()) } >= 0)
+    /// Süren konuşmayı unutur (sesle yazma başladı).
+    pub fn birak(&mut self) {
+        self.artik.clear();
+        self.on.clear();
+        self.sifirla();
     }
 
-    /// Kelimeler modelde varsa yalnız aranan sözleri tanıyan dilbilgisi (daha az yanlış tetikleme), yoksa serbest.
-    /// `clip`: klip cümlesi; `calc`: "hesapla" ve sayı/işlem sözcükleri; `draw`: çizim tahtası cümleleri.
-    /// `custom`: kullanıcının kendi komut cümleleri. Döner: tanıyıcı ve modelde olmayan kelimeler (varsa serbest
-    /// tanımaya geçilir).
-    pub fn recognizer(&self, mode: &Mode) -> Result<(Recognizer<'_>, Vec<String>), String> {
-        let Mode {
-            clip,
-            calc,
-            draw,
-            ozur,
-            ..
-        } = *mode;
-        unsafe {
-            let mut phrases: Vec<String> = Vec::new();
-            let mut known = true;
-            let mut unknown: Vec<String> = Vec::new();
-            for c in &mode.custom {
-                for w in c.phrase.split(' ') {
-                    if !self.knows(w) && !unknown.iter().any(|u| u == w) {
-                        unknown.push(w.to_string());
-                    }
-                }
-                phrases.push(c.phrase.clone());
-            }
-            known &= unknown.is_empty();
-            if clip {
-                known &= WORDS.iter().all(|w| self.knows(w));
-                phrases.push(PHRASE.into());
-            }
-            if calc {
-                known &= self.knows("hesapla");
-                phrases.extend(
-                    CALC_WORDS
-                        .iter()
-                        .filter(|w| self.knows(w))
-                        .map(|w| w.to_string()),
-                );
-            }
-            if draw {
-                let ok: Vec<&str> = DRAW_PHRASES
-                    .iter()
-                    .copied()
-                    .filter(|p| p.split(' ').all(|w| self.knows(w)))
-                    .collect();
-                known &= !ok.is_empty();
-                phrases.extend(ok.into_iter().map(String::from));
-            }
-            if ozur {
-                known &= self.knows("özür") && self.knows("dilerim");
-                phrases.push("özür dilerim".into());
-            }
-            phrases.push("[unk]".into());
-            let r = if known {
-                let g = CString::new(serde_json::to_string(&phrases).unwrap_or_default())
-                    .unwrap_or_default();
-                (self.rec_new_grm)(self.model, RATE, g.as_ptr())
-            } else {
-                (self.rec_new)(self.model, RATE)
-            };
-            if r.is_null() {
-                return Err("Tanıyıcı açılamadı".into());
-            }
-            (self.set_words)(r, 1);
-            Ok((
-                Recognizer {
-                    e: self,
-                    r,
-                    grammar: known,
-                },
-                unknown,
-            ))
+    fn sifirla(&mut self) {
+        self.ses.clear();
+        self.konusuyor = false;
+        self.tasti = false;
+        self.sesli = 0;
+        self.sessiz = 0;
+    }
+
+    fn esik(&self) -> f64 {
+        let mut v: Vec<f64> = self.seviye.iter().copied().collect();
+        v.sort_by(|a, b| a.total_cmp(b));
+        // Sürekli uğultu (fan) taban sayılır, konuşma onun üstünde aranır. En az 90: sessiz odada mikrofonun
+        // cızırtısı konuşma sayılmasın.
+        v.get(v.len() / 6)
+            .map_or(f64::MAX, |taban| (taban * 2.5).max(90.0))
+    }
+
+    pub fn ver(&mut self, s: &[i16]) -> Vec<Parca> {
+        self.artik.extend_from_slice(s);
+        let mut cikan = Vec::new();
+        let tam = self.artik.len() / KARE * KARE;
+        let kareler: Vec<i16> = self.artik.drain(..tam).collect();
+        for k in kareler.chunks(KARE) {
+            cikan.extend(self.kare(k));
         }
+        cikan
     }
-}
 
-impl Drop for Engine {
-    fn drop(&mut self) {
-        unsafe { (self.model_free)(self.model) }
-    }
-}
-
-pub struct Recognizer<'a> {
-    e: &'a Engine,
-    r: *mut c_void,
-    pub grammar: bool,
-}
-
-impl Recognizer<'_> {
-    /// 16 kHz mono örnekleri verir; bir söz bittiyse sonucu (JSON) döner.
-    pub fn feed(&mut self, s: &[i16]) -> Option<String> {
-        unsafe {
-            if (self.e.accept)(self.r, s.as_ptr(), s.len() as c_int) == 1 {
-                let p = (self.e.result)(self.r);
-                (!p.is_null()).then(|| CStr::from_ptr(p).to_string_lossy().into_owned())
-            } else {
-                None
+    fn kare(&mut self, k: &[i16]) -> Option<Parca> {
+        let r = crate::dictation::sound::rms(k);
+        self.seviye.push_back(r);
+        if self.seviye.len() > 330 {
+            self.seviye.pop_front();
+        }
+        let esik = self.esik();
+        if !self.konusuyor {
+            self.on.extend(k);
+            let fazla = self.on.len().saturating_sub((ON_PAY + 1) * KARE);
+            self.on.drain(..fazla);
+            if r > esik {
+                self.ses = self.on.drain(..).collect();
+                self.konusuyor = true;
+                self.sesli = 1;
+                self.sessiz = 0;
             }
+            return None;
         }
-    }
-}
-
-impl Drop for Recognizer<'_> {
-    fn drop(&mut self) {
-        unsafe { (self.e.rec_free)(self.r) }
-    }
-}
-
-/// Vosk dosya yolunu dar karakterle açar: Türkçe harfli kullanıcı klasöründe kısa (8.3) yol verilir.
-fn native_path(p: &Path) -> String {
-    #[cfg(windows)]
-    {
-        use std::os::windows::ffi::OsStrExt;
-        use windows::core::PCWSTR;
-        use windows::Win32::Storage::FileSystem::GetShortPathNameW;
-        let wide: Vec<u16> = p.as_os_str().encode_wide().chain(Some(0)).collect();
-        let mut buf = vec![0u16; 1024];
-        let n = unsafe { GetShortPathNameW(PCWSTR(wide.as_ptr()), Some(&mut buf)) } as usize;
-        if n > 0 && n < buf.len() {
-            let s = String::from_utf16_lossy(&buf[..n]);
-            if s.is_ascii() {
-                return s;
+        if !self.tasti {
+            self.ses.extend_from_slice(k);
+        }
+        // Süren konuşmada alçak heceler de konuşmadır.
+        if r > esik * 0.6 {
+            self.sesli += 1;
+            self.sessiz = 0;
+        } else {
+            self.sessiz += 1;
+        }
+        if self.sessiz >= BITIS {
+            let p = (!self.tasti && self.sesli >= EN_AZ_SESLI).then(|| self.parca(self.sessiz));
+            self.sifirla();
+            return p;
+        }
+        if self.ses.len() >= self.en_cok && !self.tasti {
+            if !self.kes {
+                self.tasti = true;
+                self.ses.clear();
+                return None;
             }
+            // Ara vermeden sayılan sözler: son saniyenin en sessiz yerinden bölünür, kelime ortadan kesilmesin.
+            let n = self.ses.len() / KARE;
+            let yer = (n.saturating_sub(33)..n)
+                .min_by(|a, b| {
+                    let v = |i: &usize| {
+                        crate::dictation::sound::rms(&self.ses[i * KARE..(i + 1) * KARE])
+                    };
+                    v(a).total_cmp(&v(b))
+                })
+                .unwrap_or(n);
+            let kalan = self.ses.split_off(yer * KARE);
+            let p = self.parca(0);
+            self.ses = kalan;
+            self.sesli = self.ses.len() / KARE;
+            self.sessiz = 0;
+            return Some(p);
         }
+        None
     }
-    p.to_string_lossy().into_owned()
-}
 
-fn dir(app: &AppHandle) -> PathBuf {
-    app.state::<DataDir>().root().join("Vosk")
-}
-
-fn get(url: &str, dest: &Path, what: &str) -> Result<(), String> {
-    crate::downloader::tools::download(url, dest, |done, total| {
-        let p = match (done * 100).checked_div(total) {
-            Some(p) => format!("%{p}"),
-            None => format!("{} MB", done / 1_000_000),
-        };
-        set(Some(format!(
-            "Sesli komut hazırlanıyor: {what} indiriliyor {p}"
-        )));
-    })
-}
-
-/// Kütüphane ve modeli (yoksa) indirir.
-fn install(app: &AppHandle) -> Result<(PathBuf, PathBuf), String> {
-    let d = dir(app);
-    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
-    let lib = d.join(LIB_NAME);
-    if !lib.exists() {
-        #[cfg(windows)]
-        {
-            let z = d.join("vosk.zip");
-            get(LIB_URL, &z, "tanıma")?;
-            let r = crate::downloader::tools::extract(&z, &d, &["*.dll"]);
-            let _ = std::fs::remove_file(&z);
-            r?;
-        }
-        #[cfg(not(windows))]
-        return Err("yalnız Windows".into());
+    fn parca(&mut self, sessiz: usize) -> Parca {
+        let ses = std::mem::take(&mut self.ses);
+        let sn = (ses.len() / KARE).saturating_sub(ON_PAY + sessiz) as f64 * 0.03;
+        Parca { ses, sn }
     }
-    let model = d.join("model");
-    if !is_model(&model) {
-        let z = d.join("model.zip");
-        get(MODEL_URL, &z, "Türkçe model")?;
-        let tmp = d.join("acilan");
-        let _ = std::fs::remove_dir_all(&tmp);
-        let r = std::fs::File::open(&z)
-            .map_err(|e| e.to_string())
-            .and_then(|f| zip::ZipArchive::new(f).map_err(|e| e.to_string()))
-            .and_then(|mut a| a.extract(&tmp).map_err(|e| e.to_string()));
-        let _ = std::fs::remove_file(&z);
-        r?;
-        let inner = find_model(&tmp, 3).ok_or_else(|| {
-            let _ = std::fs::remove_dir_all(&tmp);
-            "Modelde beklenen dosyalar yok".to_string()
-        })?;
-        let _ = std::fs::remove_dir_all(&model);
-        std::fs::rename(&inner, &model).map_err(|e| e.to_string())?;
-        let _ = std::fs::remove_dir_all(&tmp);
-    }
-    Ok((lib, model))
-}
-
-/// Vosk modeli klasörü mü: yeni düzen `am/final.mdl`, eski düzen (ör. small-tr-0.3) kökte `final.mdl`.
-fn is_model(p: &Path) -> bool {
-    p.join("am").join("final.mdl").exists() || p.join("final.mdl").exists()
-}
-
-/// Açılan arşivde model klasörünü arar (kökte ya da birkaç alt klasör içinde).
-fn find_model(p: &Path, depth: u32) -> Option<PathBuf> {
-    if is_model(p) {
-        return Some(p.to_path_buf());
-    }
-    if depth == 0 {
-        return None;
-    }
-    std::fs::read_dir(p)
-        .ok()?
-        .flatten()
-        .map(|e| e.path())
-        .filter(|c| c.is_dir())
-        .find_map(|c| find_model(&c, depth - 1))
 }
 
 /// Dinleme kipi: klip, hesap makinesi, çizim tahtası, özür sayacı ve kullanıcının kendi komutları.
@@ -482,6 +237,9 @@ impl Mode {
 #[derive(Clone, PartialEq, serde::Deserialize)]
 pub struct Custom {
     pub phrase: String,
+    /// Cümlenin kullanıcının yazdığı hâli (Whisper'a ipucu, ekranda gösterilen).
+    #[serde(skip)]
+    pub soz: String,
     /// "url" ya da "app".
     pub kind: String,
     pub target: String,
@@ -516,6 +274,7 @@ fn custom_commands(db: &crate::db::Db) -> Vec<Custom> {
         .filter(|c| c.on && !c.target.trim().is_empty())
         .map(|c| Custom {
             phrase: normalize(&c.phrase),
+            soz: c.phrase.trim().to_string(),
             ..c
         })
         .filter(|c| c.phrase.split(' ').count() >= 2)
@@ -523,93 +282,226 @@ fn custom_commands(db: &crate::db::Db) -> Vec<Custom> {
         .collect()
 }
 
-/// Sonuçta komut cümlelerinden biri duyulduysa (en uzun eşleşen) sırası. Dilbilgisinde cümlenin kelimeleri
-/// ortalama en az `MIN_CONF` güvenle duyulmalı.
-pub fn custom_hit(json: &str, phrases: &[&str], grammar: bool) -> Option<usize> {
-    let v = serde_json::from_str::<serde_json::Value>(json).ok()?;
-    let text = format!(" {} ", normalize(v["text"].as_str().unwrap_or("")));
-    let (i, p) = phrases
-        .iter()
-        .enumerate()
-        .filter(|(_, p)| text.contains(&format!(" {p} ")))
-        .max_by_key(|(_, p)| p.len())?;
-    if grammar {
-        let words: Vec<&str> = p.split(' ').collect();
-        let confs: Vec<f64> = v["result"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .filter(|w| words.contains(&w["word"].as_str().unwrap_or("")))
-                    .filter_map(|w| w["conf"].as_f64())
-                    .collect()
-            })
-            .unwrap_or_default();
-        if !confs.is_empty() && confs.iter().sum::<f64>() / (confs.len() as f64) < MIN_CONF {
-            return None;
-        }
-    }
-    Some(i)
+/// Karşılaştırma biçimi: `normalize` ve Türkçe harflerin sadesi ("müzik aç" ile "muzik ac" aynı sayılır).
+fn sade(s: &str) -> String {
+    normalize(s)
+        .chars()
+        .map(|c| match c {
+            'ç' => 'c',
+            'ğ' => 'g',
+            'ı' => 'i',
+            'ö' => 'o',
+            'ş' => 's',
+            'ü' => 'u',
+            'â' => 'a',
+            'î' => 'i',
+            'û' => 'u',
+            c => c,
+        })
+        .collect()
 }
 
-/// Kendi komutlarından biri "yarım" duyulduysa (Whisper'la doğrulanmaya değer aday): dilbilgisinde cümle
-/// tam ama güven `MIN_CONF` altında (en az `ADAY_CONF`); serbest tanımada cümleye en az %60 benzeyen söz.
-/// Sırası ve cümlenin ilk kelimesinin başladığı an (saniye; tanıyıcıya verilen sesin başından).
-pub fn custom_near(json: &str, phrases: &[&str], grammar: bool) -> Option<(usize, f64)> {
-    let v = serde_json::from_str::<serde_json::Value>(json).ok()?;
-    let words = v["result"].as_array().cloned().unwrap_or_default();
-    let text = normalize(v["text"].as_str().unwrap_or(""));
-    if text.is_empty() {
+/// Kısa sözcüklerin (çoğu fiil: "aç", "gir") alabileceği ekler; "aç" ile "açık", "acaba" karışmasın.
+const KISA_EK: [&str; 21] = [
+    "ar", "er", "ir", "ar misin", "sana", "sene", "sin", "in", "un", "iver", "ver", "abilir",
+    "ebilir", "alim", "elim", "i", "u", "yi", "yu", "a", "e",
+];
+
+/// Duyulan sözcük, komutun sözcüğü mü (ek almış ya da bir harfi değişmiş olabilir)?
+fn sozcuk(duyulan: &str, istenen: &str) -> bool {
+    if duyulan == istenen {
+        return true;
+    }
+    if istenen.chars().count() < 4 {
+        return duyulan
+            .strip_prefix(istenen)
+            .is_some_and(|ek| KISA_EK.contains(&ek));
+    }
+    let fark = duyulan.chars().count() as i32 - istenen.chars().count() as i32;
+    // "müzik" → "müziği": son harf yumuşar.
+    let kok: String = istenen.chars().take(istenen.chars().count() - 1).collect();
+    (duyulan.starts_with(istenen) && fark <= 6)
+        || (duyulan.starts_with(&kok) && (0..=4).contains(&fark))
+        || benzerlik(duyulan, istenen) >= 0.75
+}
+
+/// Duyulan yazıda komut cümlesi ne kadar geçiyor (0..1). Sözcükler sırayla (araya bir sözcük girebilir) geçiyorsa
+/// 1; değilse cümleyle aynı boydaki en benzer parçanın harf benzerliği (0,95'i geçmez).
+pub fn uyum(duyulan: &str, cumle: &str) -> f64 {
+    let (d, c) = (sade(duyulan), sade(cumle));
+    let dw: Vec<&str> = d.split(' ').filter(|w| !w.is_empty()).collect();
+    // "YouTube'u aç" → "youtube u aç": tek harflik ekler aranmaz.
+    let cw: Vec<&str> = c.split(' ').filter(|w| w.len() > 1).collect();
+    if dw.is_empty() || cw.is_empty() {
+        return 0.0;
+    }
+    if format!(" {d} ").contains(&format!(" {c} ")) {
+        return 1.0;
+    }
+    let sirayla = (0..dw.len()).any(|bas| {
+        let mut i = bas;
+        cw.iter().all(|w| {
+            let yer = (i..(i + 2).min(dw.len())).find(|&j| sozcuk(dw[j], w));
+            yer.map(|j| i = j + 1).is_some()
+        })
+    });
+    if sirayla {
+        return 0.98;
+    }
+    // Kısa cümlede fiil de duyulmuş olmalı: "YouTube'da izledim", "YouTube'u aç"a harf harf çok benziyor.
+    if cw.len() <= 3 && !dw.iter().any(|w| sozcuk(w, cw[cw.len() - 1])) {
+        return 0.0;
+    }
+    // Birleşik ya da ayrı yazılabilir ("you tube"): boşluklar sayılmaz.
+    let hedef = cw.concat();
+    let dw: Vec<&str> = dw.into_iter().filter(|w| w.len() > 1).collect();
+    let n = cw.len();
+    (n.saturating_sub(1).max(1)..=n + 1)
+        .filter(|&k| k <= dw.len())
+        .flat_map(|k| dw.windows(k).map(|w| w.concat()).collect::<Vec<_>>())
+        .map(|w| benzerlik(&w, &hedef))
+        .fold(0.0, f64::max)
+        .min(0.95)
+}
+
+/// Komut sayılması için gereken uyum. Klip cümlesi uzun ve benzersiz: "hasret", "kasete" gibi duyulsa da olur.
+const UYUM: f64 = 0.8;
+const UYUM_KLIP: f64 = 0.68;
+
+/// Duyulan yazıdaki komut.
+#[derive(Debug, PartialEq)]
+pub enum Is {
+    Klip,
+    Cizim,
+    /// `Mode::custom` içindeki sırası.
+    Ozel(usize),
+    /// İfade ve sonucu.
+    Hesap(String, String),
+    /// "hesapla" deyip durdu: işlem sonraki konuşmada.
+    HesapBekle,
+    HesapAnlasilmadi(String),
+}
+
+/// Yazıda dinlenen komutlardan biri var mı. `bekleyen`: az önce yalnız "hesapla" dendi.
+pub fn coz(yazi: &str, mode: &Mode, bekleyen: bool) -> Option<Is> {
+    if mode.clip && uyum(yazi, PHRASE) >= UYUM_KLIP {
+        return Some(Is::Klip);
+    }
+    let ozel = mode
+        .custom
+        .iter()
+        .enumerate()
+        .map(|(i, c)| (i, uyum(yazi, &c.phrase), c.phrase.len()))
+        .filter(|(_, u, _)| *u >= UYUM)
+        .max_by(|a, b| a.1.total_cmp(&b.1).then(a.2.cmp(&b.2)));
+    if let Some((i, _, _)) = ozel {
+        return Some(Is::Ozel(i));
+    }
+    if mode.draw && uyum(yazi, CIZIM) >= UYUM {
+        return Some(Is::Cizim);
+    }
+    if !mode.calc {
         return None;
     }
-    let start_of = |first: &str| {
-        words
-            .iter()
-            .find(|w| w["word"].as_str() == Some(first))
-            .or_else(|| words.first())
-            .and_then(|w| w["start"].as_f64())
-            .unwrap_or(0.0)
+    let kucuk = yazi.to_lowercase();
+    let islem = match hesapla_yeri(&kucuk) {
+        Some(i) => &kucuk[i..],
+        None if bekleyen => kucuk.as_str(),
+        None => return None,
     };
-    if grammar {
-        let padded = format!(" {text} ");
-        let (i, p) = phrases
-            .iter()
-            .enumerate()
-            .filter(|(_, p)| padded.contains(&format!(" {p} ")))
-            .max_by_key(|(_, p)| p.len())?;
-        let ws: Vec<&str> = p.split(' ').collect();
-        let confs: Vec<f64> = words
-            .iter()
-            .filter(|w| ws.contains(&w["word"].as_str().unwrap_or("")))
-            .filter_map(|w| w["conf"].as_f64())
-            .collect();
-        let c = confs.iter().sum::<f64>() / confs.len().max(1) as f64;
-        return (ADAY_CONF..MIN_CONF)
-            .contains(&c)
-            .then(|| (i, start_of(ws[0])));
+    if !islem.chars().any(char::is_alphanumeric) {
+        return Some(Is::HesapBekle);
     }
-    let (i, oran) = phrases
+    if let Some((ifade, sonuc)) = calc::command(&format!("hesapla {islem}")) {
+        return Some(Is::Hesap(ifade, sonuc));
+    }
+    // Sohbette geçen "hesapla bakalım" için uyarı çıkmasın: yalnız sayı söylendiyse.
+    sayi_var(islem).then(|| Is::HesapAnlasilmadi(yazi.trim().to_string()))
+}
+
+/// Yazıdaki (küçük harfli) "hesapla" sözcüğünün bittiği yer. Whisper bazen ayrı yazar.
+fn hesapla_yeri(s: &str) -> Option<usize> {
+    ["hesapla", "hesap la", "hesaplar mısın"]
         .iter()
-        .enumerate()
-        .map(|(i, p)| (i, en_iyi_benzerlik(&text, p)))
-        .max_by(|a, b| a.1.total_cmp(&b.1))?;
-    (oran >= 0.6).then(|| (i, start_of(phrases[i].split(' ').next().unwrap_or(""))))
+        .find_map(|t| {
+            s.match_indices(t).find_map(|(i, _)| {
+                let sinir = |c: Option<char>| !c.is_some_and(char::is_alphanumeric);
+                let son = i + t.len();
+                (sinir(s[..i].chars().last()) && sinir(s[son..].chars().next())).then_some(son)
+            })
+        })
 }
 
-/// Whisper'ın yazdığı metinde komut cümlesi geçiyor mu (küçük yazım farklarına izinli: %80 benzerlik).
-pub fn whisper_dogrular(metin: &str, phrase: &str) -> bool {
-    let t = normalize(metin);
-    format!(" {t} ").contains(&format!(" {phrase} ")) || en_iyi_benzerlik(&t, phrase) >= 0.8
+fn sayi_var(s: &str) -> bool {
+    const SAYI: [&str; 14] = [
+        "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz", "on", "yirmi", "otuz",
+        "elli", "yüz", "bin",
+    ];
+    s.chars().any(|c| c.is_ascii_digit()) || normalize(s).split(' ').any(|w| SAYI.contains(&w))
 }
 
-/// Metnin, cümleyle aynı kelime sayısındaki parçalarından cümleye en çok benzeyeninin benzerliği (0..1).
-fn en_iyi_benzerlik(text: &str, phrase: &str) -> f64 {
-    let tw: Vec<&str> = text.split(' ').collect();
-    let n = phrase.split(' ').count();
-    (n.saturating_sub(1)..=n + 1)
-        .filter(|&k| k > 0 && k <= tw.len())
-        .flat_map(|k| tw.windows(k).map(|w| w.join(" ")).collect::<Vec<_>>())
-        .map(|w| benzerlik(&w, phrase))
-        .fold(0.0, f64::max)
+/// Yazıda kaç kez "özür dilerim" denmiş. Whisper tekrarları bazen uydurur: süreye sığandan fazlası sayılmaz.
+pub fn ozur_say(yazi: &str, sn: f64) -> u32 {
+    let s = sade(yazi);
+    let w: Vec<&str> = s.split(' ').collect();
+    let n = w
+        .windows(2)
+        .filter(|p| benzerlik(p[0], "ozur") >= 0.7 && p[1].starts_with("diler"))
+        .count() as u32;
+    n.min((sn / 0.5).ceil() as u32)
+}
+
+/// Bir cümle yaklaşık kaç saniyede söylenir: (en hızlı, en yavaş).
+fn soyleme_suresi(cumle: &str) -> (f64, f64) {
+    let harf = cumle.chars().count() as f64;
+    (harf * 0.035, harf * 0.13 + 0.5)
+}
+
+/// Bu uzunlukta bir konuşma dinlenen komutlardan biri olabilir mi? Olamazsa Whisper hiç çalışmaz. Oyunda pay dar:
+/// takım konuşmasının çoğu Whisper'a gitmez, oyun yavaşlamaz.
+pub fn sure_uygun(sn: f64, mode: &Mode, oyunda: bool, bekleyen: bool) -> bool {
+    if mode.ozur || (bekleyen && sn < 10.0) {
+        return true;
+    }
+    let pay = if oyunda { 0.5 } else { 2.0 };
+    let olur = |cumle: &str| {
+        let (az, cok) = soyleme_suresi(cumle);
+        (az * 0.8..=cok + pay).contains(&sn)
+    };
+    (mode.clip && olur(PHRASE))
+        || (mode.draw && olur(CIZIM))
+        || (mode.calc && (0.4..=if oyunda { 6.0 } else { 10.0 }).contains(&sn))
+        || mode.custom.iter().any(|c| olur(&c.phrase))
+}
+
+/// Whisper'ın yazdığına güvenilir mi? Gürültüde ipucundaki cümleyi olduğu gibi yazabiliyor: o sürede
+/// söylenemeyecek kadar uzun ya da kendisinin de emin olmadığı yazı komut sayılmaz.
+pub fn guvenilir(h: &Heard, sn: f64) -> bool {
+    if h.text.chars().count() as f64 * 0.033 > sn + 0.15 {
+        return false;
+    }
+    let n = h.words.len();
+    n == 0 || h.words.iter().map(|w| w.1).sum::<f32>() / n as f32 >= 0.35
+}
+
+/// Whisper'a ipucu: dinlenen cümleler ("YouTube" gibi adlar doğru yazılsın).
+fn ipucu(mode: &Mode) -> String {
+    let mut p: Vec<String> = Vec::new();
+    if mode.ozur {
+        p.push("Özür dilerim.".into());
+    }
+    if mode.clip {
+        p.push("Bana haset getir, sana kaset getirdim.".into());
+    }
+    if mode.draw {
+        p.push("Çizim tahtası.".into());
+    }
+    if mode.calc {
+        // Örnek işlem yazma: Whisper belirsiz seste örneği kopyalıyordu ("bölü" → "+").
+        p.push("Hesapla. Artı, eksi, çarpı, bölü, yüzde, karekök, kaçtır.".into());
+    }
+    p.extend(mode.custom.iter().map(|c| format!("{}.", c.soz)));
+    p.join(" ")
 }
 
 /// Karakter düzeyinde benzerlik: 1 − düzenleme uzaklığı / uzun olanın uzunluğu.
@@ -658,13 +550,7 @@ pub fn run_custom(kind: &str, target: &str) -> Result<(), String> {
 fn wanted(app: &AppHandle) -> Mode {
     // FPS testinin "GMID uykuda" ölçümü: mikrofon da dinlenmez.
     if crate::uyku::durgun() {
-        return Mode {
-            clip: false,
-            calc: false,
-            draw: false,
-            ozur: false,
-            custom: Vec::new(),
-        };
+        return Mode::default();
     }
     let clip = settings(app).voice && app.state::<Replay>().lock().child.is_some();
     let db = app.state::<crate::db::Db>();
@@ -684,358 +570,302 @@ fn wanted(app: &AppHandle) -> Mode {
     }
 }
 
-/// Dilbilgisi sonucunda "hesapla" güvenle duyulduysa ondan sonraki sözler (boş olabilir: duraksadı) ve
-/// "hesapla"nın bittiği an (saniye; tanıyıcıya verilen sesin başından).
-pub fn calc_hit(json: &str, grammar: bool) -> Option<(String, f64)> {
-    let v = serde_json::from_str::<serde_json::Value>(json).ok()?;
-    let words = v["result"].as_array()?;
-    let at = words
-        .iter()
-        .position(|w| w["word"].as_str() == Some("hesapla"))?;
-    if grammar && words[at]["conf"].as_f64().unwrap_or(1.0) < HESAPLA_CONF {
-        return None;
-    }
-    let end = words[at]["end"].as_f64().unwrap_or(0.0);
-    let rest = words[at + 1..]
-        .iter()
-        .filter_map(|w| w["word"].as_str())
-        .filter(|w| *w != "[unk]")
-        .collect::<Vec<_>>()
-        .join(" ");
-    Some((rest, end))
+/// Ayar ekranındaki durum satırı: neyi dinlediği ve son duyduğu.
+fn dinliyor(mode: &Mode, son: Option<&str>) -> String {
+    let benim = (!mode.custom.is_empty()).then(|| format!("{} kendi komutun", mode.custom.len()));
+    let mut adlar: Vec<&str> = [
+        (
+            mode.clip,
+            "\u{201c}Bana haset getir, sana kaset getirdim\u{201d}",
+        ),
+        (mode.calc, "\u{201c}hesapla \u{2026}\u{201d}"),
+        (mode.draw, "\u{201c}çizim tahtası\u{201d}"),
+        (mode.ozur, "\u{201c}özür dilerim\u{201d}"),
+    ]
+    .into_iter()
+    .filter_map(|(on, n)| on.then_some(n))
+    .collect();
+    adlar.extend(benim.as_deref());
+    format!(
+        "Dinliyor: {}{}",
+        adlar.join(", "),
+        son.map(|s| format!(" \u{b7} {s}")).unwrap_or_default()
+    )
 }
 
-/// Son ~20 sn'nin sesi; Vosk'un zaman damgalarıyla geri sarıp "hesapla"dan sonrasını almak için.
-struct History {
-    buf: std::collections::VecDeque<i16>,
-    /// Tanıyıcıya bugüne dek verilen örnek sayısı (Vosk'un zaman tabanı).
-    fed: usize,
-}
-
-impl History {
-    const MAX: usize = 16_000 * 20;
-    fn push(&mut self, s: &[i16]) {
-        self.buf.extend(s.iter().copied());
-        self.fed += s.len();
-        let over = self.buf.len().saturating_sub(Self::MAX);
-        self.buf.drain(..over);
-    }
-    /// `from` (örnek) anından bugüne kadarki ses.
-    fn since(&self, from: usize) -> Vec<i16> {
-        let back = self.fed.saturating_sub(from).min(self.buf.len());
-        self.buf
-            .iter()
-            .skip(self.buf.len() - back)
-            .copied()
-            .collect()
-    }
-}
-
-/// Seste kaç saniyelik konuşma var (20 ms'lik parçalardan sesi belirgin olanlar).
-fn voiced_secs(s: &[i16]) -> f64 {
-    let loud = s
-        .chunks(320)
-        .filter(|c| {
-            let e: f64 = c.iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / c.len().max(1) as f64;
-            e.sqrt() > 700.0
-        })
-        .count();
-    loud as f64 * 0.02
-}
-
-/// "hesapla"dan sonraki ses Whisper'la (sesle yazmanın modeli: hızlı konuşmayı da anlar) yazıya dökülür ve
-/// hesaplanır; Whisper yoksa küçük modelin duyduğu söz kullanılır. Dinlemeyi bekletmemek için ayrı iş parçacığında.
-fn solve(app: &AppHandle, audio: Vec<i16>, fallback: String) {
-    let app = app.clone();
-    std::thread::spawn(move || {
-        let heard = crate::dictation::hear_short(
-            &app,
-            &audio,
-            // Örnek işlem yazma: Whisper belirsiz seste örneği kopyalıyordu ("bölü" → "+").
-            "Hesapla. Artı, eksi, çarpı, bölü, yüzde, karekök, kaçtır.",
-        );
-        let text = match &heard {
-            Ok(t) => t.clone(),
+/// Konuşma parçalarını sırayla Whisper'a verir ve bulduğu komutu çalıştırır (dinlemeyi bekletmemek için ayrı
+/// iş parçacığında). Dinleyici kapanınca biter.
+fn yazici(app: &AppHandle, mode: &Mode, gelen: &Receiver<(Instant, Parca)>) {
+    let ipucu = ipucu(mode);
+    let mut bekleyen: Option<Instant> = None;
+    // Aynı komut art arda iki kez açılmasın.
+    let mut son_is: Option<(usize, Instant)> = None;
+    while let Ok((an, p)) = gelen.recv() {
+        // Whisper yetişemediyse eski sözler atlanır: dakikalar sonra klip alınmasın.
+        if !mode.ozur && an.elapsed() > Duration::from_secs(10) {
+            continue;
+        }
+        let bekliyor = bekleyen.is_some_and(|t: Instant| t.elapsed() < Duration::from_secs(10));
+        let oyunda = crate::panel::oyun_acik(app);
+        if !sure_uygun(p.sn, mode, oyunda, bekliyor) {
+            continue;
+        }
+        let basla = Instant::now();
+        let h = match crate::dictation::komut_duy(app, &p.ses, &ipucu) {
+            Ok(Some(h)) => h,
+            Ok(None) => continue,
             Err(e) => {
-                crate::log!(
-                    "Sesli hesap: Whisper kullanılamadı ({e}), küçük modelin duyduğu kullanılıyor"
-                );
-                fallback.clone()
+                crate::log!("Sesli komut: Whisper yazamadı: {e}");
+                set(Some(dinliyor(
+                    mode,
+                    Some("Whisper yanıt vermedi, bir daha söyle"),
+                )));
+                continue;
             }
         };
-        let solved = crate::dictation::calc::command(&format!("hesapla {text}"))
-            .or_else(|| crate::dictation::calc::command(&format!("hesapla {fallback}")));
-        match solved {
-            Some((expr, result)) => {
-                crate::log!("Sesli hesap: {expr} = {result} (duyulan: {text})");
-                crate::overlay::show_toast(&app, "calc", &format!("{expr} ="), result);
-            }
-            None => {
-                crate::log!("Sesli hesap anlaşılmadı: {text}");
-                let shown = if text.trim().is_empty() {
-                    fallback
-                } else {
-                    text
-                };
-                crate::overlay::show_toast(
-                    &app,
-                    "calc",
-                    "Anlaşılmadı",
-                    format!("\u{201c}{}\u{201d} — tekrar dene", shown.trim()),
-                );
-            }
+        let yazi = h.text.trim();
+        if yazi.is_empty() || !guvenilir(&h, p.sn) {
+            continue;
         }
-    });
+        if mode.ozur {
+            let n = ozur_say(yazi, p.sn);
+            OZUR_SAYI.fetch_add(n, std::sync::atomic::Ordering::Relaxed);
+        }
+        let is = coz(yazi, mode, bekliyor);
+        let ne = is
+            .as_ref()
+            .map(|i| yap(app, mode, i, &mut son_is))
+            .unwrap_or_default();
+        bekleyen = matches!(is, Some(Is::HesapBekle)).then(Instant::now);
+        if is.is_some() {
+            // Komut kullanılıyor: sesle yazmanın ekran kartındaki modeli (açıksa) bellekte kalsın.
+            app.state::<Dictation>().engine.touch();
+            crate::log!(
+                "Sesli komut: {ne} ({:.1} sn ses, {:.1} sn'de yazıldı)",
+                p.sn,
+                basla.elapsed().as_secs_f64()
+            );
+        }
+        let kisa: String = yazi.chars().take(70).collect();
+        set(Some(dinliyor(
+            mode,
+            Some(&format!(
+                "Son duyduğum: \u{201c}{kisa}\u{201d}{}",
+                if ne.is_empty() {
+                    String::new()
+                } else {
+                    format!(" \u{2192} {ne}")
+                }
+            )),
+        )));
+    }
 }
 
-/// Küçük modelin emin olamadığı kendi komutunu Whisper'la (sesle yazmanın modeli) doğrular; doğruysa açar.
-/// Whisper kurulu değilse sessizce vazgeçer (yalnız kayıt). Dinlemeyi bekletmemek için ayrı iş parçacığında.
-fn whisperla_dogrula(app: &AppHandle, audio: Vec<i16>, c: Custom) {
-    // Oyunda yalnız bir tahmin için ekran kartına model yüklenmez (oyun o an takılıyordu).
-    if crate::panel::oyun_acik(app) && !app.state::<crate::dictation::Dictation>().engine.hazir() {
-        return;
-    }
-    let app = app.clone();
-    std::thread::spawn(move || {
-        match crate::dictation::hear_short(&app, &audio, &format!("{}.", c.phrase)) {
-            Ok(t) if whisper_dogrular(&t, &c.phrase) => {
-                crate::log!(
-                    "Kendi sesli komutu (Whisper doğruladı: {t}): \u{201c}{}\u{201d} \u{2192} {}",
-                    c.phrase,
-                    c.target
-                );
-                match run_custom(&c.kind, &c.target) {
-                    Ok(()) => crate::overlay::show_toast(
-                        &app,
-                        "mic",
-                        &format!("\u{201c}{}\u{201d}", c.phrase),
-                        "Açılıyor\u{2026}",
-                    ),
-                    Err(e) => crate::overlay::show_toast(&app, "mic", "Komut açılamadı", e),
+/// Komutu çalıştırır; ne yapıldığını döner (durum satırı ve günlük).
+fn yap(app: &AppHandle, mode: &Mode, is: &Is, son: &mut Option<(usize, Instant)>) -> String {
+    let bildir = |simge: &str, baslik: &str, yazi: String| {
+        crate::overlay::show_toast(app, simge, baslik, yazi);
+    };
+    match is {
+        Is::Klip => {
+            save_clip(app);
+            "klip alındı".into()
+        }
+        Is::Cizim => {
+            crate::window::open_draw(app);
+            "çizim tahtası açıldı".into()
+        }
+        Is::Ozel(i) => {
+            if son.is_some_and(|(j, t)| j == *i && t.elapsed() < Duration::from_secs(4)) {
+                return "zaten açılıyor".into();
+            }
+            *son = Some((*i, Instant::now()));
+            let c = &mode.custom[*i];
+            let ad = format!("\u{201c}{}\u{201d}", c.soz);
+            match run_custom(&c.kind, &c.target) {
+                Ok(()) => {
+                    bildir("mic", &ad, "Açılıyor\u{2026}".into());
+                    format!("{ad} açıldı")
+                }
+                Err(e) => {
+                    bildir("mic", "Komut açılamadı", e.clone());
+                    format!("{ad} açılamadı: {e}")
                 }
             }
-            Ok(t) => crate::log!(
-                "Sesli komut adayı Whisper'da tutmadı: {t} (beklenen: {})",
-                c.phrase
-            ),
-            Err(e) => crate::log!("Sesli komut adayı doğrulanamadı (Whisper: {e})"),
         }
-    });
+        Is::Hesap(ifade, sonuc) => {
+            bildir("calc", &format!("{ifade} ="), sonuc.clone());
+            format!("{ifade} = {sonuc}")
+        }
+        Is::HesapBekle => "işlemi söyle".into(),
+        Is::HesapAnlasilmadi(yazi) => {
+            let yazi: String = yazi.chars().take(80).collect();
+            bildir(
+                "calc",
+                "Anlaşılmadı",
+                format!("\u{201c}{yazi}\u{201d} — tekrar dene"),
+            );
+            "anlaşılmadı".into()
+        }
+    }
 }
 
-/// Arka planda: kayıt açıkken mikrofonu dinler.
+/// Komutları önceki sürümlerde dinleyen programın dosyaları (`<veri>\Vosk`) silinir. Yalnız GMID'in indirdikleri:
+/// klasöre başka bir şey konduysa o kalır.
+fn eski_dinleyiciyi_sil(kok: &Path) {
+    let d = kok.join("Vosk");
+    if !d.is_dir() {
+        return;
+    }
+    for f in [
+        "libvosk.dll",
+        "libgcc_s_seh-1.dll",
+        "libstdc++-6.dll",
+        "libwinpthread-1.dll",
+        "vosk.zip",
+        "model.zip",
+    ] {
+        let _ = std::fs::remove_file(d.join(f));
+    }
+    for k in ["model", "acilan"] {
+        let _ = std::fs::remove_dir_all(d.join(k));
+    }
+    let _ = std::fs::remove_dir(&d);
+    crate::log!(
+        "Sesli komut: eski dinleyicinin dosyaları {}",
+        if d.exists() {
+            "kısmen silindi"
+        } else {
+            "silindi"
+        }
+    );
+}
+
+/// Arka planda: açık bir sesli komut varken mikrofonu dinler.
 pub fn start(app: &AppHandle) {
     let app = app.clone();
     let _ = std::thread::Builder::new()
-        .name("klip-sesli-komut".into())
-        .spawn(move || loop {
-            // Beklenmedik bir hata iş parçacığını sessizce öldürmesin: ekranda görünsün.
-            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&app)));
-            if let Err(p) = r {
-                let msg = p
-                    .downcast_ref::<&str>()
-                    .map(|s| s.to_string())
-                    .or_else(|| p.downcast_ref::<String>().cloned())
-                    .unwrap_or_default();
-                crate::log!("Sesli klip komutu çöktü: {msg}");
-                set(Some(format!(
-                    "Sesli komut çöktü: {msg} (10 dk sonra yeniden denenecek)"
-                )));
-                std::thread::sleep(Duration::from_secs(600));
+        .name("sesli-komut".into())
+        .spawn(move || {
+            eski_dinleyiciyi_sil(app.state::<DataDir>().root());
+            loop {
+                // Beklenmedik bir hata iş parçacığını sessizce öldürmesin: ekranda görünsün.
+                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&app)));
+                if let Err(p) = r {
+                    let msg = p
+                        .downcast_ref::<&str>()
+                        .map(|s| s.to_string())
+                        .or_else(|| p.downcast_ref::<String>().cloned())
+                        .unwrap_or_default();
+                    crate::log!("Sesli komut çöktü: {msg}");
+                    set(Some(format!(
+                        "Sesli komut çöktü: {msg} (10 dk sonra yeniden denenecek)"
+                    )));
+                    std::thread::sleep(Duration::from_secs(600));
+                }
             }
         });
 }
 
 fn run(app: &AppHandle) {
-    // Ses tanıma sürekli çalışır: işlemciyi oyundan arta kalan zamanda kullansın.
+    // Sürekli açık: işlemciyi oyundan arta kalan zamanda kullansın.
     crate::oncelik::is_parcacigini_dusur();
-    let mut engine: Option<Engine> = None;
-    let mut retry: Option<Instant> = None;
     loop {
-        if !wanted(app).any() {
+        let mode = wanted(app);
+        if !mode.any() {
+            app.state::<Dictation>().engine.komut_kapat();
             set(crate::oyunda::etkin().then(|| "Oyun açık: dinlenmiyor (en hafif)".into()));
             std::thread::sleep(Duration::from_secs(2));
             continue;
         }
-        if retry.is_some_and(|t| Instant::now() < t) {
-            std::thread::sleep(Duration::from_secs(2));
+        if !crate::dictation::komut_hazir(app) {
+            // Klip cümlesi varsayılan açık: onun için kimseye sormadan 190 MB inmez.
+            let istendi = mode.calc || mode.draw || mode.ozur || !mode.custom.is_empty();
+            if istendi {
+                crate::dictation::hizli_model(app);
+            }
+            set(Some(if istendi {
+                "Hazırlanıyor: Whisper iniyor (190 MB, bir kez)".into()
+            } else {
+                "Whisper kurulu değil: Ayarlar → Ses ve mikrofon → Sesle yazma ekranından kur"
+                    .into()
+            }));
+            std::thread::sleep(Duration::from_secs(3));
             continue;
         }
-        if engine.is_none() {
-            set(Some("Sesli komut hazırlanıyor\u{2026}".into()));
-            let ready = install(app).and_then(|(l, m)| {
-                set(Some("Sesli komut: Türkçe model yükleniyor\u{2026}".into()));
-                Engine::load(&l, &m)
-            });
-            match ready {
-                Ok(e) => engine = Some(e),
-                Err(e) => {
-                    crate::log!("Sesli klip komutu hazırlanamadı: {e}");
-                    set(Some(format!("Sesli komut hazırlanamadı: {e}")));
-                    retry = Some(Instant::now() + Duration::from_secs(600));
-                    continue;
-                }
-            }
-        }
-        if let Some(e) = &engine {
-            if let Err(err) = listen(app, e) {
-                set(Some(err));
-                retry = Some(Instant::now() + Duration::from_secs(10));
-            }
+        if let Err(e) = listen(app, &mode) {
+            set(Some(e));
+            std::thread::sleep(Duration::from_secs(10));
         }
     }
 }
 
+/// Dinlenecekler değişene kadar mikrofonu izler.
 #[cfg(windows)]
-fn listen(app: &AppHandle, e: &Engine) -> Result<(), String> {
+fn listen(app: &AppHandle, mode: &Mode) -> Result<(), String> {
     let mic = super::audio::Mic::open().ok_or("Mikrofon açılamadı")?;
-    let mode = wanted(app);
-    let Mode {
-        clip,
-        calc,
-        draw,
-        ozur,
-        ..
-    } = mode;
-    let (mut rec, unknown) = e.recognizer(&mode)?;
     crate::log!(
-        "Sesli komut dinliyor (klip: {clip}, hesap: {calc}, çizim: {draw}, özür: {ozur}, kendi komutları: {}, dilbilgisi: {})",
-        mode.custom.len(),
-        rec.grammar
+        "Sesli komut dinliyor (klip: {}, hesap: {}, çizim: {}, özür: {}, kendi komutları: {})",
+        mode.clip,
+        mode.calc,
+        mode.draw,
+        mode.ozur,
+        mode.custom.len()
     );
-    let phrases: Vec<&str> = mode.custom.iter().map(|c| c.phrase.as_str()).collect();
-    let mine = (!phrases.is_empty()).then(|| format!("{} kendi komutun", phrases.len()));
-    let mut names: Vec<&str> = [
-        (
-            clip,
-            "\u{201c}Bana haset getir, sana kaset getirdim\u{201d}",
-        ),
-        (calc, "\u{201c}hesapla \u{2026}\u{201d}"),
-        (draw, "\u{201c}çizim tahtası\u{201d}"),
-        (ozur, "\u{201c}özür dilerim\u{201d}"),
-    ]
-    .into_iter()
-    .filter_map(|(on, n)| on.then_some(n))
-    .collect();
-    names.extend(mine.as_deref());
-    let mut ready = format!("Dinliyor: {}", names.join(", "));
-    if !unknown.is_empty() {
-        ready += &format!(
-            " \u{b7} Ses modelinin bilmediği kelime: {} (daha az isabetli serbest tanıma)",
-            unknown.join(", ")
-        );
-    }
-    let ready = ready.as_str();
-    set(Some(ready.into()));
-    // "hesapla" deyip duraksayınca işlem bir sonraki sözde gelir (o andan itibaren ses alınır).
-    let mut armed: Option<(Instant, usize)> = None;
-    let mut hist = History {
-        buf: std::collections::VecDeque::new(),
-        fed: 0,
-    };
-    let mut q = std::collections::VecDeque::new();
+    set(Some(dinliyor(mode, None)));
+    // Kuyruk kısa: Whisper yetişemezse yeni sözler beklemez, düşer.
+    let (ver, al) = sync_channel(if mode.ozur { 16 } else { 3 });
+    let (app2, mode2) = (app.clone(), mode.clone());
+    let is = std::thread::Builder::new()
+        .name("sesli-komut-yazici".into())
+        .spawn(move || yazici(&app2, &mode2, &al))
+        .map_err(|e| e.to_string())?;
+    let r = dinle(app, mode, &mic, &ver);
+    drop(ver);
+    // Süren yazı bitsin: yeni dinleyicinin durum satırının üstüne yazmasın.
+    let _ = is.join();
+    r
+}
+
+#[cfg(windows)]
+fn dinle(
+    app: &AppHandle,
+    mode: &Mode,
+    mic: &super::audio::Mic,
+    ver: &SyncSender<(Instant, Parca)>,
+) -> Result<(), String> {
+    let d = app.state::<Dictation>();
+    let mut ayirici = Ayirici::new(if mode.calc { 11.0 } else { 8.0 }, mode.ozur);
+    let mut q = VecDeque::new();
     let mut buf: Vec<i16> = Vec::new();
-    let mut checked = Instant::now();
-    // Aynı komut art arda iki kez açılmasın.
-    let mut last_run: Option<(usize, Instant)> = None;
-    // Son Whisper doğrulaması (art arda yığılmasın).
-    let mut dogrulama: Option<Instant> = None;
+    let mut bakildi = Instant::now();
     loop {
         std::thread::sleep(Duration::from_millis(50));
-        if checked.elapsed() >= Duration::from_secs(1) {
-            checked = Instant::now();
-            if wanted(app) != mode {
+        if bakildi.elapsed() >= Duration::from_secs(1) {
+            bakildi = Instant::now();
+            if wanted(app) != *mode {
                 return Ok(());
             }
+            d.engine.komut_bossa_kapat();
         }
         if !mic.read(&mut q) {
-            return Err("Mikrofon koptu".into());
+            return Err("Mikrofon koptu, yeniden bağlanıyor".into());
         }
         downsample(&mut q, &mut buf);
-        if buf.len() >= 1600 {
-            hist.push(&buf);
-            if let Some(r) = rec.feed(&buf) {
-                let ok = clip && heard(&r, rec.grammar);
-                if ozur {
-                    let n = ozur_say(&r, rec.grammar);
-                    if n > 0 {
-                        OZUR_SAYI.fetch_add(n, std::sync::atomic::Ordering::Relaxed);
-                    }
-                }
-                if let Some(i) = custom_hit(&r, &phrases, rec.grammar).filter(|i| {
-                    !last_run.is_some_and(|(j, t)| j == *i && t.elapsed() < Duration::from_secs(4))
-                }) {
-                    last_run = Some((i, Instant::now()));
-                    let c = &mode.custom[i];
-                    crate::log!(
-                        "Kendi sesli komutu: \u{201c}{}\u{201d} \u{2192} {}",
-                        c.phrase,
-                        c.target
-                    );
-                    match run_custom(&c.kind, &c.target) {
-                        Ok(()) => crate::overlay::show_toast(
-                            app,
-                            "mic",
-                            &format!("\u{201c}{}\u{201d}", c.phrase),
-                            "Açılıyor\u{2026}",
-                        ),
-                        Err(e) => crate::overlay::show_toast(app, "mic", "Komut açılamadı", e),
-                    }
-                } else if let Some((i, start)) = custom_near(&r, &phrases, rec.grammar)
-                    .filter(|_| dogrulama.map_or(true, |t| t.elapsed() > Duration::from_secs(3)))
-                {
-                    // Küçük model emin değil: cümlenin başından bu yana sesi Whisper'a sor.
-                    dogrulama = Some(Instant::now());
-                    let from = ((start - 0.3).max(0.0) * RATE as f64) as usize;
-                    let c = mode.custom[i].clone();
-                    whisperla_dogrula(app, hist.since(from), c);
-                }
-                if draw && draw_heard(&r, rec.grammar) {
-                    crate::log!("Sesli komut: çizim tahtası açılıyor");
-                    crate::window::open_draw(app);
-                }
-                if calc {
-                    let text = said(&r).replace("[unk]", " ");
-                    if let Some((rest, end)) = calc_hit(&r, rec.grammar) {
-                        let from = (end * RATE as f64) as usize;
-                        let audio = hist.since(from);
-                        if rest.trim().is_empty() && voiced_secs(&audio) < 0.3 {
-                            // "hesapla" deyip durdu: işlem sonraki sözde.
-                            armed = Some((Instant::now(), from));
-                        } else {
-                            armed = None;
-                            solve(app, audio, rest);
-                        }
-                    } else if let Some((_, from)) = armed
-                        .filter(|(t, _)| t.elapsed() < Duration::from_secs(8))
-                        .filter(|_| !text.trim().is_empty())
-                    {
-                        armed = None;
-                        solve(app, hist.since(from), text.trim().to_string());
-                    }
-                }
-                let text = said(&r);
-                if !text.is_empty() {
-                    crate::log!(
-                        "Sesli komut duydu ({}): {r}",
-                        if ok { "klip" } else { "eşleşmedi" }
-                    );
-                    set(Some(format!(
-                        "{ready} \u{b7} Son duyduğum: \u{201c}{text}\u{201d}{}",
-                        if ok { " \u{2192} klip alındı" } else { "" }
-                    )));
-                }
-                if ok {
-                    save_clip(app);
-                }
+        // Tuşa basılı tutarak yazdırılan söz komut değildir ("hesapla" yazılmak istenmiş olabilir).
+        if d.mesgul() {
+            ayirici.birak();
+        } else {
+            for p in ayirici.ver(&buf) {
+                let _ = ver.try_send((Instant::now(), p));
             }
-            buf.clear();
         }
+        buf.clear();
     }
 }
 
 #[cfg(not(windows))]
-fn listen(_app: &AppHandle, _e: &Engine) -> Result<(), String> {
+fn listen(_app: &AppHandle, _mode: &Mode) -> Result<(), String> {
     Err("yalnız Windows".into())
 }
 
@@ -1043,172 +873,286 @@ fn listen(_app: &AppHandle, _e: &Engine) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn phrase_is_recognized() {
-        let w = |c: [f64; 6]| {
-            let words: Vec<String> = WORDS
+    fn ozel(c: &[&str]) -> Mode {
+        Mode {
+            custom: c
                 .iter()
-                .zip(c)
-                .map(|(w, c)| format!(r#"{{"conf":{c},"word":"{w}"}}"#))
-                .collect();
-            format!(r#"{{"result":[{}],"text":"{PHRASE}"}}"#, words.join(","))
+                .map(|p| Custom {
+                    phrase: normalize(p),
+                    soz: p.to_string(),
+                    kind: "url".into(),
+                    target: "https://ornek.com".into(),
+                    on: true,
+                })
+                .collect(),
+            ..Mode::default()
+        }
+    }
+
+    fn ton(n: usize, g: f64) -> Vec<i16> {
+        (0..n)
+            .map(|i| (g * (i as f64 * 0.09).sin()) as i16)
+            .collect()
+    }
+
+    #[test]
+    fn klip_cumlesi() {
+        let m = Mode {
+            clip: true,
+            ..Mode::default()
         };
-        assert!(heard(&w([1.0, 0.6, 1.0, 0.9, 1.0, 0.95]), true));
-        assert!(!heard(&w([0.5, 0.4, 0.6, 0.5, 0.9, 0.9]), true));
-        // Yalnız "kaset getirdim" yetmez.
-        assert!(!heard(r#"{"text":"[unk] kaset getirdim"}"#, true));
-        assert!(!heard(r#"{"text":"[unk]"}"#, true));
-        assert!(!heard(r#"{"text":""}"#, true));
-        // Serbest tanıma: kökler yeter.
-        assert!(heard(
-            r#"{"text":"bana hasat getir sana kaseti getirdim"}"#,
-            false
-        ));
-        assert!(!heard(r#"{"text":"kaset getirdim"}"#, false));
-        assert!(!heard(r#"{"text":"sana kasa getirdim"}"#, false));
-        assert!(!heard("bozuk", false));
-        assert_eq!(said(r#"{"text":"[unk] kaset [unk]"}"#), "kaset");
-        assert_eq!(said(r#"{"text":"[unk]"}"#), "");
+        for s in [
+            "Bana haset getir, sana kaset getirdim.",
+            "Bana hasret getir sana kaset getirdim",
+            "bana haset getir, sana kasette getirdim!",
+            "Off, bana haset getir sana kaset getirdim.",
+            "Bana aset getir sana kaset getirdim",
+        ] {
+            assert_eq!(coz(s, &m, false), Some(Is::Klip), "{s}");
+        }
+        for s in [
+            "Bana su getir.",
+            "sana kahve getirdim",
+            "Kaset getirdim.",
+            "Bana bir tane mermi getir sana can vereyim",
+            "",
+        ] {
+            assert_eq!(coz(s, &m, false), None, "{s}");
+        }
     }
 
     #[test]
     fn kendi_komutlari() {
         assert_eq!(normalize("  YouTube'u   AÇ! "), "youtube u aç");
         assert_eq!(normalize("İnternet IŞIK"), "internet ışık");
-        let p = ["müzik aç", "oyun müzik aç"];
-        let j = |t: &str, c: f64| {
-            let w: Vec<String> = t
-                .split(' ')
-                .map(|w| format!(r#"{{"word":"{w}","conf":{c}}}"#))
-                .collect();
-            format!(r#"{{"text":"{t}","result":[{}]}}"#, w.join(","))
+        let m = ozel(&[
+            "müzik aç",
+            "YouTube'u aç",
+            "oyun müziği aç",
+            "müziği kapat",
+            "video sitesini aç",
+        ]);
+        let ne = |s: &str| match coz(s, &m, false) {
+            Some(Is::Ozel(i)) => Some(m.custom[i].soz.as_str()),
+            _ => None,
         };
-        assert_eq!(custom_hit(&j("müzik aç", 0.9), &p, true), Some(0));
-        assert_eq!(custom_hit(&j("oyun müzik aç", 0.9), &p, true), Some(1));
-        assert_eq!(custom_hit(&j("müzik aç", 0.4), &p, true), None);
-        assert_eq!(
-            custom_hit(r#"{"text":"şimdi müzik açsana"}"#, &p, false),
-            None
-        );
-        assert_eq!(
-            custom_hit(r#"{"text":"tamam müzik aç lütfen"}"#, &p, false),
-            Some(0)
-        );
+        for (s, k) in [
+            ("Müzik aç.", "müzik aç"),
+            ("Müziği aç.", "müzik aç"),
+            ("Müziği açar mısın?", "müzik aç"),
+            ("muzik ac", "müzik aç"),
+            ("Tamam, müzik açsana.", "müzik aç"),
+            ("YouTube'u aç.", "YouTube'u aç"),
+            ("YouTube aç", "YouTube'u aç"),
+            ("You Tube'u aç", "YouTube'u aç"),
+            ("Oyun müziğini aç.", "oyun müziği aç"),
+            ("Müziği kapat.", "müziği kapat"),
+            ("Müziği kapatır mısın?", "müziği kapat"),
+            ("Video sitesini açar mısın", "video sitesini aç"),
+        ] {
+            assert_eq!(ne(s), Some(k), "{s}");
+        }
+        for s in [
+            "Müzik çok güzel.",
+            "Bugün hava çok güzel.",
+            "Müzik açık kalsın.",
+            "Kapıyı aç.",
+            "YouTube'da izledim.",
+            "Aç.",
+        ] {
+            assert_eq!(ne(s), None, "{s}");
+        }
         assert!(run_custom("url", "javascript:alert(1)").is_err());
-        // Yarım duyulan: dilbilgisinde düşük güven, serbestte benzer söz → Whisper'a sorulacak aday.
-        assert_eq!(
-            custom_near(&j("müzik aç", 0.5), &p, true).map(|x| x.0),
-            Some(0)
-        );
-        assert_eq!(custom_near(&j("müzik aç", 0.9), &p, true), None);
-        assert_eq!(custom_near(&j("müzik aç", 0.2), &p, true), None);
-        assert_eq!(
-            custom_near(r#"{"text":"şimdi müzik açsana"}"#, &p, false).map(|x| x.0),
-            Some(0)
-        );
-        assert_eq!(
-            custom_near(r#"{"text":"bugün hava güzel"}"#, &p, false),
-            None
-        );
-        assert!(whisper_dogrular("Müzik aç.", "müzik aç"));
-        assert!(whisper_dogrular("tamam müzik açç lütfen", "müzik aç"));
-        assert!(!whisper_dogrular("Bugün hava çok güzel.", "müzik aç"));
         assert!(run_custom("url", "file:///c:/x").is_err());
         assert!(run_custom("app", "/yok/boyle/bir/dosya.exe").is_err());
         assert!(run_custom("komut", "x").is_err());
     }
 
     #[test]
-    fn ozur_sayilir() {
-        let j = |c: f64| {
-            format!(
-                r#"{{"text":"özür dilerim özür dilerim","result":[{{"word":"özür","conf":1.0}},{{"word":"dilerim","conf":{c}}},{{"word":"özür","conf":0.9}},{{"word":"dilerim","conf":0.8}}]}}"#
-            )
+    fn cizim_ve_hesap() {
+        let m = Mode {
+            draw: true,
+            calc: true,
+            ..Mode::default()
         };
-        assert_eq!(ozur_say(&j(0.9), true), 2);
-        assert_eq!(ozur_say(&j(0.3), true), 1);
-        assert_eq!(ozur_say(r#"{"text":"özür dilerim"}"#, false), 1);
-        assert_eq!(ozur_say(r#"{"text":"[unk]","result":[]}"#, true), 0);
-        assert_eq!(ozur_say("bozuk", true), 0);
-    }
-
-    #[test]
-    fn draw_phrase_is_heard() {
-        let j = |c: f64| {
-            format!(
-                r#"{{"text":"çizim tahtası","result":[{{"word":"çizim","conf":{c}}},{{"word":"tahtası","conf":{c}}}]}}"#
-            )
+        assert_eq!(coz("Çizim tahtası.", &m, false), Some(Is::Cizim));
+        assert_eq!(coz("Çizim tahtasını aç.", &m, false), Some(Is::Cizim));
+        assert_eq!(coz("Tahtayı sil", &m, false), None);
+        let sonuc = |s: &str, b: bool| match coz(s, &m, b) {
+            Some(Is::Hesap(_, r)) => Some(r),
+            _ => None,
         };
-        assert!(draw_heard(&j(0.9), true));
-        assert!(!draw_heard(&j(0.5), true));
-        assert!(!draw_heard(
-            r#"{"text":"tahta","result":[{"word":"tahta","conf":1.0}]}"#,
-            true
-        ));
-        assert!(draw_heard(r#"{"text":"bir çizim tahtası açsana"}"#, false));
-    }
-
-    #[test]
-    fn calc_words_follow_hesapla() {
-        let j = |c: f64| {
-            format!(
-                r#"{{"text":"şey hesapla yirmi artı yirmi","result":[{{"word":"şey","conf":1.0}},{{"word":"hesapla","conf":{c}}},{{"word":"yirmi","conf":1.0}},{{"word":"artı","conf":1.0}},{{"word":"yirmi","conf":1.0}}]}}"#
-            )
-        };
-        let rest = |j: &str, g: bool| calc_hit(j, g).map(|(r, _)| r);
-        assert_eq!(rest(&j(0.95), true).as_deref(), Some("yirmi artı yirmi"));
-        assert_eq!(rest(&j(0.4), true), None);
-        assert_eq!(rest(&j(0.4), false).as_deref(), Some("yirmi artı yirmi"));
-        let none = r#"{"text":"merhaba","result":[{"word":"merhaba","conf":1.0}]}"#;
-        assert_eq!(rest(none, true), None);
-    }
-
-    #[test]
-    fn history_rewinds_by_vosk_time() {
-        let mut h = History {
-            buf: Default::default(),
-            fed: 0,
-        };
-        h.push(&[1; 16_000]);
-        h.push(&[2; 8_000]);
-        assert_eq!(h.since(16_000), vec![2; 8_000]);
-        assert_eq!(h.since(0).len(), 24_000);
-    }
-
-    #[test]
-    fn both_model_layouts_are_found() {
-        let root = std::env::temp_dir().join(format!("gmid-vosk-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let old = root.join("eski").join("vosk-model-small-tr-0.3");
-        let new = root.join("yeni").join("vosk-model").join("am");
-        std::fs::create_dir_all(&old).unwrap();
-        std::fs::create_dir_all(&new).unwrap();
-        std::fs::write(old.join("final.mdl"), b"").unwrap();
-        std::fs::write(new.join("final.mdl"), b"").unwrap();
-        assert_eq!(find_model(&root.join("eski"), 3), Some(old));
         assert_eq!(
-            find_model(&root.join("yeni"), 3),
-            Some(root.join("yeni").join("vosk-model"))
+            sonuc("Hesapla, yirmi artı yirmi.", false).as_deref(),
+            Some("40")
         );
-        assert_eq!(find_model(&root.join("yok"), 3), None);
-        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(sonuc("Şey, HESAPLA 20 x 3", false).as_deref(), Some("60"));
+        assert_eq!(coz("Hesapla.", &m, false), Some(Is::HesapBekle));
+        assert_eq!(sonuc("120 bölü 4", true).as_deref(), Some("30"));
+        assert_eq!(sonuc("120 bölü 4", false), None);
+        assert_eq!(coz("Hesapla bakalım ne tutuyor", &m, false), None);
+        assert_eq!(coz("Hesapladım ben onu, 20 lira", &m, false), None);
+        assert!(matches!(
+            coz("Hesapla 20 elma", &m, false),
+            Some(Is::HesapAnlasilmadi(_))
+        ));
+        // Kapalı komut dinlenmez.
+        assert_eq!(coz("Çizim tahtası", &Mode::default(), false), None);
+    }
+
+    #[test]
+    fn ozur_sayilir() {
+        assert_eq!(
+            ozur_say("Özür dilerim, özür dilerim. Özür dilerim!", 3.0),
+            3
+        );
+        assert_eq!(ozur_say("Özür dilerim", 1.0), 1);
+        assert_eq!(ozur_say("Dilerim iyisindir", 1.0), 0);
+        // Whisper'ın uydurduğu tekrar süreye sığmaz.
+        assert_eq!(ozur_say(&"özür dilerim ".repeat(40), 2.0), 4);
+    }
+
+    #[test]
+    fn uydurma_yazi_elenir() {
+        let h = |t: &str, g: f32| Heard {
+            text: t.into(),
+            words: t.split(' ').map(|w| (w.to_string(), g)).collect(),
+        };
+        assert!(guvenilir(&h("müzik aç", 0.8), 0.7));
+        assert!(!guvenilir(&h("müzik aç", 0.2), 0.7));
+        // 0,4 sn'lik bir gürültüye ipucunun tamamı yazılmış.
+        assert!(!guvenilir(
+            &h("bana haset getir sana kaset getirdim", 0.9),
+            0.4
+        ));
+        assert!(guvenilir(
+            &h("bana haset getir sana kaset getirdim", 0.9),
+            1.6
+        ));
+    }
+
+    #[test]
+    fn uzun_sohbet_whispera_gitmez() {
+        let k = Mode {
+            clip: true,
+            ..Mode::default()
+        };
+        assert!(sure_uygun(2.2, &k, true, false));
+        assert!(!sure_uygun(0.6, &k, true, false));
+        assert!(!sure_uygun(7.0, &k, true, false));
+        let m = ozel(&["müzik aç"]);
+        assert!(sure_uygun(0.8, &m, true, false));
+        assert!(!sure_uygun(3.0, &m, true, false));
+        assert!(sure_uygun(3.0, &m, false, false));
+        assert!(sure_uygun(3.0, &Mode::default(), true, true));
+    }
+
+    #[test]
+    fn konusma_ayrilir() {
+        // Hafif cızırtılı oda: konuşma yok.
+        let oda =
+            |n: usize| -> Vec<i16> { (0..n).map(|i| ((i * 7919 % 61) as i16) - 30).collect() };
+        let mut a = Ayirici::new(6.0, false);
+        assert!(a.ver(&oda(SN * 3)).is_empty());
+        // 1,2 sn konuşma, sonra sessizlik: tek parça, süresi doğru, başında pay var.
+        let mut s = ton(SN * 12 / 10, 3000.0);
+        s.extend(oda(SN));
+        let p = a.ver(&s);
+        assert_eq!(p.len(), 1);
+        assert!((1.0..1.5).contains(&p[0].sn), "{}", p[0].sn);
+        assert!(p[0].ses.len() > SN * 14 / 10);
+        // Kısık mikrofon ve iki ayrı söz; aradaki 0,3 sn'lik duraksama bölmez.
+        let mut s = ton(SN / 2, 300.0);
+        s.extend(oda(SN * 3 / 10));
+        s.extend(ton(SN / 2, 300.0));
+        s.extend(oda(SN));
+        s.extend(ton(SN / 2, 300.0));
+        s.extend(oda(SN));
+        // Akış küçük parçalarla da aynı sonucu verir.
+        let mut a = Ayirici::new(6.0, false);
+        a.ver(&oda(SN * 2));
+        let p: Vec<Parca> = s.chunks(777).flat_map(|c| a.ver(c)).collect();
+        assert_eq!(p.len(), 2);
+        assert!((1.1..1.6).contains(&p[0].sn), "{}", p[0].sn);
+        // Sürekli uğultulu mikrofon: uğultu konuşma sayılmaz, üstüne söylenen duyulur.
+        let ugultu = |n: usize| -> Vec<i16> {
+            let mut x = 12345u32;
+            (0..n)
+                .map(|_| {
+                    x = x.wrapping_mul(1_103_515_245).wrapping_add(12345);
+                    ((x >> 16) % 900) as i16 - 450
+                })
+                .collect()
+        };
+        let mut g = Ayirici::new(6.0, false);
+        assert!(g.ver(&ugultu(SN * 15)).is_empty());
+        let mut s: Vec<i16> = ton(SN, 3000.0)
+            .iter()
+            .zip(ugultu(SN))
+            .map(|(a, b)| a + b)
+            .collect();
+        s.extend(ugultu(SN));
+        let p = g.ver(&s);
+        assert_eq!(p.len(), 1);
+        assert!((0.8..1.3).contains(&p[0].sn), "{}", p[0].sn);
+        // Tık: konuşma değil.
+        let mut s = ton(1000, 9000.0);
+        s.extend(oda(SN));
+        assert!(a.ver(&s).is_empty());
+    }
+
+    #[test]
+    fn uzun_konusma_atilir_ya_da_bolunur() {
+        // Heceler: 0,25 sn ses, 0,1 sn ara.
+        let hece = |n: usize| -> Vec<i16> {
+            (0..n)
+                .flat_map(|_| {
+                    let mut v = ton(SN / 4, 3000.0);
+                    v.extend(vec![0i16; SN / 10]);
+                    v
+                })
+                .collect()
+        };
+        let mut s = vec![0i16; SN * 2];
+        s.extend(hece(40));
+        s.extend(vec![0i16; SN]);
+        let mut a = Ayirici::new(6.0, false);
+        assert!(a.ver(&s).is_empty());
+        // Atılan konuşmadan sonraki söz yine duyulur.
+        let mut t = hece(4);
+        t.extend(vec![0i16; SN]);
+        assert_eq!(a.ver(&t).len(), 1);
+        let mut a = Ayirici::new(6.0, true);
+        let p = a.ver(&s);
+        assert_eq!(p.len(), 3);
+        let toplam: usize = p.iter().map(|p| p.ses.len()).sum();
+        assert!(toplam >= SN * 14, "{toplam}");
+        // Bölünen yer hecelerin arası.
+        let uc = &p[0].ses[p[0].ses.len() - KARE / 4..];
+        assert!(uc.iter().all(|v| v.abs() < 3000));
+    }
+
+    #[test]
+    fn eski_dosyalar_silinir_baskasi_kalir() {
+        let kok = std::env::temp_dir().join(format!("gmid-eskises-{}", std::process::id()));
+        let d = kok.join("Vosk");
+        std::fs::create_dir_all(d.join("model").join("am")).unwrap();
+        std::fs::write(d.join("libvosk.dll"), b"x").unwrap();
+        eski_dinleyiciyi_sil(&kok);
+        assert!(!d.exists());
+        std::fs::create_dir_all(d.join("model")).unwrap();
+        std::fs::write(d.join("notum.txt"), b"x").unwrap();
+        eski_dinleyiciyi_sil(&kok);
+        assert!(d.join("notum.txt").exists() && !d.join("model").exists());
+        let _ = std::fs::remove_dir_all(&kok);
     }
 
     #[test]
     fn stereo_48k_becomes_mono_16k() {
-        let mut q: std::collections::VecDeque<i16> = [6, 6, 0, 0, 0, 0, 9].into_iter().collect();
+        let mut q: VecDeque<i16> = [6, 6, 0, 0, 0, 0, 9].into_iter().collect();
         let mut out = Vec::new();
         downsample(&mut q, &mut out);
         assert_eq!(out, vec![2]);
         assert_eq!(q.len(), 1);
-    }
-
-    /// `VOSK_LIB=/yol/libvosk.so cargo test vosk_loads -- --ignored`: kütüphane yüklenir, model yoksa hata.
-    #[test]
-    #[ignore]
-    fn vosk_loads() {
-        let lib = std::env::var("VOSK_LIB").expect("VOSK_LIB");
-        let r = Engine::load(Path::new(&lib), Path::new("/yok/model"));
-        assert_eq!(r.err().as_deref(), Some("Ses modeli açılamadı"));
     }
 }

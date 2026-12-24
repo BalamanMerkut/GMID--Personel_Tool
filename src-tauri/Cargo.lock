@@ -1791,7 +1791,6 @@ dependencies = [
  "flate2",
  "getrandom 0.4.3",
  "image",
- "libloading 0.8.9",
  "lopdf",
  "ort",
  "pdfium-render",

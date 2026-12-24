@@ -268,8 +268,8 @@
         <div class="ol">
           <b>Sesli komut: “Bana haset getir, sana kaset getirdim”</b>
           <span class="sub small">
-            {#if st.settings.voice && st.voice}{st.voice}{:else if st.settings.voice && st.running}Sesli komut başlatılıyor…{:else if st.settings.voice}Kayıt şu an kapalı; sesli komut kayıt açıkken dinler.{:else}Kayıt açıkken bu cümleyi söyleyince klip kaydedilir. Tanıma bilgisayarında
-              yapılır, ses dışarı gitmez (ilk seferde ~40 MB Türkçe model iner).{/if}
+            {#if st.settings.voice && st.voice}{st.voice}{:else if st.settings.voice && st.running}Sesli komut başlatılıyor…{:else if st.settings.voice}Kayıt şu an kapalı; sesli komut kayıt açıkken dinler.{:else}Kayıt açıkken bu cümleyi söyleyince klip kaydedilir. Whisper bilgisayarında
+              dinler, ses dışarı gitmez.{/if}
           </span>
         </div>
         <Switch label="Sesli komut" checked={st.settings.voice} disabled={busy} onchange={(v) => set({ voice: v })} />

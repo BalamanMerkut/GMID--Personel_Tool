@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 360, tarih: "2026-12-24", baslik: "Sesli komutları artık Whisper dinliyor", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Eski dinleyici tamamen kalktı; klip cümlesi, hesapla, çizim tahtası ve kendi komutların Whisper'la tanınıyor.", git: "settings/ses" },
+      { yazi: "Cümleyi birebir söylemen gerekmiyor: \"müzik aç\" yerine \"müziği açar mısın\" da olur." },
+      { yazi: "Hazır komutlar: YouTube, Spotify, Discord, Twitch, Netflix ve WhatsApp tek dokunuşla eklenir.", git: "settings/ses" },
+    ],
+  },
+  {
     v: 359, tarih: "2026-12-24", baslik: "Sesle yazma \"Hazırlanıyor\"da kalmıyor", nerede: "uygulama",
     maddeler: [
       { yazi: "Model hazır değilken sesle yazma başlamaz: \"Model yükleniyor\" yazar, hazır olunca \"Hazır, konuş\" der", git: "settings/ses" },

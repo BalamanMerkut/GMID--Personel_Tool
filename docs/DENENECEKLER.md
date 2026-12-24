@@ -189,7 +189,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Uygulamayı ve `gmid-sunucu-windows-x64.exe`'yi güncelle.
 - [ ] Yönetim → deneme hesabını seç → "Altın Salonu'ndan uzaklaştır" + "Hafif ceza: özür dileyince kalksın" (ör. 25) → Uygula.
 - [ ] Deneme hesabının uygulamasında tüm ekranı kaplayan ceza penceresi açılıyor mu (en geç 3 dk; Altın Salonu'na girince hemen)? Esc ya da Ctrl+K ile kapanmıyor mu?
-- [ ] İlk seferde "Mikrofon hazırlanıyor…" sonra "Dinliyor: özür dilerim" yazıyor mu (ses modeli ilk kez iniyorsa biraz sürer)?
+- [ ] İlk seferde "Mikrofon hazırlanıyor…" sonra "Dinliyor: özür dilerim" yazıyor mu (Whisper ilk kez iniyorsa biraz sürer)?
 - [ ] Mikrofona "özür dilerim" de → sayaç artıyor mu? Başka sözlerde artmıyor mu?
 - [ ] Sayaç dolunca pencere kapanıp "Uzaklaştırman kalktı" yazıyor mu? Discord yasağı da seçildiyse Discord'daki yasak kalkıyor mu?
 - [ ] Bir kez daha cezalandır, bu sefer yönetimden "Kaldır" → deneme hesabındaki pencere birkaç saniyede kapanıyor mu?
@@ -199,7 +199,6 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Cümle "video sitesini aç", Bağlantı "youtube.com" → Ekle → "Dene" tarayıcıda açıyor mu?
 - [ ] Program sekmesi → "Program seç…" ile bir .exe ya da kısayol seç → Ekle → Dene açıyor mu?
 - [ ] Mikrofona cümleyi söyle → birkaç saniye içinde açılıyor, sağ altta bildirim çıkıyor mu? Sohbette cümle geçmeyince açılmıyor mu?
-- [ ] Durum satırında "Ses modelinin bilmediği kelime: …" yazıyorsa o kelimeyi Türkçe bir sözle değiştir, tanıma daha iyi oluyor mu?
 - [ ] Bir komutun kutucuğunu kaldır → o cümle artık bir şey açmıyor mu?
 
 ## Bot her şeyi kendisi kursun (v0.231; yeni sunucu .exe'si gerekir)
@@ -908,3 +907,12 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] "En doğru (tam boy)" seçili bir arkadaşında dene: ilk dakikalarda yazılar hafif modelle gelmeli, sonra "Ekran kartı hazır" bildirimi çıkmalı.
 - [ ] Görev Yöneticisi'nde en çok bir tane büyük whisper-server olmalı; GMID'i tamamen kapatınca o da kapanmalı.
 - [ ] YouTube'da altyazısız bir videoda CC'ye bas: neyi beklediği (ses, model, yazı) saniyesiyle yazmalı ve altyazı gelmeli.
+
+## v0.360 · Sesli komutlar
+
+- [ ] Ayarlar → Ses ve mikrofon → Sesle yazma → Kendi sesli komutların: YouTube'a dokunup ekle, "YouTube'u aç" de. Açılıyor mu?
+- [ ] Aynı satırdaki "Son duyduğum" yazısı söylediğinle aynı mı?
+- [ ] "YouTube'u açar mısın" deyince de açılıyor mu?
+- [ ] "hesapla yirmi artı yirmi" ve "çizim tahtası" çalışıyor mu?
+- [ ] Oyunda "Bana haset getir, sana kaset getirdim" deyince klip alınıyor mu?
+- [ ] Arkadaşlarınla konuşurken kendi kendine bir şey açılıyor mu (açılmamalı)?

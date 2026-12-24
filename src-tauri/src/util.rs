@@ -51,6 +51,23 @@ pub fn background_process(cmd: &mut std::process::Command) {
     let _ = cmd;
 }
 
+/// Çalışan alt programın işlemci önceliğini düşürür. Açılışta değil sonra: düşük öncelikte model yüklemek,
+/// işlemci doluyken çok uzuyordu.
+pub fn onceligi_dusur(child: &std::process::Child) {
+    #[cfg(windows)]
+    unsafe {
+        use std::os::windows::io::AsRawHandle;
+        use windows::Win32::Foundation::HANDLE;
+        use windows::Win32::System::Threading::{SetPriorityClass, BELOW_NORMAL_PRIORITY_CLASS};
+        let _ = SetPriorityClass(
+            HANDLE(child.as_raw_handle() as *mut _),
+            BELOW_NORMAL_PRIORITY_CLASS,
+        );
+    }
+    #[cfg(not(windows))]
+    let _ = child;
+}
+
 /// Bu alt program GMID kapanınca (çökse, görev yöneticisinden kapatılsa ya da güncellense bile) kapansın:
 /// Windows "iş nesnesi"ne bağlanır. Whisper gibi gigabaytlarca bellek tutan sunucular arkada açık kalmasın.
 pub fn bizimle_kapansin(child: &std::process::Child) {

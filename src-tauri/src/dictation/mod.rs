@@ -15,7 +15,7 @@
 
 pub(crate) mod calc;
 pub mod engine;
-mod sound;
+pub(crate) mod sound;
 pub mod vocab;
 #[cfg(windows)]
 mod win;
@@ -352,6 +352,11 @@ impl Dictation {
             .unwrap_or_default()
     }
 
+    /// Sesle yazma o an dinliyor ya da yazıyor mu (söylenen, sesli komut sayılmasın)?
+    pub fn mesgul(&self) -> bool {
+        self.phase.lock().unwrap_or_else(|e| e.into_inner()).0 != "idle"
+    }
+
     /// Önceki dikte hâlâ işleniyor mu? 4 dakikadan uzun süren iş takılmış sayılır (yenisi engellenmez).
     fn is_busy(&self) -> bool {
         if !self.busy.load(Ordering::SeqCst) {
@@ -670,7 +675,10 @@ pub fn hizli_model(app: &AppHandle) {
     static INIYOR: AtomicBool = AtomicBool::new(false);
     static DENENDI: Mutex<Option<std::time::Instant>> = Mutex::new(None);
     let root = app.state::<DataDir>().root().to_path_buf();
-    if !cfg!(windows) || whisper::model_path(&root, whisper::find_model("small")).is_file() {
+    if !cfg!(windows)
+        || (whisper::model_path(&root, whisper::find_model("small")).is_file()
+            && whisper::server_exe(&root, false).is_file())
+    {
         return;
     }
     {
@@ -688,7 +696,7 @@ pub fn hizli_model(app: &AppHandle) {
         crate::overlay::show_osd(
             &app,
             "mic",
-            "Sesle yazma: hızlı yedek model iniyor (190 MB, bir kez)",
+            "Whisper'ın hızlı modeli iniyor (190 MB, bir kez)",
         );
         if let Err(e) = whisper::install(&app, &root, "small") {
             crate::log!("Sesle yazma: yedek model inmedi: {e}");
@@ -1172,19 +1180,38 @@ pub fn hear_timed(
         .transcribe_timed(dir.root(), &cfg, wav, language, prompt)
 }
 
-/// Kısa bir sesi (ör. sesli hesap) sesle yazmanın Whisper'ıyla yazıya döker. Model kurulu değilse ya da
-/// seste konuşma yoksa hata.
-pub fn hear_short(app: &AppHandle, samples: &[i16], prompt: &str) -> Result<String, String> {
-    let (from, to) = sound::speech_span(samples).ok_or("konuşma duyulmadı")?;
-    let (db, dir) = (app.state::<Db>(), app.state::<DataDir>());
-    let s = settings(&db);
-    let heard = app.state::<Dictation>().engine.transcribe(
-        dir.root(),
-        &for_dictation(app, &s.whisper),
-        &to_wav(&samples[from..to]),
+/// Sesli komut için: bir konuşma parçasını yazıya döker (`Engine::komut_yaz`). `None`: seste konuşma yok.
+pub fn komut_duy(
+    app: &AppHandle,
+    samples: &[i16],
+    prompt: &str,
+) -> Result<Option<engine::Heard>, String> {
+    let Some((from, to)) = sound::speech_span(samples) else {
+        return Ok(None);
+    };
+    let cfg = komut_ayari(app);
+    // Dil "otomatik"se Türkçe: iki kelimelik seste dil tahmini tutmuyor.
+    let lang = if cfg.lang == "en" { "en" } else { "tr" };
+    let mut heard = app.state::<Dictation>().engine.komut_yaz(
+        app.state::<DataDir>().root(),
+        &cfg,
+        &to_wav(&sound::prepare(&samples[from..to])),
         prompt,
+        lang,
     )?;
-    Ok(crate::transcript::parse::clean_dictation(&heard.text))
+    heard.text = crate::transcript::parse::clean_dictation(&heard.text);
+    Ok(Some(heard))
+}
+
+fn komut_ayari(app: &AppHandle) -> WhisperCfg {
+    for_dictation(app, &settings(&app.state::<Db>()).whisper)
+}
+
+/// Sesli komutları yazacak bir Whisper kurulu mu (ya da ekran kartında hazır mı)?
+pub fn komut_hazir(app: &AppHandle) -> bool {
+    app.state::<Dictation>()
+        .engine
+        .komut_yazabilir(app.state::<DataDir>().root(), &komut_ayari(app))
 }
 
 /// Whisper'ın sessizliğe uydurduğu kalıplar: tek başına İngilizce "Thank you." (Türkçe dikte ederken)

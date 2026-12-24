@@ -239,8 +239,8 @@
         <b><Icon name="calc" size={15} /> Tuşsuz hesap makinesi</b>
         <span class="sub small">
           Tuşa basmadan, konuşurken <b>"hesapla yirmi artı yirmi"</b> de; sonuç sağ altta çıkar. Mikrofonu bu
-          bilgisayarda dinler, sesi hiçbir yere göndermez.<Bilgi>Ctrl + Alt ile söylenen "hesapla" her zamanki gibi yazılır. İlk
-          açılışta küçük bir Türkçe model (~35 MB) indirilir.</Bilgi></span>
+          bilgisayarda dinler, sesi hiçbir yere göndermez.<Bilgi>Ctrl + Alt ile söylenen "hesapla" her zamanki gibi yazılır.
+          Whisper dinler, yalnız konuşma duyunca çalışır; kurulu değilse açınca kendiliğinden iner (190 MB, bir kez).</Bilgi></span>
         {#if (voiceCalc || voiceDraw) && calcState}<span class="sub small calc">{calcState}</span>{/if}
       </div>
       <Switch label="Tuşsuz hesap makinesi" checked={voiceCalc} onchange={setCalc} />
