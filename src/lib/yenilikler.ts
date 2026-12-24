@@ -17,6 +17,12 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 321, tarih: "2026-12-23", baslik: "Altınlar ve puanlar da korunur", nerede: "discord",
+    maddeler: [
+      { yazi: "Sunucunun veri dosyası bozulursa sunucu ve bot en yeni sağlam yedekten kendiliğinden açılır." },
+    ],
+  },
+  {
     v: 320, tarih: "2026-12-23", baslik: "Verilerin kaybolmaz", nerede: "uygulama",
     maddeler: [
       { yazi: "Elektrik kesilip veri dosyası bozulursa GMID kendini en yeni sağlam yedekten kurtarır." },

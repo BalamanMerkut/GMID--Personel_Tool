@@ -285,7 +285,7 @@ async fn main() {
         cik(0);
     }
     let ayar = ayar::Ayar::ortamdan();
-    let db = match db::Db::ac(&ayar.veritabani) {
+    let db = match yedek::ac(&ayar.veritabani) {
         Ok(d) => d,
         Err(e) => {
             eprintln!("Veritabanı açılamadı ({}): {e}", ayar.veritabani.display());
