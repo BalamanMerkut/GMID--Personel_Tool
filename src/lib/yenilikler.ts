@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 325, tarih: "2026-12-23", baslik: "Ders kaydı yarıda kalsa da kaybolmaz", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Ders sürerken elektrik gider ya da uygulama kapanırsa, o ana kadarki yazı sonraki açılışta Notlar'a konur.", git: "notes" },
+      { yazi: "Mikrofon ya da kulaklık değişirse kayıt durmaz, kendiliğinden yeniden bağlanır ve sana söyler." },
+      { yazi: "Ders kaydı sürerken bilgisayar kendiliğinden uyumaz." },
+    ],
+  },
+  {
     v: 324, tarih: "2026-12-23", baslik: "Sildiğin video geri alınabilir", nerede: "uygulama",
     maddeler: [
       { yazi: "Medya'dan silinen video ve şarkılar artık Geri Dönüşüm Kutusu'na gider; yanlışlıkla silersen geri alırsın.", git: "media" },

@@ -233,6 +233,7 @@ pub fn run() {
             downloader::bridge::start(handle.clone());
             dictation::apply(handle);
             games::start(handle);
+            lecture::acilis(handle);
             clips::start(handle);
             replay::start_watch(handle);
             oncelik::start_watch(handle);

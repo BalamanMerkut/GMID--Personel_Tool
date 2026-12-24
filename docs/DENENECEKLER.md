@@ -748,3 +748,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.324 · Silinen video
 
 - [ ] Medya'dan bir şarkı sil: Geri Dönüşüm Kutusu'nda görünmeli ve geri yüklenebilmeli.
+
+## v0.325 · Ders kaydı
+
+- [ ] Ders kaydederken mikrofonu çıkarıp tak: uyarı çıkmalı, takınca kayıt sürmeli.
+- [ ] Ders sürerken Görev Yöneticisi'nden GMID'i kapat, yeniden aç: yazı Notlar'da olmalı.

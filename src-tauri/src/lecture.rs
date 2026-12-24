@@ -10,9 +10,9 @@
 
 use crate::db::Db;
 use crate::paths::DataDir;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::io::{Seek, SeekFrom, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -27,7 +27,7 @@ const QUIET_WIN: usize = RATE * 3 / 10;
 /// En uzun ders: 4 saat (unutulan kayıt sonsuza kadar sürmesin).
 const MAX_SECONDS: u64 = 4 * 3600;
 
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Segment {
     /// Kaydın başından saniye.
@@ -78,8 +78,102 @@ struct Shared {
     draft: Mutex<String>,
     segments: Mutex<Vec<Segment>>,
     error: Mutex<Option<String>>,
+    /// Kayıt sürerken bilinmesi gereken (mikrofon koptu, disk doldu); yazıya dökme düzelince silinmez.
+    uyari: Mutex<Option<String>>,
     /// Dersin terimleri (Whisper'a ipucu: "türev, integral, Laplace").
     terms: String,
+}
+
+impl Shared {
+    fn uyar(&self, yazi: Option<&str>) {
+        if let Some(y) = yazi {
+            crate::log!("Ders kaydı: {y}");
+        }
+        *self.uyari.lock().unwrap_or_else(|e| e.into_inner()) = yazi.map(str::to_string);
+    }
+}
+
+/// Süren dersin diskteki kopyası: elektrik gider ya da uygulama çökerse açılışta nota dönüşür (`kurtar`).
+#[derive(Serialize, Deserialize, Debug)]
+struct Yarim {
+    title: String,
+    started_at: i64,
+    seconds: u64,
+    segments: Vec<Segment>,
+    audio: Option<String>,
+}
+
+fn yarim_yolu(root: &Path) -> PathBuf {
+    root.join("ders-yarim.json")
+}
+
+fn yarim_yaz(root: &Path, y: &Yarim) -> std::io::Result<()> {
+    let yol = yarim_yolu(root);
+    let yeni = yol.with_extension("part");
+    std::fs::write(&yeni, serde_json::to_vec(y)?)?;
+    std::fs::rename(yeni, yol)
+}
+
+/// Yarıda kalmış dersi (varsa) nota çevirir; notun başlığını döner. Not kaydedilemezse dosya kalır.
+fn kurtar(db: &Db, root: &Path, notlar: &Path) -> Option<String> {
+    let yol = yarim_yolu(root);
+    let y: Yarim = serde_json::from_slice(&std::fs::read(&yol).ok()?).ok()?;
+    let ses = y.audio.filter(|a| Path::new(a).is_file());
+    if y.segments.is_empty() && ses.is_none() {
+        let _ = std::fs::remove_file(&yol);
+        return None;
+    }
+    let body = note_body(y.started_at, y.seconds, &y.segments, ses.as_deref(), true);
+    let not = not_kaydet(db, notlar, &y.title, y.started_at, body).ok()?;
+    let _ = std::fs::remove_file(&yol);
+    Some(not.title)
+}
+
+fn not_kaydet(
+    db: &Db,
+    notlar: &Path,
+    ad: &str,
+    basladi: i64,
+    body: String,
+) -> Result<crate::notes::Note, String> {
+    use chrono::TimeZone;
+    let gun = chrono::Local
+        .timestamp_millis_opt(basladi)
+        .single()
+        .unwrap_or_else(chrono::Local::now)
+        .format("%d.%m.%Y");
+    crate::notes::save(
+        db,
+        notlar,
+        crate::notes::NoteInput {
+            id: None,
+            title: format!("{ad} · {gun}"),
+            body,
+            color: "default".into(),
+            font: "inter".into(),
+            pinned: false,
+        },
+    )
+    .map_err(|e| e.to_string())
+}
+
+/// Açılışta: önceki kapanışta yarıda kalan ders varsa Notlar'a konur ve haber verilir.
+pub fn acilis(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let (db, dir) = (app.state::<Db>(), app.state::<DataDir>());
+        if let Some(ad) = kurtar(&db, dir.root(), &dir.folder(Some("Notlar"))) {
+            crate::log!("Yarıda kalan ders kurtarıldı: {ad}");
+            let _ = app.emit("notes-changed", ());
+            std::thread::sleep(Duration::from_secs(6));
+            crate::overlay::show_toast(
+                &app,
+                "note",
+                "Yarıda kalan ders kurtarıldı",
+                format!("Notlar'da: {ad}"),
+            );
+        }
+    });
 }
 
 struct Session {
@@ -117,7 +211,12 @@ impl Lecture {
             segments: sh.segments.lock().map(|v| v.clone()).unwrap_or_default(),
             busy: sh.busy.load(Ordering::SeqCst),
             draft: sh.draft.lock().map(|d| d.clone()).unwrap_or_default(),
-            error: sh.error.lock().ok().and_then(|e| e.clone()),
+            error: sh
+                .error
+                .lock()
+                .ok()
+                .and_then(|e| e.clone())
+                .or_else(|| sh.uyari.lock().ok().and_then(|u| u.clone())),
             note_id: s.note_id.clone(),
             audio: s.audio.clone(),
         }
@@ -161,6 +260,7 @@ impl Lecture {
             draft: Mutex::new(String::new()),
             segments: Mutex::new(Vec::new()),
             error: Mutex::new(None),
+            uyari: Mutex::new(None),
             terms: terms
                 .split([',', '\n'])
                 .map(str::trim)
@@ -171,10 +271,11 @@ impl Lecture {
         });
         let started_at = crate::util::now_ms();
         let audio = keep_audio.then(|| {
+            // Saniyesiyle: aynı dakikada yeniden başlatılan ders öncekinin sesini ezmesin.
             app.state::<DataDir>().folder(Some("Dersler")).join(format!(
                 "{}-{}.wav",
                 safe_name(&title),
-                chrono::Local::now().format("%Y-%m-%d_%H-%M")
+                chrono::Local::now().format("%Y-%m-%d_%H-%M-%S")
             ))
         });
         if let Some(a) = &audio {
@@ -195,7 +296,11 @@ impl Lecture {
         match ready_rx.recv_timeout(Duration::from_secs(5)) {
             Ok(Ok(())) => {}
             Ok(Err(e)) => return Err(e),
-            Err(_) => return Err("Mikrofon açılamadı (zaman aşımı)".into()),
+            Err(_) => {
+                // Mikrofon sonradan açılırsa arka planda kayıt sürmesin.
+                shared.stop.store(true, Ordering::SeqCst);
+                return Err("Mikrofon açılamadı (zaman aşımı)".into());
+            }
         }
         *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(Session {
             title: title.clone(),
@@ -258,6 +363,29 @@ impl Lecture {
         }
     }
 
+    /// Buraya kadarını diske yazar.
+    fn yedekle(&self, app: &AppHandle) {
+        let g = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(s) = g.as_ref().filter(|s| !s.finished) else {
+            return;
+        };
+        let y = Yarim {
+            title: s.title.clone(),
+            started_at: s.started_at,
+            seconds: s.shared.recorded.load(Ordering::SeqCst) / RATE as u64,
+            segments: s
+                .shared
+                .segments
+                .lock()
+                .map(|v| v.clone())
+                .unwrap_or_default(),
+            audio: s.audio.clone(),
+        };
+        if let Err(e) = yarim_yaz(app.state::<DataDir>().root(), &y) {
+            crate::log!("Süren ders diske yazılamadı: {e}");
+        }
+    }
+
     /// Notu kaydeder ve oturumu "bitti" yapar.
     fn finish(&self, app: &AppHandle, interrupted: bool) {
         let mut g = self.0.lock().unwrap_or_else(|e| e.into_inner());
@@ -273,6 +401,8 @@ impl Lecture {
             .map(|v| v.clone())
             .unwrap_or_default();
         let seconds = s.shared.recorded.load(Ordering::SeqCst) / RATE as u64;
+        // Ses dosyası açılamadıysa olmayan bir dosya gösterilmez.
+        s.audio = s.audio.take().filter(|a| Path::new(a).is_file());
         let body = note_body(
             s.started_at,
             seconds,
@@ -281,20 +411,18 @@ impl Lecture {
             interrupted,
         );
         let (db, dir) = (app.state::<Db>(), app.state::<DataDir>());
-        let date = chrono::Local::now().format("%d.%m.%Y").to_string();
-        let input = crate::notes::NoteInput {
-            id: None,
-            title: format!("{} · {date}", s.title),
+        match not_kaydet(
+            &db,
+            &dir.folder(Some("Notlar")),
+            &s.title,
+            s.started_at,
             body,
-            color: "default".into(),
-            font: "inter".into(),
-            pinned: false,
-        };
-        match crate::notes::save(&db, &dir.folder(Some("Notlar")), input) {
+        ) {
             Ok(n) => {
                 crate::log!("Ders kaydı Notlar'a kaydedildi: {} ({seconds} sn)", s.title);
                 let _ = app.emit("notes-changed", &n.id);
                 s.note_id = Some(n.id);
+                let _ = std::fs::remove_file(yarim_yolu(dir.root()));
             }
             Err(e) => {
                 *s.shared.error.lock().unwrap_or_else(|e| e.into_inner()) =
@@ -358,7 +486,7 @@ pub fn note_body(
     };
     let mut out = format!("*Ders kaydı · {start} başladı · {len}*\n\n");
     if interrupted {
-        out.push_str("*GMID kapanırken kayıt yarıda kaldı; buraya kadar olan kısım.*\n\n");
+        out.push_str("*Kayıt yarıda kaldı; buraya kadar olan kısım.*\n\n");
     }
     if segments.is_empty() {
         out.push_str("*Yazıya dökülecek konuşma duyulmadı.*\n");
@@ -426,6 +554,7 @@ const DRAFT_EVERY: Duration = Duration::from_millis(2500);
 const DRAFT_EVERY_CPU: Duration = Duration::from_secs(6);
 
 fn worker(app: &AppHandle, sh: &Arc<Shared>) {
+    app.state::<Lecture>().yedekle(app);
     let mut last_draft = std::time::Instant::now();
     loop {
         let stopping = sh.stop.load(Ordering::SeqCst) && sh.capture_done.load(Ordering::SeqCst);
@@ -448,6 +577,7 @@ fn worker(app: &AppHandle, sh: &Arc<Shared>) {
         match chunk {
             Some((at, samples)) => {
                 transcribe(app, sh, at, &samples);
+                app.state::<Lecture>().yedekle(app);
                 sh.draft.lock().unwrap_or_else(|e| e.into_inner()).clear();
                 last_draft = std::time::Instant::now();
             }
@@ -534,7 +664,12 @@ fn transcribe(app: &AppHandle, sh: &Shared, at: u64, samples: &[i16]) {
     let engine = &app.state::<crate::dictation::Dictation>().engine;
     // Ders beklemeye dayanır: ışın aramasıyla (daha az "yakın ama yanlış" sözcük); ses seviyesi dengelenir.
     let wav = crate::dictation::to_wav(&normalize(samples));
-    let result = engine.transcribe_with(dir.root(), &cfg, &wav, &prompt, true);
+    let mut result = engine.transcribe_with(dir.root(), &cfg, &wav, &prompt, true);
+    // Takılan Whisper yeniden başlatılıyor: bu 25 saniye kaybolmasın diye bir kez daha denenir.
+    if result.as_ref().is_err_and(|e| e != "WHISPER_MISSING") {
+        std::thread::sleep(Duration::from_secs(2));
+        result = engine.transcribe_with(dir.root(), &cfg, &wav, &prompt, true);
+    }
     match result {
         Ok(heard) => {
             let text = crate::transcript::parse::clean_dictation(&heard.text);
@@ -556,12 +691,23 @@ fn transcribe(app: &AppHandle, sh: &Shared, at: u64, samples: &[i16]) {
                 e
             };
             crate::log!("Ders kaydı: {msg}");
+            // Notta boşluk belli olsun.
+            sh.segments
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(Segment {
+                    at: at / RATE as u64,
+                    text: "[bu bölüm yazıya dökülemedi]".into(),
+                });
             *sh.error.lock().unwrap_or_else(|e| e.into_inner()) = Some(msg);
         }
     }
     sh.busy.store(false, Ordering::SeqCst);
     let _ = app.emit("lecture-changed", ());
 }
+
+/// Ses dosyasının başlığı bu kadar baytta bir (10 sn) düzeltilir.
+const BASLIK_ARASI: u32 = (RATE * 2 * 10) as u32;
 
 /// WAV dosyası: başlık sonda düzeltilir (uzunluk kayıt bitince belli olur).
 struct WavFile {
@@ -576,18 +722,28 @@ impl WavFile {
         Ok(WavFile { file, bytes: 0 })
     }
 
-    fn push(&mut self, s: &[i16]) {
+    /// Başlık da arada düzeltilir: kayıt yarıda kesilirse dosya yine açılır.
+    fn push(&mut self, s: &[i16]) -> std::io::Result<()> {
         let b: Vec<u8> = s.iter().flat_map(|v| v.to_le_bytes()).collect();
-        if self.file.write_all(&b).is_ok() {
-            self.bytes = self.bytes.saturating_add(b.len() as u32);
+        self.file.write_all(&b)?;
+        let once = self.bytes / BASLIK_ARASI;
+        self.bytes = self.bytes.saturating_add(b.len() as u32);
+        if self.bytes / BASLIK_ARASI != once {
+            self.baslik()?;
+            self.file.seek(SeekFrom::End(0))?;
         }
+        Ok(())
+    }
+
+    fn baslik(&mut self) -> std::io::Result<()> {
+        self.file.seek(SeekFrom::Start(4))?;
+        self.file.write_all(&(36 + self.bytes).to_le_bytes())?;
+        self.file.seek(SeekFrom::Start(40))?;
+        self.file.write_all(&self.bytes.to_le_bytes())
     }
 
     fn close(mut self) {
-        let _ = self.file.seek(SeekFrom::Start(4));
-        let _ = self.file.write_all(&(36 + self.bytes).to_le_bytes());
-        let _ = self.file.seek(SeekFrom::Start(40));
-        let _ = self.file.write_all(&self.bytes.to_le_bytes());
+        let _ = self.baslik();
     }
 }
 
@@ -676,6 +832,12 @@ fn capture(
     use windows::Win32::System::Com::{
         CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_MULTITHREADED,
     };
+    use windows::Win32::System::Power::{
+        SetThreadExecutionState, ES_CONTINUOUS, ES_SYSTEM_REQUIRED,
+    };
+
+    /// İki okuma arası bundan uzunsa (sn) bilgisayar uyumuştur: o ara sessizlik olarak eklenmez.
+    const UYKU: f64 = 30.0;
 
     /// Gelen örneklerin biçimi.
     #[derive(Clone, Copy, PartialEq)]
@@ -694,7 +856,22 @@ fn capture(
     const FLOAT: GUID = GUID::from_u128(0x00000003_0000_0010_8000_00aa00389b71);
     let system = source == SYSTEM;
 
-    let open = || -> Result<Opened, String> {
+    // Varsayılan ses çıkışı (kulaklık takılınca değişir).
+    let cikis = || -> Option<String> {
+        unsafe {
+            let en: IMMDeviceEnumerator =
+                CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
+            let id = en
+                .GetDefaultAudioEndpoint(eRender, eConsole)
+                .ok()?
+                .GetId()
+                .ok()?;
+            let s = id.to_string().ok();
+            CoTaskMemFree(Some(id.0 as *const _));
+            s
+        }
+    };
+    let open = |source: &str| -> Result<Opened, String> {
         unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
             let err = |what: &str, e: windows::core::Error| {
@@ -794,17 +971,30 @@ fn capture(
             })
         }
     };
-    let o = match open() {
-        Ok(x) => x,
+    let mut o = match open(source) {
+        Ok(x) => Some(x),
         Err(e) => {
             let _ = ready.send(Err(e));
             sh.capture_done.store(true, Ordering::SeqCst);
             return;
         }
     };
-    let mut wav = audio.and_then(|p| WavFile::create(&p).ok());
+    let mut wav = audio.and_then(|p| match WavFile::create(&p) {
+        Ok(w) => Some(w),
+        Err(e) => {
+            crate::log!("Ders kaydı: ses dosyası açılamadı: {e}");
+            sh.uyar(Some("Ses dosyası açılamadı; yalnız yazı kaydediliyor."));
+            None
+        }
+    });
     let _ = ready.send(Ok(()));
-    let mut down = Downmix::new(o.rate);
+    // Ders sürerken bilgisayar kendiliğinden uyumasın (iş parçacığı bitince Windows'un ayarına döner).
+    unsafe {
+        SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
+    }
+    let mut down = Downmix::new(o.as_ref().map_or(RATE as u32, |x| x.rate));
+    let mut aygit = system.then(&cikis).flatten();
+    let mut bakis = std::time::Instant::now();
     let mut chunk: Vec<i16> = Vec::with_capacity(RATE);
     // Bilgisayarın sesi: hiçbir şey çalmazken Windows örnek göndermez. Zaman çizelgesi kaymasın diye geçen süre
     // kadar sessizlik eklenir (duraklatılan süre sayılmaz).
@@ -813,48 +1003,109 @@ fn capture(
     let mut produced: u64 = 0;
     while !sh.stop.load(Ordering::SeqCst) {
         chunk.clear();
-        unsafe {
-            while o.cap.GetNextPacketSize().unwrap_or(0) > 0 {
-                let mut data: *mut u8 = std::ptr::null_mut();
-                let (mut frames, mut flags) = (0u32, 0u32);
-                if o.cap
-                    .GetBuffer(&mut data, &mut frames, &mut flags, None, None)
-                    .is_err()
-                {
-                    break;
-                }
-                let n = frames as usize;
-                let silent = flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32 != 0 || data.is_null();
-                if o.sample == Sample::I16 && o.channels == 1 && o.rate == RATE as u32 {
-                    if silent {
-                        chunk.extend(std::iter::repeat(0i16).take(n));
-                    } else {
-                        chunk.extend_from_slice(std::slice::from_raw_parts(data as *const i16, n));
-                    }
-                } else {
-                    let ch = o.channels;
-                    for f in 0..n {
-                        let mono = if silent {
-                            0.0
-                        } else {
-                            let mut sum = 0.0f32;
-                            for c in 0..ch {
-                                let i = f * ch + c;
-                                sum += match o.sample {
-                                    Sample::F32 => *(data as *const f32).add(i),
-                                    Sample::I16 => *(data as *const i16).add(i) as f32 / 32768.0,
-                                    Sample::I32 => {
-                                        *(data as *const i32).add(i) as f32 / 2_147_483_648.0
-                                    }
-                                };
-                            }
-                            sum / ch as f32
-                        };
-                        down.push(mono, &mut chunk);
-                    }
-                }
-                let _ = o.cap.ReleaseBuffer(frames);
+        let mut koptu = false;
+        // Bilgisayarın sesi dinlenirken kulaklık takıldı/çıkarıldıysa yeni çıkışa geçilir.
+        if system && o.is_some() && bakis.elapsed() >= Duration::from_secs(3) {
+            bakis = std::time::Instant::now();
+            let simdi = cikis();
+            if simdi.is_some() && simdi != aygit {
+                koptu = true;
             }
+        }
+        // Kopan aygıt saniyede bir yeniden denenir; seçilen mikrofon gelmediyse varsayılanla sürer.
+        if o.is_none() && bakis.elapsed() >= Duration::from_secs(1) {
+            bakis = std::time::Instant::now();
+            match open(source) {
+                Ok(x) => {
+                    o = Some(x);
+                    sh.uyar(None);
+                }
+                Err(_) if !system && !source.is_empty() => {
+                    if let Ok(x) = open("") {
+                        o = Some(x);
+                        sh.uyar(Some(
+                            "Seçtiğin mikrofon koptu; varsayılan mikrofonla sürüyor.",
+                        ));
+                    }
+                }
+                Err(_) => {}
+            }
+            if let Some(x) = &o {
+                down = Downmix::new(x.rate);
+                aygit = system.then(&cikis).flatten();
+            }
+        }
+        if let Some(o) = &o {
+            unsafe {
+                loop {
+                    match o.cap.GetNextPacketSize() {
+                        Ok(0) => break,
+                        Ok(_) => {}
+                        Err(_) => {
+                            koptu = true;
+                            break;
+                        }
+                    }
+                    let mut data: *mut u8 = std::ptr::null_mut();
+                    let (mut frames, mut flags) = (0u32, 0u32);
+                    if o.cap
+                        .GetBuffer(&mut data, &mut frames, &mut flags, None, None)
+                        .is_err()
+                    {
+                        koptu = true;
+                        break;
+                    }
+                    let n = frames as usize;
+                    let silent = flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32 != 0 || data.is_null();
+                    if o.sample == Sample::I16 && o.channels == 1 && o.rate == RATE as u32 {
+                        if silent {
+                            chunk.extend(std::iter::repeat(0i16).take(n));
+                        } else {
+                            chunk.extend_from_slice(std::slice::from_raw_parts(
+                                data as *const i16,
+                                n,
+                            ));
+                        }
+                    } else {
+                        let ch = o.channels;
+                        for f in 0..n {
+                            let mono = if silent {
+                                0.0
+                            } else {
+                                let mut sum = 0.0f32;
+                                for c in 0..ch {
+                                    let i = f * ch + c;
+                                    sum += match o.sample {
+                                        Sample::F32 => *(data as *const f32).add(i),
+                                        Sample::I16 => {
+                                            *(data as *const i16).add(i) as f32 / 32768.0
+                                        }
+                                        Sample::I32 => {
+                                            *(data as *const i32).add(i) as f32 / 2_147_483_648.0
+                                        }
+                                    };
+                                }
+                                sum / ch as f32
+                            };
+                            down.push(mono, &mut chunk);
+                        }
+                    }
+                    let _ = o.cap.ReleaseBuffer(frames);
+                }
+            }
+        }
+        if koptu {
+            if let Some(x) = o.take() {
+                unsafe {
+                    let _ = x.client.Stop();
+                }
+            }
+            sh.level.store(0f32.to_bits(), Ordering::Relaxed);
+            sh.uyar(Some(if system {
+                "Ses çıkışı değişti; yeniden bağlanılıyor."
+            } else {
+                "Mikrofonun bağlantısı koptu; yeniden bağlanılıyor."
+            }));
         }
         let paused = sh.paused.load(Ordering::SeqCst);
         let dt = last.elapsed().as_secs_f64();
@@ -862,7 +1113,7 @@ fn capture(
         if paused {
             chunk.clear();
             sh.level.store(0f32.to_bits(), Ordering::Relaxed);
-        } else if system {
+        } else if system && dt < UYKU {
             wall += dt * RATE as f64;
             let have = produced + chunk.len() as u64;
             if (have as f64) < wall - (RATE / 4) as f64 {
@@ -883,7 +1134,15 @@ fn capture(
             let total =
                 sh.recorded.fetch_add(chunk.len() as u64, Ordering::SeqCst) + chunk.len() as u64;
             if let Some(w) = wav.as_mut() {
-                w.push(&chunk);
+                if let Err(e) = w.push(&chunk) {
+                    crate::log!("Ders kaydı: ses dosyası yazılamadı: {e}");
+                    if let Some(w) = wav.take() {
+                        w.close();
+                    }
+                    sh.uyar(Some(
+                        "Ses dosyası yazılamıyor (disk dolmuş olabilir); yazı sürüyor.",
+                    ));
+                }
             }
             if total / RATE as u64 >= MAX_SECONDS {
                 sh.stop.store(true, Ordering::SeqCst);
@@ -891,8 +1150,10 @@ fn capture(
         }
         std::thread::sleep(Duration::from_millis(50));
     }
-    unsafe {
-        let _ = o.client.Stop();
+    if let Some(x) = o {
+        unsafe {
+            let _ = x.client.Stop();
+        }
     }
     if let Some(w) = wav {
         w.close();
@@ -926,6 +1187,60 @@ mod tests {
         assert!((RATE * 21..RATE * 21 + RATE / 2).contains(&cut), "{cut}");
         // Kısa arabellek: hepsi.
         assert_eq!(cut_point(&buf[..RATE * 10], MIN_CHUNK), RATE * 10);
+    }
+
+    #[test]
+    fn yarida_kalan_ders_nota_donusur() {
+        let d = std::env::temp_dir().join(format!("gmid-ders-{}", std::process::id()));
+        let notlar = d.join("Notlar");
+        std::fs::create_dir_all(&notlar).unwrap();
+        let db = Db::open(&d.join("gmid.db")).unwrap();
+        assert!(kurtar(&db, &d, &notlar).is_none(), "yarım ders yok");
+        let mut y = Yarim {
+            title: "Fizik".into(),
+            started_at: 1_760_000_000_000,
+            seconds: 50,
+            segments: vec![],
+            audio: Some("/yok/ses.wav".into()),
+        };
+        yarim_yaz(&d, &y).unwrap();
+        assert!(kurtar(&db, &d, &notlar).is_none(), "boş ders not olmaz");
+        assert!(!yarim_yolu(&d).exists());
+        y.segments.push(Segment {
+            at: 25,
+            text: "Momentum korunur.".into(),
+        });
+        yarim_yaz(&d, &y).unwrap();
+        assert!(kurtar(&db, &d, &notlar).unwrap().starts_with("Fizik · "));
+        assert!(!yarim_yolu(&d).exists(), "bir kez kurtarılır");
+        let not: String = db
+            .conn()
+            .query_row("SELECT body FROM notes", [], |r| r.get(0))
+            .unwrap();
+        assert!(not.contains("**00:25** Momentum korunur."), "{not}");
+        assert!(not.contains("yarıda kaldı") && !not.contains("/yok/"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn ses_dosyasi_yarida_kesilse_de_acilir() {
+        let p = std::env::temp_dir().join(format!("gmid-ders-{}.wav", std::process::id()));
+        let mut w = WavFile::create(&p).unwrap();
+        for _ in 0..25 {
+            w.push(&vec![7i16; RATE]).unwrap();
+        }
+        // Kapatılmadan (çökme gibi) okunur: son 10 saniyelik adıma kadar başlık doğru.
+        let b = std::fs::read(&p).unwrap();
+        let uzunluk = u32::from_le_bytes(b[40..44].try_into().unwrap());
+        assert_eq!(uzunluk, 2 * BASLIK_ARASI);
+        assert_eq!(b.len(), 44 + 25 * RATE * 2);
+        w.close();
+        let b = std::fs::read(&p).unwrap();
+        assert_eq!(
+            u32::from_le_bytes(b[40..44].try_into().unwrap()),
+            25 * RATE as u32 * 2
+        );
+        let _ = std::fs::remove_file(&p);
     }
 
     #[test]
