@@ -100,6 +100,10 @@ pub struct Status {
     /// `Some(true)`: şu an ekran kartında çalışıyor.
     pub gpu_active: Option<bool>,
     pub gpu_error: Option<String>,
+    /// Model o an ekran kartına yükleniyor (ilk sefer birkaç dakika sürebilir).
+    pub gpu_preparing: bool,
+    /// Model bellekte: tuşa basınca hemen yazılır.
+    pub ready: bool,
     /// Şu an yüklü model ve (varsa) ekran kartının adı.
     pub active_model: Option<String>,
     pub gpu_name: Option<String>,
@@ -139,6 +143,8 @@ fn settings(db: &Db) -> Settings {
                 _ => "auto".into(),
             },
             gpu: db.setting_json("dictation.gpu").unwrap_or(true),
+            oyunda: false,
+            hizli: false,
         },
         tidy: db.setting_json("dictation.tidy").unwrap_or(false),
         words: db.setting_json("dictation.words").unwrap_or_default(),
@@ -395,6 +401,8 @@ impl Dictation {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .clone(),
+            gpu_preparing: self.engine.kart_hazirlaniyor(),
+            ready: self.engine.yazabilir(&s.whisper),
             active_model: running.as_ref().map(|r| r.model.clone()),
             gpu_name: running.and_then(|r| r.card),
             llm_installed: engine::llm_ready(root),
@@ -450,6 +458,7 @@ pub fn apply(app: &AppHandle) {
             crate::log!("Sesle yazma başlatılamadı: {e}");
             return;
         }
+        engine::artiklari_kapat(app.state::<DataDir>().root());
         let app2 = app.clone();
         std::thread::Builder::new()
             .name("dikte".into())
@@ -487,7 +496,11 @@ pub fn apply(app: &AppHandle) {
                     }
                     continue;
                 }
-                oyun = None;
+                // Oyun ekran kartını doldurduğu için hafif model yüklendiyse seçilen model geri gelsin.
+                if oyun.take().is_some() && d.engine.hafif_model() {
+                    d.engine.shutdown();
+                    geri_yukle = true;
+                }
                 d.engine.stop_if_idle(None);
                 if std::mem::take(&mut geri_yukle)
                     && d.enabled.load(Ordering::SeqCst)
@@ -538,29 +551,158 @@ fn paused_for_game(app: &AppHandle) -> bool {
         && !app.state::<crate::games::Games>().running_ids().is_empty()
 }
 
-/// Modelleri önceden yükler (ayarlar ekranındaki "Hazırla" düğmesi).
+/// Modelleri önceden yükler ve bekler (açılış, oyun sonrası, ayarlar ekranındaki "Hazırla" düğmesi).
 pub fn warm_up(app: &AppHandle) {
-    warm_up_with(app, true);
-}
-
-/// `patient`: ekran kartının ilk hazırlığını (dakikalar sürebilir) bekle; tuşa basınca yapılan beklemez.
-fn warm_up_with(app: &AppHandle, patient: bool) {
+    yedek_model(app);
     let (db, dir) = (app.state::<Db>(), app.state::<DataDir>());
     let s = settings(&db);
-    app.state::<Dictation>().engine.warm_up(
-        dir.root(),
-        &for_dictation(dir.root(), &s.whisper),
-        s.tidy,
-        patient,
-    );
+    let cfg = for_dictation(app, &s.whisper);
+    let d = app.state::<Dictation>();
+    d.engine.warm_up(dir.root(), &cfg, s.tidy);
+    // "Ekran kartı hazırlanıyor" denmişse bittiği de söylenir.
+    if d.engine.running_on_gpu() == Some(true) && HAZIRLANIYOR_DENDI.swap(false, Ordering::SeqCst) {
+        crate::overlay::show_osd(app, "mic", "Ekran kartı hazır: sesle yazma artık hızlı");
+    }
 }
 
-/// Kişinin seçtiği model ve ayarlar, olduğu gibi (arkada başka model seçilmez).
-fn for_dictation(_root: &std::path::Path, cfg: &WhisperCfg) -> WhisperCfg {
+/// Bir yazı ekran kartı hazır olmadığı için hafif modelle yazıldı ve bu söylendi (hazırlık başına bir kez).
+static HAZIRLANIYOR_DENDI: AtomicBool = AtomicBool::new(false);
+
+/// Tuşa basılınca: konuşma sürerken yüklensin. Ekran kartı zaten hazırlanıyorsa sıraya girilmez.
+#[cfg(windows)]
+fn warm_up_key(app: &AppHandle) {
+    let cfg = for_dictation(app, &settings(&app.state::<Db>()).whisper);
+    if !app.state::<Dictation>().engine.ayni_hazirlaniyor(&cfg) {
+        warm_up(app);
+    }
+}
+
+/// Model bellekte değilken tuşa basıldı: "Yükleniyor" gösterilir, model yüklenir, hazır olunca haber verilir.
+#[cfg(windows)]
+fn hazir_olunca(app: &AppHandle) {
+    use std::time::{Duration, Instant};
+    static BEKLEYEN: AtomicU64 = AtomicU64::new(0);
+    let sira = BEKLEYEN.fetch_add(1, Ordering::SeqCst) + 1;
+    let cfg = settings(&app.state::<Db>()).whisper;
+    {
+        use crate::transcript::whisper;
+        let m = whisper::find_model(&cfg.model);
+        if !whisper::model_path(app.state::<DataDir>().root(), m).is_file() {
+            crate::overlay::show_osd(
+                app,
+                "mic",
+                "Whisper modeli kurulu değil (Ayarlar → Ses ve mikrofon → Sesle yazma)",
+            );
+            return;
+        }
+    }
+    crate::overlay::dictation_view(app, "notready", 0);
+    let app2 = app.clone();
+    let yukleme = std::thread::spawn(move || warm_up_key(&app2));
+    let d = app.state::<Dictation>();
+    let basla = Instant::now();
+    let mut gizli = false;
+    while basla.elapsed() < Duration::from_secs(15 * 60) {
+        std::thread::sleep(Duration::from_millis(150));
+        // Tuşa yeniden basıldıysa ya da sesle yazma kapatıldıysa bu bekleyiş biter.
+        if BEKLEYEN.load(Ordering::SeqCst) != sira || !d.enabled.load(Ordering::SeqCst) {
+            if BEKLEYEN.load(Ordering::SeqCst) == sira && !gizli {
+                crate::overlay::dictation_view(app, "hidden", 0);
+            }
+            return;
+        }
+        if d.engine.yazabilir(&cfg) {
+            if gizli {
+                crate::overlay::show_osd(app, "mic", "Sesle yazma hazır, konuşabilirsin");
+            } else {
+                crate::overlay::dictation_view(app, "ready", 0);
+                std::thread::sleep(Duration::from_millis(1800));
+                // Bu arada konuşmaya başlandıysa gösterge onundur.
+                if d.phase.lock().unwrap_or_else(|e| e.into_inner()).0 == "idle" {
+                    crate::overlay::dictation_view(app, "hidden", 0);
+                }
+            }
+            return;
+        }
+        // Yükleme bitti ama yazacak kimse yok: neden, ayarlarda ve günlükte yazar.
+        if yukleme.is_finished() && !d.engine.kart_hazirlaniyor() && !d.engine.yazabilir(&cfg) {
+            crate::overlay::dictation_view(app, "error", 0);
+            crate::overlay::show_osd(
+                app,
+                "mic",
+                "Sesle yazma açılamadı; nedeni Ayarlar, Ses ve mikrofon ekranında",
+            );
+            std::thread::sleep(Duration::from_millis(1800));
+            crate::overlay::dictation_view(app, "hidden", 0);
+            return;
+        }
+        let sn = basla.elapsed().as_secs();
+        if !gizli && sn >= 20 {
+            gizli = true;
+            crate::overlay::dictation_view(app, "hidden", 0);
+            crate::overlay::show_osd(
+                app,
+                "mic",
+                "Sesle yazma hâlâ hazırlanıyor; hazır olunca haber veririm",
+            );
+        }
+    }
+}
+
+/// "En doğru" modeller yalnız ekran kartında çalışır. Kart hazır değilken yazacak hafif model kurulu değilse
+/// arkada bir kez iner (190 MB) ve haber verilir.
+fn yedek_model(app: &AppHandle) {
+    use crate::transcript::whisper;
+    let s = settings(&app.state::<Db>());
+    let dir = app.state::<DataDir>();
+    let root = dir.root();
+    let secilen = whisper::find_model(&s.whisper.model);
+    if whisper::model_path(root, secilen).is_file()
+        && engine::islemci_modeli(root, secilen.id).is_none()
+    {
+        hizli_model(app);
+    }
+}
+
+/// Canlı altyazı da kullanır: "Hızlı" model kurulu değilse arkada iner.
+pub fn hizli_model(app: &AppHandle) {
+    use crate::transcript::whisper;
+    static INIYOR: AtomicBool = AtomicBool::new(false);
+    static DENENDI: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+    let root = app.state::<DataDir>().root().to_path_buf();
+    if !cfg!(windows) || whisper::model_path(&root, whisper::find_model("small")).is_file() {
+        return;
+    }
+    {
+        let mut at = DENENDI.lock().unwrap_or_else(|e| e.into_inner());
+        if at.is_some_and(|t| t.elapsed().as_secs() < 300) {
+            return;
+        }
+        if INIYOR.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        *at = Some(std::time::Instant::now());
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        crate::overlay::show_osd(
+            &app,
+            "mic",
+            "Sesle yazma: hızlı yedek model iniyor (190 MB, bir kez)",
+        );
+        if let Err(e) = whisper::install(&app, &root, "small") {
+            crate::log!("Sesle yazma: yedek model inmedi: {e}");
+        }
+        INIYOR.store(false, Ordering::SeqCst);
+    });
+}
+
+/// Kişinin seçtiği model ve ayarlar. Seçilen model ekran kartında çalışır; kart hazır değilse ya da model
+/// sığmıyorsa motor hafif bir modele geçer ve bunu söyler (`Engine::adres`).
+fn for_dictation(app: &AppHandle, cfg: &WhisperCfg) -> WhisperCfg {
     WhisperCfg {
-        model: cfg.model.clone(),
-        lang: cfg.lang.clone(),
-        gpu: cfg.gpu,
+        oyunda: crate::panel::oyun_acik(app),
+        ..cfg.clone()
     }
 }
 
@@ -647,6 +789,14 @@ fn controller(app: AppHandle, rx: std::sync::mpsc::Receiver<win::KeyEvent>) {
                         crate::overlay::dictation_view(&app, "hidden", 0);
                         crate::overlay::show_osd(&app, "mic", "Önceki yazı hazırlanıyor…");
                         Mode::Blocked
+                    } else if !d.engine.yazabilir(&settings(&app.state::<Db>()).whisper) {
+                        // Model bellekte değilken kayıt başlamaz: konuşup "Hazırlanıyor"da beklenmesin.
+                        if let Some(r) = rec {
+                            std::thread::spawn(move || drop(r.finish()));
+                        }
+                        let app2 = app.clone();
+                        std::thread::spawn(move || hazir_olunca(&app2));
+                        Mode::Blocked
                     } else {
                         win::mask_alt();
                         let rec = rec.unwrap_or_else(win::Recorder::start);
@@ -660,7 +810,7 @@ fn controller(app: AppHandle, rx: std::sync::mpsc::Receiver<win::KeyEvent>) {
                         let app2 = app.clone();
                         std::thread::spawn(move || {
                             std::thread::sleep(Duration::from_millis(350));
-                            warm_up_with(&app2, false);
+                            warm_up_key(&app2);
                         });
                         // Hangi GMID penceresinde konuşulduğu şimdi alınır: gösterge açılınca odak kayabiliyor.
                         Mode::Recording(rec, Instant::now(), 0, our_window_quick(&app))
@@ -849,24 +999,21 @@ fn run(
         crate::overlay::dictation_view(app, "loading", 0);
     }
     let wav = to_wav(&samples);
-    let yaz = || {
-        d.engine.transcribe(
+    let heard = d
+        .engine
+        .transcribe_with(
             dir.root(),
-            &for_dictation(dir.root(), &s.whisper),
+            &for_dictation(app, &s.whisper),
             &wav,
             &whisper_prompt(&s),
+            false,
+            // Sunucu hazır: gösterge "Hazırlanıyor"dan yazıya dökmeye geçer.
+            &|| {
+                if loading {
+                    crate::overlay::dictation_view(app, "processing", 0);
+                }
+            },
         )
-    };
-    let heard = yaz()
-        .or_else(|e| {
-            // Whisper takıldıysa söylenen kaybolmasın: yeniden başlayan sunucuda bir kez daha denenir.
-            if e == "WHISPER_MISSING" {
-                return Err(e);
-            }
-            crate::log!("Sesle yazma: yeniden deneniyor ({e})");
-            crate::overlay::dictation_view(app, "loading", 0);
-            yaz()
-        })
         .map_err(|e| {
             if e == "WHISPER_MISSING" {
                 "Whisper modeli kurulu değil (Ayarlar → Ses ve mikrofon → Sesle yazma).".to_string()
@@ -879,8 +1026,17 @@ fn run(
         released.elapsed().as_millis(),
         if loading { ", model yüklendi" } else { "" }
     );
-    if loading {
-        crate::overlay::dictation_view(app, "processing", 0);
+    let son = d.engine.son_yazan().unwrap_or_default();
+    if son.yedek && !HAZIRLANIYOR_DENDI.swap(true, Ordering::SeqCst) {
+        crate::overlay::show_osd(
+            app,
+            "mic",
+            if d.engine.kart_hazirlaniyor() {
+                "Ekran kartı hazırlanıyor (ilk sefer birkaç dakika). Bu sırada yazılar hafif modelle yazılır"
+            } else {
+                "Ekran kartı kullanılamadı, hafif modelle yazıldı. Nedeni: Ayarlar, Ses ve mikrofon"
+            },
+        );
     }
     let raw = drop_ghosts(
         &crate::transcript::parse::clean_dictation(&heard.text),
@@ -890,11 +1046,11 @@ fn run(
     if raw.is_empty() {
         return Ok(None);
     }
-    let engine = d
-        .engine
-        .running()
-        .map(|r| format!("{} · {}", r.model, r.card.as_deref().unwrap_or("işlemci")))
-        .unwrap_or_default();
+    let engine = format!(
+        "{} · {}",
+        son.kim.model,
+        son.kim.card.as_deref().unwrap_or("işlemci")
+    );
     // Sözlük: toparlamadan önce (yapay zekâ doğru sözcüğü görsün) ve sonra (geri bozduysa). Whisper net
     // duyduğu sözcükte duyduğunu yazar; sözlüğe yalnız bocaladığında danışılır.
     let conf = |w: &str| heard.confidence(w);
@@ -992,33 +1148,39 @@ fn run(
     }))
 }
 
-/// Kısa bir sesi (ör. sesli hesap) sesle yazmanın Whisper'ıyla yazıya döker. Model kurulu değilse ya da
-/// seste konuşma yoksa hata.
+/// Yazıya dökecek model bellekte mi (canlı altyazı şeridi neyi beklediğini yazsın).
+pub fn yazici_hazir(app: &AppHandle) -> bool {
+    app.state::<Dictation>().engine.hazir()
+}
+
 /// Video sesinden zamanlı satırlar (anlık altyazı çevirisi): sesle yazmanın Whisper ayarlarıyla.
 pub fn hear_timed(
     app: &AppHandle,
     wav: &[u8],
     language: &str,
     prompt: &str,
+    hizli: bool,
 ) -> Result<engine::Timed, String> {
     let (db, dir) = (app.state::<Db>(), app.state::<DataDir>());
     let s = settings(&db);
-    app.state::<Dictation>().engine.transcribe_timed(
-        dir.root(),
-        &for_dictation(dir.root(), &s.whisper),
-        wav,
-        language,
-        prompt,
-    )
+    let cfg = WhisperCfg {
+        hizli,
+        ..for_dictation(app, &s.whisper)
+    };
+    app.state::<Dictation>()
+        .engine
+        .transcribe_timed(dir.root(), &cfg, wav, language, prompt)
 }
 
+/// Kısa bir sesi (ör. sesli hesap) sesle yazmanın Whisper'ıyla yazıya döker. Model kurulu değilse ya da
+/// seste konuşma yoksa hata.
 pub fn hear_short(app: &AppHandle, samples: &[i16], prompt: &str) -> Result<String, String> {
     let (from, to) = sound::speech_span(samples).ok_or("konuşma duyulmadı")?;
     let (db, dir) = (app.state::<Db>(), app.state::<DataDir>());
     let s = settings(&db);
     let heard = app.state::<Dictation>().engine.transcribe(
         dir.root(),
-        &for_dictation(dir.root(), &s.whisper),
+        &for_dictation(app, &s.whisper),
         &to_wav(&samples[from..to]),
         prompt,
     )?;

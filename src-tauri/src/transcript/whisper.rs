@@ -32,7 +32,7 @@ pub const MODELS: &[Model] = &[
         id: "large",
         file: "ggml-large-v3-q5_0.bin",
         label: "En doğru",
-        detail: "large-v3 · Türkçede az hata; NVIDIA ekran kartıyla önerilir (işlemcide bir cümle yarım dakikayı bulabilir)",
+        detail: "large-v3 · Türkçede az hata; NVIDIA ekran kartı ister (en az 4 GB)",
         size_mb: 1080,
     },
     Model {
@@ -46,7 +46,7 @@ pub const MODELS: &[Model] = &[
         id: "small",
         file: "ggml-small-q5_1.bin",
         label: "Hızlı",
-        detail: "small · eski bilgisayarlar için, daha az doğru",
+        detail: "small · eski bilgisayarlar için, daha az doğru; ekran kartı hazır değilken yedek",
         size_mb: 190,
     },
 ];
@@ -197,9 +197,11 @@ pub fn install(app: &AppHandle, root: &Path, model: &str) -> Result<(), String> 
         emit("whisper", "Whisper", "done", 0, 0, None);
     }
 
-    let m = find_model(model);
-    let dest = model_path(root, m);
-    if !dest.is_file() {
+    let indir = |m: &'static Model| -> Result<(), String> {
+        let dest = model_path(root, m);
+        if dest.is_file() {
+            return Ok(());
+        }
         let tmp = dest.with_extension("indiriliyor");
         let r = tools::download(&format!("{MODEL_URL}{}", m.file), &tmp, |d, t| {
             emit("model", m.label, "download", d, t, None)
@@ -211,8 +213,18 @@ pub fn install(app: &AppHandle, root: &Path, model: &str) -> Result<(), String> 
             return Err(format!("Model indirilemedi: {e}"));
         }
         emit("model", m.label, "done", 0, 0, None);
+        Ok(())
+    };
+    // "En doğru" modeller işlemcide yazamayacak kadar yavaş: ekran kartı hazır değilken yazacak hafif model de
+    // iner (190 MB). İnmezse asıl kurulum bozulmaz, sonra yeniden denenir.
+    if crate::dictation::engine::islemci_modeli(root, model).is_none()
+        && find_model(model).id.starts_with("large")
+    {
+        if let Err(e) = indir(find_model("small")) {
+            crate::log!("Hafif yedek model inmedi: {e}");
+        }
     }
-    Ok(())
+    indir(find_model(model))
 }
 
 /// GitHub'daki son sürümler arasında adı uyan ilk dosyanın adresi ve boyutu. whisper.cpp ve
@@ -281,6 +293,10 @@ pub fn install_cuda(app: &AppHandle, root: &Path) -> Result<(), String> {
     };
     let dest = cuda_dir(root);
     std::fs::create_dir_all(&dest).map_err(|e| e.to_string())?;
+    // Yeni sürümün ilk hazırlığı yine uzun sürer: eski süreler geçersiz.
+    for m in MODELS {
+        let _ = std::fs::remove_file(dest.join(format!("hazir-{}.txt", m.id)));
+    }
     let (url, _) = release_asset(RELEASES_API, is_cuda_asset)?;
     let tmp = dest.join("whisper-cuda.indiriliyor");
     let r = tools::download(&url, &tmp, |d, t| emit("download", d, t, None)).and_then(|_| {

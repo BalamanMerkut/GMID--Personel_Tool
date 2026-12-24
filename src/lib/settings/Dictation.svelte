@@ -96,6 +96,13 @@
     [status, whisper] = await Promise.all([api.dictation.status(), api.transcripts.whisperStatus().catch(() => null)]);
   }
 
+  // Ekran kartı hazırlanırken durum birkaç saniyede bir yenilenir (bitince kendiliğinden "Hazır" yazsın).
+  $effect(() => {
+    if (!status?.enabled || status.ready && !status.gpuPreparing) return;
+    const t = setInterval(() => void api.dictation.status().then((s) => (status = s)).catch(() => {}), 3000);
+    return () => clearInterval(t);
+  });
+
   onMount(() => {
     void refresh();
     void api.dictation.rules().then((r) => (rules = r)).catch(() => {});
@@ -205,7 +212,8 @@
     {#if status.enabled}
       <div class="state">
         <span class="dot" class:on={status.phase !== "idle"}></span>
-        <b>{PHASES[status.phase]}</b>
+        <b>{status.phase !== "idle" || status.ready ? PHASES[status.phase] : status.gpuPreparing ? "Model yükleniyor…" : "Uykuda"}</b>
+        {#if status.phase === "idle" && !status.ready && !status.gpuPreparing}<span class="sub small">Tuşa ilk basışta birkaç saniyede yüklenir, hazır olunca haber verir.</span>{/if}
         {#if status.lastError && status.phase === "idle"}<span class="err small">{status.lastError}</span>{/if}
       </div>
     {/if}
@@ -256,8 +264,8 @@
       <div>
         <b>Açılışta hazırla</b>
         <span class="sub small">
-          GMID açıldıktan biraz sonra model arka planda yüklenir; ilk dikte beklemez.<Bilgi>Oyun açıkken 15 dakika,
-          oyun yokken 2 saat kullanılmazsa ekran kartı belleği boşaltılır (sonraki dikte birkaç saniye "Hazırlanıyor" gösterir).</Bilgi></span>
+          GMID açıldıktan biraz sonra model arka planda yüklenir; ilk dikte beklemez.<Bilgi>Model bellekte birkaç GB yer tutar. Oyun açıkken 5 dakika,
+          oyun yokken yarım saat kullanılmazsa bellekten atılır; sonraki basışta birkaç saniyede geri yüklenir.</Bilgi></span>
       </div>
       <Switch label="Açılışta hazırla" checked={preload} onchange={(v) => ((preload = v), void setJson("dictation.preload", v))} />
     </div>
@@ -287,8 +295,10 @@
       <div>
         <b>NVIDIA ekran kartıyla hızlandır</b>
         <span class="sub small">
-          {#if status.gpuError}
-            <span class="err">Ekran kartında açılamadı, şimdilik işlemci kullanılıyor; yazı daha geç gelir ({status.gpuError}). 10 dakika sonra kendiliğinden yeniden denenir, hemen denemek için aşağıdaki “Hazırla”ya bas. Sürmüyorsa ekran kartı sürücüsünü güncellemek çözebilir.</span>
+          {#if status.gpuPreparing}
+            <span class="ok">Ekran kartı hazırlanıyor{status.ready ? "; bu sırada yazılar hafif modelle yazılıyor" : ""}.</span><Bilgi>Bu bilgisayardaki ilk hazırlık birkaç dakika sürebilir, sonrakiler birkaç saniye.</Bilgi>
+          {:else if status.gpuError}
+            <span class="err">Ekran kartı kullanılamadı ({status.gpuError}); yazılar işlemcide hafif modelle yazılıyor.</span><Bilgi>10 dakika sonra kendiliğinden yeniden denenir; hemen denemek için aşağıdaki “Hazırla”ya bas. Düzelmiyorsa NVIDIA sürücüsünü güncelle ya da “Dengeli” modeli seç.</Bilgi>
           {:else if status.gpuActive === true}
             <span class="ok"><Icon name="check" size={14} />Şu an ekran kartında: {status.gpuName ?? "NVIDIA"}{status.activeModel ? ` · ${status.activeModel} modeli` : ""}.</span>
           {:else if status.gpuActive === false && gpu && status.gpuInstalled}

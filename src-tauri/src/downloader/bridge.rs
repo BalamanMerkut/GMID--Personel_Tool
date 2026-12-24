@@ -358,7 +358,11 @@ fn handle(app: &AppHandle, mut req: Request) {
                         &b.cookies,
                     ) }),
                 ),
-                "/v1/cc/poll" => reply(req, 200, cc.poll(&b.id, at, b.since)),
+                "/v1/cc/poll" => reply(
+                    req,
+                    200,
+                    cc.poll(&b.id, at, b.since, crate::dictation::yazici_hazir(app)),
+                ),
                 "/v1/cc/stop" => {
                     cc.stop(&b.id);
                     reply(req, 200, json!({ "ok": true }))

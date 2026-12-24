@@ -449,9 +449,11 @@
         if (r.status === "loading") {
           wait = 600;
           // İlk yazı gelene kadar çalıştığı görünsün.
-          note = "GMID altyazıyı hazırlıyor…";
+          // Neyin beklendiği ve kaç saniyedir beklendiği yazar.
+          note = r.stage ? `GMID: ${r.stage}…${r.waited >= 5 ? ` ${r.waited} sn` : ""}` : "GMID altyazıyı hazırlıyor…";
           noteUntil = Date.now() + 1500;
         } else attempt = 0;
+        L.stage = r.stage || "";
         if (r.lang && r.lang !== L.lang) {
           L.lang = r.lang;
           L.same = r.lang.startsWith(TO);
@@ -507,7 +509,7 @@
       // Bu yer henüz yazılmadıysa (GMID geride kaldı, ileri sarıldı) şerit boş kalmaz: neden yok, söylenir.
       const behind = L.covered.length > 0 && !L.covered.some(([a, b]) => ms >= a - 500 && ms < b + 500);
       const [t, o] = both(ms, L.view);
-      show(t || (Date.now() < noteUntil ? note : behind ? "GMID altyazıyı hazırlıyor…" : ""), t ? o : "");
+      show(t || (Date.now() < noteUntil ? note : behind ? `GMID: ${L.stage || "Altyazı yazılıyor"}…` : ""), t ? o : "");
     }
     else show(Date.now() < noteUntil ? note : "");
     return !video.paused;

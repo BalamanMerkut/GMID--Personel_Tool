@@ -265,6 +265,12 @@ fn nvidia_smi() -> Option<Nvidia> {
     parse_nvidia_smi(&String::from_utf8_lossy(&o.stdout))
 }
 
+/// NVIDIA kartın belleği (boş, toplam) MB; başka kartta ya da okunamazsa `None`.
+pub fn ekran_bellegi() -> Option<(u64, u64)> {
+    const MB: u64 = 1024 * 1024;
+    nvidia_smi().map(|n| (n.3.saturating_sub(n.2) / MB, n.3 / MB))
+}
+
 #[cfg(windows)]
 pub use win::{memory as bellek, EkranSayaci};
 

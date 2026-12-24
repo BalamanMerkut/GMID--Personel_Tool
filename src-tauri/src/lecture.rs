@@ -623,7 +623,7 @@ fn draft(app: &AppHandle, sh: &Shared, samples: &[i16]) {
         .join(". ");
     let engine = &app.state::<crate::dictation::Dictation>().engine;
     let wav = crate::dictation::to_wav(&normalize(samples));
-    if let Ok(h) = engine.transcribe_with(dir.root(), &cfg, &wav, &prompt, false) {
+    if let Ok(h) = engine.transcribe_with(dir.root(), &cfg, &wav, &prompt, false, &|| ()) {
         let text = crate::transcript::parse::clean_dictation(&h.text);
         // Bu arada parça kesinleştiyse eski taslak yazılmasın.
         let still = sh
@@ -664,11 +664,11 @@ fn transcribe(app: &AppHandle, sh: &Shared, at: u64, samples: &[i16]) {
     let engine = &app.state::<crate::dictation::Dictation>().engine;
     // Ders beklemeye dayanır: ışın aramasıyla (daha az "yakın ama yanlış" sözcük); ses seviyesi dengelenir.
     let wav = crate::dictation::to_wav(&normalize(samples));
-    let mut result = engine.transcribe_with(dir.root(), &cfg, &wav, &prompt, true);
+    let mut result = engine.transcribe_with(dir.root(), &cfg, &wav, &prompt, true, &|| ());
     // Takılan Whisper yeniden başlatılıyor: bu 25 saniye kaybolmasın diye bir kez daha denenir.
     if result.as_ref().is_err_and(|e| e != "WHISPER_MISSING") {
         std::thread::sleep(Duration::from_secs(2));
-        result = engine.transcribe_with(dir.root(), &cfg, &wav, &prompt, true);
+        result = engine.transcribe_with(dir.root(), &cfg, &wav, &prompt, true, &|| ());
     }
     match result {
         Ok(heard) => {

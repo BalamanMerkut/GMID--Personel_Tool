@@ -7,14 +7,15 @@
 //! bir süre kullanılmayınca kapatılır, sonraki dikte onları yeniden başlatır.
 
 use crate::downloader::tools;
-use crate::transcript::whisper;
+use crate::transcript::whisper::{self, Model};
 use crate::util::kill_tree;
 use serde::Serialize;
 use std::io::Write as _;
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 
@@ -24,8 +25,9 @@ const LLM_URL: &str =
     "https://huggingface.co/bartowski/google_gemma-3-4b-it-GGUF/resolve/main/google_gemma-3-4b-it-Q4_K_M.gguf";
 /// Oyun açıkken kullanılmayan sunucular bu süreden sonra kapanır (ekran kartı belleği oyuna kalsın).
 pub const IDLE_STOP_GAME: Duration = Duration::from_secs(5 * 60);
-/// Oyun yokken model daha uzun hazır bekler: aradan sonraki dikte modeli yeniden yüklemeyi beklemesin.
-pub const IDLE_STOP: Duration = Duration::from_secs(2 * 60 * 60);
+/// Oyun yokken de model birkaç GB yer tutar: bir süre kullanılmayınca atılır. Sonraki dikte onu konuşma
+/// sürerken yeniden yükler (birkaç saniye).
+pub const IDLE_STOP: Duration = Duration::from_secs(30 * 60);
 
 /// Oyun açılınca modeli atmadan önce beklenen süre (yanlışlıkla açılıp kapanan oyunlar için).
 const OYUN_OTURMA: Duration = Duration::from_secs(30);
@@ -54,12 +56,32 @@ pub fn llm_ready(root: &Path) -> bool {
     llama_exe(root).is_file() && llm_path(root).is_file()
 }
 
+/// Önceki açılıştan kalan sunucular (GMID çöktüyse ya da zorla kapatıldıysa) gigabaytlarca bellek tutar:
+/// yalnız GMID'in kendi klasöründeki programlar kapatılır.
+pub fn artiklari_kapat(root: &Path) {
+    let klasor = tools::dir(root).to_string_lossy().to_lowercase();
+    for p in crate::games::procs::list() {
+        if artik_mi(&p.name, &p.path, &klasor) {
+            crate::log!("Sesle yazma: önceki açılıştan kalan {} kapatıldı", p.name);
+            kill_tree(p.pid);
+        }
+    }
+}
+
+fn artik_mi(ad: &str, yol: &str, klasor: &str) -> bool {
+    let ad = ad.trim_end_matches(".exe");
+    !klasor.is_empty() && matches!(ad, "whisper-server" | "llama-server") && yol.starts_with(klasor)
+}
+
 struct Server {
     child: Child,
     port: u16,
-    /// Hangi ayarlarla başlatıldı (değişince yeniden başlar).
+    /// Hangi istekle başlatıldı (değişince yeniden başlar).
     key: String,
-    gpu: bool,
+    /// Yüklenen model ve kart (ayarlar ekranı ve son dikteler için).
+    bilgi: Running,
+    /// Oyun ekran kartının belleğini kullandığı için seçilenden hafif model yüklendi (oyun bitince değişir).
+    hafif: bool,
 }
 
 impl Server {
@@ -67,10 +89,14 @@ impl Server {
         matches!(self.child.try_wait(), Ok(None))
     }
     fn stop(mut self) {
-        kill_tree(self.child.id());
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        kapat(&mut self.child);
     }
+}
+
+fn kapat(child: &mut Child) {
+    kill_tree(child.id());
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
 /// Model bellekten atılsın mı: `bos` ne zamandır kullanılmıyor, `oyun` oyun ne zamandır açık. Oyun açıldığından
@@ -82,34 +108,85 @@ fn kapanmali(bos: Duration, oyun: Option<Duration>) -> bool {
     }
 }
 
+/// İki ayrı sunucu yeri var: ekran kartındaki (seçilen model) ve işlemcideki (her zaman hafif bir model).
+/// Ekran kartının ilk hazırlığı dakikalar sürebilir; dikte onu hiç yarıda kesmez ve sonuna kadar beklemez,
+/// bu sürede işlemcideki hafif modelle yazar.
 #[derive(Default)]
-pub struct Engine {
-    whisper: Mutex<Option<Server>>,
-    /// İşlemcideki yedek Whisper: ana sunucu (ekran kartı) o an hazırlanırken dikte bununla yazar.
-    spare: Mutex<Option<Server>>,
+pub struct Ic {
+    kart: Mutex<Option<Server>>,
+    islemci: Mutex<Option<Server>>,
     llama: Mutex<Option<Server>>,
     last_used: Mutex<Option<Instant>>,
-    /// NVIDIA sürümü bu oturumda çalışmadıysa nedeni (işlemciye geçildi).
+    /// NVIDIA sürümü çalışmadıysa nedeni (işlemciye geçildi).
     pub gpu_failed: Mutex<Option<String>>,
-    /// Çalışan ana sunucu: model ve (ekran kartındaysa) kartın adı.
-    running: Mutex<Option<Running>>,
     /// Ne zaman başarısız oldu: bir süre sonra ekran kartı yeniden denenir (oyun ekran kartı belleğini
-    /// doldurmuştu, sürücü güncellendi…); oturum boyunca işlemcide kalınmaz.
+    /// doldurmuştu, sürücü güncellendi…). `None`: kart yok, kendiliğinden denenmez.
     gpu_failed_at: Mutex<Option<Instant>>,
+    /// Ekran kartında o an hazırlanan istek (`kart_anahtari`).
+    hazirlanan: Mutex<Option<String>>,
+    /// Hazırlanan sunucunun süreç numarası: vazgeçilirse beklemeden kapatılır.
+    acilan: Mutex<Option<u32>>,
+    vazgec: AtomicBool,
+    /// Son istenen ayar ve sıra numarası: ayar değişince ya da kapatılınca sırada bekleyen eski hazırlık başlamaz.
+    istenen: Mutex<(String, u64)>,
+    /// Dikte için arkada başlatılmış bir hazırlık sürüyor.
+    arkada: AtomicBool,
+    son: Mutex<Option<SonYazan>>,
+}
+
+/// İçi paylaşılır: ekran kartının hazırlığı kendi iş parçacığında sürer.
+#[derive(Default, Clone)]
+pub struct Engine(Arc<Ic>);
+
+impl std::ops::Deref for Engine {
+    type Target = Ic;
+    fn deref(&self) -> &Ic {
+        &self.0
+    }
 }
 
 /// Şu an yazıya döken model ve kart (ayarlar ekranında gösterilir).
-#[derive(Clone, Default, Debug)]
+#[derive(Clone, Default, Debug, PartialEq)]
 pub struct Running {
     pub model: String,
     pub card: Option<String>,
 }
 
+/// Son dikteyi yazan sunucu.
+#[derive(Clone, Default, Debug)]
+pub struct SonYazan {
+    pub kim: Running,
+    /// Ekran kartı isteniyordu ama hazır olmadığı için işlemcideki hafif model yazdı.
+    pub yedek: bool,
+}
+
 /// Whisper sunucusunun ayarları.
+#[derive(Clone)]
 pub struct WhisperCfg {
     pub model: String,
     pub lang: String,
     pub gpu: bool,
+    /// Oyun açık: ekran kartında yer yoksa oyunun belleği zorlanmaz, hafif model yüklenir.
+    pub oyunda: bool,
+    /// İşlemcide kalınırsa en hızlı model (canlı altyazı videoya yetişsin).
+    pub hizli: bool,
+}
+
+fn kilit<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Kilidi en çok `sure` bekler (kapanırken uzun bir yüklemenin arkasında takılmamak için).
+fn kilit_en_cok<T>(m: &Mutex<T>, sure: Duration) -> Option<MutexGuard<'_, T>> {
+    let start = Instant::now();
+    loop {
+        match m.try_lock() {
+            Ok(g) => return Some(g),
+            Err(TryLockError::Poisoned(e)) => return Some(e.into_inner()),
+            Err(TryLockError::WouldBlock) if start.elapsed() >= sure => return None,
+            Err(TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(50)),
+        }
+    }
 }
 
 fn free_port() -> Result<u16, String> {
@@ -125,11 +202,19 @@ fn log_file(root: &Path, name: &str) -> Stdio {
         .unwrap_or_else(|_| Stdio::null())
 }
 
-/// Sunucu hazır olana kadar bekler (model yükleniyor). Program kapanırsa hemen hata döner.
-fn wait_ready(child: &mut Child, url: &str, timeout: Duration) -> Result<(), String> {
-    let agent = crate::net::agent(Duration::from_secs(2), Duration::from_secs(5));
+/// Sunucu hazır olana kadar bekler (model yükleniyor). Program kapanırsa ya da vazgeçilirse hemen hata döner.
+fn wait_ready(
+    child: &mut Child,
+    url: &str,
+    timeout: Duration,
+    vazgec: &AtomicBool,
+) -> Result<(), String> {
+    let agent = crate::net::agent_yerel(Duration::from_secs(3));
     let start = Instant::now();
     while start.elapsed() < timeout {
+        if vazgec.load(Ordering::SeqCst) {
+            return Err(VAZGECILDI.into());
+        }
         if let Ok(Some(status)) = child.try_wait() {
             return Err(format!("program kapandı ({status})"));
         }
@@ -151,7 +236,7 @@ fn gpu_from_log(log: &str) -> Result<Option<String>, String> {
         return Err("ekran kartı sürücüsü açılamadı; NVIDIA sürücüsünü güncelle".into());
     }
     if log.contains("no GPU found") {
-        return Err("uyumlu NVIDIA ekran kartı bulunamadı ya da sürücüsü eski".into());
+        return Err(KART_YOK.into());
     }
     // "  Device 0: NVIDIA GeForce RTX 3060, compute capability 8.6, …"
     let card = log.lines().find_map(|l| {
@@ -168,30 +253,116 @@ fn gpu_from_log(log: &str) -> Result<Option<String>, String> {
 
 /// `wait_ready`: program açık ama süresinde hazır olmadı (ilk açılışta virüs taraması, sürücü derlemesi…).
 const SLOW: &str = "zamanında hazır olmadı";
+const VAZGECILDI: &str = "hazırlıktan vazgeçildi";
+const KART_YOK: &str = "uyumlu NVIDIA ekran kartı bulunamadı ya da sürücüsü eski";
+const BELLEK_YOK: &str = "ekran kartının belleği bu modele yetmiyor";
+/// İşlemcide çalışacak hafif model henüz inmedi.
+const YEDEK_YOK: &str =
+    "Ekran kartı ilk kez hazırlanıyor, hızlı yedek model de iniyor; birkaç dakika sonra yeniden dene.";
 
-/// İlk istek: ekran kartı ilk kez kullanılırken CUDA çekirdekleri hazırlanır (yeni kartlarda sürücü
-/// bunları derler, birkaç dakika sürebilir). Bunu boş bir sesle önceden yaptırırız; kişinin ilk diktesi
-/// beklemesin.
-fn warm_whisper(port: u16) {
+/// Ekran kartının ilk hazırlığı (model + CUDA çekirdekleri) en çok bu kadar sürebilir. Arkada sürer,
+/// dikte bunu beklemez.
+const KART_ACILIS: Duration = Duration::from_secs(300);
+const KART_ISINMA: Duration = Duration::from_secs(600);
+
+/// Sessiz bir sesle deneme isteği; ne kadar sürdüğü döner. İlkinde ekran kartı ısınır: CUDA çekirdekleri
+/// hazırlanır (yeni kartlarda sürücü bunları derler, dakikalar sürebilir). Gerçek dikteyle aynı ayarlar.
+fn deneme_istegi(child: &mut Child, port: u16, limit: Duration) -> Result<Duration, String> {
     let started = Instant::now();
-    let silence = vec![0i16; 16_000];
-    match post_inference_as(
+    let wav = super::to_wav(&vec![0i16; 32_000]);
+    let r = post_inference_as(
         port,
-        &super::to_wav(&silence),
+        &wav,
         "",
-        Duration::from_secs(300),
-        "json",
+        limit,
+        "verbose_json",
         false,
-        false,
+        true,
         false,
         None,
-    ) {
-        Ok(_) => crate::log!(
-            "Sesle yazma: Whisper ısındı ({:.1} sn)",
-            started.elapsed().as_secs_f64()
-        ),
-        Err(e) => crate::log!("Sesle yazma: Whisper ısınamadı: {e}"),
+    );
+    let gecen = started.elapsed();
+    if r.is_err() {
+        // Bağlantı koptuysa programın kapandığı bir an sonra anlaşılır.
+        std::thread::sleep(Duration::from_millis(300));
     }
+    match r {
+        Ok(_) => Ok(gecen),
+        // Belleği yetmeyen kartta program bu ilk istekte kapanır.
+        Err(_) if !matches!(child.try_wait(), Ok(None)) => Err(BELLEK_YOK.into()),
+        Err(_) if gecen + Duration::from_secs(1) >= limit => Err(SLOW.into()),
+        // Yanıt verdi ama sessizliği beğenmedi: sunucu çalışıyor.
+        Err(e) => {
+            crate::log!("Sesle yazma: deneme isteği: {e}");
+            Ok(gecen)
+        }
+    }
+}
+
+/// Bu modele ekran kartında yer var mı (MB)? Model dosyası + hesap alanı. Kartın toplamı hiç yetmiyorsa hayır.
+/// Oyun yokken Windows başka programların kullanmadığı belleği geri alabilir; oyundayken boş yer aranır.
+fn karta_sigar(model_mb: u64, bos: u64, toplam: u64, oyunda: bool) -> bool {
+    let gerek = model_mb + 1100;
+    toplam >= gerek + 700
+        && if oyunda {
+            bos >= gerek + 300
+        } else {
+            bos + 1500 >= gerek
+        }
+}
+
+/// Ekran kartında denenecek modeller: önce kişinin seçtiği, sığmaz ya da açılmazsa kurulu olan daha hafifleri.
+fn kart_adaylari(
+    root: &Path,
+    secilen: &'static Model,
+    bellek: Option<(u64, u64)>,
+    oyunda: bool,
+) -> Vec<&'static Model> {
+    let sira = ["large-full", "large", "turbo", "small"];
+    let bas = sira.iter().position(|s| *s == secilen.id).unwrap_or(0);
+    sira[bas..]
+        .iter()
+        .map(|id| whisper::find_model(id))
+        .filter(|m| whisper::model_path(root, m).is_file())
+        .filter(|m| {
+            bellek.map_or(true, |(bos, toplam)| {
+                karta_sigar(m.size_mb as u64, bos, toplam, oyunda)
+            })
+        })
+        .collect()
+}
+
+/// İşlemcide kullanılacak model. "En doğru" modeller işlemcide bir cümleyi dakikalarca yazar ve 4 GB'a kadar
+/// bellek tutar: orada kurulu olan hafif model kullanılır. Hiçbiri kurulu değilse `None`.
+pub fn islemci_modeli(root: &Path, secilen: &str) -> Option<&'static Model> {
+    let kurulu = |m: &&'static Model| whisper::model_path(root, m).is_file();
+    let m = whisper::find_model(secilen);
+    if !m.id.starts_with("large") {
+        return Some(m).filter(kurulu);
+    }
+    ["turbo", "small"]
+        .iter()
+        .map(|id| whisper::find_model(id))
+        .find(kurulu)
+}
+
+/// Bu model bu bilgisayarda en son kaç saniyede hazır olduydu (hiç olmadıysa dosya yok).
+fn iz_dosyasi(root: &Path, model: &Model) -> PathBuf {
+    whisper::cuda_dir(root).join(format!("hazir-{}.txt", model.id))
+}
+
+/// Dikte ekran kartını en çok ne kadar bekler. Bu bilgisayarda daha önce hazırlandıysa süresi bellidir ve
+/// beklemeye değer; ilk hazırlıkta (dakikalar) hemen yedeğe geçilir.
+fn bekleme(onceki: Option<u64>, yedek_acik: bool) -> Duration {
+    match onceki {
+        Some(sn) => Duration::from_secs((sn * 2 + 3).clamp(8, 30)),
+        None if yedek_acik => Duration::from_millis(500),
+        None => Duration::from_secs(5),
+    }
+}
+
+fn kart_anahtari(cfg: &WhisperCfg) -> String {
+    format!("{}|{}", whisper::find_model(&cfg.model).id, cfg.lang)
 }
 
 /// Whisper sunucusunu başlatır ve hazır olmasını bekler (en çok `limit`).
@@ -201,6 +372,7 @@ fn spawn_whisper(
     lang: &str,
     gpu: bool,
     limit: Duration,
+    ic: &Ic,
 ) -> Result<(Child, u16), String> {
     let program = whisper::server_exe(root, gpu);
     if !program.is_file() {
@@ -237,8 +409,18 @@ fn spawn_whisper(
     }
     crate::util::hide_console(&mut cmd);
     let mut child = cmd.spawn().map_err(|e| format!("başlatılamadı: {e}"))?;
+    crate::util::bizimle_kapansin(&child);
+    static HIC: AtomicBool = AtomicBool::new(false);
+    if gpu {
+        *kilit(&ic.acilan) = Some(child.id());
+    }
     let started = Instant::now();
-    match wait_ready(&mut child, &format!("http://127.0.0.1:{port}/"), limit) {
+    match wait_ready(
+        &mut child,
+        &format!("http://127.0.0.1:{port}/"),
+        limit,
+        if gpu { &ic.vazgec } else { &HIC },
+    ) {
         Ok(()) => {
             crate::log!(
                 "Sesle yazma: Whisper sunucusu hazır ({}, {:.1} sn)",
@@ -248,9 +430,7 @@ fn spawn_whisper(
             Ok((child, port))
         }
         Err(e) => {
-            kill_tree(child.id());
-            let _ = child.kill();
-            let _ = child.wait();
+            kapat(&mut child);
             crate::log!(
                 "Sesle yazma: Whisper sunucusu açılamadı (gpu={gpu}, {:.0} sn): {e}",
                 started.elapsed().as_secs_f64()
@@ -260,19 +440,15 @@ fn spawn_whisper(
     }
 }
 
-impl Engine {
+impl Ic {
     pub fn touch(&self) {
-        *self.last_used.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+        *kilit(&self.last_used) = Some(Instant::now());
     }
 
     /// Uzun süre kullanılmadıysa sunucuları kapatır (arka plan zamanlayıcısı çağırır). `oyun`: oyun ne
     /// zamandır açık. Bir şey kapandıysa `true`.
     pub fn stop_if_idle(&self, oyun: Option<Duration>) -> bool {
-        let bos = self
-            .last_used
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .map(|t| t.elapsed());
+        let bos = kilit(&self.last_used).map(|t| t.elapsed());
         if !self.acik_sunucu() || !bos.is_some_and(|b| kapanmali(b, oyun)) {
             return false;
         }
@@ -280,180 +456,222 @@ impl Engine {
         true
     }
 
-    /// Ana Whisper sunucusu çalışıyor mu (model bellekte)?
+    /// Bir Whisper sunucusu çalışıyor mu (model bellekte)?
     pub fn hazir(&self) -> bool {
-        self.running_on_gpu().is_some()
+        self.running().is_some()
     }
 
     /// Bellekte duran bir sunucu var mı? O an çalışan ya da yüklenen beklenmez (sonraki turda bakılır).
     fn acik_sunucu(&self) -> bool {
-        [&self.whisper, &self.spare, &self.llama]
+        [&self.kart, &self.islemci, &self.llama]
             .iter()
             .any(|m| m.try_lock().is_ok_and(|g| g.is_some()))
     }
 
-    pub fn shutdown(&self) {
-        if let Some(s) = self
-            .whisper
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .take()
-        {
-            s.stop();
-        }
-        if let Some(s) = self.spare.lock().unwrap_or_else(|e| e.into_inner()).take() {
-            s.stop();
-        }
-        if let Some(s) = self.llama.lock().unwrap_or_else(|e| e.into_inner()).take() {
-            s.stop();
+    /// Ekran kartında sürmekte olan hazırlığı (varsa) bırakır: süreci kapatılır, bekleyen hemen döner.
+    fn hazirligi_birak(&self, haric: Option<&str>) {
+        let h = kilit(&self.hazirlanan);
+        if h.as_deref().is_some_and(|k| Some(k) != haric) {
+            self.vazgec.store(true, Ordering::SeqCst);
+            if let Some(pid) = *kilit(&self.acilan) {
+                kill_tree(pid);
+            }
         }
     }
 
-    /// Whisper sunucusunu (gerekirse) başlatır; adresi, ekran kartında mı ve yedek (işlemci) sunucu mu.
-    ///
-    /// `patient`: arka plan hazırlığı ve ders kaydı. Ekran kartının ilk hazırlığı (CUDA çekirdeklerinin
-    /// derlenmesi) dakikalar sürebilir; bunu yalnız sabırlı çağrı bekler. Dikte beklemez: ekran kartı
-    /// ~20 sn'de açılmazsa ya da sunucu o an başka bir iş için hazırlanıyorsa işlemcideki yedek sunucuyla
-    /// yazar ("Hazırlanıyor"da kalmaz).
-    fn whisper_port(
-        &self,
-        root: &Path,
-        cfg: &WhisperCfg,
-        patient: bool,
-    ) -> Result<(u16, bool, bool), String> {
-        // Sunucu o an hazırlanıyorsa (tuşa basınca başlayan yükleme) dikte biraz bekler; uzun sürerse
-        // (ekran kartının ilk hazırlığı) işlemcideki yedekle yazar.
-        let waited = Instant::now();
-        let mut guard = loop {
-            match self.whisper.try_lock() {
-                Ok(g) => break g,
-                Err(std::sync::TryLockError::Poisoned(e)) => break e.into_inner(),
-                Err(std::sync::TryLockError::WouldBlock) if patient => {
-                    break self.whisper.lock().unwrap_or_else(|e| e.into_inner())
-                }
-                Err(std::sync::TryLockError::WouldBlock)
-                    if waited.elapsed() > spare_after(&cfg.model) =>
-                {
-                    crate::log!(
-                        "Sesle yazma: ana sunucu hâlâ hazırlanıyor, işlemcideki yedek kullanılıyor"
-                    );
-                    return self.spare_port(root, cfg).map(|p| (p, false, true));
-                }
-                Err(std::sync::TryLockError::WouldBlock) => {
-                    std::thread::sleep(Duration::from_millis(100))
-                }
+    /// Hepsini kapatır. Süren bir yükleme varsa bırakılır, arkasında uzun beklenmez.
+    pub fn shutdown(&self) {
+        kilit(&self.istenen).1 += 1;
+        self.hazirligi_birak(None);
+        for (m, sn) in [(&self.kart, 10), (&self.islemci, 5), (&self.llama, 5)] {
+            let s = kilit_en_cok(m, Duration::from_secs(sn)).and_then(|mut g| g.take());
+            if let Some(s) = s {
+                s.stop();
             }
-        };
-        let model = whisper::model_path(root, whisper::find_model(&cfg.model));
-        if !model.is_file() {
-            return Err("WHISPER_MISSING".into());
         }
-        let gpu_ok = {
-            let mut failed = self.gpu_failed.lock().unwrap_or_else(|e| e.into_inner());
-            let at = *self.gpu_failed_at.lock().unwrap_or_else(|e| e.into_inner());
-            if failed.is_some() && at.is_some_and(|t| t.elapsed() > GPU_RETRY) {
-                crate::log!("Sesle yazma: ekran kartı yeniden deneniyor");
-                *failed = None;
+    }
+
+    /// Ekran kartı isteniyor ve denenebilir mi?
+    fn kart_istenir(&self, root: &Path, cfg: &WhisperCfg) -> bool {
+        if !cfg.gpu || !whisper::cuda_ready(root) {
+            return false;
+        }
+        let mut failed = kilit(&self.gpu_failed);
+        let at = *kilit(&self.gpu_failed_at);
+        if failed.is_some() && at.is_some_and(|t| t.elapsed() > GPU_RETRY) {
+            crate::log!("Sesle yazma: ekran kartı yeniden deneniyor");
+            *failed = None;
+        }
+        failed.is_none()
+    }
+
+    fn kart_bozuldu(&self, neden: &str) {
+        *kilit(&self.gpu_failed) = Some(neden.to_string());
+        *kilit(&self.gpu_failed_at) = (neden != KART_YOK).then(Instant::now);
+    }
+
+    /// Ekran kartındaki sunucu bu istek için hazırsa adresi (beklemez).
+    fn kart_hazir(&self, anahtar: &str) -> Option<u16> {
+        let mut g = self.kart.try_lock().ok()?;
+        let s = g.as_mut()?;
+        (s.key == anahtar && s.alive()).then_some(s.port)
+    }
+
+    /// Modeli ekran kartında hazırlar ve bekler (ilk sefer dakikalar sürebilir). Hazırsa hemen döner. Yalnız
+    /// arka plan işleri çağırır; dikte `Engine::adres` ile arkada başlatır.
+    fn kart_hazirla(&self, root: &Path, cfg: &WhisperCfg) -> Result<u16, String> {
+        let anahtar = kart_anahtari(cfg);
+        let sira = {
+            let mut i = kilit(&self.istenen);
+            if i.0 != anahtar {
+                *i = (anahtar.clone(), i.1 + 1);
             }
-            failed.is_none()
+            i.1
         };
-        let use_gpu = cfg.gpu && gpu_ok && whisper::cuda_ready(root);
-        let key = format!("{}|{}|{use_gpu}", model.display(), cfg.lang);
+        // Model ya da dil değiştiyse eskisinin hazırlığı beklenmez.
+        self.hazirligi_birak(Some(&anahtar));
+        let mut guard = kilit(&self.kart);
+        if kilit(&self.istenen).1 != sira {
+            return Err(VAZGECILDI.into());
+        }
         if let Some(s) = guard.as_mut() {
-            if s.key == key && s.alive() {
-                return Ok((s.port, s.gpu, false));
+            if s.key == anahtar && s.alive() {
+                return Ok(s.port);
             }
         }
         if let Some(s) = guard.take() {
             s.stop();
         }
-        let mut tries = vec![use_gpu];
-        if use_gpu {
-            tries.push(false);
+        // Beklerken başka bir hazırlık başarısız olduysa aynı şey yeniden denenmez.
+        if let Some(e) = kilit(&self.gpu_failed).clone() {
+            return Err(e);
         }
-        let mut last = String::new();
-        for gpu in tries {
-            // Ekran kartının ilk açılışı uzun sürebilir (CUDA dosyaları taranır, çekirdekler derlenir); dikte
-            // bunu beklemez, işlemciye geçer.
-            let limit = Duration::from_secs(match (gpu, patient) {
-                (true, true) => 240,
-                (true, false) => 20.max(spare_after(&cfg.model).as_secs()),
-                (false, _) => 90,
-            });
-            let spawned = spawn_whisper(root, &model, &cfg.lang, gpu, limit).and_then(|(c, p)| {
-                if !gpu {
-                    return Ok((c, p, None));
+        *kilit(&self.hazirlanan) = Some(anahtar.clone());
+        let sonuc = self.kart_dene(root, cfg, &anahtar);
+        let birakildi = {
+            let mut h = kilit(&self.hazirlanan);
+            *h = None;
+            *kilit(&self.acilan) = None;
+            self.vazgec.swap(false, Ordering::SeqCst)
+        };
+        match sonuc {
+            Ok(s) if birakildi => {
+                s.stop();
+                Err(VAZGECILDI.into())
+            }
+            Ok(s) => {
+                let port = s.port;
+                *guard = Some(s);
+                // İki kopya birden bellekte durmasın. O an yazan bir istek kesilirse kartta yeniden denenir.
+                let yedek = self.islemci.try_lock().ok().and_then(|mut g| g.take());
+                if let Some(y) = yedek {
+                    y.stop();
                 }
-                let log = std::fs::read(tools::dir(root).join("whisper-sunucu.log"))
-                    .map(|b| String::from_utf8_lossy(&b).into_owned())
-                    .unwrap_or_default();
-                match gpu_from_log(&log) {
-                    Ok(card) => Ok((c, p, Some(card.unwrap_or_else(|| "NVIDIA".into())))),
-                    Err(e) => {
-                        crate::log!(
-                            "Sesle yazma: NVIDIA sürümü açıldı ama kart kullanılmıyor: {e}"
-                        );
-                        Server {
-                            child: c,
-                            port: p,
-                            key: String::new(),
-                            gpu: false,
-                        }
-                        .stop();
-                        Err(e)
-                    }
-                }
-            });
-            match spawned {
-                Ok((child, port, card)) => {
-                    crate::log!(
-                        "Sesle yazma: {} modeli {} üzerinde",
-                        whisper::find_model(&cfg.model).label,
-                        card.as_deref().unwrap_or("işlemci")
-                    );
-                    *self.running.lock().unwrap_or_else(|e| e.into_inner()) = Some(Running {
-                        model: whisper::find_model(&cfg.model).label.to_string(),
-                        card,
-                    });
-                    if gpu && patient {
-                        warm_whisper(port);
-                    }
-                    *guard = Some(Server {
+                Ok(port)
+            }
+            Err(_) if birakildi => Err(VAZGECILDI.into()),
+            Err(e) => {
+                crate::log!("Sesle yazma: ekran kartı kullanılamadı, işlemciye geçildi: {e}");
+                self.kart_bozuldu(&e);
+                Err(e)
+            }
+        }
+    }
+
+    fn kart_dene(&self, root: &Path, cfg: &WhisperCfg, anahtar: &str) -> Result<Server, String> {
+        let secilen = whisper::find_model(&cfg.model);
+        let bellek = crate::perf::ekran_bellegi();
+        let adaylar = kart_adaylari(root, secilen, bellek, cfg.oyunda);
+        if let Some((bos, toplam)) = bellek {
+            crate::log!("Sesle yazma: ekran kartında {bos} / {toplam} MB boş");
+        }
+        let mut last = BELLEK_YOK.to_string();
+        for m in adaylar {
+            if self.vazgec.load(Ordering::SeqCst) {
+                return Err(VAZGECILDI.into());
+            }
+            match self.kartta_ac(root, m, cfg) {
+                Ok((child, port, kart)) => {
+                    crate::log!("Sesle yazma: {} modeli {kart} üzerinde", m.label);
+                    return Ok(Server {
                         child,
                         port,
-                        key: if gpu {
-                            key.clone()
-                        } else {
-                            format!("{}|{}|false", model.display(), cfg.lang)
+                        key: anahtar.to_string(),
+                        bilgi: Running {
+                            model: m.label.to_string(),
+                            card: Some(kart),
                         },
-                        gpu,
+                        hafif: cfg.oyunda && m.id != secilen.id,
                     });
-                    return Ok((port, gpu, false));
                 }
+                // Kart hiç yoksa ya da hazırlık bitmediyse hafif model de değiştirmez.
+                Err(e) if e == KART_YOK || e == SLOW || e == VAZGECILDI => return Err(e),
                 Err(e) => {
-                    // Program çöktüyse ya da dikte beklerken açılmadıysa bir süre işlemcide kalınır (her dikte
-                    // aynı bekleyişi yaşamasın); arka plan hazırlığı yavaş kaldıysa sonra yeniden denenir.
-                    if gpu && (e != SLOW || !patient) {
-                        *self.gpu_failed.lock().unwrap_or_else(|e| e.into_inner()) =
-                            Some(e.clone());
-                        *self.gpu_failed_at.lock().unwrap_or_else(|e| e.into_inner()) =
-                            Some(Instant::now());
-                    }
+                    crate::log!("Sesle yazma: {} ekran kartında açılamadı: {e}", m.label);
                     last = e;
                 }
             }
         }
-        Err(format!("Whisper sunucusu açılamadı: {last}"))
+        Err(last)
     }
 
-    /// İşlemcideki yedek sunucu (ana sunucu o an yüklenirken dikte beklemesin).
-    fn spare_port(&self, root: &Path, cfg: &WhisperCfg) -> Result<u16, String> {
-        let mut guard = self.spare.lock().unwrap_or_else(|e| e.into_inner());
-        let model = whisper::model_path(root, whisper::find_model(&cfg.model));
-        if !model.is_file() {
-            return Err("WHISPER_MISSING".into());
+    fn kartta_ac(
+        &self,
+        root: &Path,
+        m: &'static Model,
+        cfg: &WhisperCfg,
+    ) -> Result<(Child, u16, String), String> {
+        let started = Instant::now();
+        let yol = whisper::model_path(root, m);
+        let (mut child, port) = spawn_whisper(root, &yol, &cfg.lang, true, KART_ACILIS, self)?;
+        let sina = |child: &mut Child| -> Result<String, String> {
+            let log = std::fs::read(tools::dir(root).join("whisper-sunucu.log"))
+                .map(|b| String::from_utf8_lossy(&b).into_owned())
+                .unwrap_or_default();
+            let kart = gpu_from_log(&log)?.unwrap_or_else(|| "NVIDIA".into());
+            let isinma = deneme_istegi(child, port, KART_ISINMA)?;
+            // İkinci istek gerçek hızı gösterir. Belleği taşan kartta Windows modeli sistem belleğine kaydırır:
+            // program açılır ama her cümle dakikalar sürer.
+            let hiz = deneme_istegi(child, port, Duration::from_secs(20)).map_err(|e| {
+                if e == SLOW {
+                    BELLEK_YOK.into()
+                } else {
+                    e
+                }
+            })?;
+            crate::log!(
+                "Sesle yazma: ekran kartı ısındı ({:.1} sn, deneme {:.1} sn)",
+                isinma.as_secs_f64(),
+                hiz.as_secs_f64()
+            );
+            if hiz > Duration::from_secs(if cfg.oyunda { 15 } else { 8 }) {
+                return Err(BELLEK_YOK.into());
+            }
+            Ok(kart)
+        };
+        match sina(&mut child) {
+            Ok(kart) => {
+                let _ =
+                    std::fs::write(iz_dosyasi(root, m), started.elapsed().as_secs().to_string());
+                Ok((child, port, kart))
+            }
+            Err(e) => {
+                kapat(&mut child);
+                Err(e)
+            }
         }
-        let key = format!("{}|{}|false", model.display(), cfg.lang);
+    }
+
+    /// İşlemcideki sunucu: hep hafif bir modelle (`islemci_modeli`).
+    fn islemci_port(&self, root: &Path, cfg: &WhisperCfg) -> Result<u16, String> {
+        let mut guard = kilit(&self.islemci);
+        let en_hizli = whisper::find_model("small");
+        let model = if cfg.hizli && whisper::model_path(root, en_hizli).is_file() {
+            en_hizli
+        } else {
+            islemci_modeli(root, &cfg.model).ok_or(YEDEK_YOK)?
+        };
+        let key = format!("{}|{}", model.id, cfg.lang);
         if let Some(s) = guard.as_mut() {
             if s.key == key && s.alive() {
                 return Ok(s.port);
@@ -462,53 +680,188 @@ impl Engine {
         if let Some(s) = guard.take() {
             s.stop();
         }
-        let (child, port) = spawn_whisper(root, &model, &cfg.lang, false, Duration::from_secs(90))
-            .map_err(|e| format!("Whisper sunucusu açılamadı: {e}"))?;
+        let yol = whisper::model_path(root, model);
+        let (child, port) =
+            spawn_whisper(root, &yol, &cfg.lang, false, Duration::from_secs(60), self)
+                .map_err(|e| format!("Whisper sunucusu açılamadı: {e}"))?;
+        crate::log!("Sesle yazma: {} modeli işlemci üzerinde", model.label);
         *guard = Some(Server {
             child,
             port,
             key,
-            gpu: false,
+            bilgi: Running {
+                model: model.label.to_string(),
+                card: None,
+            },
+            hafif: false,
         });
         Ok(port)
     }
 
     /// Whisper sunucusu açık ve hazır mı? (Yükleniyorsa beklemeden `false`.)
     pub fn loaded(&self) -> bool {
-        match self.whisper.try_lock() {
-            Ok(mut g) => g.as_mut().is_some_and(|s| s.alive()),
-            Err(_) => false,
-        }
+        self.running().is_some()
+    }
+
+    /// Konuşmaya başlanabilir mi: bu ayarla yazacak bir sunucu bellekte hazır. Beklemez.
+    pub fn yazabilir(&self, cfg: &WhisperCfg) -> bool {
+        self.kart_hazir(&kart_anahtari(cfg)).is_some()
+            || self
+                .islemci
+                .try_lock()
+                .is_ok_and(|mut g| g.as_mut().is_some_and(|s| s.alive()))
     }
 
     /// Ekran kartını hemen yeniden denesin ("Hazırla" düğmesi, ekran kartı anahtarı).
     pub fn retry_gpu(&self) {
-        *self.gpu_failed.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        *kilit(&self.gpu_failed) = None;
     }
 
-    /// Şu an NVIDIA ile mi çalışıyor? (`None`: sunucu kapalı)
-    /// Sunucu o an başlatılıyorsa beklemez (`None`): durum sorgusu yükleme bitene kadar takılmasın.
+    /// Ekran kartı o an hazırlanıyor mu?
+    pub fn kart_hazirlaniyor(&self) -> bool {
+        kilit(&self.hazirlanan).is_some()
+    }
+
+    /// Bu ayarla ekran kartı zaten hazırlanıyor mu? (Tuşa her basışta yenisi sıraya girmesin.)
+    pub fn ayni_hazirlaniyor(&self, cfg: &WhisperCfg) -> bool {
+        kilit(&self.hazirlanan).as_deref() == Some(&kart_anahtari(cfg))
+    }
+
+    /// Oyun yüzünden seçilenden hafif model mi yüklü (oyun bitince seçilen yüklenir)?
+    pub fn hafif_model(&self) -> bool {
+        self.kart
+            .try_lock()
+            .is_ok_and(|g| g.as_ref().is_some_and(|s| s.hafif))
+    }
+
+    /// Şu an NVIDIA ile mi çalışıyor? (`None`: sunucu kapalı ya da yükleniyor)
     pub fn running_on_gpu(&self) -> Option<bool> {
-        let mut guard = self.whisper.try_lock().ok()?;
-        let s = guard.as_mut()?;
-        s.alive().then_some(s.gpu)
+        self.running().map(|r| r.card.is_some())
     }
 
-    /// Çalışan ana sunucunun modeli ve kartı (kapalıysa ya da o an yükleniyorsa `None`).
+    /// Çalışan sunucunun modeli ve kartı. Yüklenen beklenmez: durum sorgusu takılmasın.
     pub fn running(&self) -> Option<Running> {
-        self.running_on_gpu()?;
-        self.running
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
+        [&self.kart, &self.islemci].iter().find_map(|m| {
+            let mut g = m.try_lock().ok()?;
+            let s = g.as_mut()?;
+            s.alive().then(|| s.bilgi.clone())
+        })
     }
 
-    /// Modeli önceden yükler (tuşa basılınca konuşma sürerken).
-    /// `patient`: açılıştaki ve "Hazırla" düğmesindeki hazırlık ekran kartının ilk hazırlığını bekler; tuşa
-    /// basınca yapılan beklemez.
-    pub fn warm_up(&self, root: &Path, cfg: &WhisperCfg, cleanup: bool, patient: bool) {
+    pub fn son_yazan(&self) -> Option<SonYazan> {
+        kilit(&self.son).clone()
+    }
+
+    /// Başarısız isteğin sunucusunu kapatır (yeni açılmış başkası kapatılmaz).
+    fn sunucuyu_kapat(&self, port: u16, gpu: bool) {
+        let m = if gpu { &self.kart } else { &self.islemci };
+        let Some(mut g) = kilit_en_cok(m, Duration::from_millis(500)) else {
+            return;
+        };
+        if g.as_ref().is_some_and(|s| s.port == port) {
+            if let Some(s) = g.take() {
+                s.stop();
+            }
+        }
+    }
+}
+
+impl Engine {
+    /// Ekran kartını arkada hazırlar (zaten sürüyorsa bir şey yapmaz).
+    fn arkada_hazirla(&self, root: &Path, cfg: &WhisperCfg) {
+        if self.arkada.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let (ic, root, cfg) = (self.0.clone(), root.to_path_buf(), cfg.clone());
+        std::thread::spawn(move || {
+            let _ = ic.kart_hazirla(&root, &cfg);
+            ic.arkada.store(false, Ordering::SeqCst);
+        });
+    }
+
+    /// Yazıya dökecek sunucunun adresi ve ekran kartında mı olduğu; gerekirse başlatır.
+    ///
+    /// `sabirli`: ders kaydı, altyazı, arka plan hazırlığı: ekran kartının hazırlığını sonuna kadar bekler.
+    /// Dikte beklemez: kart kısa sürede hazır olmazsa hazırlık arkada sürer, yazı işlemcideki hafif modelle
+    /// yazılır ("Hazırlanıyor"da kalmaz).
+    fn adres(
+        &self,
+        root: &Path,
+        cfg: &WhisperCfg,
+        sabirli: bool,
+        yalniz_islemci: bool,
+    ) -> Result<(u16, bool), String> {
+        let secilen = whisper::find_model(&cfg.model);
+        if !whisper::model_path(root, secilen).is_file() {
+            return Err("WHISPER_MISSING".into());
+        }
+        let started = Instant::now();
+        if !yalniz_islemci && self.kart_istenir(root, cfg) {
+            let anahtar = kart_anahtari(cfg);
+            if let Some(p) = self.kart_hazir(&anahtar) {
+                return Ok((p, true));
+            }
+            if sabirli {
+                if let Ok(p) = self.kart_hazirla(root, cfg) {
+                    return Ok((p, true));
+                }
+            } else {
+                self.arkada_hazirla(root, cfg);
+                let onceki = std::fs::read_to_string(iz_dosyasi(root, secilen))
+                    .ok()
+                    .and_then(|s| s.trim().parse().ok());
+                let sinir = bekleme(onceki, self.islemci.try_lock().is_ok_and(|g| g.is_some()));
+                loop {
+                    if let Some(p) = self.kart_hazir(&anahtar) {
+                        return Ok((p, true));
+                    }
+                    // Hafif model henüz yoksa hangisi önce gelirse: kart ya da inen model.
+                    let yedek_var = islemci_modeli(root, &cfg.model).is_some();
+                    if !self.arkada.load(Ordering::SeqCst)
+                        || started.elapsed() > if yedek_var { sinir } else { YEDEK_BEKLE }
+                    {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+                if let Some(p) = self.kart_hazir(&anahtar) {
+                    return Ok((p, true));
+                }
+                crate::log!(
+                    "Sesle yazma: ekran kartı hazır değil, işlemcideki hafif model yazıyor"
+                );
+            }
+        }
+        // Ekran kartı ayardan kapatıldıysa oradaki model de bellekte durmasın.
+        if !cfg.gpu {
+            self.hazirligi_birak(None);
+            let s = self.kart.try_lock().ok().and_then(|mut g| g.take());
+            if let Some(s) = s {
+                s.stop();
+            }
+        }
+        while islemci_modeli(root, &cfg.model).is_none() && started.elapsed() < YEDEK_BEKLE {
+            std::thread::sleep(Duration::from_millis(250));
+        }
+        self.islemci_port(root, cfg).map(|p| (p, false))
+    }
+
+    /// Modeli önceden yükler ve bekler (açılış, "Hazırla" düğmesi, tuşa basılınca konuşma sürerken).
+    pub fn warm_up(&self, root: &Path, cfg: &WhisperCfg, cleanup: bool) {
         self.touch();
-        if let Err(e) = self.whisper_port(root, cfg, patient) {
+        // Ekran kartının bu bilgisayardaki ilk hazırlığı dakikalar sürebilir: o bitene kadar kullanılabilsin diye
+        // önce hafif model açılır.
+        let secilen = whisper::find_model(&cfg.model);
+        if self.kart_istenir(root, cfg)
+            && !iz_dosyasi(root, secilen).is_file()
+            && self.kart_hazir(&kart_anahtari(cfg)).is_none()
+            && islemci_modeli(root, &cfg.model).is_some()
+        {
+            if let Err(e) = self.islemci_port(root, cfg) {
+                crate::log!("Sesle yazma ısınma (hafif model): {e}");
+            }
+        }
+        if let Err(e) = self.adres(root, cfg, true, false) {
             crate::log!("Sesle yazma ısınma: {e}");
         }
         if cleanup && llm_ready(root) {
@@ -527,7 +880,7 @@ impl Engine {
         wav: &[u8],
         prompt: &str,
     ) -> Result<Heard, String> {
-        self.transcribe_with(root, cfg, wav, prompt, false)
+        self.transcribe_with(root, cfg, wav, prompt, false, &|| ())
     }
 
     /// Videodan alınmış ses parçası → zamanlı satırlar (saniye, parçanın başına göre). Anlık altyazı
@@ -540,20 +893,19 @@ impl Engine {
         language: &str,
         prompt: &str,
     ) -> Result<Timed, String> {
-        self.touch();
-        let (port, gpu, _) = self.whisper_port(root, cfg, true)?;
-        let limit = inference_limit(wav.len(), false, gpu);
-        let v = post_inference_as(
-            port,
-            wav,
-            prompt,
-            limit,
-            "verbose_json",
-            false,
-            false,
-            true,
-            Some(language),
-        )?;
+        let v = self.istek(root, cfg, wav.len(), false, &|| (), |port, _, limit| {
+            post_inference_as(
+                port,
+                wav,
+                prompt,
+                limit,
+                "verbose_json",
+                false,
+                false,
+                true,
+                Some(language),
+            )
+        })?;
         let lang = v["language"].as_str().unwrap_or_default().to_string();
         let segs = v["segments"]
             .as_array()
@@ -572,6 +924,7 @@ impl Engine {
 
     /// `careful`: ışın araması (beam search, 5 aday) ile: daha yavaş ama özellikle uzun ve gürültülü konuşmada
     /// yakın ama yanlış sözcükleri azaltır (ders kaydı; beklemesi önemli olmayan işler).
+    /// `basladi`: sunucu hazır, yazıya dökme başlıyor (gösterge "Hazırlanıyor"dan çıksın).
     pub fn transcribe_with(
         &self,
         root: &Path,
@@ -579,26 +932,63 @@ impl Engine {
         wav: &[u8],
         prompt: &str,
         careful: bool,
+        basladi: &dyn Fn(),
     ) -> Result<Heard, String> {
+        self.istek(
+            root,
+            cfg,
+            wav.len(),
+            careful,
+            basladi,
+            |port, gpu, limit| {
+                // Ekran kartında kısa dikte de ışın aramasıyla: biraz daha yavaş ama "yapabilelim" →
+                // "yapabilirim" gibi yakın ama yanlış ekleri azaltır. İşlemcide hızlı kalır.
+                post_inference(port, wav, prompt, limit, careful, careful || gpu)
+            },
+        )
+    }
+
+    /// Sunucuyu hazırlar ve isteği yapar; `yap(adres, ekran kartında mı, süre sınırı)`.
+    fn istek<T>(
+        &self,
+        root: &Path,
+        cfg: &WhisperCfg,
+        wav_len: usize,
+        careful: bool,
+        basladi: &dyn Fn(),
+        yap: impl Fn(u16, bool, Duration) -> Result<T, String>,
+    ) -> Result<T, String> {
         self.touch();
         let mut last = String::new();
-        // Sunucu kapanmışsa (çökme, uyku) bir kez yeniden başlatıp dener. Yanıt vermiyorsa (takıldıysa)
-        // beklemeye devam edilmez: sunucu kapatılır, sonraki dikte temiz bir sunucuyla başlar.
+        let mut yalniz_islemci = false;
+        // Sunucu kapanmışsa (çökme, uyku) bir kez daha dener. Ekran kartı yanıt vermiyorsa (takıldıysa) söylenen
+        // kaybolmasın: aynı ses işlemcideki hafif modelle yazılır, kart on dakika sonra yeniden denenir.
         for _ in 0..2 {
-            let (port, gpu, spare) = self.whisper_port(root, cfg, careful)?;
-            let limit = inference_limit(wav.len(), careful, gpu);
+            let (port, gpu) = self.adres(root, cfg, careful, yalniz_islemci)?;
+            basladi();
+            let limit = inference_limit(wav_len, careful, gpu);
             let started = Instant::now();
-            // Ekran kartında kısa dikte de ışın aramasıyla: biraz daha yavaş ama "yapabilelim" →
-            // "yapabilirim" gibi yakın ama yanlış ekleri azaltır. İşlemcide (yedek sunucu) hızlı kalır.
-            let beam = careful || (gpu && !spare);
-            match post_inference(port, wav, prompt, limit, careful, beam) {
+            match yap(port, gpu, limit) {
                 Ok(t) => {
-                    // Ana sunucu yazdı: işlemcideki yedeğe gerek kalmadı (bellekte durmasın).
-                    if !spare {
-                        if let Some(s) = self.spare.try_lock().ok().and_then(|mut g| g.take()) {
+                    let m = if gpu { &self.kart } else { &self.islemci };
+                    if let Some(kim) = m
+                        .try_lock()
+                        .ok()
+                        .and_then(|g| g.as_ref().map(|s| s.bilgi.clone()))
+                    {
+                        *kilit(&self.son) = Some(SonYazan {
+                            kim,
+                            yedek: !gpu && cfg.gpu && whisper::cuda_ready(root),
+                        });
+                    }
+                    // Ekran kartı yazdı: işlemcideki modele gerek kalmadı (bellekte durmasın).
+                    if gpu {
+                        let s = self.islemci.try_lock().ok().and_then(|mut g| g.take());
+                        if let Some(s) = s {
                             s.stop();
                         }
                     }
+                    self.touch();
                     return Ok(t);
                 }
                 Err(e) => {
@@ -609,15 +999,13 @@ impl Engine {
                         if hung { " (yanıt vermedi)" } else { "" }
                     );
                     last = e;
-                    let slot = if spare { &self.spare } else { &self.whisper };
-                    if let Some(s) = slot.lock().unwrap_or_else(|e| e.into_inner()).take() {
-                        s.stop();
-                    }
+                    self.sunucuyu_kapat(port, gpu);
                     if hung {
-                        return Err(
-                            "Whisper yanıt vermedi; yeniden başlatılıyor, birazdan tekrar dene."
-                                .into(),
-                        );
+                        if !gpu {
+                            break;
+                        }
+                        self.kart_bozuldu("ekran kartı zamanında yanıt vermedi");
+                        yalniz_islemci = true;
                     }
                 }
             }
@@ -626,7 +1014,7 @@ impl Engine {
     }
 
     fn llama_port(&self, root: &Path) -> Result<u16, String> {
-        let mut guard = self.llama.lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = kilit(&self.llama);
         if let Some(s) = guard.as_mut() {
             if s.alive() {
                 return Ok(s.port);
@@ -637,6 +1025,10 @@ impl Engine {
         }
         if !llm_ready(root) {
             return Err("LLM_MISSING".into());
+        }
+        // Whisper'ın yanına sığmazsa ikisi de sistem belleğine taşar ve dakikalar sürer: yazı ham yapıştırılır.
+        if crate::perf::ekran_bellegi().is_some_and(|(bos, _)| bos < LLM_BELLEK_MB) {
+            return Err("ekran kartında toparlayıcıya yer yok".into());
         }
         let port = free_port()?;
         let program = llama_exe(root);
@@ -654,19 +1046,19 @@ impl Engine {
         let mut child = cmd
             .spawn()
             .map_err(|e| format!("Toparlayıcı başlatılamadı: {e}"))?;
+        crate::util::bizimle_kapansin(&child);
         if let Err(e) = wait_ready(
             &mut child,
             &format!("http://127.0.0.1:{port}/health"),
             Duration::from_secs(120),
+            &AtomicBool::new(false),
         ) {
-            kill_tree(child.id());
-            let _ = child.kill();
-            let _ = child.wait();
+            kapat(&mut child);
             return Err(format!("Toparlayıcı açılamadı: {e}"));
         }
         crate::log!("Sesle yazma: toparlayıcı hazır");
         // İlk istek ekran kartını hazırlar (Whisper'daki gibi); kısa bir yanıt yeter.
-        let agent = crate::net::agent(Duration::from_secs(5), Duration::from_secs(180));
+        let agent = crate::net::agent_yerel(Duration::from_secs(180));
         let _ = agent
             .post(&format!("http://127.0.0.1:{port}/v1/chat/completions"))
             .header("Content-Type", "application/json")
@@ -675,7 +1067,8 @@ impl Engine {
             child,
             port,
             key: String::new(),
-            gpu: true,
+            bilgi: Running::default(),
+            hafif: false,
         });
         Ok(port)
     }
@@ -684,7 +1077,7 @@ impl Engine {
     pub fn tidy(&self, root: &Path, text: &str, lang: &str) -> Result<String, String> {
         self.touch();
         let port = self.llama_port(root)?;
-        let agent = crate::net::agent(Duration::from_secs(5), Duration::from_secs(60));
+        let agent = crate::net::agent_yerel(Duration::from_secs(60));
         let body = serde_json::json!({
             "messages": [
                 { "role": "system", "content": system_prompt(lang) },
@@ -855,25 +1248,25 @@ pub fn verbose_text(v: &serde_json::Value) -> String {
         .to_string()
 }
 
-/// Dikte, hazırlanmakta olan ana sunucuyu en çok bu kadar bekler; sonra işlemcideki yedekle yazar. Büyük
-/// modeller işlemcide dakikalar sürdüğü için onlarda ekran kartını beklemek hep daha hızlıdır.
-fn spare_after(model: &str) -> Duration {
-    Duration::from_secs(if model.starts_with("large") { 60 } else { 12 })
-}
+/// İşlemci için hafif model kurulu değilse (iniyor) dikte onu ya da ekran kartını en çok bu kadar bekler.
+const YEDEK_BEKLE: Duration = Duration::from_secs(90);
+
+/// Toparlayıcının (Gemma 3 4B) ekran kartında istediği boş yer.
+const LLM_BELLEK_MB: u64 = 3300;
 
 /// İşlemciye geçildikten bu kadar sonra ekran kartı yeniden denenir.
 const GPU_RETRY: Duration = Duration::from_secs(10 * 60);
 
 /// Bir isteğin en çok ne kadar sürebileceği; bundan uzunu sunucunun takıldığını gösterir. Ekran kartında
-/// kısa dikte 1-2 sn sürer: 30 sn + sesin 3 katı. İşlemcide (özellikle "En doğru" modelle) sesin birkaç
-/// katı sürebilir: 90 sn + sesin 12 katı. Dikkatli okuma (ders) daha uzun.
+/// kısa dikte 1-2 sn sürer: 20 sn + sesin 3 katı. İşlemcide hafif modelle sesin birkaç katı sürebilir:
+/// 60 sn + sesin 6 katı. Dikkatli okuma (ders) daha uzun.
 fn inference_limit(wav_len: usize, careful: bool, gpu: bool) -> Duration {
     let secs = wav_len.saturating_sub(44) as u64 / 32_000;
     let limit = match (careful, gpu) {
         (true, true) => 180,
         (true, false) => 600,
-        (false, true) => (30 + secs * 3).min(180),
-        (false, false) => (90 + secs * 12).min(600),
+        (false, true) => (20 + secs * 3).min(180),
+        (false, false) => (60 + secs * 6).min(400),
     };
     Duration::from_secs(limit)
 }
@@ -936,7 +1329,7 @@ fn post_inference_as(
     };
     field("temperature", "0.0");
     // Emin olamayınca sıcaklığı artırarak yeniden dener (fallback): kapalıyken Whisper ilk, yanlış tahmini
-    // olduğu gibi yazıyordu. (Takılmanın asıl nedeni "En doğru" modeldi; dikte artık hızlı modelle.)
+    // olduğu gibi yazıyordu.
     // Isınmada (sessizlik) kapalı: sessizlikte yeniden denemek yalnız süreyi uzatır.
     // Kısa diktede büyük adım (0 → 0,4 → 0,8: en çok 2 yeniden deneme), dikkatli okumada (ders) ince adım
     // (en çok 5): diktede hız ile doğruluk dengesi.
@@ -966,7 +1359,7 @@ fn post_inference_as(
     body.extend_from_slice(wav);
     let _ = write!(body, "\r\n--{boundary}--\r\n");
 
-    let agent = crate::net::agent(Duration::from_secs(5), timeout);
+    let agent = crate::net::agent_yerel(timeout);
     let mut resp = agent
         .post(&format!("http://127.0.0.1:{port}/inference"))
         .header(
@@ -1084,9 +1477,9 @@ mod tests {
     #[test]
     fn oyun_acilinca_model_atilir() {
         let s = Duration::from_secs;
-        // Oyun yok: iki saat bekler.
-        assert!(!kapanmali(s(3600), None));
-        assert!(kapanmali(s(3 * 3600), None));
+        // Oyun yok: yarım saat bekler.
+        assert!(!kapanmali(s(15 * 60), None));
+        assert!(kapanmali(s(35 * 60), None));
         // Oyun yeni açıldı: önce biraz beklenir, sonra oyundan önce yüklenmiş model atılır.
         assert!(!kapanmali(s(60), Some(s(10))));
         assert!(kapanmali(s(60), Some(s(40))));
@@ -1171,6 +1564,8 @@ HTTPServer(('127.0.0.1', port), H).serve_forever()
             model: "turbo".into(),
             lang: "tr".into(),
             gpu: true, // NVIDIA kurulu değil: işlemci sürümü kullanılmalı
+            oyunda: false,
+            hizli: false,
         };
         let wav = crate::dictation::to_wav(&vec![100i16; 16_000]);
         let raw = engine
@@ -1182,9 +1577,9 @@ HTTPServer(('127.0.0.1', port), H).serve_forever()
         assert!(raw.contains("riff=True fmt=verbose_json lang=tr"), "{raw}");
         assert_eq!(engine.running_on_gpu(), Some(false));
         // İkinci istek aynı sunucuyu kullanır.
-        let port = engine.whisper.lock().unwrap().as_ref().unwrap().port;
+        let port = engine.islemci.lock().unwrap().as_ref().unwrap().port;
         engine.transcribe(&root, &cfg, &wav, "").unwrap();
-        assert_eq!(engine.whisper.lock().unwrap().as_ref().unwrap().port, port);
+        assert_eq!(engine.islemci.lock().unwrap().as_ref().unwrap().port, port);
         let cleaned = crate::transcript::parse::clean_dictation(&raw);
         assert!(!cleaned.contains("BLANK_AUDIO"));
         let tidy = engine.tidy(&root, &cleaned, "tr").unwrap();
@@ -1192,6 +1587,216 @@ HTTPServer(('127.0.0.1', port), H).serve_forever()
         engine.shutdown();
         assert_eq!(engine.running_on_gpu(), None);
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn karta_sigan_model_secilir() {
+        // Tam boy (3,1 GB): 6 GB kartta olur, 4 GB kartta olmaz; sıkıştırılmışı 4 GB'a sığar.
+        assert!(karta_sigar(3100, 5200, 6144, false));
+        assert!(!karta_sigar(3100, 3800, 4096, false));
+        assert!(karta_sigar(1080, 3000, 4096, false));
+        // 8 GB kartın 6,5 GB'ı oyundaysa tam boy yüklenmez, dengeli de zorlanmaz.
+        assert!(!karta_sigar(3100, 1700, 8192, true));
+        assert!(!karta_sigar(550, 1700, 8192, true));
+        assert!(karta_sigar(190, 1700, 8192, true));
+    }
+
+    #[test]
+    fn dikte_ekran_kartini_uzun_beklemez() {
+        let s = Duration::from_secs;
+        assert_eq!(bekleme(None, false), s(5), "ilk hazırlık: yedeğe geçilir");
+        assert!(bekleme(None, true) < s(1), "yedek zaten açık");
+        assert_eq!(bekleme(Some(1), false), s(8));
+        assert_eq!(bekleme(Some(6), true), s(15));
+        assert_eq!(bekleme(Some(240), false), s(30));
+    }
+
+    #[test]
+    fn yalniz_kendi_artiklarimiz_kapanir() {
+        let k = "c:\\users\\a\\gmid\\araclar";
+        let bizim = "c:\\users\\a\\gmid\\araclar\\whisper-cuda\\whisper-server.exe";
+        assert!(artik_mi("whisper-server.exe", bizim, k));
+        assert!(!artik_mi(
+            "whisper-server.exe",
+            "d:\\baska\\whisper-server.exe",
+            k
+        ));
+        assert!(!artik_mi("whisper-server.exe", "", k));
+        assert!(!artik_mi(
+            "ffmpeg.exe",
+            "c:\\users\\a\\gmid\\araclar\\ffmpeg.exe",
+            k
+        ));
+    }
+
+    /// Ekran kartının zor halleri sahte sunucuyla (Python): uzun ilk hazırlık, belleği yetmeyen kart, takılan
+    /// kart, hazırlık sürerken model değişmesi ve kapanış. Elle: `cargo test zor_kart -- --ignored`
+    #[test]
+    #[ignore]
+    #[cfg(unix)]
+    fn zor_kart() {
+        use std::os::unix::fs::PermissionsExt;
+        let kur = |ad: &str, modeller: &[&str]| -> PathBuf {
+            let root = std::env::temp_dir().join(format!("gmid-kart-{}-{ad}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            std::fs::create_dir_all(whisper::dir(&root).join("models")).unwrap();
+            std::fs::create_dir_all(whisper::cuda_dir(&root)).unwrap();
+            for m in modeller {
+                std::fs::write(whisper::model_path(&root, whisper::find_model(m)), "x").unwrap();
+            }
+            let py = root.join("sahte.py");
+            std::fs::write(
+                &py,
+                r#"
+import sys, json, os, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+yer, kok = sys.argv[1], sys.argv[2]
+model = sys.argv[sys.argv.index('-m') + 1]; port = int(sys.argv[sys.argv.index('--port') + 1])
+hal = open(kok + '/hal').read() if yer == 'kart' else ''
+open(kok + '/acilis', 'a').write(yer + ' ' + os.path.basename(model) + '\n')
+if yer == 'kart':
+    sys.stderr.write('no GPU found\n' if hal == 'yok' else '  Device 0: NVIDIA Sahte, compute\n'); sys.stderr.flush()
+ilk = [True]
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def reply(self, obj):
+        b = json.dumps(obj).encode(); self.send_response(200)
+        self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+    def do_GET(self): self.reply({})
+    def do_POST(self):
+        n = len(self.rfile.read(int(self.headers['Content-Length'])))
+        if yer == 'kart':
+            if hal == 'tasar' and model.endswith('large-v3.bin'): os._exit(3)
+            if hal == 'uzun' and ilk[0]: ilk[0] = False; time.sleep(12)
+            if hal == 'takilir' and n > 80000: time.sleep(300)
+        self.reply({'text': yer + ' ' + os.path.basename(model)})
+ThreadingHTTPServer(('127.0.0.1', port), H).serve_forever()
+"#,
+            )
+            .unwrap();
+            for (path, yer) in [
+                (whisper::server_exe(&root, false), "islemci"),
+                (whisper::server_exe(&root, true), "kart"),
+                (whisper::cuda_dir(&root).join(exe("whisper-cli")), "cli"),
+            ] {
+                let sh = format!(
+                    "#!/bin/sh\nexec python3 {} {yer} {} \"$@\"\n",
+                    py.display(),
+                    root.display()
+                );
+                std::fs::write(&path, sh).unwrap();
+                std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            }
+            root
+        };
+        let hal = |root: &Path, h: &str| std::fs::write(root.join("hal"), h).unwrap();
+        let cfg = |m: &str| WhisperCfg {
+            model: m.into(),
+            lang: "tr".into(),
+            gpu: true,
+            oyunda: false,
+            hizli: false,
+        };
+        let wav = crate::dictation::to_wav(&vec![100i16; 48_000]);
+        let yaz = |e: &Engine, root: &Path, m: &str| {
+            let t = Instant::now();
+            let r = e.transcribe(root, &cfg(m), &wav, "").map(|h| h.text);
+            (r, t.elapsed())
+        };
+        let s = Duration::from_secs;
+
+        std::thread::scope(|sc| {
+            // 1) İlk hazırlık uzun: yazı beklemez, hazırlık yarıda kesilmez, bitince karta geçilir.
+            sc.spawn(|| {
+                let (root, e) = (kur("uzun", &["large-full", "small"]), Engine::default());
+                hal(&root, "uzun");
+                let (r, t) = yaz(&e, &root, "large-full");
+                assert_eq!(r.unwrap(), "islemci ggml-small-q5_1.bin");
+                assert!(t < s(9), "{t:?}");
+                assert!(e.son_yazan().unwrap().yedek && e.kart_hazirlaniyor());
+                let (r, t) = yaz(&e, &root, "large-full");
+                assert_eq!(r.unwrap(), "islemci ggml-small-q5_1.bin");
+                assert!(t < s(2), "{t:?}");
+                while e.kart_hazirlaniyor() {
+                    std::thread::sleep(s(1));
+                }
+                let (r, t) = yaz(&e, &root, "large-full");
+                assert_eq!(r.unwrap(), "kart ggml-large-v3.bin");
+                assert!(t < s(2), "{t:?}");
+                assert!(!e.son_yazan().unwrap().yedek);
+                assert!(e.islemci.lock().unwrap().is_none(), "ikinci kopya kapandı");
+                let acilis = std::fs::read_to_string(root.join("acilis")).unwrap();
+                assert_eq!(acilis.matches("kart").count(), 1, "{acilis}");
+                assert_eq!(acilis.matches("large").count(), 1, "{acilis}");
+                e.shutdown();
+                let _ = std::fs::remove_dir_all(&root);
+            });
+            // 2) Kartın belleği tam boya yetmiyor: kurulu olan daha hafifi yine kartta çalışır.
+            sc.spawn(|| {
+                let (root, e) = (kur("tasar", &["large-full", "turbo"]), Engine::default());
+                hal(&root, "tasar");
+                e.warm_up(&root, &cfg("large-full"), false);
+                let (r, t) = yaz(&e, &root, "large-full");
+                assert_eq!(r.unwrap(), "kart ggml-large-v3-turbo-q5_0.bin");
+                assert!(t < s(2), "{t:?}");
+                e.shutdown();
+                let _ = std::fs::remove_dir_all(&root);
+            });
+            // 3) Kart takılıyor: aynı ses işlemcide yazılır, sonraki dikte beklemez.
+            sc.spawn(|| {
+                let (root, e) = (kur("takilir", &["large", "small"]), Engine::default());
+                hal(&root, "takilir");
+                let (r, t) = yaz(&e, &root, "large");
+                assert_eq!(r.unwrap(), "islemci ggml-small-q5_1.bin");
+                assert!(t < s(35), "{t:?}");
+                assert!(e.gpu_failed.lock().unwrap().is_some());
+                let (_, t) = yaz(&e, &root, "large");
+                assert!(t < s(2), "{t:?}");
+                e.shutdown();
+                let _ = std::fs::remove_dir_all(&root);
+            });
+            // 4) NVIDIA yok: hemen işlemci, kendiliğinden yeniden denenmez.
+            sc.spawn(|| {
+                let (root, e) = (kur("yok", &["large", "small"]), Engine::default());
+                hal(&root, "yok");
+                let (r, t) = yaz(&e, &root, "large");
+                assert_eq!(r.unwrap(), "islemci ggml-small-q5_1.bin");
+                assert!(t < s(6), "{t:?}");
+                assert_eq!(e.gpu_failed.lock().unwrap().as_deref(), Some(KART_YOK));
+                assert!(e.gpu_failed_at.lock().unwrap().is_none());
+                e.shutdown();
+                let _ = std::fs::remove_dir_all(&root);
+            });
+            // 5) Hazırlık sürerken model değişirse eskisi beklenmez; kapanış da takılmaz. Yedek sonradan inerse
+            // dikte onu bekleyip yazar.
+            sc.spawn(|| {
+                let (root, e) = (kur("degisir", &["large-full", "large"]), Engine::default());
+                hal(&root, "uzun");
+                e.arkada_hazirla(&root, &cfg("large-full"));
+                std::thread::sleep(s(3));
+                assert!(e.ayni_hazirlaniyor(&cfg("large-full")));
+                let e2 = e.clone();
+                let root2 = root.clone();
+                let c = cfg("large");
+                std::thread::spawn(move || e2.warm_up(&root2, &c, false));
+                std::thread::sleep(s(3));
+                assert!(e.ayni_hazirlaniyor(&cfg("large")));
+                let small = whisper::model_path(&root, whisper::find_model("small"));
+                std::thread::spawn(move || {
+                    std::thread::sleep(s(2));
+                    std::fs::write(small, "x").unwrap();
+                });
+                let (r, t) = yaz(&e, &root, "large");
+                assert_eq!(r.unwrap(), "islemci ggml-small-q5_1.bin");
+                assert!(t < s(9), "{t:?}");
+                let t = Instant::now();
+                e.shutdown();
+                assert!(t.elapsed() < s(3), "{:?}", t.elapsed());
+                assert!(e.gpu_failed.lock().unwrap().is_none());
+                assert!(!e.kart_hazirlaniyor() && !e.acik_sunucu());
+                let _ = std::fs::remove_dir_all(&root);
+            });
+        });
     }
 
     #[test]
@@ -1231,9 +1836,9 @@ HTTPServer(('127.0.0.1', port), H).serve_forever()
     #[test]
     fn inference_limit_scales_with_audio() {
         let s = Duration::from_secs;
-        assert_eq!(inference_limit(44 + 32_000 * 5, false, true), s(45));
+        assert_eq!(inference_limit(44 + 32_000 * 5, false, true), s(35));
         assert_eq!(inference_limit(44 + 32_000 * 600, false, true), s(180));
-        assert_eq!(inference_limit(44 + 32_000 * 10, false, false), s(210));
+        assert_eq!(inference_limit(44 + 32_000 * 10, false, false), s(120));
         assert_eq!(inference_limit(100, true, true), s(180));
         assert_eq!(inference_limit(100, true, false), s(600));
     }

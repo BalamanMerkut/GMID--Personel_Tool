@@ -37,6 +37,8 @@ struct State {
     status: &'static str,
     error: Option<String>,
     lang: String,
+    /// Ses hazır, sıra yazıya dökmede.
+    ses: bool,
 }
 
 struct Session {
@@ -50,6 +52,8 @@ struct Session {
     origin: u64,
     want: AtomicU64,
     seen: Mutex<Instant>,
+    /// Altyazının istendiği an (şeritte kaç saniyedir beklendiği yazar).
+    basla: Instant,
     stop: AtomicBool,
     state: Mutex<State>,
 }
@@ -98,6 +102,7 @@ impl LiveCc {
             origin: if at_ms < 5_000 { 0 } else { at_ms },
             want: AtomicU64::new(at_ms),
             seen: Mutex::new(Instant::now()),
+            basla: Instant::now(),
             stop: AtomicBool::new(false),
             state: Mutex::new(State {
                 status: if old.1.is_empty() { "loading" } else { "ready" },
@@ -105,6 +110,7 @@ impl LiveCc {
                 covered: old.1,
                 lang: old.2,
                 error: None,
+                ses: false,
             }),
         });
         *cur = Some(s.clone());
@@ -114,7 +120,8 @@ impl LiveCc {
         id
     }
 
-    pub fn poll(&self, id: &str, at_ms: u64, since: usize) -> Value {
+    /// `yazici`: Whisper bellekte hazır mı.
+    pub fn poll(&self, id: &str, at_ms: u64, since: usize, yazici: bool) -> Value {
         let cur = self.cur.lock().unwrap_or_else(|e| e.into_inner());
         // Durmuş oturum (eklenti uzun süre sormadı: sekme arkada kaldı, bilgisayar uyudu…) artık yazmıyor;
         // "gone" alan eklenti yeniden başlatır. Hata durumunda hata gösterilsin diye oturum verilir.
@@ -130,6 +137,8 @@ impl LiveCc {
         let st = s.state.lock().unwrap_or_else(|e| e.into_inner());
         json!({
             "status": st.status,
+            "stage": asama(st.ses, yazici),
+            "waited": s.basla.elapsed().as_secs(),
             "error": st.error,
             "lang": st.lang,
             "segs": st.segs.get(since.min(st.segs.len())..).unwrap_or_default(),
@@ -142,6 +151,15 @@ impl LiveCc {
         if let Some(s) = cur.as_ref().filter(|s| s.id == id) {
             s.stop.store(true, Ordering::SeqCst);
         }
+    }
+}
+
+/// Şeritte gösterilen aşama: neyin beklendiği belli olsun.
+fn asama(ses: bool, yazici: bool) -> &'static str {
+    match (ses, yazici) {
+        (false, _) => "Videonun sesi alınıyor",
+        (true, false) => "Yazıya dökme modeli yükleniyor",
+        (true, true) => "Altyazı yazılıyor",
     }
 }
 
@@ -173,6 +191,11 @@ fn lang_code(name: &str) -> String {
         _ => return n,
     };
     code.to_string()
+}
+
+/// Parçayı yazmak, parçanın kendi süresinin çoğunu alıyorsa altyazı videoya yetişemez.
+fn yetisemiyor(gecen: Duration, parca_ms: u64) -> bool {
+    gecen.as_millis() as u64 > parca_ms * 7 / 10
 }
 
 /// Ses akışı videonun sonuna varmadan mı bitti? (Süre bilinmiyorsa yalnız hiç ses gelmediyse.)
@@ -557,6 +580,7 @@ fn run(app: &AppHandle, s: &Session) {
                 &crate::dictation::to_wav(&[0i16; 8_000]),
                 "en",
                 "",
+                false,
             );
         });
     }
@@ -590,6 +614,8 @@ fn run(app: &AppHandle, s: &Session) {
     let (mut reconnects, mut failures) = (0, 0);
     let mut first = true;
     let mut prev_len = 0;
+    // Yazmak videodan yavaş kalıyorsa (ekran kartı yok) en hızlı modele geçilir.
+    let mut hizli = false;
     while !s.stop.load(Ordering::SeqCst) {
         if s.seen.lock().unwrap_or_else(|e| e.into_inner()).elapsed() > IDLE {
             break;
@@ -675,6 +701,7 @@ fn run(app: &AppHandle, s: &Session) {
             continue;
         }
         let wav = src.cut(from, len);
+        s.state.lock().unwrap_or_else(|e| e.into_inner()).ses = true;
         if first {
             crate::log!(
                 "Anlık çeviri: ilk ses {:.1} sn'de hazır",
@@ -682,7 +709,7 @@ fn run(app: &AppHandle, s: &Session) {
             );
         }
         let t0 = Instant::now();
-        let (heard_lang, segs) = match crate::dictation::hear_timed(app, &wav, &lang, &s.title) {
+        let (heard_lang, segs) = match crate::dictation::hear_timed(app, &wav, &lang, &s.title, hizli) {
             Ok(v) => v,
             Err(e) if e == "WHISPER_MISSING" => {
                 return fail(
@@ -702,6 +729,12 @@ fn run(app: &AppHandle, s: &Session) {
             }
         };
         (reconnects, failures) = (0, 0);
+        // İlk parça model yüklemesini de içerebilir, sayılmaz.
+        if !first && !hizli && yetisemiyor(t0.elapsed(), len) {
+            crate::log!("Anlık çeviri: yazmak videodan yavaş, en hızlı modele geçiliyor");
+            hizli = true;
+            crate::dictation::hizli_model(app);
+        }
         if first {
             crate::log!(
                 "Anlık çeviri: ilk parça {:.1} sn'de yazıldı (dil: {heard_lang})",
@@ -754,6 +787,14 @@ mod tests {
         assert_eq!(lang_code("German"), "de");
         assert_eq!(lang_code("en"), "en");
         assert_eq!(lang_code("klingon"), "klingon");
+    }
+
+    #[test]
+    fn altyazi_bekleyisi_anlatilir() {
+        assert_eq!(asama(false, true), "Videonun sesi alınıyor");
+        assert_eq!(asama(true, false), "Yazıya dökme modeli yükleniyor");
+        let s = Duration::from_secs;
+        assert!(!yetisemiyor(s(3), 30_000) && yetisemiyor(s(25), 30_000));
     }
 
     #[test]

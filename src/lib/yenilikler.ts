@@ -17,6 +17,15 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 359, tarih: "2026-12-24", baslik: "Sesle yazma \"Hazırlanıyor\"da kalmıyor", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Model hazır değilken sesle yazma başlamaz: \"Model yükleniyor\" yazar, hazır olunca \"Hazır, konuş\" der", git: "settings/ses" },
+      { yazi: "Ekran kartı ilk kez hazırlanırken yazılar hafif modelle yazılır; o model yoksa bir kez kendiliğinden iner (190 MB)" },
+      { yazi: "Whisper daha az bellek tutar: iki kopya açılmaz, yarım saat kullanılmayınca kapanır, GMID kapanınca arkada kalmaz" },
+      { yazi: "YouTube altyazısı artık neyi beklediğini saniyesiyle yazar ve takılırsa kendini toparlar" },
+    ],
+  },
+  {
     v: 358, tarih: "2026-12-24", baslik: "İlgi alanı seçimi Discord'da", nerede: "discord",
     maddeler: [
       { yazi: "Uygulamanın ilk açılışındaki \"Ne için kullanacaksın?\" sorusu kalktı; herkes tam menüyle doğrudan Giriş Salonu'na girer." },

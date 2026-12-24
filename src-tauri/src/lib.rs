@@ -99,6 +99,7 @@ static TELIF: &str = "GMID Tool - Telif (c) 2025-2026 Merkut Studios. Tüm hakla
 Kopyalanamaz, değiştirilemez, dağıtılamaz, yapay zekâ eğitiminde kullanılamaz. Ayrıntı: LICENSE.";
 
 pub fn run() {
+    net::yerel_adresler_dogrudan();
     let minimized = std::env::args().any(|a| a == MINIMIZED_ARG);
 
     tauri::Builder::default()

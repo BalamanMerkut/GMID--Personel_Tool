@@ -439,6 +439,10 @@ export interface DictationStatus {
   activeModel?: string | null;
   gpuName?: string | null;
   gpuError: string | null;
+  /** Model o an ekran kartına yükleniyor (ilk sefer birkaç dakika sürebilir). */
+  gpuPreparing?: boolean;
+  /** Model bellekte: tuşa basınca hemen yazılır. */
+  ready?: boolean;
   llmInstalled: boolean;
   phase: "idle" | "listening" | "transcribing" | "tidying";
   lastError: string | null;

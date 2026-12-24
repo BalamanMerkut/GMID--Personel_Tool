@@ -51,6 +51,50 @@ pub fn background_process(cmd: &mut std::process::Command) {
     let _ = cmd;
 }
 
+/// Bu alt program GMID kapanınca (çökse, görev yöneticisinden kapatılsa ya da güncellense bile) kapansın:
+/// Windows "iş nesnesi"ne bağlanır. Whisper gibi gigabaytlarca bellek tutan sunucular arkada açık kalmasın.
+pub fn bizimle_kapansin(child: &std::process::Child) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawHandle;
+        use windows::core::PCWSTR;
+        use windows::Win32::Foundation::HANDLE;
+        use windows::Win32::System::JobObjects::{
+            AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
+            SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+            JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        };
+        // Tutamaç bilerek hiç kapatılmaz: GMID bitince Windows kapatır, bağlı programlar da biter.
+        static IS: std::sync::OnceLock<Option<isize>> = std::sync::OnceLock::new();
+        let is = IS.get_or_init(|| unsafe {
+            let is = CreateJobObjectW(None, PCWSTR::null()).ok()?;
+            let mut bilgi = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+            bilgi.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            SetInformationJobObject(
+                is,
+                JobObjectExtendedLimitInformation,
+                &bilgi as *const _ as *const _,
+                std::mem::size_of_val(&bilgi) as u32,
+            )
+            .ok()?;
+            Some(is.0 as isize)
+        });
+        if let Some(is) = is {
+            let r = unsafe {
+                AssignProcessToJobObject(
+                    HANDLE(*is as *mut _),
+                    HANDLE(child.as_raw_handle() as *mut _),
+                )
+            };
+            if let Err(e) = r {
+                crate::log!("Alt program GMID'e bağlanamadı: {e}");
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = child;
+}
+
 /// Bir programı ve başlattığı alt programları (yt-dlp → ffmpeg) kapatır.
 pub fn kill_tree(pid: u32) {
     #[cfg(windows)]

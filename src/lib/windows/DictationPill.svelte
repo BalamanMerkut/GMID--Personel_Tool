@@ -2,7 +2,8 @@
 <script lang="ts">
   // Sesle yazma göstergesi (ekranın alt ortası, tıklamaları geçirir): yazı yok, sadece durum.
   //  • dinliyor: kırmızı nokta, sesle oynayan dalga, süre
-  //  • model yükleniyor (ilk dikte): üç nokta + "Hazırlanıyor"
+  //  • model bellekte değil: "Model yükleniyor" (kayıt başlamaz), hazır olunca "Hazır, konuş"
+  //  • konuşmadan sonra model yeniden yükleniyor (sunucu kapanmışsa): üç nokta + "Hazırlanıyor"
   //  • yazıya döküyor: üç altın nokta
   //  • hata: kısa bir uyarı işareti (ayrıntı sağ alttaki bildirimde)
   import { onMount } from "svelte";
@@ -10,7 +11,7 @@
   import { on } from "../bus";
 
   // "armed": Ctrl+Alt basıldı, süre dolmadı. Dinleme göstergesi görünmez olarak hazır bekler; dolunca anında belirir.
-  type View = { state: "armed" | "listening" | "loading" | "processing" | "error" | "hidden"; secs: number };
+  type View = { state: "armed" | "listening" | "notready" | "ready" | "loading" | "processing" | "error" | "hidden"; secs: number };
   const BARS = 9;
 
   let view: View = $state({ state: "hidden", secs: 0 });
@@ -20,7 +21,7 @@
   // Güvenlik ağı: dinlerken her saniye, diğer durumlarda bir kez haber gelir. Haber kesilirse (uygulama
   // gizlemeyi kaçırırsa) gösterge kendini boşaltır; pencere zaten tıklamaları geçirir.
   let lastSeen = Date.now();
-  const STALE: Record<View["state"], number> = { armed: 3000, listening: 3500, loading: 305_000, processing: 125_000, error: 2500, hidden: Infinity };
+  const STALE: Record<View["state"], number> = { armed: 3000, listening: 3500, notready: 25_000, ready: 3000, loading: 305_000, processing: 125_000, error: 2500, hidden: Infinity };
 
   onMount(() => {
     const set = (v: View) => {
@@ -60,7 +61,7 @@
 </script>
 
 {#if view.state !== "hidden"}
-  <div class="pill" class:armed={view.state === "armed"} class:proc={view.state === "processing" || view.state === "loading"} class:err={view.state === "error"}>
+  <div class="pill" class:armed={view.state === "armed"} class:proc={view.state === "processing" || view.state === "loading" || view.state === "notready"} class:ok={view.state === "ready"} class:err={view.state === "error"}>
     {#if view.state === "listening" || view.state === "armed"}
       <span class="rec"></span>
       <span class="wave" aria-hidden="true">
@@ -72,6 +73,12 @@
     {:else if view.state === "loading"}
       <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
       <span class="t">Hazırlanıyor</span>
+    {:else if view.state === "notready"}
+      <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="t">Model yükleniyor</span>
+    {:else if view.state === "ready"}
+      <span class="tik" aria-hidden="true"></span>
+      <span class="t">Hazır, konuş</span>
     {:else}
       <span class="bang">!</span>
     {/if}
@@ -91,6 +98,10 @@
     animation: pop 0.16s ease-out;
   }
   .pill.err { border-color: rgba(224, 106, 106, 0.8); }
+  .pill.ok { border-color: rgba(227, 194, 112, 0.85); }
+  .pill.ok .t { color: var(--gold-glow); }
+  .tik { width: 5px; height: 9px; margin: -3px 2px 0; border: solid var(--gold); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .t { white-space: nowrap; }
   .rec { width: 7px; height: 7px; border-radius: 50%; background: #e06a6a; box-shadow: 0 0 10px rgba(224, 106, 106, 0.9); animation: blink 1.2s ease-in-out infinite; }
   .wave { display: flex; align-items: center; gap: 2px; height: 22px; }
   .wave i { display: block; width: 3px; border-radius: 4px; background: linear-gradient(var(--gold-glow), var(--gold)); transition: height 0.06s linear; }

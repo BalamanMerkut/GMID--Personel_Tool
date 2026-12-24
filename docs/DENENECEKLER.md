@@ -901,3 +901,10 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Uygulamayı ilk kez kuran bir arkadaşın soru görmeden Giriş Salonu'na giriyor mu?
 - [ ] Sunucuda olmayan bir hesapla davetten gir: önce kural onayı, sonra "Neyle ilgileniyorsun?" çıkıyor mu, seçtiği roller geliyor mu?
 - [ ] Çıkmıyorsa Discord'da `/kur giriş` yaz; bot hazır olduğunu ya da neyin eksik olduğunu söylemeli.
+
+## v0.359 · Sesle yazma ve altyazı: hazır olmadan başlamıyor, takılmıyor
+
+- [ ] GMID'i kapatıp aç, hemen Ctrl + Alt basılı tut: "Model yükleniyor" yazmalı, birazdan "Hazır, konuş" demeli; sonra konuşunca birkaç saniyede yazmalı.
+- [ ] "En doğru (tam boy)" seçili bir arkadaşında dene: ilk dakikalarda yazılar hafif modelle gelmeli, sonra "Ekran kartı hazır" bildirimi çıkmalı.
+- [ ] Görev Yöneticisi'nde en çok bir tane büyük whisper-server olmalı; GMID'i tamamen kapatınca o da kapanmalı.
+- [ ] YouTube'da altyazısız bir videoda CC'ye bas: neyi beklediği (ses, model, yazı) saniyesiyle yazmalı ve altyazı gelmeli.
