@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 341, tarih: "2026-12-23", baslik: "Arkadaşını masaya çağır", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Poker, okey, rulet ve emlak masasında \"Arkadaş çağır\" düğmesi var: çevrim içi arkadaşına \"Masaya git\" düğmeli davet gider.", git: "salon" },
+      { yazi: "Oyun menüsünün başında açık bütün masalar görünür; tek tıkla katılır ya da kendi masana dönersin.", git: "salon" },
+      { yazi: "Giriş Salonu'nda arkadaşının hangi masada oturduğu yazar, yanından katılabilirsin.", git: "home" },
+    ],
+  },
+  {
     v: 340, tarih: "2026-12-23", baslik: "Oylama sunucu yeniden başlayınca sürer", nerede: "uygulama",
     maddeler: [
       { yazi: "\"Bu akşam ne oynasak\" ve \"Birlikte ne izlesek\" oylamaları sunucu güncellenince silinmez, oylar yerinde kalır.", git: "feed" },

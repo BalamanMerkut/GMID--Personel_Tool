@@ -257,6 +257,9 @@ export const sosyal = $state({
 /** Zilde duran bildirim: uygulama kapalıyken gelenleri de sunucu saklar (14 gün). */
 export interface BildirimKaydi {
   id: number;
+  /** Masa daveti: hangi oyun, kaçıncı masa. */
+  oyun?: string;
+  masa?: number;
   tur: string;
   kisi: Kisi;
   geldi: number;
@@ -379,8 +382,11 @@ export async function istek<T>(yontem: string, yol: string, govde?: unknown): Pr
   return v as T;
 }
 
+/** Oyunu bu masayla açar (Altın Salonu ekranında değilsen oraya geçer). */
+export const masayaGit = (oyun: string, id: number) => nav.go(`salon:${oyun}-${id}`);
+
 /** Sunucudan gelen bildirimin yazısı ve simgesi. */
-export function bildirimYazisi(tur: string, ad: string, v: Record<string, unknown>): [string, "chat" | "heart" | "flag" | "bell" | "users" | "star"] {
+export function bildirimYazisi(tur: string, ad: string, v: Record<string, unknown>): [string, "chat" | "heart" | "flag" | "bell" | "users" | "star" | "dice"] {
   switch (tur) {
     case "yorum":
       return [`${ad} paylaşımına yanıt yazdı`, "chat"];
@@ -412,6 +418,8 @@ export function bildirimYazisi(tur: string, ad: string, v: Record<string, unknow
       return [`${ad} "Varım" dedi${v.metin ? `: ${v.metin}` : ""}`, "users"];
     case "sunucu":
       return [`${ad}, ${v.metin ? String(v.metin) : "bir GMID sunucusu"}'na girdi · Sunucular'dan katıl`, "users"];
+    case "masa":
+      return [`${ad} seni ${v.metin ? `${v.metin} ` : ""}masasına çağırıyor`, "dice"];
     case "kabul":
       return [`${ad} arkadaşlık isteğini kabul etti`, "users"];
     case "hatirlat":
@@ -576,7 +584,8 @@ function baglan() {
         else if (v.tur !== "rapor-cozuldu") sosyal.bildirim++;
         zileEkle(String(v.tur), kisi, v);
         const [yazi, ikon] = bildirimYazisi(String(v.tur), kisi.ad, v);
-        notify(yazi, ikon);
+        // Masa daveti hemen yanıtlanabilsin.
+        notify(yazi, ikon, v.tur === "masa" ? { ad: "Masaya git", yap: () => masayaGit(String(v.oyun), Number(v.masa)) } : null);
         disaridaysaGoster(ikon, "GMID", yazi);
         break;
       }

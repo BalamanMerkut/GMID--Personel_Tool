@@ -818,3 +818,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.340 · Oylama ve yeniden başlatma
 
 - [ ] Oylama açıkken sunucuyu kapatıp aç: oylar duruyor mu?
+
+## v0.341 · Masaya çağırma
+
+- [ ] Okey masası aç, "Arkadaş çağır"dan çevrim içi bir arkadaşını seç: onda "Masaya git" bildirimi çıkıyor mu?
+- [ ] Arkadaşın oyundayken davet sağ alttaki kartta görünüyor mu?

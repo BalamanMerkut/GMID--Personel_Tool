@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import { fly } from "svelte/transition";
   import Icon from "../Icon.svelte";
+  import { toast } from "../toast.svelte";
   import { ago } from "../time";
   import { zilBaslat, zilDugme, zilGorulen, zilGoruldu, zilSatirlari, zilSayisi, zilSil, zilTemizle, type ZilSatiri } from "../zil.svelte";
   import Avatar from "./social/Avatar.svelte";
@@ -27,6 +28,8 @@
     if (acik) return (acik = false);
     onceki = zilGorulen();
     acik = true;
+    // Bildirimin düğmesi artık listede de var; listenin üstünü örtmesin.
+    toast.visible = false;
     zilGoruldu();
   }
   function sec(s: ZilSatiri) {

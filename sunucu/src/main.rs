@@ -10,6 +10,7 @@ mod ayar;
 mod basarim;
 mod bildirim;
 mod bot;
+mod cagir;
 mod db;
 mod dinle;
 mod discord;
@@ -219,6 +220,8 @@ pub fn uygulama(s: Arc<Sunucu>) -> Router {
             "/api/poker/{id}",
             get(salon::poker_masa).post(salon::poker_hamle),
         )
+        .route("/api/salon/masalar", get(cagir::masalar))
+        .route("/api/salon/cagir", post(cagir::cagir))
         .route("/api/salon/oda", get(salon_oda::liste).post(salon_oda::ac))
         .route(
             "/api/salon/oda/{id}",

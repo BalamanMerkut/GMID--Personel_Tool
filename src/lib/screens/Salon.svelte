@@ -41,6 +41,10 @@
   let bahis = $state(getJson("salon.bahis", 100));
   /** Tam ekran açık olan oyun (yoksa oyun menüsü). */
   let oyun = $state<OyunId | null>(null);
+  /** Oyunla birlikte açılacak masa (davet, "Açık masalar"). */
+  let masaNo = $state<number | null>(null);
+  /** Yeni masa isteği gelince aynı oyun da baştan açılır. */
+  let acilis = $state(0);
   type Sekme = "altin" | "malikane" | "istatistik" | "kupalar" | "yonetim";
   // Eski sürümün "Oyun Masaları" sekmesi oyun menüsüne katıldı.
   let sekme = $state<Sekme>(((x: string) => (x === "poker" || x === "masalar" ? "altin" : x))(getJson("salon.sekme", "altin")) as Sekme);
@@ -56,9 +60,13 @@
     void focus.n;
     const x = untrack(() => takeFocus("salon"));
     if (!x) return;
-    if (x in OYUN_ADI) {
+    // "okey-12": o oyunun 12 numaralı masası.
+    const [ad, no] = x.split("-");
+    if (ad in OYUN_ADI) {
       sekme = "altin";
-      oyun = x as OyunId;
+      oyun = ad as OyunId;
+      masaNo = no ? Number(no) : null;
+      untrack(() => acilis++);
     } else if (x === "malikane" || x === "istatistik" || x === "kupalar") {
       oyun = null;
       sekme = x;
@@ -102,7 +110,13 @@
   /** Oyundan menüye dönünce kasa, hareketler ve kupa sayısı tazelenir. */
   function menuye() {
     oyun = null;
+    masaNo = null;
     void yukle();
+  }
+
+  function ac(x: OyunId) {
+    masaNo = null;
+    oyun = x;
   }
 
   onMount(() => {
@@ -174,7 +188,7 @@
     {:else if sekme === "yonetim" && sosyal.yonetici}
       <SalonYonetim />
     {:else}
-    <OyunMenusu sec={(x) => (oyun = x)} />
+    <OyunMenusu sec={ac} acik={!oyun} />
 
     <div class="alt">
       <section class="panel">
@@ -199,15 +213,15 @@
   </div>
 
   {#if oyun && o}
-    {#key oyun}
+    {#key `${oyun}${acilis}`}
       <OyunSahnesi ad={OYUN_ADI[oyun]} tema={oyun} kapat={menuye}>
         {#if oyun === "slot"}<SlotOyunu bind:altin={o.altin} bind:bahis />
         {:else if oyun === "yazitura"}<YaziTuraOyunu bind:altin={o.altin} bind:bahis />
         {:else if oyun === "blackjack"}<BlackjackOyunu bind:altin={o.altin} bind:bahis bind:el={o.el} />
-        {:else if oyun === "poker"}<Poker bind:altin={o.altin} />
-        {:else if oyun === "okey"}<Okey bind:altin={o.altin} git={(x) => (oyun = x)} />
-        {:else if oyun === "rulet"}<Rulet bind:altin={o.altin} git={(x) => (oyun = x)} />
-        {:else}<Emlak bind:altin={o.altin} git={(x) => (oyun = x)} />{/if}
+        {:else if oyun === "poker"}<Poker bind:altin={o.altin} {masaNo} />
+        {:else if oyun === "okey"}<Okey bind:altin={o.altin} {masaNo} git={ac} />
+        {:else if oyun === "rulet"}<Rulet bind:altin={o.altin} {masaNo} git={ac} />
+        {:else}<Emlak bind:altin={o.altin} {masaNo} git={ac} />{/if}
       </OyunSahnesi>
     {/key}
   {/if}

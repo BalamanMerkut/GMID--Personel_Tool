@@ -3,12 +3,13 @@
   // Poker: oyuna girince doğrudan masa açılır (açık masa varsa izleyerek, yoksa boş masa); oturmaya orada karar
   // verilir. Masa ayarları ve açık masalar yandaki paneldedir, masanın üstünü kapatmaz. Arkadaşlarla Texas Hold'em, öğretici. Hepsi sunucuda oynanır;
   // masa açıkken 1,5 saniyede bir yenilenir.
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import Icon from "../../Icon.svelte";
   import Avatar from "../social/Avatar.svelte";
   import Kart from "./Kart.svelte";
   import Bilgi from "../Bilgi.svelte";
   import Switch from "../Switch.svelte";
+  import Cagir from "./Cagir.svelte";
   import MasaYani from "./MasaYani.svelte";
   import PokerOgretici from "./PokerOgretici.svelte";
   import { kisa, type LobiOda } from "../../salon-oda";
@@ -17,7 +18,7 @@
   import { notify } from "../../toast.svelte";
   import { ses } from "../../oyunSes";
 
-  let { altin = $bindable(0) }: { altin: number } = $props();
+  let { altin = $bindable(0), masaNo = null }: { altin: number; masaNo?: number | null } = $props();
 
   type Oyuncu = {
     ad: string; avatar: string | null; bot: boolean; kullanici: string | null; yigin: number; bu_tur: number;
@@ -31,7 +32,7 @@
     ipucu_acik?: boolean;
     ipucu: { sans: number; oneri: string; ton: "iyi" | "orta" | "kotu"; el: string } | null;
   };
-  type Liste = { id: number; sahip: string; kucuk: number; buyuk: number; oyuncular: { ad: string; avatar: string | null; bot: boolean }[]; oynaniyor: boolean; ipucu?: boolean };
+  type Liste = { id: number; sahip: string; kucuk: number; buyuk: number; oyuncular: { ad: string; avatar: string | null; bot: boolean; kullanici?: string | null }[]; oynaniyor: boolean; ipucu?: boolean };
 
   const KORLER = [5, 25, 100, 500];
   const ASAMA = ["Kartlar dağıtıldı", "Flop", "Turn", "River", "El bitti"];
@@ -58,6 +59,8 @@
   let listeAcik = $state(false);
   /** Masa kendisi seçilsin mi (ilk açılış, masadan kalkınca). */
   let sec = true;
+  /** Davetten ya da "Açık masalar"dan gelinen masa. */
+  let istenen = untrack(() => masaNo);
 
   const ben = $derived(masa?.oyuncular.find((o) => o.ben) ?? null);
   // Liste satırları: 6 koltuk, boşlar kesik çizgi.
@@ -88,7 +91,11 @@
       const v = await istek<{ masalar: Liste[]; benim: number | null }>("GET", "/api/poker");
       masalar = v.masalar;
       if (v.benim && masaId === null) masaId = v.benim;
-      else if (masaId === null && sec) masaId = v.masalar.find((m) => m.oyuncular.length < 6)?.id ?? null;
+      else if (istenen !== null && v.masalar.some((m) => m.id === istenen)) masaId = istenen;
+      else if (istenen !== null) notify("O masa kapanmış", "users");
+      istenen = null;
+      if (masaId !== null) sec = false;
+      if (masaId === null && sec) masaId = v.masalar.find((m) => m.oyuncular.length < 6)?.id ?? null;
       sec = false;
     } catch (e) {
       if (ilk) hataGoster(e);
@@ -299,6 +306,7 @@
       {:else if ben}<label class="ipucu-anahtar"><input type="checkbox" bind:checked={ipuclari} onchange={() => void setJson("poker.ipucu", ipuclari)} />İpuçları</label>{/if}
       <button class="btn ghost sm" onclick={() => (ogretici = true)}><Icon name="book" size={14} />Kurallar</button>
       {#if ben}
+        {#if masaId !== null && m.oyuncular.length < 6}<Cagir oyun="poker" id={masaId} oturan={m.oyuncular.map((x) => x.kullanici)} />{/if}
         <button class="btn ghost sm" aria-pressed={listeAcik} onclick={() => { listeAcik = !listeAcik; if (listeAcik) void listeYukle(); }}><Icon name="grid" size={14} />Masalar</button>
         <button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>
       {/if}

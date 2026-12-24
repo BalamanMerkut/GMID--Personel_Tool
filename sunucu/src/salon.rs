@@ -1182,7 +1182,7 @@ impl Db {
                     .unwrap_or_default();
                 v.push(json!({
                     "id": id, "sahip": sahip, "kucuk": m.kucuk, "buyuk": m.buyuk,
-                    "oyuncular": m.oyuncular.iter().filter(|o| !o.ayrildi).map(|o| json!({ "ad": o.ad, "avatar": o.avatar, "bot": o.bot })).collect::<Vec<_>>(),
+                    "oyuncular": m.oyuncular.iter().filter(|o| !o.ayrildi).map(|o| json!({ "ad": o.ad, "avatar": o.avatar, "bot": o.bot, "kullanici": o.kullanici })).collect::<Vec<_>>(),
                     "oynaniyor": m.asama < 4, "ipucu": !m.ipucusuz,
                 }));
             }

@@ -193,7 +193,7 @@ impl Oda {
 
 impl Db {
     /// Oda ve son işlendiği an. Okunamayan kayıt silinir: yoksa oturanlar "zaten bir odadasın" diye kilitli kalır.
-    fn oda(&self, id: i64) -> R<Option<(Oda, i64)>> {
+    pub fn oda(&self, id: i64) -> R<Option<(Oda, i64)>> {
         let s: Option<(String, i64)> = self
             .0
             .query_row(

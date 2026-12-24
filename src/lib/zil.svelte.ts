@@ -7,7 +7,7 @@ import { downloads } from "./downloads.svelte";
 import type { IconName } from "./icons";
 import { play } from "./player.svelte";
 import { getJson, setJson } from "./settings.svelte";
-import { arkadasEkle, arkadasSil, bildirimYazisi, profilGoster, sohbetAc, sosyal, type Kisi } from "./social.svelte";
+import { arkadasEkle, arkadasSil, bildirimYazisi, masayaGit, profilGoster, sohbetAc, sosyal, type Kisi } from "./social.svelte";
 import { acanAdi, bekleyenDavetler, SEC_AD, secCik, secKatil } from "./sec.svelte";
 import { notify } from "./toast.svelte";
 import type { DealsSnapshot, Reminder } from "./types";
@@ -105,8 +105,20 @@ export function zilSatirlari(git: (ekran: string) => void): ZilSatiri[] {
     });
   }
 
+  // Aynı kişi yeniden çağırdıysa yalnız son daveti (liste yeniden eskiye).
+  const cagiran = new Set<string>();
   for (const b of sosyal.bildirimler) {
     if (b.geldi <= alt) continue;
+    if (b.tur === "masa") {
+      if (cagiran.has(b.kisi.id)) continue;
+      cagiran.add(b.kisi.id);
+      // Yeni davet üstte ve düğmeli durur; eskiyince sıradan satır olur.
+      const id = `b:masa:${b.kisi.id}:${b.geldi}`;
+      const git = () => masayaGit(String(b.oyun), Number(b.masa));
+      const taze = zil.simdi - b.geldi < 10 * 60_000;
+      l.push({ id, t: b.geldi, simge: "dice", kisi: b.kisi, yazi: bildirimYazisi("masa", b.kisi.ad, { ...b })[0], bekler: taze, yap: git, dugmeler: taze ? [["Masaya git", git], ["Şimdi değil", () => zilSil(id)]] : undefined });
+      continue;
+    }
     const [yazi, simge] = bildirimYazisi(b.tur, b.kisi.ad, { ...b });
     l.push({ id: `b:${b.tur}:${b.kisi.id}:${b.geldi}`, t: b.geldi, simge, kisi: b.kisi, yazi, alt: ["yorum", "anma"].includes(b.tur) && b.metin ? `“${b.metin}”` : undefined, yap: b.tur === "kabul" ? () => profilGoster(b.kisi.id) : b.tur === "rapor-cozuldu" ? undefined : ["haftanin-klibi", "sampiyon", "odul"].includes(b.tur) ? () => profilGoster(null) : () => git(EKRAN[b.tur] ?? "feed") });
   }

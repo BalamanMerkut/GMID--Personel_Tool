@@ -4,9 +4,11 @@
   import { toast } from "../toast.svelte";
 </script>
 
-<div class="toast" class:show={toast.visible} role="status" aria-live="polite">
+<div class="toast" class:show={toast.visible} class:dugmeli={!!toast.dugme} role="status" aria-live="polite">
   <Icon name={toast.icon} />
   <span>{toast.text}</span>
+  {#if toast.dugme}{@const g = toast.dugme}<button class="btn sm" tabindex={toast.visible ? 0 : -1} onclick={() => { toast.visible = false; g.yap(); }}>{g.ad}</button>
+    <button class="kapat" tabindex={toast.visible ? 0 : -1} aria-label="Kapat" onclick={() => (toast.visible = false)}><Icon name="x" size={14} /></button>{/if}
 </div>
 
 <style>
@@ -23,5 +25,10 @@
     pointer-events: none;
   }
   .toast.show { opacity: 1; transform: none; }
-  .toast :global(svg) { color: var(--neon); }
+  /* Düğmelisi uzun kalır: üst çubuktaki zili ve düğmeleri örtmesin. */
+  .toast.dugmeli { top: 68px; border-color: rgba(227, 194, 112, 0.6); }
+  .toast.dugmeli.show { pointer-events: auto; }
+  .kapat { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); }
+  .kapat:hover { background: rgba(255, 255, 255, 0.1); color: var(--text); }
+  .toast > :global(svg) { color: var(--neon); }
 </style>

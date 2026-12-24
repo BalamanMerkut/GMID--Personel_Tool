@@ -4,10 +4,11 @@
   // büyük tapu / Kâhya kartı, zarlar ve hamle düğmeleri; sağda oyuncular ve mülkleri. Piyonlar kare kare yürür.
   // Kurallar sunucuda.
   import Bilgi from "../Bilgi.svelte";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import Icon from "../../Icon.svelte";
   import Avatar from "../social/Avatar.svelte";
   import EmlakResim from "./EmlakResim.svelte";
+  import Cagir from "./Cagir.svelte";
   import MasaYani from "./MasaYani.svelte";
   import OyunSimge from "./OyunSimge.svelte";
   import kahyaResmi from "../../../../assets/marka/gmid-bot-kahya.svg";
@@ -15,7 +16,7 @@
   import { OdaMasasi, oturulur } from "../../salon-masa.svelte";
   import { ses } from "../../oyunSes";
 
-  let { altin = $bindable(0), git }: { altin: number; git: (oyun: OdaOyunu) => void } = $props();
+  let { altin = $bindable(0), masaNo = null, git }: { altin: number; masaNo?: number | null; git: (oyun: OdaOyunu) => void } = $props();
 
   type Kol = (NonNullable<LobiKoltuk> & { ben?: boolean }) | null;
   type Kare = { ad: string; tur: string; fiyat: number; grup: number; sahip: number | null; seviye: number; kira: number; kiralar: number[]; insa: number };
@@ -39,7 +40,7 @@
 
   let giris = $state(0);
   let turSiniri = $state(25);
-  const m = new OdaMasasi<Oda>("emlak", { altin: (n) => (altin = n), geldi, ayar: () => ({ giris, tur: turSiniri }) });
+  const m = new OdaMasasi<Oda>("emlak", { masa: untrack(() => masaNo), altin: (n) => (altin = n), geldi, ayar: () => ({ giris, tur: turSiniri }) });
   const oda = $derived(m.oda);
   const sahip = $derived(m.sahip);
   const mesgul = $derived(m.mesgul);
@@ -204,6 +205,7 @@
         <button class="btn ghost sm" disabled={mesgul || !o.bot_var} onclick={() => hamle("bot_cikar")}>− Bilgisayar</button>
       {/if}
       {#if ben !== null}
+        {#if m.odaId !== null && o.asama !== "oyun" && o.bos_var}<Cagir oyun="emlak" id={m.odaId} oturan={o.oyuncular.map((x) => x.koltuk?.kullanici)} />{/if}
         <button class="btn ghost sm" aria-pressed={m.listeAcik} onclick={() => (m.listeAcik = !m.listeAcik)}><Icon name="grid" size={14} />Masalar</button>
         <button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>
       {/if}

@@ -18,6 +18,8 @@ type Secenek<T> = {
   geldi?: (yeni: T, onceki: T | null) => void;
   /** Boş masaya oturunca açılacak odanın ayarları (giriş, tur…). */
   ayar?: () => Record<string, unknown>;
+  /** Önce bu masaya bakılır (davetten ya da "Açık masalar"dan gelindi). */
+  masa?: number | null;
 };
 
 export class OdaMasasi<T extends object> {
@@ -40,11 +42,14 @@ export class OdaMasasi<T extends object> {
   /** Masa kendisi seçilsin mi: ilk açılışta ve masadan kalkınca; kişi boş masayı seçtiyse hayır. */
   #sec = true;
   #sayac = 0;
+  #istenen: number | null = null;
 
   constructor(
     readonly oyun: OdaOyunu,
     private s: Secenek<T>,
-  ) {}
+  ) {
+    this.#istenen = s.masa ?? null;
+  }
 
   /** `onMount` içinden: yenilemeyi başlatır, durduran işlevi döndürür. */
   baslat(saat = 250): () => void {
@@ -84,6 +89,12 @@ export class OdaMasasi<T extends object> {
       this.baska = v.benim && v.benim_oyun && v.benim_oyun !== this.oyun ? { id: v.benim, oyun: v.benim_oyun } : null;
       if (v.benim && v.benim_oyun === this.oyun && this.odaId !== v.benim) return void (await this.git(v.benim));
       if (this.odaId !== null) return;
+      const istenen = this.#istenen;
+      this.#istenen = null;
+      if (istenen !== null) {
+        if (v.odalar.some((o) => o.id === istenen)) return void (await this.git(istenen));
+        notify("O masa kapanmış", "users");
+      }
       // Boş masanın başındayken arkadaşı masa açarsa o masa gelir (kendi masasını kurmak isteyene dokunulmaz).
       const m = this.#sec ? v.odalar.find((o) => oturulur(this.oyun, o)) : undefined;
       if (m) await this.git(m.id);

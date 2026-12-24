@@ -4,9 +4,10 @@
   // altta ahşap ıstaka (taş tutulup sürüklenir: ıstakada dizme, atma, ortadan / soldan çekme, bitirme; tıklayarak da olur). "Seri diz" ve "Çift diz" eli otomatik dizer,
   // eli bitirebileceğin an "Bitir" parlar. Kurallar ve denetim sunucuda; masa açıkken saniyede bir yenilenir.
   import Bilgi from "../Bilgi.svelte";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import Icon from "../../Icon.svelte";
   import Avatar from "../social/Avatar.svelte";
+  import Cagir from "./Cagir.svelte";
   import MasaYani from "./MasaYani.svelte";
   import Switch from "../Switch.svelte";
   import OkeyTas from "./OkeyTas.svelte";
@@ -17,7 +18,7 @@
   import { notify } from "../../toast.svelte";
   import { ses } from "../../oyunSes";
 
-  let { altin = $bindable(0), git }: { altin: number; git: (oyun: OdaOyunu) => void } = $props();
+  let { altin = $bindable(0), masaNo = null, git }: { altin: number; masaNo?: number | null; git: (oyun: OdaOyunu) => void } = $props();
 
   type Kol = (NonNullable<LobiKoltuk> & { ben?: boolean }) | null;
   type Oyuncu = { koltuk: Kol; tas: number; yer: number | null; yer_sayisi: number; net: number };
@@ -38,7 +39,7 @@
 
   let giris = $state(100);
   let botlu = $state(true);
-  const m = new OdaMasasi<Oda>("okey", { altin: (n) => (altin = n), geldi, ayar: () => ({ giris, bot: botlu }) });
+  const m = new OdaMasasi<Oda>("okey", { masa: untrack(() => masaNo), altin: (n) => (altin = n), geldi, ayar: () => ({ giris, bot: botlu }) });
   const oda = $derived(m.oda);
   const sahip = $derived(m.sahip);
   const mesgul = $derived(m.mesgul);
@@ -277,6 +278,7 @@
         <button class="btn ghost sm" disabled={mesgul || !o.bot_var} onclick={() => hamle("bot_cikar")}>− Bilgisayar</button>
       {/if}
       {#if ben !== null}
+        {#if m.odaId !== null && o.asama !== "oyun" && (o.bos_var || o.bot_var)}<Cagir oyun="okey" id={m.odaId} oturan={o.oyuncular.map((x) => x.koltuk?.kullanici)} />{/if}
         <button class="btn ghost sm" aria-pressed={m.listeAcik} onclick={() => (m.listeAcik = !m.listeAcik)}><Icon name="grid" size={14} />Masalar</button>
         <button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>
       {/if}

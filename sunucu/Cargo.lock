@@ -1104,7 +1104,7 @@ dependencies = [
 
 [[package]]
 name = "gmid-sunucu"
-version = "0.73.11"
+version = "0.73.12"
 dependencies = [
  "ab_glyph",
  "async-trait",

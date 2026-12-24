@@ -1,0 +1,177 @@
+// Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
+//! Altın Salonu'nda birlikte oynama: bütün oyunların açık masaları tek listede, ve masadayken çevrim içi bir
+//! arkadaşı masaya çağırma (ona bildirim gider; aynı kişi aynı masaya dakikada bir çağrılabilir).
+
+use crate::api::{hata, Sonuc};
+use crate::db::{simdi, Db};
+use crate::salon::{hata_cevir, oyuncu, R};
+use crate::Sunucu;
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode};
+use axum::Json;
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
+
+const ARALIK_MS: i64 = 60_000;
+
+fn oyun_adi(oyun: &str) -> Option<&'static str> {
+    Some(match oyun {
+        "poker" => "poker",
+        "okey" => "okey",
+        "rulet" => "rulet",
+        "emlak" => "Malikâne Emlak",
+        _ => return None,
+    })
+}
+
+/// (çağıran, çağrılan, oyun, masa)
+type Cagri = (String, String, String, i64);
+
+/// Bu çağrı şimdi gönderilebilir mi (gönderilecekse zamanını yazar).
+fn sira_geldi(c: Cagri, t: i64) -> bool {
+    static S: OnceLock<Mutex<HashMap<Cagri, i64>>> = OnceLock::new();
+    let mut m = S
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    m.retain(|_, z| t - *z < ARALIK_MS);
+    if m.contains_key(&c) {
+        return false;
+    }
+    m.insert(c, t);
+    true
+}
+
+impl Db {
+    /// Bütün oyunların açık masaları: `{oyun, id, sahip, alt, durum, oynaniyor, koltuklar}`.
+    pub fn butun_masalar(&self) -> R<Vec<Value>> {
+        let mut v = Vec::new();
+        for oyun in ["okey", "rulet", "emlak"] {
+            for mut o in self.odalar(oyun)? {
+                o["oyun"] = json!(oyun);
+                v.push(o);
+            }
+        }
+        for m in self.masalar()? {
+            let mut koltuklar = m["oyuncular"].as_array().cloned().unwrap_or_default();
+            koltuklar.resize(6.max(koltuklar.len()), Value::Null);
+            let oynaniyor = m["oynaniyor"] == json!(true);
+            v.push(json!({
+                "oyun": "poker", "id": m["id"], "sahip": m["sahip"],
+                "alt": format!("Körler {}/{}", m["kucuk"], m["buyuk"]),
+                "durum": if oynaniyor { "El oynanıyor" } else { "Bekliyor" },
+                "oynaniyor": oynaniyor, "koltuklar": koltuklar,
+            }));
+        }
+        Ok(v)
+    }
+
+    /// Kişi bu masada oturuyor mu.
+    fn masada_mi(&self, kisi: &str, oyun: &str, id: i64) -> R<bool> {
+        if oyun == "poker" {
+            return Ok(self.oturdugu(kisi)? == Some(id));
+        }
+        Ok(self.odasi(kisi)? == Some(id) && self.oda(id)?.is_some_and(|(o, _)| o.ad() == oyun))
+    }
+}
+
+/// GET /api/salon/masalar
+pub async fn masalar(State(s): State<Arc<Sunucu>>, h: HeaderMap) -> Sonuc {
+    oyuncu(&s, &h)?;
+    let l = s.db().butun_masalar().map_err(hata_cevir)?;
+    Ok(Json(json!({ "masalar": l })))
+}
+
+#[derive(Deserialize)]
+pub struct Istek {
+    oyun: String,
+    id: i64,
+    kime: String,
+}
+
+/// POST /api/salon/cagir {oyun, id, kime}: oturduğum masaya çevrim içi bir arkadaşımı çağırır.
+pub async fn cagir(State(s): State<Arc<Sunucu>>, h: HeaderMap, Json(i): Json<Istek>) -> Sonuc {
+    let ben = oyuncu(&s, &h)?;
+    let red = |y: &str| Err(hata(StatusCode::BAD_REQUEST, y));
+    let Some(ad) = oyun_adi(&i.oyun) else {
+        return red("Böyle bir oyun yok");
+    };
+    {
+        let db = s.db();
+        if !db.arkadas_mi(&ben.id, &i.kime) {
+            return red("Yalnız arkadaşlarını çağırabilirsin");
+        }
+        if !db.masada_mi(&ben.id, &i.oyun, i.id).map_err(hata_cevir)? {
+            return red("Çağırmak için önce masaya otur");
+        }
+        if db.masada_mi(&i.kime, &i.oyun, i.id).map_err(hata_cevir)? {
+            return red("Zaten bu masada");
+        }
+        if db.yasak(&i.kime, simdi()).map_err(hata_cevir)?.is_some() {
+            return red("Şu an Altın Salonu'na giremiyor");
+        }
+    }
+    if s.durum.kisi(&i.kime).is_none() {
+        return red("Şu an çevrim içi değil");
+    }
+    if !sira_geldi(
+        (ben.id.clone(), i.kime.clone(), i.oyun.clone(), i.id),
+        simdi(),
+    ) {
+        return red("Az önce çağırdın, bir dakika bekle");
+    }
+    crate::bildirim::haber(
+        &s,
+        &i.kime,
+        &json!({ "tip": "bildirim", "tur": "masa", "kisi": ben, "metin": ad, "oyun": i.oyun, "masa": i.id }),
+    );
+    Ok(Json(json!({ "tamam": true })))
+}
+
+#[cfg(test)]
+mod testler {
+    use super::*;
+    use crate::db::Kullanici;
+
+    fn kisi(db: &Db, id: &str) -> Kullanici {
+        let k = Kullanici {
+            id: id.into(),
+            ad: id.to_uppercase(),
+            avatar: None,
+        };
+        db.giris(&k).unwrap();
+        k
+    }
+
+    #[test]
+    fn dakikada_bir() {
+        let c = |k: &str| ("a".to_string(), k.to_string(), "okey".to_string(), 7);
+        let t = 1_000_000_000;
+        assert!(sira_geldi(c("b"), t));
+        assert!(!sira_geldi(c("b"), t + 30_000));
+        assert!(sira_geldi(c("d"), t + 30_000));
+        assert!(sira_geldi(c("b"), t + ARALIK_MS + 1));
+    }
+
+    #[test]
+    fn butun_oyunlar_tek_listede() {
+        let db = Db::bellekte();
+        let (a, b) = (kisi(&db, "a"), kisi(&db, "b"));
+        let okey = db.oda_ac(&a, "okey", &json!({ "giris": 0 })).unwrap();
+        let poker = db.masa_ac(&b, 5, 400, true).unwrap();
+        let l = db.butun_masalar().unwrap();
+        assert_eq!(l.len(), 2);
+        assert_eq!(l[0]["oyun"], "okey");
+        assert_eq!(l[0]["koltuklar"][0]["kullanici"], "a");
+        assert_eq!(l[1]["oyun"], "poker");
+        assert_eq!(l[1]["alt"], "Körler 5/10");
+        assert_eq!(l[1]["koltuklar"].as_array().unwrap().len(), 6);
+        assert_eq!(l[1]["koltuklar"][0]["kullanici"], "b");
+        assert!(db.masada_mi("a", "okey", okey).unwrap());
+        assert!(!db.masada_mi("a", "rulet", okey).unwrap());
+        assert!(!db.masada_mi("a", "poker", poker).unwrap());
+        assert!(db.masada_mi("b", "poker", poker).unwrap());
+    }
+}

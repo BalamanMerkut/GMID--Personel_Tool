@@ -2,7 +2,7 @@
 <script lang="ts">
   // Giriş Salonu: şu an ne oluyor? İçeride kim var, nerede kaldın, sırada ne var, yeni ne var.
   // Boş bölüm yer kaplamaz; her satır doğrudan ilgili yere götürür.
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { api, type AppInfo } from "../api";
   import { on } from "../bus";
   import KaleSahnesi from "../components/giris/KaleSahnesi.svelte";
@@ -10,6 +10,7 @@
   import Avatar from "../components/social/Avatar.svelte";
   import { community, joinDiscord } from "../community.svelte";
   import { downloads, isActive } from "../downloads.svelte";
+  import { MASA_ADI, masaAcik, masadaMi, masalar, masalariYukle } from "../masalar.svelte";
   import { requestFocus } from "../focus.svelte";
   import Icon from "../Icon.svelte";
   import { hikayeYili } from "../ozetKart";
@@ -17,7 +18,7 @@
   import { GECMIS, oyunSonu } from "../oyunSonu";
   import { play } from "../player.svelte";
   import { effectiveQuality, getJson, setJson, settings } from "../settings.svelte";
-  import { gecelerYukle, sohbetAc, sosyal, yenidenBaglan } from "../social.svelte";
+  import { masayaGit, gecelerYukle, sohbetAc, sosyal, yenidenBaglan } from "../social.svelte";
   import { klipAdi } from "../klipAdi";
   import { ago, clock, relative, span, when } from "../time";
   import { notify } from "../toast.svelte";
@@ -150,7 +151,9 @@
   }
 
   $effect(() => {
-    if (sosyal.anahtar) void gecelerYukle().catch(() => {});
+    if (!sosyal.anahtar) return;
+    void gecelerYukle().catch(() => {});
+    untrack(() => void masalariYukle());
   });
 
   onMount(() => {
@@ -168,6 +171,7 @@
     const tik = setInterval(() => {
       // Yeni yıla son on dakika saniye saniye sayılır.
       const sonDakikalar = sus && kalanGun() === 1 && new Date().getHours() === 23 && new Date().getMinutes() >= 49;
+      if (gecen % 30 === 29 && !document.hidden) void masalariYukle();
       if (++gecen % 30 === 0 || sonDakikalar || sayaclar.some((c) => c.endsAt && !c.finished)) simdi = Date.now();
     }, 1000);
     const birak = [on("reminders-changed", yukleHatirlatici), on("notes-changed", yukleNot), on("timers-changed", yukleSayac), on("games-changed", yukleOyun), on("clips-changed", yukleKlip)];
@@ -210,8 +214,10 @@
     <section class="panel">
       <div class="spread"><h3 class="h2"><i class="canli" class:var={icerde.length > 0}></i>Şu an içeride</h3><button class="link" onclick={() => onnavigate(sosyal.anahtar ? "social" : "servers")}>{sosyal.anahtar ? "Üyeler" : "Sunucular"}</button></div>
       {#each icerde.slice(0, 5) as k (k.id)}
+        {@const m = masalar.liste.find((x) => masadaMi(x, k.id))}
         <div class="li">
-          <button class="govde" onclick={() => sohbetAc(k)} title="Mesaj yaz"><Avatar kisi={k} boy={36} /><span class="tx"><b>{k.ad}</b><span>{k.oyun ? `${k.oyun} oynuyor` : "Çevrim içi"}</span></span><span class="sag"><Icon name="chat" size={16} /></span></button>
+          <button class="govde" onclick={() => sohbetAc(k)} title="Mesaj yaz"><Avatar kisi={k} boy={36} /><span class="tx"><b>{k.ad}</b><span>{m ? `${MASA_ADI[m.oyun]} masasında` : k.oyun ? `${k.oyun} oynuyor` : "Çevrim içi"}</span></span><span class="sag"><Icon name="chat" size={16} /></span></button>
+          {#if m}<button class="btn sm" onclick={() => masayaGit(m.oyun, m.id)}><Icon name="dice" size={14} />{masaAcik(m) ? "Katıl" : "İzle"}</button>{/if}
         </div>
       {/each}
       {#if icerde.length > 5}<p class="sub small">ve {icerde.length - 5} arkadaşın daha</p>{/if}

@@ -4,16 +4,17 @@
   // da seçilip tıklanır; sayıların arasına konan fiş ikisine (köşede dördüne) birden oynar. Masadaki fiş de
   // sürüklenir, tablonun dışına bırakılınca geri alınır. Sonucu sunucu belirler; çark o sayıya döndürülür.
   import Bilgi from "../Bilgi.svelte";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import Icon from "../../Icon.svelte";
   import Avatar from "../social/Avatar.svelte";
+  import Cagir from "./Cagir.svelte";
   import MasaYani from "./MasaYani.svelte";
   import { kisa, type LobiKoltuk, type OdaOyunu } from "../../salon-oda";
   import { OdaMasasi, oturulur } from "../../salon-masa.svelte";
   import { notify } from "../../toast.svelte";
   import { ses, tikirti } from "../../oyunSes";
 
-  let { altin = $bindable(0), git }: { altin: number; git: (oyun: OdaOyunu) => void } = $props();
+  let { altin = $bindable(0), masaNo = null, git }: { altin: number; masaNo?: number | null; git: (oyun: OdaOyunu) => void } = $props();
 
   type Alan = { alan: string; toplam: number; benim: number; kisiler: string[] };
   type Kol = (NonNullable<LobiKoltuk> & { ben?: boolean }) | null;
@@ -33,7 +34,7 @@
   const fisRengi = (n: number) => `f${[...FISLER].reverse().find((f) => f <= n) ?? 10}`;
   const sayi = (n: number) => n.toLocaleString("tr-TR");
 
-  const m = new OdaMasasi<Oda>("rulet", { altin: (n) => (altin = n), geldi });
+  const m = new OdaMasasi<Oda>("rulet", { masa: untrack(() => masaNo), altin: (n) => (altin = n), geldi });
   const oda = $derived(m.oda);
   const mesgul = $derived(m.mesgul);
   let fis = $state(100);
@@ -275,6 +276,7 @@
     </div>
     {#if m.oturuyor}
       <div class="acts">
+        {#if m.odaId !== null && o.koltuklar.some((x) => !x)}<Cagir oyun="rulet" id={m.odaId} oturan={o.koltuklar.map((x) => x?.kullanici)} />{/if}
         <button class="btn ghost sm" aria-pressed={m.listeAcik} onclick={() => (m.listeAcik = !m.listeAcik)}><Icon name="grid" size={14} />Masalar</button>
         <span class="sub small">Tur {o.tur} · masadaki bahsin <b class="altin-yazi">{sayi(o.benim_toplam)}</b></span>
         <button class="btn ghost sm" disabled={mesgul} onclick={() => m.hamle("kalk")}>Masadan kalk</button>

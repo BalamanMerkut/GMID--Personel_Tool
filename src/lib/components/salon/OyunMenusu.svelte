@@ -14,12 +14,13 @@
 
 <script lang="ts">
   // Oyunların ana menüsü: her oyun kendi mekânının resmiyle bir kart. Karta basınca oyun tam ekran açılır.
+  import AcikMasalar from "./AcikMasalar.svelte";
   import OyunSimge from "./OyunSimge.svelte";
   import Switch from "../Switch.svelte";
   import { ses, SES_AYARI, sesAcik } from "../../oyunSes";
   import { setJson } from "../../settings.svelte";
 
-  let { sec }: { sec: (o: OyunId) => void } = $props();
+  let { sec, acik = true }: { sec: (o: OyunId) => void; acik?: boolean } = $props();
   let sesli = $state(sesAcik());
   async function sesDegis(v: boolean) {
     sesli = v;
@@ -65,6 +66,7 @@
   </button>
 {/snippet}
 
+<AcikMasalar {acik} />
 <section>
   <div class="ust-satir"><h3 class="baslik">Tek başına</h3><span class="ses-ayar">Oyun sesleri <Switch checked={sesli} label="Oyun sesleri" onchange={sesDegis} /></span></div>
   <div class="kartlar uc">{#each TEK as t (t[0])}{@render kart(t)}{/each}</div>
