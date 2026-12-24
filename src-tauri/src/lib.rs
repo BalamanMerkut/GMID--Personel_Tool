@@ -232,6 +232,7 @@ pub fn run() {
             scheduler::start(handle.clone());
             downloader::bridge::start(handle.clone());
             dictation::apply(handle);
+            gamemode::acilis(handle);
             games::start(handle);
             lecture::acilis(handle);
             clips::start(handle);

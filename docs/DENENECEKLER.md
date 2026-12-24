@@ -762,3 +762,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.328 · Yedek
 
 - [ ] GMID birkaç gün kapanmadan açık kaldıktan sonra Ayarlar → Bilgisayar ve yedek → Yedekler'de her günün yedeği olmalı.
+
+## v0.329 · Oyun Modu
+
+- [ ] Oyun Modu açıkken Görev Yöneticisi'nden GMID'i sonlandır, yeniden aç: güç planı ve ses çıkışı eski haline dönmeli.
+- [ ] Oyun Modu açıkken Windows'tan başka bir ses çıkışı seç, Oyun Modu'nu kapat: seçtiğin çıkış kalmalı.

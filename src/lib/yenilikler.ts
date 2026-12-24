@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 329, tarih: "2026-12-23", baslik: "Oyun Modu ayarlarını her durumda geri verir", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Oyun sırasında bilgisayar kapanırsa güç planı, ses çıkışı ve mikrofon kilidi sonraki açılışta eski haline döner." },
+      { yazi: "Oyun içinde kendin değiştirdiğin ses çıkışı ya da güç planı, oyun bitince senin seçtiğin gibi kalır." },
+    ],
+  },
+  {
     v: 328, tarih: "2026-12-23", baslik: "Bildirimler ve yedekler gecikmez", nerede: "uygulama",
     maddeler: [
       { yazi: "Bilgisayar uyuyup uyanınca indirim, oyun duyurusu ve maç bildirimleri saatlerce beklemez." },

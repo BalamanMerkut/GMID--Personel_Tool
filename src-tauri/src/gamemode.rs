@@ -94,13 +94,22 @@ impl Default for Profile {
     }
 }
 
+/// Süren Oyun Modu'nun geri alınacakları (`Saved`): bilgisayar oyun sırasında kapanırsa ya da GMID çökerse
+/// açılışta buradan geri alınır.
+const GERI_KEY: &str = "gamemode.geri";
+/// Windows'un "Yüksek performans" planı (SCHEME_MIN).
+const YUKSEK: &str = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
+
 /// Açılırken değiştirilenlerin eski halleri.
-#[derive(Clone, Debug, Default)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
 struct Saved {
     power: Option<String>,
     output: Option<String>,
-    /// Kilit değiştirildiyse önceki kilit (`Some(None)`: kilit kapalıydı).
-    lock: Option<Option<f32>>,
+    /// Oyun Modu'nun geçtiği ses çıkışı.
+    yeni_output: Option<String>,
+    /// Mikrofon kilidini Oyun Modu açtı (önceden kapalıydı).
+    kilit: bool,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -183,6 +192,66 @@ fn close_app(exe: &str) {
     let _ = cmd.output();
 }
 
+/// Oyun Modu'nun değiştirdiklerini eski haline getirir. Kullanıcı bu arada kendisi değiştirdiyse (başka güç
+/// planı, oyun içinde takılan kulaklık) onun seçimi kalır.
+fn geri_al(app: &AppHandle, saved: Saved) {
+    if let Some(guid) = saved.power {
+        let simdiki = powercfg(&["/getactivescheme"])
+            .ok()
+            .and_then(|t| parse_guid(&t));
+        if bizim_mi(simdiki.as_deref(), Some(YUKSEK)) {
+            if let Err(e) = powercfg(&["/setactive", &guid]) {
+                crate::log!("Oyun Modu: güç planı geri alınamadı: {e}");
+            }
+        }
+    }
+    let audio = app.state::<Audio>();
+    let ses = audio.state().ok();
+    if let Some(prev) = saved.output {
+        let simdiki = ses
+            .as_ref()
+            .and_then(|s| s.outputs.iter().find(|d| d.is_default))
+            .map(|d| d.id.as_str());
+        if bizim_mi(simdiki, saved.yeni_output.as_deref()) {
+            let _ = audio.set_default(prev);
+        }
+    }
+    if saved.kilit && ses.as_ref().map_or(true, |s| s.lock.is_some()) {
+        let _ = audio.mic(MicOp::SetLock(None));
+    }
+    let _ = app.state::<Db>().set_setting(GERI_KEY, "null");
+}
+
+/// Şu anki ayar hâlâ Oyun Modu'nun koyduğu mu (okunamadıysa evet sayılır, geri alınır).
+fn bizim_mi(simdiki: Option<&str>, konan: Option<&str>) -> bool {
+    match (simdiki, konan) {
+        (Some(s), Some(k)) => s.eq_ignore_ascii_case(k),
+        _ => true,
+    }
+}
+
+/// Açılışta: önceki sefer Oyun Modu açıkken kapanıldıysa değiştirilenler geri alınır.
+pub fn acilis(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || kalani_geri_al(&app));
+}
+
+/// Yarım kalmış Oyun Modu varsa geri alır. Oyun Modu yeniden açılmadan da çağrılır: yoksa "eski hal" diye
+/// Oyun Modu'nun kendi ayarları saklanırdı.
+fn kalani_geri_al(app: &AppHandle) {
+    static SIRA: Mutex<()> = Mutex::new(());
+    let _sira = SIRA.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(saved) = app
+        .state::<Db>()
+        .setting_json::<Option<Saved>>(GERI_KEY)
+        .flatten()
+    else {
+        return;
+    };
+    crate::log!("Oyun Modu açıkken kapanılmış; Windows ayarları geri alınıyor");
+    geri_al(app, saved);
+}
+
 impl GameMode {
     pub fn status(&self) -> Status {
         self.state
@@ -203,6 +272,7 @@ impl GameMode {
         if self.status().active {
             return self.status();
         }
+        kalani_geri_al(app);
         let db = app.state::<Db>();
         let (name, p) = pick(profile(&db), profiles(&db), &running_games(app), wanted);
         let audio = app.state::<Audio>();
@@ -233,13 +303,19 @@ impl GameMode {
                     && audio.set_default(target.clone()).is_ok()
                 {
                     saved.output = current;
+                    saved.yeni_output = Some(target.clone());
                 }
             }
             if p.mic_lock && st.lock.is_none() {
                 let level = crate::hotkeys::lock_target(app);
                 if audio.mic(MicOp::SetLock(Some(level))).is_ok() {
-                    saved.lock = Some(st.lock);
+                    saved.kilit = true;
                 }
+            }
+        }
+        if saved != Saved::default() {
+            if let Ok(j) = serde_json::to_string(&saved) {
+                let _ = db.set_setting(GERI_KEY, &j);
             }
         }
         for exe in &p.close_apps {
@@ -272,18 +348,7 @@ impl GameMode {
         let Some((saved, _)) = self.state.lock().unwrap_or_else(|e| e.into_inner()).take() else {
             return Status::default();
         };
-        if let Some(guid) = saved.power {
-            if let Err(e) = powercfg(&["/setactive", &guid]) {
-                crate::log!("Oyun Modu: güç planı geri alınamadı: {e}");
-            }
-        }
-        let audio = app.state::<Audio>();
-        if let Some(prev) = saved.output {
-            let _ = audio.set_default(prev);
-        }
-        if let Some(prev) = saved.lock {
-            let _ = audio.mic(MicOp::SetLock(prev));
-        }
+        geri_al(app, saved);
         if notify {
             show_osd(app, "bolt", "Oyun Modu kapandı · ayarlar geri alındı");
         }
@@ -377,6 +442,27 @@ mod tests {
             run(&["g-val"], Some("silinmis")).0.as_deref(),
             Some("Valorant")
         );
+    }
+
+    #[test]
+    fn kullanicinin_degistirdigi_geri_alinmaz() {
+        assert!(bizim_mi(
+            Some("8C5E7FDA-e8bf-4a96-9a85-a6e23a8c635c"),
+            Some(YUKSEK)
+        ));
+        assert!(!bizim_mi(Some("kulaklik"), Some("hoparlor")));
+        assert!(bizim_mi(None, Some("hoparlor")), "okunamadıysa geri alınır");
+        // Diske yazılan kayıt aynen geri okunur; "null" kapatılmış demektir.
+        let s: Option<Saved> = serde_json::from_str("null").unwrap();
+        assert_eq!(s, None);
+        let s = Saved {
+            power: Some("p".into()),
+            kilit: true,
+            ..Default::default()
+        };
+        let j = serde_json::to_string(&s).unwrap();
+        let o: Option<Saved> = serde_json::from_str(&j).unwrap();
+        assert_eq!(o, Some(s));
     }
 
     #[test]
