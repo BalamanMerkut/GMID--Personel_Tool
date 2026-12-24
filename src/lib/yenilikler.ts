@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 350, tarih: "2026-12-24", baslik: "Kapak resimleri yerine oturdu", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Oyun sonu özetinde, Kaldığın yer'de, zilde ve yıl hikâyesinde kırık görünen oyun kapakları düzeldi; dosyası silinmişse yerine simge çıkıyor.", git: "home" },
+      { yazi: "Son 7 günün oyun süresi saatle yazıyor; Giriş Salonu'nun kutuları aynı hizada.", git: "home" },
+    ],
+  },
+  {
     v: 349, tarih: "2026-12-24", baslik: "Oyundan çıkınca yük özeti", nerede: "uygulama",
     maddeler: [
       { yazi: "Oyundan çıkınca Giriş Salonu'ndaki özette arkada en çok neyin yorduğu ve GMID'in payı yazıyor; tıklayınca ayrıntısı açılıyor.", git: "home" },

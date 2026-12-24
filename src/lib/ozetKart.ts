@@ -21,6 +21,8 @@ function load(src: string): Promise<HTMLImageElement | null> {
     const img = new Image();
     img.onload = () => res(img);
     img.onerror = () => res(null);
+    // Bilgisayardaki kapaklar da karta çizilip kaydedilebilsin.
+    if (/^https?:/.test(src)) img.crossOrigin = "anonymous";
     img.src = src;
   });
 }
@@ -54,7 +56,7 @@ const BODY = "Inter, 'Segoe UI', sans-serif";
 export async function ozetCiz(c: HTMLCanvasElement, w: Wrapped, title: string) {
   const ctx = c.getContext("2d");
   if (!ctx) return;
-  const [logo, ...covers] = await Promise.all([load(logoUrl), ...w.top.map((t) => (t.cover ? load(t.cover) : Promise.resolve(null)))]);
+  const [logo, ...covers] = await Promise.all([load(logoUrl), ...w.top.map((t) => (t.cover ? load(api.resim(t.cover)!) : Promise.resolve(null)))]);
   c.width = W;
   c.height = H;
 

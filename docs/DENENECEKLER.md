@@ -860,3 +860,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.349 · Oyundan çıkınca yük özeti
 
 - [ ] En az 10 dakika oyna, çık, Giriş Salonu'na bak: özetin altında yük satırı var mı? Ekran görüntüsünü gönder.
+
+## v0.350 · Kapak resimleri
+
+- [ ] Giriş Salonu'ndaki oyun sonu özetinde oyunun kapağı görünüyor mu?
+- [ ] Aylık Özet > Hikâyeyi aç: oyun odasında kapaklar görünüyor mu?

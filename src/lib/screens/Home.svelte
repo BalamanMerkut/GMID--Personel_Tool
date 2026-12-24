@@ -49,6 +49,9 @@
   let sunucular = $state<Server[]>([]);
   let durumlar = $state<Record<string, ServerStatus>>({});
 
+  /** Açılamayan resmin yerine simge konur. */
+  let bozuk = $state<Record<string, boolean>>({});
+
   const ozet = $derived.by(() => {
     const o = oyunSonu(oturumlar, oyunlar, klipler, simdi);
     return o && o.id !== kapatilan ? o : null;
@@ -106,7 +109,7 @@
     const n = notlar[0];
     if (n) l.push({ id: "not", simge: "note", ad: n.title || "Başlıksız not", alt: `Son notun · ${ago(n.updatedAt, simdi)}`, yap: git("note", n.id, "notes") });
     const k = klipler[0];
-    if (k) l.push({ id: "klip", simge: k.kind === "clip" ? "clip" : "camera", ad: klipAdi(k.title, k.name, k.kind, simdi), resim: k.thumb ? api.fileSrc(k.thumb) : null, alt: `Son ${k.kind === "clip" ? "klibin" : "ekran görüntün"} · ${ago(k.createdAt, simdi)}`, yap: git("clip", k.id, "clips") });
+    if (k) l.push({ id: "klip", simge: k.kind === "clip" ? "clip" : "camera", ad: klipAdi(k.title, k.name, k.kind, simdi), resim: k.thumb, alt: `Son ${k.kind === "clip" ? "klibin" : "ekran görüntün"} · ${ago(k.createdAt, simdi)}`, yap: git("clip", k.id, "clips") });
     return l.slice(0, 5);
   });
 
@@ -191,7 +194,7 @@
 {#snippet satir(s: Satir)}
   <div class="li" class:vurgu={s.vurgu}>
     <button class="govde" onclick={s.yap}>
-      <span class="gorsel" class:dik={s.dik}>{#if s.resim}<img src={s.resim} alt="" loading="lazy" />{:else}<Icon name={s.simge} size={18} />{/if}</span>
+      <span class="gorsel" class:dik={s.dik}>{#if s.resim && !bozuk[s.resim]}<img src={api.resim(s.resim)} alt="" loading="lazy" onerror={() => (bozuk[s.resim!] = true)} />{:else}<Icon name={s.simge} size={18} />{/if}</span>
       <span class="tx"><b>{s.ad}</b><span>{s.alt}</span></span>
       {#if s.sag}<span class="sag tnum">{s.sag}</span>{/if}
     </button>
@@ -266,7 +269,7 @@
   .date::first-letter { text-transform: capitalize; }
   h2 { font-family: var(--f-display); font-weight: 800; font-size: clamp(22px, 2.6vw, 30px); margin: 0; text-wrap: balance; }
   h2 em { font-style: normal; color: var(--gold); }
-  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .panel { display: flex; flex-direction: column; gap: 8px; min-height: 150px; }
   .panel p { margin: 0; }
   .li { display: flex; align-items: center; gap: 8px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid transparent; padding-right: 8px; transition: border-color 0.15s, background 0.15s; }

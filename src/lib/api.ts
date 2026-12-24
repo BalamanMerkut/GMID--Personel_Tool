@@ -149,6 +149,8 @@ export const api = {
 
   /** Diskteki bir dosyayı arayüzde gösterilebilir adrese çevirir. */
   fileSrc: (path: string): string => (inTauri ? convertFileSrc(path) : path),
+  /** Kapak ve küçük resimler: internet adresi olduğu gibi, bilgisayardaki dosya yolu gösterilebilir adrese çevrilir. */
+  resim: (p: string | null | undefined): string | null => (!p ? null : /^(https?:|data:|blob:)/.test(p) ? p : api.fileSrc(p)),
 
   onNavigate: async (cb: (route: string) => void): Promise<() => void> => {
     if (!inTauri) return () => {};

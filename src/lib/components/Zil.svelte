@@ -3,6 +3,7 @@
   // Üst çubuktaki zil: sen yokken ne olduysa burada. Açılınca hepsi görülmüş sayılır; cevap bekleyenler üstte kalır.
   import { onMount } from "svelte";
   import { fly } from "svelte/transition";
+  import { api } from "../api";
   import Icon from "../Icon.svelte";
   import { toast } from "../toast.svelte";
   import { ago } from "../time";
@@ -53,7 +54,7 @@
     <button class="ic" class:duz={!s.yap} onclick={() => sec(s)}>
       <span class="res">
         {#if s.kisi}<Avatar kisi={s.kisi} boy={38} />
-        {:else if s.resim}<img src={s.resim} alt="" loading="lazy" />
+        {:else if s.resim}<img src={api.resim(s.resim)} alt="" loading="lazy" />
         {:else}<Icon name={s.simge} size={18} />{/if}
       </span>
       <span class="yz">

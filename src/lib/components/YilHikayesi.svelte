@@ -103,7 +103,7 @@
 
 {#snippet cerceve(t: Wrapped["top"][number], sira: number)}
   <div class="cerceve" class:buyuk={sira === 0} style:--g="{0.25 + sira * 0.12}s">
-    <div class="tual">{#if t.cover}<img src={t.cover} alt="" />{:else}<span>{t.name.slice(0, 1).toUpperCase()}</span>{/if}</div>
+    <div class="tual">{#if t.cover}<img src={api.resim(t.cover)} alt="" />{:else}<span>{t.name.slice(0, 1).toUpperCase()}</span>{/if}</div>
   </div>
 {/snippet}
 

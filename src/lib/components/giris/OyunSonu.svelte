@@ -9,7 +9,7 @@
   import { requestFocus } from "../../focus.svelte";
   import Icon from "../../Icon.svelte";
   import type { OyunSonu } from "../../oyunSonu";
-  import { ago, span } from "../../time";
+  import { ago, playtime } from "../../time";
   import { notify } from "../../toast.svelte";
   import type { OyundaDurum } from "../../types";
 
@@ -20,6 +20,12 @@
   const goruntu = $derived(o.klipler.length - klip);
   const klipYazi = $derived([klip && `${klip} klip`, goruntu && `${goruntu} ekran görüntüsü`].filter(Boolean).join(", "));
   const git = (tur: string, id: string, ekran: string) => (requestFocus(tur, id), onnavigate(ekran));
+
+  // Kapak açılamazsa geniş resmi, o da yoksa simge.
+  let bozuk = $state<Record<string, boolean>>({});
+  const ilkResim = (...l: (string | null)[]) => l.map(api.resim).find((r) => r && !bozuk[r]) ?? null;
+  const kapak = $derived(ilkResim(o.oyun.cover, o.oyun.header));
+  const arka = $derived(ilkResim(o.oyun.header, o.oyun.cover));
 
   // Son ölçüm bu oyuna aitse gösterilir (kısa oyunda ölçüm olmayabilir).
   let yuk = $state<OyundaDurum | null>(null);
@@ -42,16 +48,16 @@
 </script>
 
 <section class="son" aria-label="Son oyunun özeti">
-  {#if o.oyun.header ?? o.oyun.cover}<img class="arka" src={o.oyun.header ?? o.oyun.cover} alt="" />{/if}
+  {#if arka}<img class="arka" src={arka} alt="" onerror={() => (bozuk[arka] = true)} />{/if}
   <button class="kapak" onclick={() => git("game", o.oyun.id, "library")} title="{o.oyun.name}: kütüphanede aç">
-    {#if o.oyun.cover}<img src={o.oyun.cover} alt="" />{:else}<Icon name="library" size={30} />{/if}
+    {#if kapak}<img src={kapak} alt="" onerror={() => (bozuk[kapak] = true)} />{:else}<Icon name="library" size={30} />{/if}
   </button>
   <div class="orta">
     <span class="ust">Oyun bitti · {ago(o.son, simdi)}</span>
     <h3>{o.oyun.name}</h3>
     <div class="sayilar">
-      <span class="sy buyuk"><b class="tnum">{span(o.sure)}</b><span>{saat(o.bas)} – {saat(o.son)}</span></span>
-      {#if o.hafta > o.sure + 60_000}<span class="sy"><b class="tnum">{span(o.hafta)}</b><span>son 7 gün</span></span>{/if}
+      <span class="sy buyuk"><b class="tnum">{playtime(o.sure / 1000)}</b><span>{saat(o.bas)} – {saat(o.son)}</span></span>
+      {#if o.hafta > o.sure + 60_000}<span class="sy"><b class="tnum">{playtime(o.hafta / 1000)}</b><span>son 7 gün</span></span>{/if}
       {#if o.gun > 1}<span class="sy"><b class="tnum">{o.gun}. gün</b><span>arka arkaya</span></span>{/if}
       {#if o.rekor}<span class="rekor"><Icon name="trophy" size={15} />Son iki ayın en uzunu</span>{/if}
     </div>
@@ -61,7 +67,7 @@
       <div class="kareler">
         {#each o.klipler.slice(0, 3) as k (k.id)}
           <button class="kare" onclick={() => git("clip", k.id, "clips")} title={klipAdi(k.title, k.name, k.kind)}>
-            {#if k.thumb}<img src={api.fileSrc(k.thumb)} alt="" loading="lazy" />{:else}<Icon name={k.kind === "clip" ? "clip" : "camera"} size={20} />{/if}
+            {#if k.thumb && !bozuk[k.id]}<img src={api.resim(k.thumb)} alt="" loading="lazy" onerror={() => (bozuk[k.id] = true)} />{:else}<Icon name={k.kind === "clip" ? "clip" : "camera"} size={20} />{/if}
             {#if k.kind === "clip"}<span class="oy"><Icon name="play" size={12} /></span>{/if}
           </button>
         {/each}

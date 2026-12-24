@@ -14,7 +14,8 @@ function tarihi(dosya: string): Date | null {
 }
 
 export function klipAdi(baslik: string | null, dosya: string, tur: "clip" | "shot", simdi = Date.now()): string {
-  if (baslik && baslik !== dosya) return baslik;
+  // Başlık dosya adının kendisiyse (uzantı artığı farkıyla) kullanıcının verdiği ad değildir.
+  if (baslik && !(tarihi(baslik) && dosya.startsWith(baslik)) && baslik !== dosya) return baslik;
   const t = tarihi(dosya);
   if (!t) return dosya;
   const gun = t.toLocaleDateString("tr-TR", { day: "numeric", month: "short", ...(t.getFullYear() !== new Date(simdi).getFullYear() && { year: "numeric" }) });
