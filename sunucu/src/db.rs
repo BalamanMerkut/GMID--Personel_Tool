@@ -134,6 +134,27 @@ impl Db {
         );
     }
 
+    /// Hesabın son günlerde kullanılan oturumları (bu oturum dahil).
+    pub fn oturum_sayisi(&self, kisi: &str, yeni_ms: i64) -> i64 {
+        self.0
+            .query_row(
+                "SELECT COUNT(*) FROM oturumlar WHERE kullanici = ?1 AND son > ?2",
+                params![kisi, simdi() - yeni_ms],
+                |r| r.get(0),
+            )
+            .unwrap_or(1)
+    }
+
+    /// Hesabın bu anahtar dışındaki bütün oturumlarını kapatır; kaç oturum kapandı.
+    pub fn digerlerini_kapat(&self, kisi: &str, anahtar: &str) -> Result<usize, String> {
+        self.0
+            .execute(
+                "DELETE FROM oturumlar WHERE kullanici = ?1 AND ozet <> ?2",
+                params![kisi, ozet(anahtar)],
+            )
+            .map_err(|e| e.to_string())
+    }
+
     /// Süresi dolmuş oturumları siler (günde bir).
     /// Veritabanının tutarlı bir kopyasını yazar (sunucu çalışırken de güvenli).
     pub fn yedekle(&self, hedef: &std::path::Path) -> rusqlite::Result<()> {

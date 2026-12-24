@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 361, tarih: "2026-12-24", baslik: "Davet bağlantısı artık hesabını başkasına vermiyor", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Discord'daki karttan çıkan bağlantı, düğmeye basan kişinin hesabını açıyordu; onu arkadaşına veren kişi farkında olmadan kendi hesabını (ve yöneticiliğini) veriyordu. Yöneticinin bağlantısı artık hesap taşımaz: açan kendi Discord hesabıyla girer." },
+      { yazi: "Davetle bağlanırken kimin hesabıyla gireceğin yazar: \"Ege olarak gireceksin\". Sen değilsen bağlanma." },
+      { yazi: "Hesap ve paylaşım'da yeni düğme: Diğerlerinden çık. Hesabını bu bilgisayar dışında her yerde kapatır.", git: "settings/topluluk" },
+    ],
+  },
+  {
     v: 360, tarih: "2026-12-24", baslik: "Sesli komutları artık Whisper dinliyor", nerede: "uygulama",
     maddeler: [
       { yazi: "Eski dinleyici tamamen kalktı; klip cümlesi, hesapla, çizim tahtası ve kendi komutların Whisper'la tanınıyor.", git: "settings/ses" },

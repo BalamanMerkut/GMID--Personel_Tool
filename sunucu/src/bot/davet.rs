@@ -1,6 +1,6 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! `/davet`: GMID Tool'u olanların bu sunucuya bağlanacağı kart. Kart bir kez atılır; "Bağlan"a basan kişiye
-//! yalnız onun gördüğü, o anki adresi ve tek kullanımlık giriş kodunu taşıyan bağlantı verilir. Adres değişse
+//! yalnız onun gördüğü, o anki adresi ve tek kullanımlık giriş kodunu taşıyan bağlantı verilir (yöneticiye hesap taşımayan bağlantı). Adres değişse
 //! de kart geçerli kalır.
 
 use super::{lfg, Bot};
@@ -39,6 +39,11 @@ fn kart() -> Value {
     })
 }
 
+/// Hesap taşımayan bağlantı: açan kendi Discord hesabıyla girer, başkasına da verilebilir.
+fn acik_baglanti(adres: &str) -> String {
+    format!("{adres}/baglan#d=1")
+}
+
 /// Kişiye özel bağlantı. Kod `#`ten sonra durur: tarayıcı onu sunucuya ya da başka siteye göndermez.
 fn baglanti(adres: &str, kod: &str) -> String {
     format!("{adres}/baglan#k={kod}")
@@ -60,6 +65,10 @@ impl Bot {
         }
     }
 
+    fn hesapsiz(&self, u: &Value) -> bool {
+        self.s.ayar.discord.is_some() && u["id"].as_str().is_some_and(|id| self.s.yonetici_mi(id))
+    }
+
     /// Kişiye özel, tek kullanımlık bağlantı; verilemiyorsa nedenini söyleyen yanıt.
     pub(super) fn davet_adresi(&self, u: &Value) -> Result<String, Value> {
         let Some(adres) = self.s.tunel.adres() else {
@@ -69,6 +78,11 @@ impl Bot {
                 "Sunucu şu an dışarıya kapalı, efendim. Sunucu sahibi GMID Tool → Ayarlar → Hesap ve paylaşım'dan açabilir."
             }));
         };
+        // Yöneticinin bağlantısı başkasına verilirse o kişi yönetici olarak girerdi: hesabını taşıyan kod hiç
+        // üretilmez. (Discord girişi ayarlı değilse başka yol yok, kod verilir.)
+        if self.hesapsiz(u) {
+            return Ok(acik_baglanti(&adres));
+        }
         discord::kullanici_oku(u)
             .ok_or_else(|| "kişi okunamadı".to_string())
             .and_then(|k| self.s.tunel.davet_yaz(k, crate::db::simdi()))
@@ -84,8 +98,13 @@ impl Bot {
             Ok(u) => u,
             Err(e) => return e,
         };
+        let bas = if self.hesapsiz(u) {
+            "Bağlantınız hazır, efendim. Yönetici olduğunuz için hesabınızı taşımaz; arkadaşınıza da verebilirsiniz, açan kendi Discord hesabıyla girer."
+        } else {
+            "Bağlantınız hazır, efendim. **Sizin hesabınızla** giriş yapar, 15 dakika ve bir kez geçerli. Başkasına vermeyin: o kişi siz olarak girer. Arkadaşınız karttaki **Bağlan**'a kendisi bassın."
+        };
         let mut v = lfg::gizli(&format!(
-            "Bağlantınız hazır, efendim. Yalnız sizin için, 15 dakika ve bir kez geçerli; başkasıyla paylaşmayın.\n\nSayfa GMID Tool'u açmazsa şunu kopyalayıp GMID Tool → Ayarlar → Hesap ve paylaşım → **Davetle bağlan** kutusuna yapıştırın:\n```\n{url}\n```"
+            "{bas}\n\nSayfa GMID Tool'u açmazsa şunu kopyalayıp GMID Tool → Ayarlar → Hesap ve paylaşım → **Davetle bağlan** kutusuna yapıştırın:\n```\n{url}\n```"
         ));
         v["data"]["components"] = json!([{ "type": 1, "components": [
             { "type": 2, "style": 5, "label": "GMID Tool'da aç", "url": url },
@@ -106,6 +125,11 @@ mod testler {
         assert_eq!(
             baglanti("https://a.trycloudflare.com", "ab12"),
             "https://a.trycloudflare.com/baglan#k=ab12"
+        );
+        // Yöneticinin bağlantısında hesap kodu yok.
+        assert_eq!(
+            acik_baglanti("https://a.trycloudflare.com"),
+            "https://a.trycloudflare.com/baglan#d=1"
         );
     }
 }

@@ -71,7 +71,7 @@
     {#if d.asama === "acik" && d.adres}
       <ol>
         <li>{#if d.bot}Discord'da arkadaşlarının olduğu kanala <kbd>/davet</kbd> yaz. Kart bir kez atılır, hep geçerli kalır.{:else}Discord botu kapalı görünüyor. Bot açılınca Discord'da <kbd>/davet</kbd> yazıp kartı atabilirsin.{/if}</li>
-        <li>Arkadaşın karttan <b>Bağlan</b>'a basar, GMID Tool açılır ve onay ister.</li>
+        <li>Arkadaşın karttaki <b>Bağlan</b>'a <b>kendisi</b> basar, GMID Tool açılır ve onay ister.<Bilgi>Karttan çıkan bağlantı basan kişinin hesabını açar; başkasına verilirse o kişi onun hesabıyla girer. Yalnız yöneticinin bağlantısı hesap taşımaz.</Bilgi></li>
       </ol>
       <div class="adres"><code>{d.adres.replace("https://", "")}</code><button class="btn ghost sm" onclick={kopyala}><Icon name="copy" size={14} />Adresi kopyala</button></div>
     {/if}

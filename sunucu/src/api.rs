@@ -86,9 +86,24 @@ pub async fn giris(State(s): State<Arc<Sunucu>>, Json(i): Json<GirisIstek>) -> S
 pub async fn ben(State(s): State<Arc<Sunucu>>, h: HeaderMap) -> Sonuc {
     let k = kim(&s, &h)?;
     let yonetici = s.yonetici_mi(&k.id);
+    let acik = s.db().oturum_sayisi(&k.id, 3 * 24 * 3_600_000);
     Ok(Json(
-        json!({ "id": k.id, "ad": k.ad, "avatar": k.avatar, "yonetici": yonetici }),
+        json!({ "id": k.id, "ad": k.ad, "avatar": k.avatar, "yonetici": yonetici, "acik": acik }),
     ))
+}
+
+/// POST /api/cikis/diger: hesabın bu bilgisayar dışındaki oturumları kapanır (davet bağlantısı başkasının eline
+/// geçtiyse onun hesabıyla giren de çıkar). Canlı bağlantılar da hemen kesilir.
+pub async fn digerlerinden_cikis(State(s): State<Arc<Sunucu>>, h: HeaderMap) -> Sonuc {
+    let k = kim(&s, &h)?;
+    let n = s
+        .db()
+        .digerlerini_kapat(&k.id, anahtar(&h).unwrap_or_default())
+        .map_err(|e| hata(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    s.tunel.davetleri_sil(&k.id);
+    s.durum.baglantilari_kes(&k.id);
+    eprintln!("Diğer oturumlar kapatıldı: {} ({n})", k.ad);
+    Ok(Json(json!({ "kapanan": n })))
 }
 
 pub async fn cikis(State(s): State<Arc<Sunucu>>, h: HeaderMap) -> StatusCode {

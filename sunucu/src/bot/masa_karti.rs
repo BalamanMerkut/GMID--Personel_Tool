@@ -345,7 +345,7 @@ impl Bot {
 }
 
 fn baglanti_karti(url: &str) -> Value {
-    let mut v = lfg::gizli("Koltuğunuz hazır, efendim. Açılan sayfada **GMID Tool'u aç** deyin; doğruca masaya gidersiniz.\n-# Bağlantı yalnız sizin için, 15 dakika geçerli.");
+    let mut v = lfg::gizli("Koltuğunuz hazır, efendim. Açılan sayfada **GMID Tool'u aç** deyin; doğruca masaya gidersiniz.\n-# Bağlantı yalnız sizin için, 15 dakika geçerli; başkasına vermeyin.");
     v["data"]["components"] = json!([{ "type": 1, "components": [
         { "type": 2, "style": 5, "label": "Masaya git", "url": url },
     ] }]);

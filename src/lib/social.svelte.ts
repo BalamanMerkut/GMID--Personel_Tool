@@ -266,6 +266,8 @@ export const sosyal = $state({
   turnuvalar: {} as Record<number, Turnuva>,
   /** Yönetici: herkesin paylaşımını/yorumunu silebilir, şikâyetleri görür. */
   yonetici: false,
+  /** Hesap son 3 günde kaç yerde kullanıldı (eski sunucuda 1). */
+  acikYer: 1,
   /** Akış'ta seçili konu: "#etiket" ya da gündemdeki oyun/film adı (boşsa tüm akış). */
   konu: null as string | null,
 });
@@ -813,6 +815,28 @@ async function oturumAc(v: { anahtar: string; kullanici: Kisi }) {
   baslat();
 }
 
+/** Kodlu davet kimin hesabını açar (kod harcanmaz). Öğrenilemezse (eski sunucu, bağlantı yok) `null`. */
+export async function davetKimin(d: Davet): Promise<Kisi | null> {
+  if (!d.kod) return null;
+  const r = await fetch(`${d.adres}/api/davet/kim`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ kod: d.kod }),
+    signal: AbortSignal.timeout(10_000),
+  }).catch(() => null);
+  const v = r?.ok ? await r.json().catch(() => null) : null;
+  return (v?.kullanici as Kisi | undefined) ?? null;
+}
+
+/** Hesabı bu bilgisayar dışında her yerde kapatır; kaç yerde kapandığını döner. */
+export async function digerlerindenCik(): Promise<number> {
+  const { kapanan } = await istek<{ kapanan: number }>("POST", "/api/cikis/diger");
+  sosyal.acikYer = 1;
+  // Başkası bu hesaba kendi oyunlarını yazmış olabilir: profil bu bilgisayardakiyle yenilenir.
+  esitle(1500);
+  return kapanan;
+}
+
 /** Davetle bağlan: kod varsa onunla, yoksa Discord'la girilir. Eski sunucudaki oturum ancak yenisi açılınca kapanır. */
 export async function davetleBaglan(d: Davet): Promise<void> {
   if (!d.kod) {
@@ -843,6 +867,8 @@ export function cikis(sunucuya = true) {
   sosyal.ulasilamiyor = false;
   sosyal.anahtar = null;
   sosyal.ben = null;
+  sosyal.yonetici = false;
+  sosyal.acikYer = 1;
   sosyal.okunmamis = {};
   sosyal.bildirim = 0;
   sosyal.bildirimler = [];
@@ -886,8 +912,11 @@ function baslat() {
   void gecelerYukle();
   void turnuvalarYukle();
   void uyelerYukle();
-  void istek<{ yonetici?: boolean }>("GET", "/api/ben")
-    .then((b) => (sosyal.yonetici = !!b.yonetici))
+  void istek<{ yonetici?: boolean; acik?: number }>("GET", "/api/ben")
+    .then((b) => {
+      sosyal.yonetici = !!b.yonetici;
+      sosyal.acikYer = b.acik ?? 1;
+    })
     .catch(() => {});
   esitle(8000);
   void okunmamislariYukle().catch(() => {});

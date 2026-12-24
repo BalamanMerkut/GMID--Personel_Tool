@@ -11,7 +11,7 @@
   import Raporlar from "../components/social/Raporlar.svelte";
   import Avatar from "../components/social/Avatar.svelte";
   import { nav } from "../player.svelte";
-  import { cikis, esitleSimdi, girisYap, oyunHaberiDegistir, paylasimDegistir, profilGoster, sosyal, gecici, sunucuDegistir, VARSAYILAN_SUNUCU } from "../social.svelte";
+  import { cikis, digerlerindenCik, esitleSimdi, girisYap, oyunHaberiDegistir, paylasimDegistir, profilGoster, sosyal, gecici, sunucuDegistir, VARSAYILAN_SUNUCU } from "../social.svelte";
   import { notify } from "../toast.svelte";
 
   let esitleniyor = $state(false);
@@ -25,6 +25,19 @@
     }
   }
   const hata = (e: unknown) => notify(String(e instanceof Error ? e.message : e), "info");
+
+  let kapatiliyor = $state(false);
+  async function digerleriniKapat() {
+    kapatiliyor = true;
+    try {
+      const n = await digerlerindenCik();
+      notify(n ? `Hesabın ${n} yerde daha açıktı, hepsi kapatıldı` : "Hesabın başka yerde açık değil", "shield");
+    } catch (e) {
+      hata(e);
+    } finally {
+      kapatiliyor = false;
+    }
+  }
 
   async function simdiEsitle() {
     esitleniyor = true;
@@ -47,6 +60,14 @@
       <div class="hesap-yazi"><b>{sosyal.ben.ad}</b><span class="sub small">Discord ile giriş yapıldı · {sosyal.bagli ? "sunucuya bağlı" : sosyal.ulasilamiyor ? "sunucuya ulaşılamıyor" : "bağlanıyor…"}</span></div>
       <button class="btn ghost sm" onclick={() => profilGoster(null)}>Profilimi gör</button>
       <button class="btn ghost sm" onclick={() => cikis()}>Çıkış yap</button>
+    </div>
+    <div class="line">
+      <div>
+        <b>{sosyal.acikYer > 1 ? `Hesabın son 3 günde ${sosyal.acikYer} yerde kullanıldı` : "Diğer cihazlar"}</b>
+        <span class="sub small">Hesabını bu bilgisayar dışında her yerde kapatır.<Bilgi>Davet bağlantını başkasına verdiysen o kişi senin
+          hesabınla girmiştir. Bunu yapınca çıkar; Discord'daki karttan Bağlan'a kendisi basınca kendi hesabıyla gelir.</Bilgi></span>
+      </div>
+      <button class="btn ghost sm" disabled={kapatiliyor} onclick={digerleriniKapat}><Icon name="shield" size={15} />{kapatiliyor ? "Kapatılıyor…" : "Diğerlerinden çık"}</button>
     </div>
   {:else}
     <div class="hesap">

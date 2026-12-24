@@ -95,7 +95,7 @@ async fn oturum(mut sock: WebSocket, s: Arc<Sunucu>) {
                     Err(RecvError::Lagged(_)) => if !gonder(&mut sock, s.durum.liste_mesaji()).await { break },
                     Err(RecvError::Closed) => break,
                 },
-                Some(m) = ozel.recv() => if !gonder(&mut sock, m).await { break },
+                Some(m) = ozel.recv() => if m == crate::durum::KES || !gonder(&mut sock, m).await { break },
                 // Arada modem/proxy bağlantıyı sessizce kesmesin.
                 // Uygulama ping'e kendiliğinden yanıt verir: 100 sn hiç ses yoksa karşı bilgisayar uyumuş ya da
                 // interneti gitmiştir, "çevrimiçi" kalmasın. `nabiz` mesajı uygulamanın aynı şeyi anlaması içindir.

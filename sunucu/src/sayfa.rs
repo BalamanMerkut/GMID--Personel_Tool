@@ -58,6 +58,7 @@ const BAGLAN: &str = r##"<!doctype html>
     <p>Tarayıcı izin isterse <b>Aç</b>'a bas; <span id="ne">GMID Tool açılıp bağlanmak için sana soracak</span>.</p>
     <a class="ac" id="ac">GMID Tool'u aç</a><br>
     <button id="kopya">Açılmadı mı? Daveti kopyala</button>
+    <p id="uyari" style="margin:16px 0 0;font-size:14px">Bu bağlantı yalnız karttan isteyen kişinindir. Sana başkası gönderdiyse kullanma: Discord'daki karttan <b>Bağlan</b>'a kendin bas.</p>
   </div>
   <p id="yok" hidden>Bu bağlantıda davet kodu yok. Discord'daki karttan <b>Bağlan</b>'a basıp yeniden dene.</p>
   <small>GMID Tool yok ya da eski mi? <a href="{KURULUM}">İndir</a>, kur (eskisinin üstüne kurulur, ayarların kalır), sonra bu sayfadaki düğmeye bas.<br>
@@ -66,9 +67,13 @@ const BAGLAN: &str = r##"<!doctype html>
 <script>
   const kod = /[#&]k=([0-9a-f]{64})/.exec(location.hash)?.[1];
   const masa = /[#&]m=((?:okey|tavla|rulet|emlak|poker)-\d{1,9})(?:&|$)/.exec(location.hash)?.[1];
-  document.getElementById(kod ? "var" : "yok").hidden = false;
-  if (kod) {
-    document.getElementById("ac").href = "gmid://baglan?u=" + encodeURIComponent(location.origin) + "&k=" + kod + (masa ? "&m=" + masa : "");
+  // Hesap kodu taşımayan bağlantı (yöneticinin paylaştığı): herkes kendi Discord hesabıyla girer.
+  const acik = !kod && /[#&]d=1(?:&|$)/.test(location.hash);
+  document.getElementById(kod || acik ? "var" : "yok").hidden = false;
+  if (kod || acik) {
+    document.getElementById("uyari").hidden = acik;
+    if (acik) document.getElementById("ne").textContent = "GMID Tool açılıp kendi Discord hesabınla girmeni isteyecek";
+    document.getElementById("ac").href = "gmid://baglan?u=" + encodeURIComponent(location.origin) + (kod ? "&k=" + kod : "") + (masa ? "&m=" + masa : "");
     if (masa) {
       document.getElementById("ust").textContent = "Masan seni bekliyor";
       document.getElementById("ne").textContent = "GMID Tool açılıp seni doğruca masaya götürecek";

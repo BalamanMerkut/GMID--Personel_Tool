@@ -916,3 +916,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] "hesapla yirmi artı yirmi" ve "çizim tahtası" çalışıyor mu?
 - [ ] Oyunda "Bana haset getir, sana kaset getirdim" deyince klip alınıyor mu?
 - [ ] Arkadaşlarınla konuşurken kendi kendine bir şey açılıyor mu (açılmamalı)?
+
+## v0.361 · Davet bağlantısı
+
+- [ ] Ayarlar → Hesap ve paylaşım → Diğerlerinden çık: senin hesabınla girmiş arkadaşların çıkmalı, sen girişli kalmalısın
+- [ ] Discord'daki kartta Bağlan'a kendin bas: yanıtta "hesabınızı taşımaz" yazmalı
+- [ ] Arkadaşın karttaki Bağlan'a kendisi bassın: pencerede kendi adı yazmalı, girince yönetici bölümleri görünmemeli

@@ -187,6 +187,22 @@ impl Tunel {
         Ok(kod)
     }
 
+    /// Kişinin henüz kullanılmamış davetleri geçersiz olur.
+    pub fn davetleri_sil(&self, kisi: &str) {
+        self.davetler
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|_, (k, _)| k.id != kisi);
+    }
+
+    /// Kod kimin adına (kod harcanmaz).
+    fn davet_bak(&self, kod: &str, t: i64) -> Option<Kullanici> {
+        let d = self.davetler.lock().unwrap_or_else(|e| e.into_inner());
+        d.get(kod)
+            .filter(|(_, son)| *son > t)
+            .map(|(k, _)| k.clone())
+    }
+
     fn davet_al(&self, kod: &str, t: i64) -> Option<Kullanici> {
         let mut d = self.davetler.lock().unwrap_or_else(|e| e.into_inner());
         let (k, son) = d.remove(kod)?;
@@ -523,14 +539,29 @@ pub struct DavetIstek {
     kod: String,
 }
 
+fn gecersiz_davet() -> (StatusCode, Json<Value>) {
+    hata(
+        StatusCode::FORBIDDEN,
+        "Bu davetin süresi geçmiş ya da kullanılmış; Discord'daki karttan yeniden Bağlan'a bas",
+    )
+}
+
+/// POST /api/davet/kim {kod}: bağlanmadan önce "Ege olarak gireceksin" yazılsın; başkasının bağlantısını açan
+/// onun hesabına girdiğini görsün.
+pub async fn davet_kimin(State(s): State<Arc<Sunucu>>, Json(i): Json<DavetIstek>) -> Sonuc {
+    let k = s
+        .tunel
+        .davet_bak(i.kod.trim(), simdi())
+        .ok_or_else(gecersiz_davet)?;
+    Ok(Json(json!({ "kullanici": k })))
+}
+
 /// POST /api/davet {kod}: Discord'dan alınan tek kullanımlık kodla giriş.
 pub async fn davet(State(s): State<Arc<Sunucu>>, Json(i): Json<DavetIstek>) -> Sonuc {
-    let k = s.tunel.davet_al(i.kod.trim(), simdi()).ok_or_else(|| {
-        hata(
-            StatusCode::FORBIDDEN,
-            "Bu davetin süresi geçmiş ya da kullanılmış; Discord'daki karttan yeniden Bağlan'a bas",
-        )
-    })?;
+    let k = s
+        .tunel
+        .davet_al(i.kod.trim(), simdi())
+        .ok_or_else(gecersiz_davet)?;
     let a = s
         .db()
         .giris(&k)

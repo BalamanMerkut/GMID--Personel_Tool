@@ -33,6 +33,9 @@ pub struct Durum {
 }
 
 /// Oyun adı temizlenir: boşsa yok, çok uzunsa kısaltılır.
+/// Bağlantının kendisine "kapan" (karşıya gönderilmez).
+pub const KES: &str = "\u{0}kes";
+
 pub fn oyun_adi(s: Option<&str>) -> Option<String> {
     let s = s?.trim();
     (!s.is_empty()).then(|| s.chars().take(80).collect())
@@ -62,6 +65,14 @@ impl Durum {
     pub fn kaydol(&self, id: &str, tx: mpsc::UnboundedSender<String>) {
         let mut k = self.kanallar.lock().unwrap_or_else(|e| e.into_inner());
         k.entry(id.to_string()).or_default().push(tx);
+    }
+
+    /// Kişinin bütün canlı bağlantılarını kapattırır; oturumu geçerli olan kendiliğinden yeniden bağlanır.
+    pub fn baglantilari_kes(&self, id: &str) {
+        let v = self.kanallar.lock().unwrap_or_else(|e| e.into_inner());
+        for tx in v.get(id).into_iter().flatten() {
+            let _ = tx.send(KES.to_string());
+        }
     }
 
     pub fn birak(&self, id: &str, tx: &mpsc::UnboundedSender<String>) {
