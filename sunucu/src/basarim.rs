@@ -46,7 +46,7 @@ const fn b(
     }
 }
 
-pub const LISTE: [Basarim; 18] = [
+pub const LISTE: [Basarim; 19] = [
     b(
         "masa",
         "Masaya Buyur",
@@ -156,6 +156,15 @@ pub const LISTE: [Basarim; 18] = [
         true,
     ),
     b(
+        "tavla",
+        "Tavla Üstadı",
+        "Altınlı tavlada 5 oyun kazan",
+        "tavla",
+        5,
+        1_500,
+        true,
+    ),
+    b(
         "duello",
         "Malikâne Silahşoru",
         "Discord'da 10 düello kazan",
@@ -254,6 +263,7 @@ impl Db {
             "Düello kazancı" => ("duello", 1),
             "Rulet kazancı" => ("rulet", 1),
             "Okey eli kazancı" => ("okey", 1),
+            "Tavla kazancı" => ("tavla", 1),
             "Emlak oyunu kazancı" => ("emlak", 1),
             "Poker masasına oturdun" => ("poker", 1),
             "Günlük ödül" => ("gunluk", 1),

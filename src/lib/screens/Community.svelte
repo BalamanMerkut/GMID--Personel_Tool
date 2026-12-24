@@ -63,7 +63,7 @@
   const NELER: Nel[] = [
     { ikon: "users", renk: "#5cc08a", ad: "Arkadaşlar ve sohbet", yazi: "Her ekranda sağ altta: kim çevrim içi, kim ne oynuyor; özel mesaj." },
     { ikon: "sparkle", renk: "#ff9a4a", ad: "Şömine başı", yazi: "Akışta kim neyi kaç puanladı, kim hangi oyuna girdi; beğen, yorum yap." },
-    { ikon: "coin", renk: "#e3c270", ad: "Altın Salonu", yazi: "Okey, rulet, emlak masaları ve kendi Malikânen. Gerçek para yok." },
+    { ikon: "coin", renk: "#e3c270", ad: "Altın Salonu", yazi: "Okey, tavla, rulet, emlak masaları ve kendi Malikânen. Gerçek para yok." },
     { ikon: "headphones", renk: "#4fb6b0", ad: "Dinleme odaları", yazi: "Aynı şarkıyı ya da videoyu arkadaşlarınla aynı anda dinle." },
     { ikon: "trophy", renk: "#6f9fe8", ad: "Turnuva ve oyun gecesi", yazi: "Turnuva aç, oyuncu ara, bu akşamın planını kur." },
     { ikon: "user", renk: "#a889e8", ad: "Profil", yazi: "Favori oyunların, en çok oynadıkların, film ve dizi vitrinlerin." },

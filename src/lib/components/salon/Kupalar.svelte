@@ -24,6 +24,7 @@
     hafta: ["bell", "#8cc6ff"],
     kasa: ["coin", "#ffb84a"],
     okey: ["grid", "#4fb6b0"],
+    tavla: ["board", "#e8a25c"],
     duello: ["shield", "#ff7a5a"],
     emlak: ["board", "#7fe0b0"],
     ay: ["clock", "#c7a8ff"],

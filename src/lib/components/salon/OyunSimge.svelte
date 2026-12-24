@@ -21,6 +21,12 @@
     <text x="12" y="13.5" text-anchor="middle" font-size="10" font-weight="800" fill="#c0392b" font-family="Montserrat, sans-serif">7</text>
     <circle cx="12" cy="18" r="1.6" fill="#c0392b" />
   </svg>
+{:else if ad === "tavla"}
+  <svg width={boy} height={boy} viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="1.5" y="3" width="21" height="18" rx="2.5" fill="#2e1b0e" stroke="#c98f4e" stroke-width="1.8" />
+    <path d="M4 4.5h4L6 13ZM12 4.5h4L14 13Z" fill="#ecd6a3" /><path d="M8 4.5h4L10 13ZM16 4.5h4L18 13Z" fill="#b5444b" />
+    <circle cx="8.5" cy="16.5" r="3" fill="#f3e6c6" stroke="#a07a3a" stroke-width="0.7" /><circle cx="15.5" cy="16.5" r="3" fill="#17130f" stroke="#d9b65e" stroke-width="0.7" />
+  </svg>
 {:else if ad === "emlak"}
   <svg width={boy} height={boy} viewBox="0 0 24 24" aria-hidden="true">
     <path d="M3 11 L12 3 L21 11 V21 H3 Z" fill="#e3c270" stroke="#5a3b1e" stroke-width="1" stroke-linejoin="round" />

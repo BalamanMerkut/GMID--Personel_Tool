@@ -1,15 +1,15 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-// Rulet, Okey ve Emlak'ın ortak masa akışı. Oyuna girince doğrudan bir masa açılır: oturduğun masa,
+// Rulet, Okey, Tavla ve Emlak'ın ortak masa akışı. Oyuna girince doğrudan bir masa açılır: oturduğun masa,
 // yoksa oturulabilir açık bir masa (izleyerek), o da yoksa boş masanın kendisi. Oturup oturmamaya masada karar
-// verilir; boş masaya oturunca gerçek oda açılır. Masa açıkken saniyede bir yenilenir.
+// verilir; boş masaya oturunca gerçek oda açılır. Masa açıkken saniyede bir ve başkası oynadığı an yenilenir.
 import { odaAc, odaGetir, odaHamle, odaListe, type LobiOda, type OdaCevap, type OdaOyunu } from "./salon-oda";
-import { BaglantiYok } from "./social.svelte";
+import { BaglantiYok, wsEk } from "./social.svelte";
 import { notify } from "./toast.svelte";
 
-/** Şu an oturulabilir mi: boş koltuk var ve (rulet dışında) oyun sürmüyor. Okeyde bilgisayarın yerine de oturulur. */
+/** Şu an oturulabilir mi: boş koltuk var ve (rulet dışında) oyun sürmüyor. Okeyde ve tavlada bilgisayarın yerine de oturulur. */
 export function oturulur(oyun: OdaOyunu, o: LobiOda): boolean {
   if (oyun !== "rulet" && o.oynaniyor) return false;
-  return o.koltuklar.some((k) => !k || (oyun === "okey" && k.bot));
+  return o.koltuklar.some((k) => !k || ((oyun === "okey" || oyun === "tavla") && k.bot));
 }
 
 type Secenek<T> = {
@@ -61,7 +61,13 @@ export class OdaMasasi<T extends object> {
       if (this.odaId !== null) void this.getir();
       if (listeyeBak) void this.liste();
     }, 1000);
+    // Masada biri oynadı: sıradaki yenileme beklenmez.
+    const oynandi = (v: Record<string, unknown>) => {
+      if (v.tip === "masa" && v.masa === this.odaId && !this.mesgul) void this.getir();
+    };
+    wsEk.add(oynandi);
     return () => {
+      wsEk.delete(oynandi);
       clearInterval(t);
       clearInterval(y);
     };

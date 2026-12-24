@@ -13,7 +13,7 @@
   type Duello = { zaman: number; rakip: string; rakip_ad: string; kazandi: boolean; bahis: number; zar: string; rakip_zar: string };
   type Veri = { kisi: Kisi; oyunlar: Oyun[]; rakipler: Rakip[]; duellolar: Duello[]; aramizda: [number, number] | null };
 
-  const SIMGE: Record<string, IconName> = { duello: "dice", blackjack: "heart", slot: "sparkle", yazitura: "coin", rulet: "wheel", poker: "users", okey: "grid", emlak: "castle" };
+  const SIMGE: Record<string, IconName> = { duello: "dice", blackjack: "heart", slot: "sparkle", yazitura: "coin", rulet: "wheel", poker: "users", okey: "grid", tavla: "board", emlak: "castle" };
   const fmt = (n: number) => n.toLocaleString("tr-TR");
   const isaretli = (n: number) => (n > 0 ? "+" : "") + fmt(n);
 

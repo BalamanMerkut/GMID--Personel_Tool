@@ -28,6 +28,7 @@ fn oyun_adi(oyun: &str) -> Option<&'static str> {
         "poker" => "poker",
         "okey" => "okey",
         "rulet" => "rulet",
+        "tavla" => "tavla",
         "emlak" => "Malikâne Emlak",
         _ => return None,
     })
@@ -68,7 +69,7 @@ fn tepki_sirasi(kim: &str, t: i64) -> bool {
 
 impl Db {
     /// Masada oturan insanlar.
-    fn masadakiler(&self, oyun: &str, id: i64) -> R<Vec<String>> {
+    pub(crate) fn masadakiler(&self, oyun: &str, id: i64) -> R<Vec<String>> {
         let mut q = self.0.prepare(if oyun == "poker" {
             "SELECT kullanici FROM salon_oturan WHERE masa = ?1"
         } else {
@@ -81,7 +82,7 @@ impl Db {
     /// Bütün oyunların açık masaları: `{oyun, id, sahip, alt, durum, oynaniyor, koltuklar}`.
     pub fn butun_masalar(&self) -> R<Vec<Value>> {
         let mut v = Vec::new();
-        for oyun in ["okey", "rulet", "emlak"] {
+        for oyun in ["okey", "tavla", "rulet", "emlak"] {
             for mut o in self.odalar(oyun)? {
                 o["oyun"] = json!(oyun);
                 v.push(o);

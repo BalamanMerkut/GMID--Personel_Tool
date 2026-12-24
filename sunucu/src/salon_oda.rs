@@ -1,5 +1,5 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-//! Salon oyun odaları: Rulet, Okey, Emlak. Hepsi aynı kalıpta çalışır: oda açılır, koltuklara oturulur
+//! Salon oyun odaları: Rulet, Okey, Emlak, Tavla. Hepsi aynı kalıpta çalışır: oda açılır, koltuklara oturulur
 //! (sunucu listesi gibi lobide boş koltuk "+" olarak görünür), oyun kuralları kendi modülünde saf kod
 //! olarak durur; altın hareketleri (`Odeme`) burada cüzdana işlenir. Poker kendi masa düzeninde kalır.
 //!
@@ -10,7 +10,7 @@ use crate::api::{hata, Sonuc};
 use crate::db::{simdi, Db, Kullanici};
 use crate::istatistik::Bitis;
 use crate::salon::{hata_cevir, oyuncu, Hata, R};
-use crate::{emlak, okey, rulet, Sunucu};
+use crate::{emlak, okey, rulet, tavla, Sunucu};
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
@@ -148,6 +148,7 @@ pub enum Oda {
     Rulet(rulet::Masa),
     Okey(okey::Masa),
     Emlak(emlak::Masa),
+    Tavla(tavla::Masa),
 }
 
 impl Oda {
@@ -156,6 +157,7 @@ impl Oda {
             "rulet" => Oda::Rulet(rulet::Masa::yeni(&ben.id, ayar, t)?),
             "okey" => Oda::Okey(okey::Masa::yeni(&ben.id, ayar, t)?),
             "emlak" => Oda::Emlak(emlak::Masa::yeni(&ben.id, ayar, t)?),
+            "tavla" => Oda::Tavla(tavla::Masa::yeni(&ben.id, ayar, t)?),
             _ => return Err("Böyle bir oyun yok"),
         })
     }
@@ -164,6 +166,7 @@ impl Oda {
             Oda::Rulet(_) => "rulet",
             Oda::Okey(_) => "okey",
             Oda::Emlak(_) => "emlak",
+            Oda::Tavla(_) => "tavla",
         }
     }
     pub fn o(&self) -> &dyn Oyun {
@@ -171,6 +174,7 @@ impl Oda {
             Oda::Rulet(m) => m,
             Oda::Okey(m) => m,
             Oda::Emlak(m) => m,
+            Oda::Tavla(m) => m,
         }
     }
     pub fn o_mut(&mut self) -> &mut dyn Oyun {
@@ -178,6 +182,7 @@ impl Oda {
             Oda::Rulet(m) => m,
             Oda::Okey(m) => m,
             Oda::Emlak(m) => m,
+            Oda::Tavla(m) => m,
         }
     }
     fn insan_var(&self) -> bool {
@@ -536,13 +541,21 @@ pub async fn hamle(
     Json(e): Json<Value>,
 ) -> Sonuc {
     let ben = oyuncu(&s, &h)?;
-    let db = s.db();
-    match db.oda_hamle(id, &ben, &e).map_err(hata_cevir)? {
-        Some(o) => oda_cevap(&db, id, &o, &ben).map(Json).map_err(hata_cevir),
-        None => Ok(Json(
-            json!({ "id": id, "oda": null, "altin": db.altin(&ben.id).map_err(hata_cevir)? }),
-        )),
+    let (cevap, kisiler) = {
+        let db = s.db();
+        let cevap = match db.oda_hamle(id, &ben, &e).map_err(hata_cevir)? {
+            Some(o) => oda_cevap(&db, id, &o, &ben).map_err(hata_cevir)?,
+            None => {
+                json!({ "id": id, "oda": null, "altin": db.altin(&ben.id).map_err(hata_cevir)? })
+            }
+        };
+        (cevap, db.masadakiler("", id).unwrap_or_default())
+    };
+    // Masadaki ötekiler hamleyi saniyelik yenilemeyi beklemeden görsün.
+    for k in kisiler.iter().filter(|k| **k != ben.id) {
+        s.durum.kisiye(k, &json!({ "tip": "masa", "masa": id }));
     }
+    Ok(Json(cevap))
 }
 
 #[cfg(test)]

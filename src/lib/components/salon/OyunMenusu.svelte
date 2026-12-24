@@ -1,12 +1,13 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts" module>
-  export type OyunId = "slot" | "yazitura" | "blackjack" | "poker" | "okey" | "rulet" | "emlak";
+  export type OyunId = "slot" | "yazitura" | "blackjack" | "poker" | "okey" | "tavla" | "rulet" | "emlak";
   export const OYUN_ADI: Record<OyunId, string> = {
     slot: "Malikâne Slotu",
     yazitura: "Yazı Tura",
     blackjack: "Blackjack",
     poker: "Poker",
     okey: "Okey",
+    tavla: "Tavla",
     rulet: "Rulet",
     emlak: "Malikâne Emlak",
   };
@@ -36,6 +37,7 @@
   const BIRLIKTE: [OyunId, string][] = [
     ["poker", "Texas Hold'em · 2-6 kişi"],
     ["okey", "4 kişi · bilgisayar eşli"],
+    ["tavla", "2 kişi · bilgisayara karşı da olur"],
     ["rulet", "Ortak çark · 8 kişi"],
     ["emlak", "Mülk oyunu · 2-6 kişi"],
   ];
@@ -55,6 +57,8 @@
         <span class="fisler"><i></i><i></i><i></i></span>
       {:else if id === "okey"}
         <span class="taslar">{#each [["5", "#c0392b"], ["6", "#c0392b"], ["7", "#c0392b"], ["★", "#1f7a45"]] as [n, r] (n)}<i style:color={r}>{n}<u style:background={r}></u></i>{/each}</span><span class="istaka"></span>
+      {:else if id === "tavla"}
+        <span class="mini-tavla">{#each Array(6) as _, i (i)}<u></u>{/each}<i class="acik"></i><i></i><i class="acik"></i></span><span class="zarlar">🎲🎲</span>
       {:else if id === "rulet"}
         <span class="cark"><OyunSimge ad="rulet" boy={150} /></span>
       {:else}
@@ -99,6 +103,7 @@
   .blackjack { --z: radial-gradient(ellipse at 50% 20%, #35905e, #14402a 75%); }
   .poker { --z: radial-gradient(ellipse at 50% 20%, #26694a, #0f2f22 75%); }
   .okey { --z: radial-gradient(ellipse at 50% 20%, #a06c35, #462a11 78%); }
+  .tavla { --z: radial-gradient(ellipse at 50% 20%, #8a4a2a, #351809 78%); }
   .rulet { --z: radial-gradient(ellipse at 50% 30%, #6d1f2a, #22080d 78%); }
   .emlak { --z: linear-gradient(180deg, #132a52, #2a4c80 70%, #27492f 71%, #1c3823); }
 
@@ -133,6 +138,14 @@
   .taslar u { width: 9px; height: 9px; border-radius: 50%; }
   .okey:hover .taslar { transform: translateY(-8px); }
   .istaka { position: absolute; left: 6%; right: 6%; bottom: 26px; height: 34px; border-radius: 8px; background: linear-gradient(180deg, #7a4a20, #4a2a10); box-shadow: 0 10px 18px rgba(0, 0, 0, 0.45); }
+  .mini-tavla { position: relative; display: flex; width: 168px; height: 112px; margin-top: 4px; border-radius: 9px; border: 7px solid #6b4423; background: #2e1b0e; box-shadow: 0 0 0 1.5px #d9b65e, 0 14px 24px rgba(0, 0, 0, 0.5); }
+  .mini-tavla u { flex: 1; clip-path: polygon(0 0, 100% 0, 50% 78%); background: #a33b42; }
+  .mini-tavla u:nth-child(odd) { background: #ecd6a3; }
+  .mini-tavla i { position: absolute; width: 32px; height: 32px; border-radius: 50%; bottom: 5px; left: 62px; background: radial-gradient(circle at 35% 30%, #6b625c, #0d0b0a 80%); box-shadow: inset 0 0 0 4px #1d1917, inset 0 0 0 5.5px #d9b65e, 0 4px 8px rgba(0, 0, 0, 0.6); transition: transform 0.25s; }
+  .mini-tavla i.acik { left: 18px; background: radial-gradient(circle at 35% 30%, #fffdf4, #cdb079 85%); box-shadow: inset 0 0 0 4px #efe0bb, inset 0 0 0 5.5px #a07a3a, 0 4px 8px rgba(0, 0, 0, 0.6); }
+  .mini-tavla i:last-child { left: 104px; }
+  .tavla:hover .mini-tavla i:last-child { transform: translate(-42px, -34px); }
+  .zarlar { position: absolute; right: 12px; bottom: 4px; font-size: 24px; letter-spacing: -2px; }
   .cark { filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.55)); }
   .rulet:hover .cark { transform: rotate(150deg); transition-duration: 1.1s; }
   .evler { display: flex; align-items: flex-end; gap: 4px; margin-top: 14px; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.45)); }

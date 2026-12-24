@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 344, tarih: "2026-12-23", baslik: "Tavla", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Altın Salonu'na tavla geldi: arkadaşınla ya da bilgisayara karşı, tek el, 3 ya da 5 sayıya kadar.", git: "salon:tavla" },
+      { yazi: "Pulu sürükle ya da tıkla; oynayabileceğin yerler parlar, hamleni geri alabilirsin.", git: "salon:tavla" },
+      { yazi: "Bütün masalarda rakibin hamlesi artık beklemeden ekrana gelir.", git: "salon" },
+    ],
+  },
+  {
     v: 343, tarih: "2026-12-23", baslik: "Masada tepkiler", nerede: "uygulama",
     maddeler: [
       { yazi: "Arkadaşınla aynı masadayken \"Tepki\" düğmesiyle 😂 👏 🔥 ya da \"Şansa bak!\" gibi hazır sözler gönderebilirsin; resminin üstünde herkes görür.", git: "salon" },

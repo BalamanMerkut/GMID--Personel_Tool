@@ -30,7 +30,7 @@
   <div class="zemin" aria-hidden="true">
     {#if tema === "slot"}<i class="perde sol"></i><i class="perde sag"></i><i class="sacak"></i>{/if}
     {#if tema === "yazitura"}<i class="ates"></i>{/if}
-    {#if tema === "okey" || tema === "blackjack" || tema === "poker"}<i class="lamba"></i>{/if}
+    {#if tema === "okey" || tema === "tavla" || tema === "blackjack" || tema === "poker"}<i class="lamba"></i>{/if}
     {#if tema === "emlak"}
       <svg viewBox="0 0 1200 240" preserveAspectRatio="xMidYMax slice"><path d="M0 240V170h60v-22h14v22h30v-60l26-34 26 34v60h70v-90h12v-16h12v16h16V74h12v16h16V74h12v16h12v90h90v-40h18v-14h14v14h20v-14h14v14h18v40h120V96l40-48 40 48v84h60v-30h14v-14h12v14h18v-14h12v14h14v30h90V84h12V68h12v16h16V68h12v16h16V68h12v16h12v86H1200V240Z" /></svg>
     {/if}
@@ -49,7 +49,7 @@
   .ic :global(.panel) { background: rgba(14, 15, 18, 0.78); }
   .t-emlak .ic { width: min(1760px, 100%); }
   /* Bilgi satırı geri düğmesiyle aynı hizada: masaya daha çok yer kalır. */
-  .t-okey .ic, .t-poker .ic, .t-rulet .ic { width: min(1560px, 100%); }
+  .t-okey .ic, .t-tavla .ic, .t-poker .ic, .t-rulet .ic { width: min(1560px, 100%); }
   .ic:has(:global(.ust)) { justify-content: flex-start; padding-top: 16px; padding-bottom: 16px; gap: 12px; }
   .ic :global(.ust) { padding-left: 122px; min-height: 42px; }
   /* Masa + yanındaki panel (yeni masa ayarları, açık masalar). Panel masanın üstüne hiç binmez. */
@@ -83,6 +83,7 @@
   .t-blackjack { --z: radial-gradient(ellipse 80% 70% at 50% 45%, #1c5a3a, #0f3021 60%, #071710); }
   .t-poker { --z: radial-gradient(ellipse 80% 70% at 50% 40%, #1a4a35, #0e2a20 60%, #07140f); }
   .t-okey { --z: radial-gradient(ellipse 70% 60% at 50% 38%, #6b4524, #38220f 60%, #1a0f07); }
+  .t-tavla { --z: radial-gradient(ellipse 70% 60% at 50% 40%, #5c2f1c, #2d150b 60%, #140905); }
   .lamba { position: absolute; left: 50%; top: -12vh; width: 90vw; height: 80vh; margin-left: -45vw; background: radial-gradient(ellipse 50% 60% at 50% 0, rgba(255, 224, 150, 0.26), transparent 75%); }
   .t-rulet { --z: radial-gradient(ellipse 75% 65% at 50% 35%, #4d1620, #260a10 62%, #100508); }
   .t-emlak { --z: radial-gradient(1.5px 1.5px at 12% 18%, #fff, transparent), radial-gradient(1.5px 1.5px at 31% 9%, #ffe9b0, transparent), radial-gradient(1.5px 1.5px at 58% 14%, #fff, transparent), radial-gradient(1.5px 1.5px at 77% 7%, #fff, transparent), radial-gradient(1.5px 1.5px at 91% 20%, #ffe9b0, transparent), linear-gradient(180deg, #0a1730, #14284d 55%, #1c3157); }

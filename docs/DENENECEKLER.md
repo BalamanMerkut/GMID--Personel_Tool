@@ -832,3 +832,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.343 · Masada tepkiler
 
 - [ ] Bir arkadaşınla aynı masaya oturup tepki gönderin: balon doğru kişinin üstünde çıkıyor mu?
+
+## v0.344 · Tavla
+
+- [ ] Bilgisayara karşı bir el oyna: pulu sürüklemek rahat mı, bilgisayar iyi oynuyor mu?
+- [ ] Bir arkadaşınla 3 sayılık oyun oyna.

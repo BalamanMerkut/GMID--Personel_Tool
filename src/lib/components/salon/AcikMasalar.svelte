@@ -9,7 +9,7 @@
   /** Oyun tam ekran açıkken menü arkada durur: liste o sırada yenilenmez. */
   let { acik }: { acik: boolean } = $props();
 
-  const RENK: Record<AcikMasa["oyun"], string> = { poker: "yesil", okey: "kahve", rulet: "bordo", emlak: "lacivert" };
+  const RENK: Record<AcikMasa["oyun"], string> = { poker: "yesil", okey: "kahve", tavla: "bordo", rulet: "bordo", emlak: "lacivert" };
   const benim = (m: AcikMasa) => masadaMi(m, sosyal.ben?.id);
   const arkadasli = (m: AcikMasa) => sosyal.arkadaslar.some((a) => masadaMi(m, a.id));
   const puan = (m: AcikMasa) => (benim(m) ? 4 : 0) + (masaAcik(m) ? 2 : 0) + (arkadasli(m) ? 1 : 0);

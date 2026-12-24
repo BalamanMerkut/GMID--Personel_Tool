@@ -1,5 +1,5 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-// Altın Salonu'nun bütün açık masaları (poker, okey, rulet, emlak) tek listede: oyun menüsü ve Giriş Salonu gösterir.
+// Altın Salonu'nun bütün açık masaları (poker, okey, tavla, rulet, emlak) tek listede: oyun menüsü ve Giriş Salonu gösterir.
 import { oturulur } from "./salon-masa.svelte";
 import type { LobiOda, OdaOyunu } from "./salon-oda";
 import { istek, sosyal } from "./social.svelte";
@@ -7,7 +7,7 @@ import { istek, sosyal } from "./social.svelte";
 export type MasaOyunu = OdaOyunu | "poker";
 export type AcikMasa = LobiOda & { oyun: MasaOyunu };
 
-export const MASA_ADI: Record<MasaOyunu, string> = { poker: "Poker", okey: "Okey", rulet: "Rulet", emlak: "Emlak" };
+export const MASA_ADI: Record<MasaOyunu, string> = { poker: "Poker", okey: "Okey", tavla: "Tavla", rulet: "Rulet", emlak: "Emlak" };
 
 export const masalar = $state<{ liste: AcikMasa[] }>({ liste: [] });
 

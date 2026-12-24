@@ -37,6 +37,7 @@ mod sayfa;
 mod sec;
 mod sosyal;
 mod sosyal_api;
+mod tavla;
 mod topluluk;
 mod tunel;
 mod turnuva;

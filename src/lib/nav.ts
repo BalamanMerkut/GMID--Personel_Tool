@@ -34,7 +34,7 @@ export const SCREENS: Screen[] = [
   e("feed", "Akış", "flame", "Arkadaşların ne oynuyor, ne izliyor; dinleme odaları ve turnuvalar.", "sosyal şömine başı paylaş gönderi beğeni yorum anket birlikte izle birlikte dinle dinleme odası turnuva oyun gecesi oyuncu ara lfg takım arkadaşı"),
   e("social", "Üyeler", "users", "Malikânedeki herkes; arkadaş ekle, Discord'a katıl.", "topluluk arkadaş arkadaş ekle arkadaşlar mesaj sohbet discord katıl giriş yap davet"),
   e("profile", "Profilim", "user", "Senin sayfan: vitrinler, rozetler, son etkinlik.", "profil hesabım seviye rozet vitrin ortak oyunlar"),
-  e("salon", "Altın Salonu", "coin", "Altın topla, oyna: slot, blackjack, rulet, okey, poker, emlak.", "oyun masası oyun masaları casino kumar altın masa oyunu şans oyunları oyna"),
+  e("salon", "Altın Salonu", "coin", "Altın topla, oyna: slot, blackjack, rulet, okey, tavla, poker, emlak.", "oyun masası oyun masaları casino kumar altın masa oyunu şans oyunları oyna"),
   e("fun", "Çark ve Kura", "wheel", "Çark çevir, kura çek, takım böl, zar at.", "çark ve çekiliş çark çevir kura çek çekiliş takım kur takımlara böl zar at yazı tura rastgele seç eleme kupa"),
   e("draw", "Çizim Tahtası", "edit", "Boş tuval: çiz, kopyala, Discord'a yapıştır.", "çizim çiz tahta paint karala whiteboard ok kutu"),
   e("notes", "Notlar", "note", "Notların, yapışkan notların, yapılacaklar.", "not al yapılacaklar liste todo yapışkan not defter ajanda"),
