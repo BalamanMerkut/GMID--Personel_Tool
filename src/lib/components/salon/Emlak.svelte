@@ -9,6 +9,7 @@
   import Avatar from "../social/Avatar.svelte";
   import EmlakResim from "./EmlakResim.svelte";
   import Cagir from "./Cagir.svelte";
+  import EmlakTakas, { type Takas } from "./EmlakTakas.svelte";
   import MasaYani from "./MasaYani.svelte";
   import OyunSimge from "./OyunSimge.svelte";
   import kahyaResmi from "../../../../assets/marka/gmid-bot-kahya.svg";
@@ -26,6 +27,8 @@
     zar: [number, number]; hamle_no: number; kalan: number; ben: number | null; tahta: Kare[]; oyuncular: Oyuncu[];
     kumbara: number; kart: string | null; kazanan: number | null; olaylar: string[]; insa_edilebilir: number[]; satilabilir: number[];
     bot_var: boolean; bos_var: boolean;
+    /** Takas (sunucu 0.73.13 ve sonrası). */
+    teklif?: Takas | null; takas_no?: number; takas_olur?: number[]; teklif_hakki?: number;
   };
 
   const GIRISLER = [0, 100, 250, 500, 1000];
@@ -50,6 +53,8 @@
   let kahyaYazi = $state<string | null>(null);
   let kahyaZaman: ReturnType<typeof setTimeout> | undefined;
   let secKare = $state<number | null>(null);
+  /** Hazırladığım takas (henüz teklif edilmedi). */
+  let takas = $state<Takas | null>(null);
   // Piyonların ekrandaki yeri (kare kare yürütülür) ve zar sallanması.
   let gorsel = $state<number[]>([0, 0, 0, 0, 0, 0]);
   let zarGorsel = $state<[number, number]>([1, 1]);
@@ -127,6 +132,8 @@
     }
     if (y.asama === "oyun" && y.ben !== null && y.sira === y.ben && (o.sira !== o.ben || o.asama !== "oyun")) ses("sira", 200);
     if (y.asama === "bitti" && o.asama === "oyun" && y.ben !== null) ses(y.kazanan === y.ben ? "buyuk" : "kaybet", 200);
+    if (y.teklif && !o.teklif && y.teklif.kime === y.ben) ses("sira");
+    if ((y.takas_no ?? 0) > (o.takas_no ?? 0)) ses("fis");
     if (y.kart && (y.kart !== o.kart || y.hamle_no !== o.hamle_no)) {
       kahyaYazi = y.kart;
       clearTimeout(kahyaZaman);
@@ -152,6 +159,37 @@
   }
 
   const hamle = m.hamle;
+  /** Takası açar; `al` verilirse o mülk istenenlerde hazır gelir. */
+  function takasAc(al: number | null = null) {
+    if (!oda || ben === null) return;
+    const kime = al !== null ? oda.tahta[al].sahip : oda.oyuncular.findIndex((x, i) => i !== ben && x.oyunda && !x.iflas && x.mulk > 0);
+    if (kime === null || kime < 0 || kime === ben) return;
+    takas = { kimden: ben, kime, ver: [], al: al !== null && oda.takas_olur?.includes(al) ? [al] : [], para: 0 };
+    secKare = null;
+    // Hazırlarken süre bitmesin (sırada bir kez ek süre).
+    void hamle("takas_dusun");
+  }
+  async function teklifEt() {
+    if (!takas) return;
+    const { kime, ver, al, para } = takas;
+    if (await hamle("teklif", { kime, ver, al, para })) takas = null;
+  }
+  /** Tahtadaki kareye tıklama: takas açıkken mülkü ekler/çıkarır, değilse tapusunu gösterir. */
+  function kareTikla(i: number) {
+    if (!takas || !oda) return void (secKare = secKare === i ? null : i);
+    if (!oda.takas_olur?.includes(i)) return;
+    const s = oda.tahta[i].sahip;
+    const degis = (l: number[]) => (l.includes(i) ? l.filter((x) => x !== i) : [...l, i]);
+    if (s === takas.kimden) takas = { ...takas, ver: degis(takas.ver) };
+    else if (s !== null) takas = { ...takas, kime: s, al: s === takas.kime ? degis(takas.al) : [i], para: s === takas.kime ? takas.para : 0 };
+  }
+  // Sıra geçtiyse hazırlanan takas kapanır.
+  $effect(() => {
+    if (takas && !siram) takas = null;
+  });
+  const takasVar = $derived(!!oda && oda.asama === "oyun" && (oda.teklif_hakki ?? 0) > 0 && oda.faz !== "karar" && oda.oyuncular.some((x, i) => i !== ben && x.oyunda && !x.iflas && x.mulk > 0));
+  /** Tapusuna bakılan mülk başkasınınsa takasta o istenir. */
+  const istenen = $derived(secKare !== null && oda && oda.tahta[secKare].sahip !== null && oda.tahta[secKare].sahip !== ben && oda.takas_olur?.includes(secKare) ? secKare : null);
   function kalk() {
     if (oda?.asama === "oyun" && benimO && !benimO.iflas && !confirm("Oyun sürüyor: kalkarsan yerine bilgisayar oynar, girişin geri gelmez. Kalkılsın mı?")) return;
     void hamle("kalk");
@@ -229,7 +267,8 @@
           style:grid-column={p.c + 1}
           style:--g={g?.[0] ?? "transparent"}
           style:--sahip={k.sahip !== null ? RENK[k.sahip] : "transparent"}
-          onclick={() => (secKare = secKare === i ? null : i)}
+          class:takasta={takas ? takas.ver.includes(i) || takas.al.includes(i) : (o.teklif?.ver.includes(i) || o.teklif?.al.includes(i))}
+          onclick={() => kareTikla(i)}
           title={k.sahip !== null ? `${k.ad} · ${o.oyuncular[k.sahip].koltuk?.ad}` : k.ad}
         >
           <span class="resim"><EmlakResim tur={k.tur} grup={k.grup} aksam={ikinci(i)} />{#if k.seviye > 0}<span class="koskler">{@render evler(k.seviye)}</span>{/if}</span>
@@ -260,7 +299,13 @@
         {/if}
       {/each}
 
-      <div class="orta" class:kartli={o.asama === "oyun"}>
+      {#if o.teklif}
+        <EmlakTakas t={o.teklif} kur={false} tahta={o.tahta} oyuncular={o.oyuncular} olur={o.takas_olur ?? []} {ben} renk={RENK} grup={GRUP} kalan={Math.ceil(kalan / 1000)} {mesgul} teklifEt={() => {}} vazgec={() => void hamle("geri_cek")} yanit={(k) => void hamle(k ? "kabul" : "reddet")} />
+      {:else if takas}
+        <EmlakTakas bind:t={takas} kur tahta={o.tahta} oyuncular={o.oyuncular} olur={o.takas_olur ?? []} {ben} renk={RENK} grup={GRUP} kalan={Math.ceil(kalan / 1000)} {mesgul} hak={o.teklif_hakki} {teklifEt} vazgec={() => (takas = null)} yanit={() => {}} />
+      {/if}
+
+      <div class="orta" class:kartli={o.asama === "oyun"} class:arkada={!!o.teklif || !!takas}>
         {#if o.asama === "oyun"}
           <div class="kart-yeri">
             {#if kahyaYazi && secKare === null}
@@ -316,6 +361,7 @@
                   </div>
                 {/if}
                 <button class="btn buyuk" disabled={mesgul || salla || yuruyor} onclick={() => hamle("zar")}>🎲 Zar at</button>
+                {#if takasVar && istenen !== null}<button class="btn ghost" disabled={mesgul} onclick={() => takasAc(istenen)}>🤝 Bunun için takas</button>{/if}
               {:else if salla || yuruyor}
                 <span class="sub">Piyonun yürüyor…</span>
               {:else if o.faz === "karar" && durduguKare}
@@ -325,6 +371,7 @@
               {:else}
                 <span class="sub">{o.insa_edilebilir.length ? "Grubunu tamamladın: köşk dikmek için parlayan kareye tıkla." : "İstersen mülklerine bak, sonra sırayı bitir."}</span>
                 <button class="btn buyuk" disabled={mesgul} onclick={() => hamle("bitir")}><Icon name="next" size={16} />Sırayı bitir</button>
+                {#if takasVar}<button class="btn ghost" disabled={mesgul} onclick={() => takasAc(istenen)}>🤝 {istenen !== null ? "Bunun için takas" : "Takas teklif et"}</button>{/if}
               {/if}
             </div>
           {:else}
@@ -426,6 +473,8 @@
   }
   .kare:hover { transform: scale(1.06); z-index: 5; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55); }
   .kare.secili { z-index: 4; box-shadow: 0 0 0 3px var(--gold-glow), 0 0 22px rgba(240, 216, 120, 0.7); }
+  .orta.arkada > * { opacity: 0.2; }
+  .kare.takasta { z-index: 4; box-shadow: 0 0 0 3px #7fd6a4, 0 0 18px rgba(127, 214, 164, 0.65); }
   .kare.insa { z-index: 3; animation: insa 1s ease-in-out infinite alternate; }
   .kare.burada::after { content: ""; position: absolute; inset: 0; border-radius: 6px; box-shadow: inset 0 0 0 3px #fff; animation: nabiz 1.1s ease-in-out infinite alternate; pointer-events: none; }
   .resim { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; }

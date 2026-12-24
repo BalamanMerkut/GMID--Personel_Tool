@@ -19,6 +19,9 @@ use crate::salon_oda::{koltugu, koltuk_json, Koltuk, Odeme, Oyun, Sonucu, IADE};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+mod takas;
+pub use takas::{Teklif, TEKLIF_HAKKI};
+
 pub const KOLTUK: usize = 6;
 pub const BASLANGIC: i64 = 1_500;
 pub const KAPI_PARASI: i64 = 200;
@@ -246,6 +249,21 @@ pub struct Masa {
     /// Sahip "başlat" dedi; oyun, herkesin altını bilinerek bir sonraki zaman işleyişinde başlar.
     #[serde(default)]
     pub baslat_istegi: bool,
+    /// Yanıt bekleyen takas teklifi; varken sıranın süresi durur (`bitis` yanıt süresidir).
+    #[serde(default)]
+    pub teklif: Option<Teklif>,
+    /// Bu sırada verilen teklif sayısı.
+    #[serde(default)]
+    pub teklif_sayisi: u8,
+    /// Bu sırada takas için ek süre alındı.
+    #[serde(default)]
+    pub dusundu: bool,
+    /// Her tamamlanan takasta artar.
+    #[serde(default)]
+    pub takas_no: u32,
+    /// Bilgisayarların son teklif verdiği tur (koltuğa göre).
+    #[serde(default)]
+    pub bot_teklif_turu: [u32; KOLTUK],
 }
 
 impl Masa {
@@ -281,6 +299,11 @@ impl Masa {
             deste: Vec::new(),
             hamle_no: 0,
             baslat_istegi: false,
+            teklif: None,
+            teklif_sayisi: 0,
+            dusundu: false,
+            takas_no: 0,
+            bot_teklif_turu: [0; KOLTUK],
         })
     }
 
@@ -697,6 +720,8 @@ impl Masa {
         self.faz = Faz::Zar;
         self.ciftler = 0;
         self.yeniden = false;
+        self.teklif_sayisi = 0;
+        self.dusundu = false;
         self.bitis = self.sure(x);
     }
 
@@ -780,6 +805,10 @@ impl Masa {
         self.kart = None;
         self.deste.clear();
         self.olaylar.clear();
+        self.teklif = None;
+        self.teklif_sayisi = 0;
+        self.dusundu = false;
+        self.bot_teklif_turu = [0; KOLTUK];
         self.asama = Asama::Oyun;
         self.sira = self.aktifler()[zar(self.aktifler().len() as u32) as usize];
         self.faz = Faz::Zar;
@@ -836,6 +865,12 @@ impl Masa {
             }
             Faz::Son => {
                 if akilli {
+                    if let Some(t) = self.bot_teklifi(i) {
+                        self.bot_teklif_turu[i] = self.tur_no;
+                        if self.teklif_ver(t, x).is_ok() {
+                            return;
+                        }
+                    }
                     // Elinde fazla para varsa en pahalı uygun yere köşk.
                     for _ in 0..3 {
                         let aday = self
@@ -897,11 +932,18 @@ impl Oyun for Masa {
         Ok(vec![])
     }
 
-    fn kalk(&mut self, kim: &str, _t: i64) -> Vec<Odeme> {
+    fn kalk(&mut self, kim: &str, t: i64) -> Vec<Odeme> {
         let Some(i) = koltugu(&self.koltuklar, kim) else {
             return vec![];
         };
         let ad = self.ad(i);
+        if self
+            .teklif
+            .as_ref()
+            .is_some_and(|x| x.kimden == i || x.kime == i)
+        {
+            self.teklif_kapat(false, "ile takas geri çekildi", t);
+        }
         let mut odeme = Vec::new();
         // Süren oyunu bırakan (ya da iflas edip kalkan) kaybetmiş sayılır.
         if self.asama == Asama::Oyun && self.oyuncular[i].oyunda {
@@ -959,6 +1001,10 @@ impl Oyun for Masa {
                 break;
             }
             let x = self.bitis;
+            if self.teklif.is_some() {
+                self.teklif_suresi(x);
+                continue;
+            }
             let bot = self.bot_mu(self.sira);
             self.otomatik(x, bot);
             if self.asama == Asama::Bitti {
@@ -1014,6 +1060,11 @@ impl Oyun for Masa {
                 }
             }
             _ if self.asama != Asama::Oyun => Err("Oyun başlamadı"),
+            "takas_dusun" | "teklif" | "geri_cek" | "kabul" | "reddet" => {
+                self.takas_hamlesi(i, eylem, e, t)?;
+                Ok(vec![])
+            }
+            _ if self.teklif.is_some() => Err("Önce takas teklifi yanıtlansın"),
             "insa" | "sat" => {
                 if self.sira != i {
                     return Err("Bunu kendi sıranda yapabilirsin");
@@ -1154,6 +1205,12 @@ impl Oyun for Masa {
             "olaylar": self.olaylar.iter().rev().take(8).collect::<Vec<_>>(),
             "insa_edilebilir": if siram { me.map(|i| self.insa_edilebilir(i)).unwrap_or_default() } else { vec![] },
             "satilabilir": if siram { me.map(|i| self.satilabilir(i)).unwrap_or_default() } else { vec![] },
+            "teklif": self.teklif.as_ref().map(|x| json!({
+                "kimden": x.kimden, "kime": x.kime, "ver": x.ver, "al": x.al, "para": x.para,
+            })),
+            "takas_no": self.takas_no,
+            "takas_olur": (0..28).filter(|&k| self.takas_olur(k)).collect::<Vec<_>>(),
+            "teklif_hakki": if siram { TEKLIF_HAKKI.saturating_sub(self.teklif_sayisi) } else { 0 },
             "bot_var": self.koltuklar.iter().flatten().any(|k| k.bot),
             "bos_var": self.koltuklar.iter().any(|k| k.is_none()),
         })

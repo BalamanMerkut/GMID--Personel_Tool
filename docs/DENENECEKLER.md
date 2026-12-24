@@ -823,3 +823,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 - [ ] Okey masası aç, "Arkadaş çağır"dan çevrim içi bir arkadaşını seç: onda "Masaya git" bildirimi çıkıyor mu?
 - [ ] Arkadaşın oyundayken davet sağ alttaki kartta görünüyor mu?
+
+## v0.342 · Emlak'ta takas
+
+- [ ] Sıranda bir arkadaşına takas teklif et: onda kart çıkıyor mu, kabul edince mülkler değişiyor mu?
+- [ ] Bilgisayarların teklif sıklığı ve istediği para makul mü?
