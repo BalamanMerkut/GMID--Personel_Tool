@@ -21,6 +21,14 @@ use std::sync::Arc;
 
 /// Uygulamayı kapatan (5 dk bakmayan) kişi odadan kalkar.
 const UZAK_MS: i64 = 5 * 60_000;
+/// Sunucu çalışırken her masa en geç dakikada bir işlenir (`salon_bak`). Bundan uzun boşluk, sunucunun kapalı ya da
+/// bilgisayarın uykuda olduğu anlamına gelir: masanın saati o kadar ileri alınır, kimsenin sırası boşa geçmez.
+pub(crate) const KAPALI_MS: i64 = 150_000;
+/// Açılışta bakılır: kısa yeniden başlatma (güncelleme) da oyuncunun süresinden yemesin.
+const ACILIS_MS: i64 = 3_000;
+/// Bundan uzun kapalı kalan masa dağıtılır, girişler ve bahisler geri verilir.
+pub(crate) const DAGIT_MS: i64 = 30 * 60_000;
+pub(crate) const IADE: &str = "Sunucu kapanmıştı, masa dağıldı: altının geri verildi";
 
 pub fn kur(c: &Connection) -> rusqlite::Result<()> {
     c.execute_batch(
@@ -125,6 +133,10 @@ pub trait Oyun {
     /// Zamanla olanlar; `bakiye` oturanların altınını söyler (el başı giriş ücreti için).
     fn zaman(&mut self, t: i64, bakiye: &dyn Fn(&str) -> i64) -> Vec<Odeme>;
     fn hamle(&mut self, kim: &str, e: &Value, bakiye: i64, t: i64) -> Sonucu;
+    /// Sunucu kapalı kaldı: süren sayaçlar `ms` kadar ileri alınır.
+    fn ertele(&mut self, ms: i64);
+    /// Masa dağılıyor: süren oyunun girişi ve bahisleri sahiplerine döner.
+    fn dagit(&mut self) -> Vec<Odeme>;
     fn gorunum(&self, ben: Option<&str>, t: i64) -> Value;
     /// Lobi satırı için: {alt, durum, oynaniyor}.
     fn ozet(&self) -> Value;
@@ -180,14 +192,33 @@ impl Oda {
 // ---------------------------------------------------------------- Veritabanı
 
 impl Db {
-    fn oda(&self, id: i64) -> R<Option<Oda>> {
-        let s: Option<String> = self
+    /// Oda ve son işlendiği an. Okunamayan kayıt silinir: yoksa oturanlar "zaten bir odadasın" diye kilitli kalır.
+    fn oda(&self, id: i64) -> R<Option<(Oda, i64)>> {
+        let s: Option<(String, i64)> = self
             .0
-            .query_row("SELECT durum FROM salon_oda WHERE id = ?1", [id], |r| {
-                r.get(0)
-            })
+            .query_row(
+                "SELECT durum, guncelleme FROM salon_oda WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
             .optional()?;
-        Ok(s.and_then(|s| serde_json::from_str(&s).ok()))
+        let Some((s, t)) = s else { return Ok(None) };
+        match serde_json::from_str(&s) {
+            Ok(o) => Ok(Some((o, t))),
+            Err(e) => {
+                eprintln!("[salon] {id} numaralı oda okunamadı, silindi: {e}");
+                self.oda_sil(id)?;
+                Ok(None)
+            }
+        }
+    }
+
+    fn oda_sil(&self, id: i64) -> R<()> {
+        self.0
+            .execute("DELETE FROM salon_oda WHERE id = ?1", [id])?;
+        self.0
+            .execute("DELETE FROM salon_oda_oturan WHERE oda = ?1", [id])?;
+        Ok(())
     }
 
     /// Odayı yazar; içinde insan kalmadıysa siler.
@@ -198,10 +229,7 @@ impl Db {
                 params![id, serde_json::to_string(o).unwrap_or_default(), simdi()],
             )?;
         } else {
-            self.0
-                .execute("DELETE FROM salon_oda WHERE id = ?1", [id])?;
-            self.0
-                .execute("DELETE FROM salon_oda_oturan WHERE oda = ?1", [id])?;
+            self.oda_sil(id)?;
         }
         Ok(())
     }
@@ -249,11 +277,34 @@ impl Db {
 
     /// Zamanı işler, uzaktakileri kaldırır, yazar.
     fn oda_isle(&self, id: i64, ben: Option<&str>) -> R<Option<Oda>> {
-        let Some(mut o) = self.oda(id)? else {
+        self.oda_isle_bosluk(id, ben, KAPALI_MS)
+    }
+
+    /// `kapali`: son işlenişten beri bundan uzun geçtiyse sunucu o arada kapalıydı sayılır.
+    /// Altın hareketleriyle masanın kaydı birlikte yazılır (ya hepsi ya hiçbiri).
+    fn oda_isle_bosluk(&self, id: i64, ben: Option<&str>, kapali: i64) -> R<Option<Oda>> {
+        let tx = self.0.unchecked_transaction()?;
+        let Some((mut o, son)) = self.oda(id)? else {
+            tx.commit()?;
             return Ok(None);
         };
         let t = simdi();
+        let bosluk = t - son;
         let oyun = o.o_mut();
+        if bosluk > DAGIT_MS {
+            let odeme = oyun.dagit();
+            self.odeme_isle(odeme)?;
+            self.oda_sil(id)?;
+            tx.commit()?;
+            return Ok(None);
+        }
+        if bosluk > kapali {
+            oyun.ertele(bosluk);
+            // Yeniden bağlanmak için herkese baştan süre.
+            for k in oyun.koltuklar_mut().iter_mut().flatten() {
+                k.gorulme = t;
+            }
+        }
         if let Some(b) = ben {
             if let Some(i) = koltugu(oyun.koltuklar(), b) {
                 if let Some(k) = oyun.koltuklar_mut()[i].as_mut() {
@@ -278,7 +329,40 @@ impl Db {
             self.oturanlari_esitle(id, &o)?;
         }
         self.oda_yaz(id, &o)?;
+        tx.commit()?;
         Ok(Some(o))
+    }
+
+    /// Açılışta bir kez (`acilis`) ve dakikada bir: bütün masaların saati işler. Bakan kimse kalmayan masadaki
+    /// altın da böylece sahibine döner.
+    pub fn salon_bak(&self, acilis: bool) {
+        let kapali = if acilis { ACILIS_MS } else { KAPALI_MS };
+        let idler = |tablo: &str| -> Vec<i64> {
+            self.0
+                .prepare(&format!("SELECT id FROM {tablo}"))
+                .and_then(|mut q| Ok(q.query_map([], |r| r.get(0))?.flatten().collect()))
+                .unwrap_or_default()
+        };
+        for id in idler("salon_oda") {
+            if let Err(e) = self.oda_isle_bosluk(id, None, kapali) {
+                eprintln!("[salon] {id} numaralı oda işlenemedi: {e:?}");
+            }
+        }
+        for id in idler("salon_masa") {
+            if let Err(e) = self.masa_bak(id, kapali) {
+                eprintln!("[salon] {id} numaralı poker masası işlenemedi: {e:?}");
+            }
+        }
+        if acilis {
+            // Masası artık olmayan oturma kayıtları.
+            let r = self.0.execute_batch(
+                "DELETE FROM salon_oda_oturan WHERE oda NOT IN (SELECT id FROM salon_oda);
+                 DELETE FROM salon_oturan WHERE masa NOT IN (SELECT id FROM salon_masa);",
+            );
+            if let Err(e) = r {
+                eprintln!("[salon] Oturma kayıtları temizlenemedi: {e}");
+            }
+        }
     }
 
     pub fn oda_ac(&self, ben: &Kullanici, oyun: &str, ayar: &Value) -> R<i64> {
@@ -292,6 +376,7 @@ impl Db {
             .o_mut()
             .otur(ben, Some(0), bakiye, t)
             .map_err(Hata::Gecersiz)?;
+        let tx = self.0.unchecked_transaction()?;
         self.0.execute(
             "INSERT INTO salon_oda (oyun, durum, guncelleme) VALUES (?1, ?2, ?3)",
             params![o.ad(), serde_json::to_string(&o).unwrap_or_default(), t],
@@ -299,6 +384,7 @@ impl Db {
         let id = self.0.last_insert_rowid();
         self.odeme_isle(odeme)?;
         self.oturanlari_esitle(id, &o)?;
+        tx.commit()?;
         Ok(id)
     }
 
@@ -327,11 +413,13 @@ impl Db {
                 .hamle(&ben.id, e, bakiye, t)
                 .map_err(Hata::Gecersiz)?,
         };
+        let tx = self.0.unchecked_transaction()?;
         self.odeme_isle(odeme)?;
         let ek = o.o_mut().zaman(t, &|k| self.altin(k).unwrap_or(0));
         self.odeme_isle(ek)?;
         self.oturanlari_esitle(id, &o)?;
         self.oda_yaz(id, &o)?;
+        tx.commit()?;
         if eylem == "kalk" {
             return Ok(None);
         }
@@ -423,7 +511,7 @@ pub async fn ac(State(s): State<Arc<Sunucu>>, h: HeaderMap, Json(ayar): Json<Val
     let db = s.db();
     let oyun = ayar["oyun"].as_str().unwrap_or("").to_string();
     let id = db.oda_ac(&ben, &oyun, &ayar).map_err(hata_cevir)?;
-    let o = db
+    let (o, _) = db
         .oda(id)
         .map_err(hata_cevir)?
         .ok_or_else(|| hata(StatusCode::NOT_FOUND, "Oda yok"))?;
@@ -454,5 +542,182 @@ pub async fn hamle(
         None => Ok(Json(
             json!({ "id": id, "oda": null, "altin": db.altin(&ben.id).map_err(hata_cevir)? }),
         )),
+    }
+}
+
+#[cfg(test)]
+mod testler {
+    use super::*;
+
+    fn kisi(id: &str) -> Kullanici {
+        Kullanici {
+            id: id.into(),
+            ad: id.to_uppercase(),
+            avatar: None,
+        }
+    }
+
+    fn hazir() -> Db {
+        let d = Db::bellekte();
+        for k in ["u", "v"] {
+            d.0.execute(
+                "INSERT INTO kullanicilar (id, ad, ilk, son) VALUES (?1, ?1, 0, 0)",
+                [k],
+            )
+            .unwrap();
+        }
+        d
+    }
+
+    /// Sunucu `ms` önce kapanmış gibi: kayıttaki bütün anlar o kadar geriye alınır.
+    fn kapali_kaldi(d: &Db, tablo: &str, id: i64, ms: i64) {
+        let s: String =
+            d.0.query_row(
+                &format!("SELECT durum FROM {tablo} WHERE id = ?1"),
+                [id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let mut v: Value = serde_json::from_str(&s).unwrap();
+        fn geri(v: &mut Value, ms: i64) {
+            match v {
+                Value::Object(o) => {
+                    for (k, x) in o.iter_mut() {
+                        match x.as_i64() {
+                            Some(n)
+                                if n > 0 && ["bitis", "gorulme", "sure"].contains(&k.as_str()) =>
+                            {
+                                *x = json!(n - ms)
+                            }
+                            _ => geri(x, ms),
+                        }
+                    }
+                }
+                Value::Array(a) => a.iter_mut().for_each(|x| geri(x, ms)),
+                _ => {}
+            }
+        }
+        geri(&mut v, ms);
+        d.0.execute(
+            &format!("UPDATE {tablo} SET durum = ?2, guncelleme = ?3 WHERE id = ?1"),
+            params![id, v.to_string(), simdi() - ms],
+        )
+        .unwrap();
+    }
+
+    fn emlak_basla(d: &Db) -> (i64, i64) {
+        let once = d.altin("u").unwrap();
+        let id = d
+            .oda_ac(&kisi("u"), "emlak", &json!({"giris": 100}))
+            .unwrap();
+        d.oda_hamle(id, &kisi("v"), &json!({"eylem": "otur"}))
+            .unwrap();
+        d.oda_hamle(id, &kisi("u"), &json!({"eylem": "basla"}))
+            .unwrap();
+        assert_eq!(d.altin("u").unwrap(), once - 100);
+        (id, once)
+    }
+
+    fn kalan(d: &Db, id: i64) -> i64 {
+        d.oda(id)
+            .unwrap()
+            .unwrap()
+            .0
+            .o()
+            .gorunum(Some("u"), simdi())["kalan"]
+            .as_i64()
+            .unwrap()
+    }
+
+    #[test]
+    fn sunucu_kapaliyken_masanin_saati_durur() {
+        // Güncelleme (40 sn) ve bilgisayarı yeniden başlatma (12 dk): sıra kimden kaldıysa onda, süresi yerinde.
+        for ms in [40_000, 12 * 60_000] {
+            let d = hazir();
+            let (id, once) = emlak_basla(&d);
+            let k = kalan(&d, id);
+            kapali_kaldi(&d, "salon_oda", id, ms);
+            d.salon_bak(true);
+            assert!((kalan(&d, id) - k).abs() < 2_000, "{ms}");
+            assert_eq!(d.odasi("v").unwrap(), Some(id));
+            assert_eq!(d.altin("u").unwrap(), once - 100);
+        }
+    }
+
+    #[test]
+    fn uzun_kapanmada_giris_ve_bahis_geri_doner() {
+        let d = hazir();
+        let (id, once) = emlak_basla(&d);
+        kapali_kaldi(&d, "salon_oda", id, 8 * 3_600_000);
+        d.salon_bak(true);
+        assert_eq!(d.altin("u").unwrap(), once);
+        assert_eq!(d.altin("v").unwrap(), once);
+        assert!(d.odasi("u").unwrap().is_none() && d.oda(id).unwrap().is_none());
+        // İkinci bakışta yeniden ödenmez.
+        d.salon_bak(true);
+        assert_eq!(d.altin("u").unwrap(), once);
+
+        let id = d.oda_ac(&kisi("u"), "rulet", &Value::Null).unwrap();
+        d.oda_hamle(
+            id,
+            &kisi("u"),
+            &json!({"eylem": "bahis", "alan": "kirmizi", "miktar": 50}),
+        )
+        .unwrap();
+        assert_eq!(d.altin("u").unwrap(), once - 50);
+        kapali_kaldi(&d, "salon_oda", id, 8 * 3_600_000);
+        d.salon_bak(true);
+        assert_eq!(d.altin("u").unwrap(), once);
+
+        let id = d
+            .oda_ac(&kisi("u"), "okey", &json!({"giris": 100}))
+            .unwrap();
+        d.oda_hamle(id, &kisi("u"), &json!({"eylem": "basla"}))
+            .unwrap();
+        assert_eq!(d.altin("u").unwrap(), once - 100);
+        kapali_kaldi(&d, "salon_oda", id, 8 * 3_600_000);
+        d.salon_bak(true);
+        assert_eq!(d.altin("u").unwrap(), once);
+    }
+
+    #[test]
+    fn poker_fisi_kapanmada_kaybolmaz() {
+        let d = hazir();
+        let kur = |d: &Db| {
+            let id = d.masa_ac(&kisi("u"), 5, 600, true).unwrap();
+            d.masa_hamle(id, &kisi("v"), "otur", 600).unwrap();
+            d.masa_hamle(id, &kisi("u"), "basla", 0).unwrap();
+            id
+        };
+        let once = d.altin("u").unwrap();
+        let id = kur(&d);
+        kapali_kaldi(&d, "salon_masa", id, 60_000);
+        d.salon_bak(true);
+        assert_eq!(d.oturdugu("u").unwrap(), Some(id));
+        kapali_kaldi(&d, "salon_masa", id, 8 * 3_600_000);
+        d.salon_bak(true);
+        assert_eq!(d.altin("u").unwrap(), once);
+        assert_eq!(d.altin("v").unwrap(), once);
+        assert!(d.oturdugu("v").unwrap().is_none());
+        // Kapanma yokken 5 dakika bakmayanın fişi de listeye kimse bakmasa bile döner.
+        let id = kur(&d);
+        kapali_kaldi(&d, "salon_masa", id, 6 * 60_000);
+        d.0.execute("UPDATE salon_masa SET guncelleme = ?1", [simdi()])
+            .unwrap();
+        d.salon_bak(false);
+        assert!(d.oturdugu("u").unwrap().is_none() && d.oturdugu("v").unwrap().is_none());
+        assert_eq!(d.altin("u").unwrap() + d.altin("v").unwrap(), 2 * once);
+    }
+
+    #[test]
+    fn okunamayan_masa_oyuncuyu_kilitlemez() {
+        let d = hazir();
+        d.oda_ac(&kisi("u"), "rulet", &Value::Null).unwrap();
+        d.masa_ac(&kisi("v"), 5, 600, true).unwrap();
+        d.0.execute_batch("UPDATE salon_oda SET durum = '{}'; UPDATE salon_masa SET durum = '{}';")
+            .unwrap();
+        d.salon_bak(false);
+        d.oda_ac(&kisi("u"), "okey", &Value::Null).unwrap();
+        assert!(d.oturdugu("v").unwrap().is_none());
     }
 }

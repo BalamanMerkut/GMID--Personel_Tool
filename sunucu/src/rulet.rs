@@ -10,7 +10,7 @@
 use crate::db::Kullanici;
 use crate::istatistik::Bitis;
 use crate::salon::zar;
-use crate::salon_oda::{koltugu, koltuk_json, Koltuk, Odeme, Oyun, Sonucu};
+use crate::salon_oda::{koltugu, koltuk_json, Koltuk, Odeme, Oyun, Sonucu, IADE};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -332,6 +332,23 @@ impl Oyun for Masa {
         } else {
             vec![]
         }
+    }
+
+    fn ertele(&mut self, ms: i64) {
+        if self.bitis > 0 {
+            self.bitis += ms;
+        }
+    }
+
+    /// Çark dönüyorsa sonuç zaten belli: o ödenir. Dönmediyse bahisler geri verilir.
+    fn dagit(&mut self) -> Vec<Odeme> {
+        if self.asama != Asama::Bahis {
+            return self.ilerle(self.bitis, &mut || zar(37) as u8);
+        }
+        std::mem::take(&mut self.bahisler)
+            .into_iter()
+            .map(|b| Odeme::yeni(&b.kullanici, b.miktar, IADE))
+            .collect()
     }
 
     fn zaman(&mut self, t: i64, _bakiye: &dyn Fn(&str) -> i64) -> Vec<Odeme> {

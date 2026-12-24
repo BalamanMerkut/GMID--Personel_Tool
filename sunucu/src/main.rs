@@ -332,6 +332,8 @@ async fn main() {
             }
         }
     };
+    // Kapalı kalınan süre oyunculardan sayılmasın: masalar kapı açılmadan, bot konuşmadan önce toparlanır.
+    s.db().salon_bak(true);
     if !bot::baslat(s.clone()) {
         eprintln!("Discord botu kapalı (GMID_BOT_TOKEN boş)");
     }
@@ -355,6 +357,7 @@ async fn main() {
             t.tick().await;
             let s8 = s7.clone();
             let _ = tokio::task::spawn_blocking(move || {
+                s8.db().salon_bak(false);
                 gece::hatirlat(&s8);
                 // Haftanın klibi ve haftalık özet (pazartesi 12:00).
                 hafta::kontrol(&s8);

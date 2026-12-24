@@ -348,6 +348,30 @@ impl Masa {
         geri
     }
 
+    /// Sunucu kapalı kaldı: süren sayaçlar `ms` kadar ileri alınır, herkes şimdi görülmüş sayılır.
+    pub fn ertele(&mut self, ms: i64, t: i64) {
+        for x in [&mut self.sure, &mut self.bitis] {
+            if *x > 0 {
+                *x += ms;
+            }
+        }
+        for o in &mut self.oyuncular {
+            o.gorulme = t;
+        }
+    }
+
+    /// Masa dağılıyor: herkesin fişi, süren elde koyduklarıyla birlikte.
+    pub fn dagit(&self) -> Vec<(String, i64)> {
+        self.oyuncular
+            .iter()
+            .filter(|o| !o.ayrildi)
+            .filter_map(|o| {
+                let ortada = if self.asama < 4 { o.toplam } else { 0 };
+                Some((o.kullanici.clone()?, o.yigin + ortada))
+            })
+            .collect()
+    }
+
     pub fn insanlar(&self) -> impl Iterator<Item = &str> {
         self.oyuncular
             .iter()

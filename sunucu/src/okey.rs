@@ -15,7 +15,7 @@
 use crate::db::Kullanici;
 use crate::istatistik::Bitis;
 use crate::salon::zar;
-use crate::salon_oda::{koltugu, koltuk_json, Koltuk, Odeme, Oyun, Sonucu};
+use crate::salon_oda::{koltugu, koltuk_json, Koltuk, Odeme, Oyun, Sonucu, IADE};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -694,6 +694,23 @@ impl Oyun for Masa {
             }
         }
         odeme
+    }
+
+    fn ertele(&mut self, ms: i64) {
+        if self.bitis > 0 {
+            self.bitis += ms;
+        }
+    }
+
+    fn dagit(&mut self) -> Vec<Odeme> {
+        if self.asama != Asama::Oyun {
+            return vec![];
+        }
+        (0..KOLTUK)
+            .filter(|&i| self.odedi[i] && self.giris > 0)
+            .filter_map(|i| self.koltuklar[i].as_ref()?.kullanici.as_deref())
+            .map(|k| Odeme::yeni(k, self.giris, IADE))
+            .collect()
     }
 
     fn zaman(&mut self, t: i64, bakiye: &dyn Fn(&str) -> i64) -> Vec<Odeme> {

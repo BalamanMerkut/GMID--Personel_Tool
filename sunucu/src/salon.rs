@@ -15,6 +15,7 @@ use crate::api::{hata, kim, Sonuc};
 use crate::db::{simdi, Db, Kullanici};
 use crate::istatistik::Bitis;
 use crate::poker::{Masa, Rng};
+use crate::salon_oda::{DAGIT_MS, IADE, KAPALI_MS};
 use crate::Sunucu;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -921,22 +922,42 @@ const UZAK_MS: i64 = 5 * 60_000;
 
 impl Db {
     fn masa(&self, id: i64) -> R<Option<Masa>> {
-        let s: Option<String> = self
+        Ok(self.masa_ani(id)?.map(|(m, _)| m))
+    }
+
+    /// Masa ve son işlendiği an. Okunamayan kayıt silinir: yoksa oturanlar "zaten bir masadasın" diye kilitli kalır.
+    fn masa_ani(&self, id: i64) -> R<Option<(Masa, i64)>> {
+        let s: Option<(String, i64)> = self
             .0
-            .query_row("SELECT durum FROM salon_masa WHERE id = ?1", [id], |r| {
-                r.get(0)
-            })
+            .query_row(
+                "SELECT durum, guncelleme FROM salon_masa WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
             .optional()?;
-        Ok(s.and_then(|s| serde_json::from_str(&s).ok()))
+        let Some((s, t)) = s else { return Ok(None) };
+        match serde_json::from_str(&s) {
+            Ok(m) => Ok(Some((m, t))),
+            Err(e) => {
+                eprintln!("[salon] {id} numaralı poker masası okunamadı, silindi: {e}");
+                self.masa_sil(id)?;
+                Ok(None)
+            }
+        }
+    }
+
+    fn masa_sil(&self, id: i64) -> R<()> {
+        self.0
+            .execute("DELETE FROM salon_masa WHERE id = ?1", [id])?;
+        self.0
+            .execute("DELETE FROM salon_oturan WHERE masa = ?1", [id])?;
+        Ok(())
     }
 
     /// Masayı yazar; içinde insan kalmadıysa siler.
     fn masa_yaz(&self, id: i64, m: &Masa) -> R<()> {
         if m.insanlar().next().is_none() {
-            self.0
-                .execute("DELETE FROM salon_masa WHERE id = ?1", [id])?;
-            self.0
-                .execute("DELETE FROM salon_oturan WHERE masa = ?1", [id])?;
+            self.masa_sil(id)?;
         } else {
             self.0.execute(
                 "UPDATE salon_masa SET durum = ?2, guncelleme = ?3 WHERE id = ?1",
@@ -982,6 +1003,7 @@ impl Db {
         if self.altin(&ben.id)? < alis {
             return Err(Hata::Yetersiz);
         }
+        let tx = self.0.unchecked_transaction()?;
         let mut m = Masa::yeni(&ben.id, kucuk);
         m.ipucusuz = !ipucu;
         m.otur(&ben.id, &ben.ad, ben.avatar.clone(), alis, simdi())
@@ -997,15 +1019,49 @@ impl Db {
         )?;
         self.ekle(&ben.id, -alis, "Poker masasına oturdun")?;
         self.poker_oturdu(&ben.id, alis);
+        tx.commit()?;
         Ok(id)
     }
 
     /// Masanın zamanla olanlarını işler (süre, yeni el, uzaktakileri kaldırma) ve yazar.
     fn masa_isle(&self, id: i64, ben: Option<&str>, rng: &mut Rng) -> R<Option<Masa>> {
-        let Some(mut m) = self.masa(id)? else {
+        self.masa_isle_bosluk(id, ben, rng, KAPALI_MS)
+    }
+
+    pub(crate) fn masa_bak(&self, id: i64, kapali: i64) -> R<()> {
+        self.masa_isle_bosluk(id, None, &mut Rng::yeni(), kapali)
+            .map(drop)
+    }
+
+    /// `kapali`: son işlenişten beri bundan uzun geçtiyse sunucu o arada kapalıydı sayılır (bkz. `salon_oda`).
+    fn masa_isle_bosluk(
+        &self,
+        id: i64,
+        ben: Option<&str>,
+        rng: &mut Rng,
+        kapali: i64,
+    ) -> R<Option<Masa>> {
+        let tx = self.0.unchecked_transaction()?;
+        let Some((mut m, son)) = self.masa_ani(id)? else {
+            tx.commit()?;
             return Ok(None);
         };
         let t = simdi();
+        let bosluk = t - son;
+        if bosluk > DAGIT_MS {
+            for (k, geri) in m.dagit() {
+                if geri > 0 {
+                    self.ekle(&k, geri, IADE)?;
+                }
+                self.poker_kalkti(&k, geri);
+            }
+            self.masa_sil(id)?;
+            tx.commit()?;
+            return Ok(None);
+        }
+        if bosluk > kapali {
+            m.ertele(bosluk, t);
+        }
         if let Some(i) = ben.and_then(|b| m.koltugu(b)) {
             m.oyuncular[i].gorulme = t;
         }
@@ -1020,6 +1076,7 @@ impl Db {
         }
         while m.zaman(simdi(), karisik_deste, rng) {}
         self.masa_yaz(id, &m)?;
+        tx.commit()?;
         Ok(Some(m))
     }
 
@@ -1036,6 +1093,7 @@ impl Db {
         };
         let t = simdi();
         let koltuk = m.koltugu(&ben.id);
+        let tx = self.0.unchecked_transaction()?;
         match eylem {
             "otur" => {
                 if koltuk.is_none() && self.oturdugu(&ben.id)?.is_some() {
@@ -1057,6 +1115,7 @@ impl Db {
             "kalk" => {
                 self.masadan_kaldir(&mut m, id, &ben.id, t, &mut rng)?;
                 self.masa_yaz(id, &m)?;
+                tx.commit()?;
                 return Ok(None);
             }
             "basla" | "bot_ekle" | "bot_cikar" | "ipucu" => {
@@ -1098,6 +1157,7 @@ impl Db {
             }
         }
         self.masa_yaz(id, &m)?;
+        tx.commit()?;
         Ok(Some(m))
     }
 

@@ -810,3 +810,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 - [ ] Sunucu penceresini kapat, Akış ve Altın Salonu'na bak: ışıkları sönük malikâne çıkıyor mu?
 - [ ] Sunucuyu yeniden aç: ekranlar kendiliğinden geliyor mu?
+
+## v0.339 · Sunucu yeniden başlarken masa
+
+- [ ] Bir emlak ya da okey masası açıkken sunucuyu kapatıp aç: sıra ve altın yerinde mi?

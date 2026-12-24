@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 339, tarih: "2026-12-23", baslik: "Sunucu kapanınca masalar bekler", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Sunucu yeniden başlarken okey, emlak, poker ve rulet masaları durur, sıra kimdeyse onda kalır.", git: "salon" },
+      { yazi: "Yarım saatten uzun kapanmada masa dağılır; giriş, bahis ve fişler geri döner.", git: "salon" },
+      { yazi: "Masadan kalkmadan çıkanın poker fişi birkaç dakikada kasasına döner.", git: "salon" },
+    ],
+  },
+  {
     v: 338, tarih: "2026-12-23", baslik: "Sunucu kapalıyken malikâne haber verir", nerede: "uygulama",
     maddeler: [
       { yazi: "Sunucu kapalıyken Akış, Üyeler, Profil ve Altın Salonu bunu açıkça söyler, sunucu gelince kendiliğinden yenilenir.", git: "feed" },
