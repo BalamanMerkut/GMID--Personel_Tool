@@ -210,6 +210,10 @@ impl Bot {
                 "Şu an <#{k}> odasında çalıyorum ve aynı anda tek odada olabiliyorum, efendim. Orası bitince ya da boşalınca `/p` yazmanız yeter; isterseniz o odaya da geçebilirsiniz."
             ),
             Err(Hata::Baglanti(e)) => format!("🎵 {e}"),
+            Err(Hata::Dolu) => format!(
+                "Sırada {} şarkı var, daha fazlasını alamıyorum efendim.",
+                muzik::SIRA_SINIRI
+            ),
         };
         (metin, None)
     }

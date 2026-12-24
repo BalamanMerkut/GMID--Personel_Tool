@@ -787,3 +787,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Şarkı çalarken botu başka ses odasına taşı: müzik orada sürüyor mu?
 - [ ] Şarkı çalarken interneti 20 saniye kesip aç: bot odaya dönüp devam ediyor mu?
 - [ ] Botu sesten at: müzik kapanıyor ve geri gelmiyor mu?
+
+## v0.334 · /p ile şarkı
+
+- [ ] /p ile art arda beş şarkı iste: hepsi sıraya giriyor mu?
+- [ ] /p ile silinmiş bir YouTube videosu ver: bot Türkçe bir neden söylüyor mu?

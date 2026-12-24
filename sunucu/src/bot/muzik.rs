@@ -29,6 +29,7 @@ use tokio::sync::{mpsc, oneshot};
 
 pub const DOSYA_SINIRI: usize = 60 * 1024 * 1024;
 const BOS_SURE: Duration = Duration::from_secs(120);
+pub const SIRA_SINIRI: usize = 50;
 const YALNIZ_SURE: Duration = Duration::from_secs(30);
 /// Kopan bağlantı bu kadar bekledikten sonra denenir: botu atan moderatörün olayı önce gelsin.
 const KOPUK_BEKLE: Duration = Duration::from_secs(3);
@@ -137,6 +138,8 @@ pub enum Hata {
     /// Bot başka bir odada dinleyicilere çalıyor.
     Mesgul(String),
     Baglanti(String),
+    /// Sırada `SIRA_SINIRI` şarkı var.
+    Dolu,
 }
 
 #[derive(Default)]
@@ -497,6 +500,10 @@ impl Muzik {
         let Some(c) = m.get_mut(g) else {
             return Err(Hata::Baglanti("çalar bulunamadı".into()));
         };
+        if c.driver.queue().len() >= SIRA_SINIRI {
+            let _ = std::fs::remove_file(&parca.dosya);
+            return Err(Hata::Dolu);
+        }
         let girdi: Input = File::new(parca.dosya.clone()).into();
         let h = c.driver.enqueue_input(girdi).await;
         c.parcalar.insert(h.uuid().to_string(), parca);

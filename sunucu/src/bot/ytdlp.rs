@@ -4,9 +4,156 @@
 //!
 //! yt-dlp sırasıyla: `GMID_YTDLP`, sunucu .exe'sinin yanı, GMID Tool'un `Belgeler\GMID Tool\Araclar`
 //! klasörü (oradaki Deno da kullanılır), PATH. Hiçbiri yoksa resmi GitHub sürümü .exe'nin yanına indirilir.
+//!
+//! Aynı anda en çok `ESZAMANLI` indirme çalışır (sunucu oyun oynanan bilgisayarda), biri `SURE` içinde
+//! bitmezse durdurulur. Ev ağındaki adresler açılmaz.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Output, Stdio};
+use std::sync::{Condvar, Mutex};
+use std::time::{Duration, Instant};
+
+const ESZAMANLI: usize = 2;
+const SURE: Duration = Duration::from_secs(150);
+/// Sırada bu kadar bekleyen indirme varken yenisi alınmaz.
+const EN_COK_BEKLEYEN: usize = 10;
+const GUNCELLEME_ARASI: Duration = Duration::from_secs(6 * 3600);
+
+/// (çalışan, bekleyen) indirme sayısı.
+static SIRA: (Mutex<(usize, usize)>, Condvar) = (Mutex::new((0, 0)), Condvar::new());
+/// yt-dlp'yi aynı anda iki kez indirmemek için; içinde son güncelleme denemesi.
+static ARAC: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// İndirme izni; bırakılınca sıradaki başlar.
+struct Izin;
+
+impl Izin {
+    fn al() -> Option<Izin> {
+        let mut k = SIRA.0.lock().unwrap_or_else(|e| e.into_inner());
+        if k.0 >= ESZAMANLI {
+            if k.1 >= EN_COK_BEKLEYEN {
+                return None;
+            }
+            k.1 += 1;
+            k = SIRA
+                .1
+                .wait_while(k, |k| k.0 >= ESZAMANLI)
+                .unwrap_or_else(|e| e.into_inner());
+            k.1 -= 1;
+        }
+        k.0 += 1;
+        Some(Izin)
+    }
+}
+
+impl Drop for Izin {
+    fn drop(&mut self) {
+        SIRA.0.lock().unwrap_or_else(|e| e.into_inner()).0 -= 1;
+        SIRA.1.notify_one();
+    }
+}
+
+/// Komutu çalıştırır; süre dolarsa çocuklarıyla birlikte durdurur (`None`).
+fn sureli(c: &mut Command, sure: Duration) -> std::io::Result<Option<Output>> {
+    let mut p = c
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    fn oku(b: Option<impl Read + Send + 'static>) -> std::thread::JoinHandle<Vec<u8>> {
+        std::thread::spawn(move || {
+            let mut v = Vec::new();
+            if let Some(mut b) = b {
+                let _ = b.read_to_end(&mut v);
+            }
+            v
+        })
+    }
+    let (o, e) = (oku(p.stdout.take()), oku(p.stderr.take()));
+    let bas = Instant::now();
+    loop {
+        if let Some(status) = p.try_wait()? {
+            return Ok(Some(Output {
+                status,
+                stdout: o.join().unwrap_or_default(),
+                stderr: e.join().unwrap_or_default(),
+            }));
+        }
+        if bas.elapsed() >= sure {
+            // yt-dlp.exe asıl işi bir çocuk süreçte yapar.
+            #[cfg(windows)]
+            {
+                use std::os::windows::process::CommandExt;
+                let _ = Command::new("taskkill")
+                    .args(["/T", "/F", "/PID", &p.id().to_string()])
+                    .creation_flags(0x0800_0000)
+                    .output();
+            }
+            let _ = p.kill();
+            let _ = p.wait();
+            return Ok(None);
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// Bağlantı ev ağını ya da bu bilgisayarı mı gösteriyor?
+fn yerel_adres(url: &str) -> bool {
+    let Some(k) = url.split_once("://").map(|x| x.1) else {
+        return true;
+    };
+    let k = k.split(['/', '?', '#', '\\']).next().unwrap_or("");
+    let k = k.rsplit('@').next().unwrap_or("").to_lowercase();
+    if k.starts_with('[') {
+        return true;
+    }
+    let ad = k.split(':').next().unwrap_or("").trim_end_matches('.');
+    // Son parçası sayı olan ad IP adresidir ("127.1", "0x7f.1" dahil); müzik siteleri adla açılır.
+    let son = ad.rsplit('.').next().unwrap_or("");
+    !ad.contains('.')
+        || son.starts_with(|c: char| c.is_ascii_digit())
+        || [
+            ".local",
+            ".localhost",
+            ".lan",
+            ".home",
+            ".internal",
+            ".arpa",
+        ]
+        .iter()
+        .any(|x| ad.ends_with(x))
+}
+
+/// yt-dlp'nin İngilizce hatası → kullanıcıya bir cümle.
+fn hata_yazisi(e: &str) -> String {
+    let k = e.to_lowercase();
+    let var = |l: &[&str]| l.iter().any(|x| k.contains(x));
+    let m = if var(&["not a bot", "http error 429", "http error 403"]) {
+        "YouTube şu an indirmeye izin vermiyor, efendim. Birkaç dakika sonra yeniden deneyin."
+    } else if var(&["confirm your age", "age-restricted", "inappropriate"]) {
+        "Bu video yaş sınırlı, çalamıyorum efendim."
+    } else if var(&["private video", "members-only", "join this channel"]) {
+        "Bu video herkese açık değil, efendim."
+    } else if var(&["your country", "geo-restrict", "geo restrict"]) {
+        "Bu video ülkemizde açılmıyor, efendim."
+    } else if var(&["unavailable", "removed", "http error 404", "terminated"]) {
+        "Bu video artık yok, efendim."
+    } else if var(&["unsupported url", "no video formats", "requested format"]) {
+        "Bu bağlantıda çalınacak bir ses bulamadım, efendim."
+    } else if var(&[
+        "getaddrinfo",
+        "timed out",
+        "resolve",
+        "unable to connect",
+        "connection",
+    ]) {
+        "İnternete ulaşılamadı, efendim. Biraz sonra yeniden deneyin."
+    } else {
+        "Şarkı indirilemedi, efendim. Adını yazarak ya da başka bir bağlantıyla deneyin."
+    };
+    m.into()
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Bulunan {
@@ -92,6 +239,9 @@ fn indir_ytdlp() -> Result<PathBuf, String> {
     let hedef = exe_klasoru().join(AD);
     eprintln!("[bot] yt-dlp bulunamadı; resmi sürümü indiriliyor: {INDIR}");
     let yanit = ureq::get(INDIR)
+        .config()
+        .timeout_global(Some(Duration::from_secs(300)))
+        .build()
         .call()
         .map_err(|e| format!("yt-dlp indirilemedi: {e}"))?;
     let mut okuyucu = yanit.into_body().into_reader();
@@ -221,36 +371,61 @@ fn spotify_adi(url: &str) -> Result<String, String> {
     })
 }
 
-/// Sorguyu çözer, sesi `klasor`e indirir.
+/// Sorguyu çözer, sırası gelince sesi `klasor`e indirir.
 pub fn indir(sorgu: &str, klasor: &Path) -> Result<Bulunan, String> {
     let hedef_adres = match hedef(sorgu) {
         Hedef::Spotify(u) => format!("ytsearch1:{}", spotify_adi(&u)?),
+        Hedef::Baglanti(u) if yerel_adres(&u) => {
+            return Err("Bu adresi açamam, efendim. YouTube ya da Spotify bağlantısı verin.".into())
+        }
         Hedef::Baglanti(u) => u,
         Hedef::Ara(s) => format!("ytsearch1:{s}"),
     };
-    let (yol, araclar, kendimiz) = match bul() {
-        Some(x) => x,
-        None => (indir_ytdlp()?, None, true),
+    let _izin =
+        Izin::al().ok_or("Çok fazla şarkı istendi, efendim. Öndekiler inince yeniden yazın.")?;
+    let (yol, araclar, kendimiz) = {
+        let _k = ARAC.lock().unwrap_or_else(|e| e.into_inner());
+        match bul() {
+            Some(x) => x,
+            None => (indir_ytdlp()?, None, true),
+        }
     };
     std::fs::create_dir_all(klasor).map_err(|e| e.to_string())?;
     match calistir(&yol, araclar.as_deref(), &hedef_adres, klasor) {
         Ok(b) => Ok(b),
-        Err(e) if kendimiz => {
-            // YouTube değiştiyse yt-dlp eskimiş olabilir: bir kez güncelleyip yeniden dene.
-            eprintln!("[bot] yt-dlp başarısız ({e}); güncelleniyor");
-            let _ = Command::new(&yol).arg("-U").output();
-            calistir(&yol, araclar.as_deref(), &hedef_adres, klasor)
+        Err((yazi, true)) if kendimiz => {
+            // YouTube değiştiyse yt-dlp eskimiş olabilir: güncelleyip bir kez yeniden dene.
+            {
+                let mut son = ARAC.lock().unwrap_or_else(|e| e.into_inner());
+                if son.is_some_and(|t| t.elapsed() < GUNCELLEME_ARASI) {
+                    return Err(yazi);
+                }
+                *son = Some(Instant::now());
+                eprintln!("[bot] yt-dlp güncelleniyor");
+                let _ = sureli(Command::new(&yol).arg("-U"), SURE);
+            }
+            calistir(&yol, araclar.as_deref(), &hedef_adres, klasor).map_err(|e| e.0)
         }
-        Err(e) => Err(e),
+        Err((yazi, _)) => Err(yazi),
     }
 }
 
+/// Yarım kalan indirmenin dosyalarını siler.
+fn artik_sil(klasor: &Path, ad: &str) {
+    for d in std::fs::read_dir(klasor).into_iter().flatten().flatten() {
+        if d.file_name().to_string_lossy().starts_with(ad) {
+            let _ = std::fs::remove_file(d.path());
+        }
+    }
+}
+
+/// Hata: (kullanıcıya yazı, yt-dlp eskimiş olabilir mi).
 fn calistir(
     yol: &Path,
     araclar: Option<&Path>,
     hedef: &str,
     klasor: &Path,
-) -> Result<Bulunan, String> {
+) -> Result<Bulunan, (String, bool)> {
     let mut r = [0u8; 8];
     let _ = getrandom::fill(&mut r);
     let ad: String = r.iter().map(|b| format!("{b:02x}")).collect();
@@ -269,33 +444,45 @@ fn calistir(
             c.env("PATH", j);
         }
     }
-    let cikti = c
-        .args([
-            "--ignore-config",
-            "--no-color",
-            "--encoding",
-            "utf-8",
-            "--no-playlist",
-        ])
-        .args([
-            "--no-warnings",
-            "--socket-timeout",
-            "20",
-            "--max-filesize",
-            "60M",
-        ])
-        .args(["-f", "bestaudio[ext=m4a]/bestaudio[acodec=opus]/bestaudio"])
-        .args(["--match-filter", "!is_live & duration <? 3600"])
-        .arg("-o")
-        .arg(klasor.join(format!("{ad}.%(ext)s")))
-        .args([
-            "--no-simulate",
-            "--print",
-            "%(title)s\t%(duration)s\t%(thumbnail)s\t%(webpage_url)s",
-        ])
-        .args(["--print", "after_move:filepath", hedef])
-        .output()
-        .map_err(|e| format!("yt-dlp çalıştırılamadı: {e}"))?;
+    c.args([
+        "--ignore-config",
+        "--no-color",
+        "--encoding",
+        "utf-8",
+        "--no-playlist",
+    ])
+    .args([
+        "--no-warnings",
+        "--socket-timeout",
+        "20",
+        "--max-filesize",
+        "60M",
+    ])
+    .args(["-f", "bestaudio[ext=m4a]/bestaudio[acodec=opus]/bestaudio"])
+    .args(["--match-filter", "!is_live & duration <? 3600"])
+    .arg("-o")
+    .arg(klasor.join(format!("{ad}.%(ext)s")))
+    .args([
+        "--no-simulate",
+        "--print",
+        "%(title)s\t%(duration)s\t%(thumbnail)s\t%(webpage_url)s",
+    ])
+    .args(["--print", "after_move:filepath", hedef]);
+    let cikti = match sureli(&mut c, SURE) {
+        Ok(Some(c)) => c,
+        Ok(None) => {
+            eprintln!(
+                "[bot] yt-dlp {} saniyede bitmedi, durduruldu",
+                SURE.as_secs()
+            );
+            artik_sil(klasor, &ad);
+            return Err((
+                "Şarkı çok yavaş indi, vazgeçtim efendim. Biraz sonra yeniden deneyin.".into(),
+                false,
+            ));
+        }
+        Err(e) => return Err((format!("yt-dlp çalıştırılamadı: {e}"), false)),
+    };
     let yazi = String::from_utf8_lossy(&cikti.stdout);
     let satirlar: Vec<&str> = yazi.lines().filter(|l| !l.trim().is_empty()).collect();
     let (Some(bilgi), Some(dosya)) = (satirlar.first(), satirlar.get(1)) else {
@@ -306,13 +493,17 @@ fn calistir(
             .find(|l| l.contains("ERROR"))
             .unwrap_or("")
             .trim();
-        return Err(if satirlar.is_empty() && son.is_empty() {
-            "Bulunamadı (canlı yayınlar ve bir saatten uzun videolar çalınmaz), efendim.".into()
-        } else if son.is_empty() {
-            "Şarkı indirilemedi (60 MB'tan büyük olabilir).".into()
+        artik_sil(klasor, &ad);
+        if !son.is_empty() {
+            eprintln!("[bot] yt-dlp: {son}");
+            return Err((hata_yazisi(son), true));
+        }
+        let yazi = if satirlar.is_empty() {
+            "Bulunamadı (canlı yayınlar ve bir saatten uzun videolar çalınmaz), efendim."
         } else {
-            format!("yt-dlp: {}", son.trim_start_matches("ERROR:").trim())
-        });
+            "Bu şarkı çok büyük (60 MB'tan fazla), çalamıyorum efendim."
+        };
+        return Err((yazi.into(), false));
     };
     let p: Vec<&str> = bilgi.split('\t').collect();
     let al = |i: usize| {
@@ -348,6 +539,88 @@ mod tests {
             Hedef::Spotify(_)
         ));
         assert!(matches!(hedef(" https://youtu.be/x "), Hedef::Baglanti(_)));
+    }
+
+    #[test]
+    fn ev_agi_acilmaz() {
+        for u in [
+            "http://127.0.0.1:8780/api",
+            "http://localhost/x",
+            "http://192.168.1.1/",
+            "http://a@10.0.0.1",
+            "http://2130706433/",
+            "http://0x7f.1/",
+            "http://[::1]/",
+            "http://yazici.local/x",
+            "http://youtube.com@127.0.0.1/",
+        ] {
+            assert!(yerel_adres(u), "{u}");
+        }
+        for u in [
+            "https://youtu.be/abc?t=1",
+            "https://www.youtube.com/watch?v=x",
+            "https://soundcloud.com:443/a@b",
+        ] {
+            assert!(!yerel_adres(u), "{u}");
+        }
+    }
+
+    #[test]
+    fn hata_turkce() {
+        assert!(hata_yazisi("ERROR: [youtube] x: Video unavailable").contains("artık yok"));
+        assert!(hata_yazisi("ERROR: Sign in to confirm you’re not a bot").contains("izin vermiyor"));
+        assert!(hata_yazisi("ERROR: Unsupported URL: https://a.b").contains("ses bulamadım"));
+        assert!(!hata_yazisi("ERROR: bilinmeyen").contains("ERROR"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn takilan_indirme_durdurulur() {
+        use std::os::unix::fs::PermissionsExt;
+        let t = Instant::now();
+        assert!(
+            sureli(Command::new("sleep").arg("30"), Duration::from_millis(300))
+                .unwrap()
+                .is_none()
+        );
+        assert!(t.elapsed() < Duration::from_secs(5));
+
+        // Sahte yt-dlp: başarılı, hatalı ve yarım dosya bırakan.
+        let k = std::env::temp_dir().join(format!("gmid-ytdlp-{}", std::process::id()));
+        std::fs::create_dir_all(&k).unwrap();
+        let dene = |govde: &str| {
+            let p = k.join("yt.sh");
+            std::fs::write(&p, format!("#!/bin/bash\n{govde}\n")).unwrap();
+            std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+            calistir(&p, None, "ytsearch1:x", &k)
+        };
+        let b = dene(r#"printf 'Kuzu\t61.4\tNA\thttps://y.b/1\n/tmp/a.m4a\n'"#).unwrap();
+        assert_eq!((b.ad.as_str(), b.sure, b.resim), ("Kuzu", Some(61), None));
+        let e = dene(
+            r#"while [ "$1" != -o ]; do shift; done; touch "${2/\%(ext)s/part}"; echo 'ERROR: Video unavailable' >&2; exit 1"#,
+        )
+        .unwrap_err();
+        assert!(e.1 && e.0.contains("artık yok"));
+        assert_eq!(std::fs::read_dir(&k).unwrap().count(), 1);
+        assert!(!dene("exit 0").unwrap_err().1);
+        let _ = std::fs::remove_dir_all(&k);
+    }
+
+    #[test]
+    fn ayni_anda_en_cok_iki_indirme() {
+        let en_cok = std::sync::atomic::AtomicUsize::new(0);
+        std::thread::scope(|s| {
+            for _ in 0..8 {
+                s.spawn(|| {
+                    let _i = Izin::al().unwrap();
+                    let n = SIRA.0.lock().unwrap().0;
+                    en_cok.fetch_max(n, std::sync::atomic::Ordering::SeqCst);
+                    std::thread::sleep(Duration::from_millis(20));
+                });
+            }
+        });
+        assert_eq!(en_cok.into_inner(), ESZAMANLI);
+        assert_eq!(*SIRA.0.lock().unwrap(), (0, 0));
     }
 
     /// Bildirilen bağlantı gerçek Spotify'dan: `cargo test spotify_canli -- --ignored --nocapture`

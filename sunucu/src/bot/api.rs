@@ -113,6 +113,10 @@ pub async fn cal(State(s): State<Arc<Sunucu>>, Query(q): Query<CalSorgu>, istek:
             ),
         )),
         Err(Hata::Baglanti(e)) => Err(hata(StatusCode::BAD_GATEWAY, e)),
+        Err(Hata::Dolu) => Err(hata(
+            StatusCode::CONFLICT,
+            "Müzik sırası dolu; birkaç şarkı bitince yeniden gönder",
+        )),
     }
 }
 

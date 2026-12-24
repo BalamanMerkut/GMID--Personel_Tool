@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 334, tarih: "2026-12-23", baslik: "/p artık takılmaz", nerede: "discord",
+    maddeler: [
+      { yazi: "Donan indirme 2,5 dakikada bırakılır, bot nedenini Türkçe söyler." },
+      { yazi: "Herkes aynı anda şarkı istese de bilgisayarında en çok iki indirme çalışır." },
+    ],
+  },
+  {
     v: 333, tarih: "2026-12-23", baslik: "Müzik botu kopunca geri gelir", nerede: "discord",
     maddeler: [
       { yazi: "İnternet kopup gelince bot odaya geri girer, şarkı kaldığı yerden sürer." },
