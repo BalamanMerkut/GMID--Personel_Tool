@@ -8,7 +8,7 @@
 //!   ve mesaj yönetme yetkisi olanlara açıktır. Kapanınca kazanan 🏆 ile işaretlenir, düğmeler kalkar.
 
 use super::lfg::gizli;
-use super::{kayit, Bot};
+use super::{kalici_hata, kayit, Bot};
 use serde_json::{json, Value};
 
 pub const TABLO: &str = "CREATE TABLE IF NOT EXISTS bot_anket (
@@ -409,6 +409,14 @@ impl Bot {
                 let yol = format!("/channels/{kanal}/messages/{mesaj}");
                 if let Err(e) = self.rest.iste("PATCH", &yol, Some(&govde(&a, &oylar))) {
                     eprintln!("[bot] Anket kapatılamadı: {e}");
+                    if !kalici_hata(&e) {
+                        // İnternet gelince yeniden denenir.
+                        let _ = self
+                            .s
+                            .db()
+                            .0
+                            .execute("UPDATE bot_anket SET kapali = 0 WHERE id = ?1", [&id]);
+                    }
                 }
             }
         }

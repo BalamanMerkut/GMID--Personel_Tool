@@ -4,7 +4,7 @@
 //! yapımı, altında kazananların resimleri.
 
 use super::cizim::{self, Yazi, ALTIN, BEYAZ, SOLUK};
-use super::Bot;
+use super::{kalici_hata, tek_sefer, Bot};
 use crate::db::simdi;
 use crate::odul::{self, Odul, Toren};
 use crate::Sunucu;
@@ -383,12 +383,16 @@ impl Bot {
             if self.s.db().ayar_oku(&anahtar).is_some() {
                 continue;
             }
-            self.s.db().ayar_yaz(&anahtar, "1");
             let png = png.get_or_insert_with(|| kart(&self.s, &x));
             let yol = format!("/channels/{kanal}/messages");
-            if let Err(e) = self.rest.iste_dosya("POST", &yol, &mesaj(&x), DOSYA, png) {
+            let govde = tek_sefer(mesaj(&x), &format!("od{yil}{sunucu}"));
+            if let Err(e) = self.rest.iste_dosya("POST", &yol, &govde, DOSYA, png) {
                 eprintln!("[bot] Ödül duyurusu yazılamadı: {e}");
+                if !kalici_hata(&e) {
+                    continue;
+                }
             }
+            self.s.db().ayar_yaz(&anahtar, "1");
         }
     }
 }

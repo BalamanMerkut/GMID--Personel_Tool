@@ -1,7 +1,7 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Yeni yıla girince (Türkiye saatiyle 00:00) genel sohbete kâhyadan tek bir kutlama; kimse etiketlenmez.
 
-use super::Bot;
+use super::{kalici_hata, tek_sefer, Bot};
 use crate::db::simdi;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -68,11 +68,16 @@ impl Bot {
             if self.s.db().ayar_oku(&anahtar).is_some() {
                 continue;
             }
-            self.s.db().ayar_yaz(&anahtar, "1");
             let yol = format!("/channels/{kanal}/messages");
-            if let Err(e) = self.rest.iste("POST", &yol, Some(&kart(yil))) {
+            let govde = tek_sefer(kart(yil), &format!("yb{yil}{sunucu}"));
+            if let Err(e) = self.rest.iste("POST", &yol, Some(&govde)) {
                 eprintln!("[bot] Yılbaşı kutlaması yazılamadı: {e}");
+                if !kalici_hata(&e) {
+                    // İnternet yoksa dakika sonra yeniden denenir (sabah altıya kadar).
+                    continue;
+                }
             }
+            self.s.db().ayar_yaz(&anahtar, "1");
         }
     }
 }

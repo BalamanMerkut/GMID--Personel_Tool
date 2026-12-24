@@ -965,6 +965,18 @@ struct Rest {
     yetki: String,
 }
 
+/// Yeniden denemenin yararı yok mu (izin yok, kanal silinmiş…)? İnternet ve sunucu hataları geçicidir.
+fn kalici_hata(e: &str) -> bool {
+    e.starts_with("HTTP 4")
+}
+
+/// Bir kez yazılacak duyuru: yanıtı kaybolan istek yinelenirse Discord ikinci mesajı açmaz.
+fn tek_sefer(mut govde: Value, kimlik: &str) -> Value {
+    govde["nonce"] = kimlik.chars().take(25).collect::<String>().into();
+    govde["enforce_nonce"] = true.into();
+    govde
+}
+
 impl Rest {
     fn new(token: &str) -> Rest {
         Rest {

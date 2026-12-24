@@ -792,3 +792,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 - [ ] /p ile art arda beş şarkı iste: hepsi sıraya giriyor mu?
 - [ ] /p ile silinmiş bir YouTube videosu ver: bot Türkçe bir neden söylüyor mu?
+
+## v0.335 · Yılbaşı gecesi
+
+- [ ] 1 Ocak'ta genel sohbette tek bir kutlama olmalı.
+- [ ] 31 Aralık 20.00'den sonra Malikâne Ödülleri kartı bir kez yazılmalı.
