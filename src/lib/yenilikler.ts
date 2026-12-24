@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 326, tarih: "2026-12-23", baslik: "Ses Paneli açıkken sesin kesilmez", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Kulaklık çıkıp takılınca ya da bilgisayar uyanınca Ses Paneli kendiliğinden yeniden bağlanır; arkadaşların seni duymaya devam eder.", git: "soundpad" },
+      { yazi: "Ses Paneli'nde mikrofon değiştirince hemen geçer." },
+      { yazi: "Sesle yazma takılırsa söylediğin kaybolmaz, bir kez daha denenir." },
+    ],
+  },
+  {
     v: 325, tarih: "2026-12-23", baslik: "Ders kaydı yarıda kalsa da kaybolmaz", nerede: "uygulama",
     maddeler: [
       { yazi: "Ders sürerken elektrik gider ya da uygulama kapanırsa, o ana kadarki yazı sonraki açılışta Notlar'a konur.", git: "notes" },

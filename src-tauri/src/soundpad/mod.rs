@@ -294,6 +294,8 @@ pub enum Cmd {
     },
     Stop(Option<String>),
     Levels(Levels),
+    /// Panelde seçilen mikrofon (boş: Windows'un varsayılanı).
+    Mikrofon(String),
     Quit,
 }
 
@@ -372,7 +374,8 @@ impl Soundpad {
             Some(e) if e.alive.load(Ordering::SeqCst) => (
                 true,
                 e.playing.lock().map(|p| p.clone()).unwrap_or_default(),
-                None,
+                // Aygıt koptuysa motor yeniden bağlanana kadar nedeni.
+                e.error.lock().ok().and_then(|x| x.clone()),
             ),
             Some(e) => (
                 false,
@@ -384,10 +387,10 @@ impl Soundpad {
         if !running && inner.engine.is_some() {
             inner.engine = None;
         }
-        let error = error.or_else(|| inner.error.clone());
-        if error.is_some() {
+        if !running && error.is_some() {
             inner.error = error.clone();
         }
+        let error = error.or_else(|| inner.error.clone());
         let missing = config
             .pads
             .iter()
@@ -455,6 +458,7 @@ impl Soundpad {
             if alive {
                 if let Some(e) = &inner.engine {
                     let _ = e.tx.send(Cmd::Levels(Levels::of(config)));
+                    let _ = e.tx.send(Cmd::Mikrofon(config.mic_id.clone()));
                 }
             } else {
                 inner.engine = None;
@@ -631,6 +635,9 @@ impl Soundpad {
                 .clone()
                 .unwrap_or("Ses Paneli çalışmıyor".into())
         })?;
+        if let Some(e) = engine.error.lock().ok().and_then(|x| x.clone()) {
+            return Err(e);
+        }
         engine
             .tx
             .send(Cmd::Play {
@@ -801,20 +808,13 @@ pub fn to_i16(x: f32) -> i16 {
 
 #[cfg(windows)]
 fn start(app: &AppHandle, config: &Config) -> Result<Engine, String> {
-    let devs = devices();
-    let cable = devs.cable.ok_or(
-        "Sanal ses kablosu (VB-CABLE) bulunamadı. Kurulumu Ses Paneli sayfasında anlatılıyor.",
-    )?;
-    let mic = if !config.mic_id.is_empty() && devs.inputs.iter().any(|d| d.id == config.mic_id) {
-        Some(config.mic_id.clone())
-    } else {
-        // Varsayılan mikrofon kabloysa (VB-CABLE kurulunca Windows bazen yapar) gerçek bir mikrofon seçilir.
-        devs.inputs
-            .iter()
-            .find(|d| d.is_default && !d.virtual_cable)
-            .or_else(|| devs.inputs.iter().find(|d| !d.virtual_cable))
-            .map(|d| d.id.clone())
-    };
+    if devices().cable.is_none() {
+        return Err(
+            "Sanal ses kablosu (VB-CABLE) bulunamadı. Kurulumu Ses Paneli sayfasında anlatılıyor."
+                .into(),
+        );
+    }
+    let mic = config.mic_id.clone();
     let (tx, rx) = std::sync::mpsc::channel();
     let playing = Arc::new(Mutex::new(Vec::new()));
     let alive = Arc::new(AtomicBool::new(true));
@@ -829,7 +829,7 @@ fn start(app: &AppHandle, config: &Config) -> Result<Engine, String> {
     let levels = Levels::of(config);
     std::thread::Builder::new()
         .name("ses-paneli".into())
-        .spawn(move || win::run(cable.id, mic, levels, rx, shared, ready_tx))
+        .spawn(move || win::run(mic, levels, rx, shared, ready_tx))
         .map_err(|e| e.to_string())?;
     match ready_rx.recv_timeout(std::time::Duration::from_secs(5)) {
         Ok(Ok(())) => Ok(Engine {
@@ -851,6 +851,19 @@ fn start(_app: &AppHandle, _config: &Config) -> Result<Engine, String> {
 #[cfg(windows)]
 pub fn devices() -> Devices {
     win::devices().unwrap_or_default()
+}
+
+/// Kabloya verilecek mikrofon: panelde seçilen takılıysa o, yoksa Windows'un varsayılanı. Varsayılan kabloysa
+/// (VB-CABLE kurulunca Windows bazen yapar) gerçek bir mikrofon.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn kullanilacak_mikrofon(d: &Devices, secili: &str) -> Option<String> {
+    let gercek = || d.inputs.iter().filter(|i| !i.virtual_cable);
+    d.inputs
+        .iter()
+        .find(|i| i.id == secili)
+        .or_else(|| gercek().find(|i| i.is_default))
+        .or_else(|| gercek().next())
+        .map(|i| i.id.clone())
 }
 
 /// Varsayılan mikrofon sanal kabloysa yerine konacak gerçek mikrofon: panelde seçilen, yoksa ilk gerçek aygıt.
@@ -888,7 +901,23 @@ pub fn start_saved(app: &AppHandle) {
     let config = config(app);
     if config.enabled {
         let app = app.clone();
-        std::thread::spawn(move || app.state::<Soundpad>().apply(&app, &config));
+        std::thread::spawn(move || {
+            app.state::<Soundpad>().apply(&app, &config);
+            // Windows yeni açıldıysa ses aygıtları geç gelebilir: bir dakika boyunca yeniden denenir.
+            for _ in 0..6 {
+                if app.state::<Soundpad>().lock().engine.is_some() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_secs(10));
+                let config = self::config(&app);
+                if !config.enabled {
+                    break;
+                }
+                if app.state::<Soundpad>().lock().engine.is_none() {
+                    app.state::<Soundpad>().apply(&app, &config);
+                }
+            }
+        });
     }
 }
 
@@ -926,6 +955,14 @@ mod tests {
         assert_eq!(gercek_mikrofon(&d, "k").as_deref(), Some("a"));
         d.default_input_is_cable = false;
         assert_eq!(gercek_mikrofon(&d, "b"), None);
+        // Motorun mikrofonu: seçilen takılıysa o; değilse varsayılan; varsayılan kabloysa ilk gerçek aygıt.
+        assert_eq!(kullanilacak_mikrofon(&d, "b").as_deref(), Some("b"));
+        assert_eq!(kullanilacak_mikrofon(&d, "cikarildi").as_deref(), Some("a"));
+        d.inputs[0].is_default = false;
+        d.inputs[2].is_default = true;
+        assert_eq!(kullanilacak_mikrofon(&d, "").as_deref(), Some("b"));
+        d.inputs.truncate(1);
+        assert_eq!(kullanilacak_mikrofon(&d, "b"), None);
     }
 
     #[test]

@@ -198,10 +198,10 @@
       <div>
         <h2 class="h2">Ses Paneli</h2>
         <p class="sub small">
-          {#if st?.running}
-            Açık. Tuşa basınca ses mikrofondan çalar. Discord'da mikrofon olarak <b>{devices?.cableMic || "CABLE Output"}</b> seçili olmalı.<Bilgi>Aynı şey oyunun içindeki sesli sohbet için de geçerli. VALORANT'ta: Ayarlar → Ses → Sesli Sohbet → Giriş Aygıtı.</Bilgi>
-          {:else if st?.error && cfg?.enabled}
+          {#if st?.error && cfg?.enabled}
             <span class="bad">{st.error}</span>
+          {:else if st?.running}
+            Açık. Tuşa basınca ses mikrofondan çalar. Discord'da mikrofon olarak <b>{devices?.cableMic || "CABLE Output"}</b> seçili olmalı.<Bilgi>Aynı şey oyunun içindeki sesli sohbet için de geçerli. VALORANT'ta: Ayarlar → Ses → Sesli Sohbet → Giriş Aygıtı.</Bilgi>
           {:else}
             Kapalı. Açınca seçtiğin tuşlar çalışır; kapalıyken mikrofonun hiç dinlenmez.
           {/if}

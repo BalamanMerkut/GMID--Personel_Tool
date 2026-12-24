@@ -165,40 +165,125 @@ unsafe fn write(render: &IAudioRenderClient, mono: &[f32]) -> WinResult<()> {
     render.ReleaseBuffer(n as u32, 0)
 }
 
-/// Motor iş parçacığı. Açılış sonucu `ready` ile bildirilir; sonra komutlar bitene ya da aygıt
-/// kaybolana kadar döner.
+/// Motorun dönüş nedeni.
+enum Bitis {
+    Kapat,
+    /// Aygıtlar değişti (kulaklık takıldı, mikrofon geri geldi, başka mikrofon seçildi): yeniden kurulur.
+    Yenile,
+}
+
+/// Motor iş parçacığı. Açılış sonucu `ready` ile bildirilir; sonra `Quit` gelene kadar sürer. Aygıt kaybolursa
+/// (kulaklık çıktı, bilgisayar uyudu) 2 sn'de bir yeniden bağlanır: Discord'un mikrofonu sanal kablo olduğu
+/// için motor durursa karşı taraf kullanıcıyı duyamaz.
 pub fn run(
-    cable_id: String,
-    mic_id: Option<String>,
-    levels: Levels,
+    mut secili: String,
+    mut levels: Levels,
     rx: Receiver<Cmd>,
     shared: Shared,
     ready: Sender<Result<(), String>>,
 ) {
-    let result = unsafe { engine(&cable_id, mic_id.as_deref(), levels, &rx, &shared, &ready) };
+    let mut ready = Some(ready);
+    let mut voices: Vec<Voice> = Vec::new();
+    loop {
+        match unsafe {
+            engine(
+                &mut secili,
+                &mut levels,
+                &rx,
+                &shared,
+                &mut ready,
+                &mut voices,
+            )
+        } {
+            Ok(Bitis::Kapat) => break,
+            Ok(Bitis::Yenile) => continue,
+            Err(e) => {
+                let hata = |m: String| {
+                    *shared.error.lock().unwrap_or_else(|e| e.into_inner()) = Some(m);
+                };
+                // Açılışta düştüyse bekleyen tarafa bildirilir, sürdürülmez.
+                if let Some(r) = ready.take() {
+                    let msg = format!("Ses aygıtı açılamadı: {e}");
+                    crate::log!("Ses Paneli: {msg}");
+                    let _ = r.send(Err(msg.clone()));
+                    hata(msg);
+                    break;
+                }
+                voices.clear();
+                if let Ok(mut p) = shared.playing.lock() {
+                    p.clear();
+                }
+                let ilk = shared
+                    .error
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .is_none();
+                if ilk {
+                    crate::log!("Ses Paneli: aygıt kayboldu ({e}); yeniden bağlanılıyor");
+                    hata("Ses aygıtının bağlantısı koptu; yeniden bağlanılıyor.".into());
+                    let _ = shared.app.emit("soundpad-changed", ());
+                }
+                if !bekle(&rx, &mut secili, &mut levels) {
+                    break;
+                }
+            }
+        }
+    }
     shared.alive.store(false, Ordering::SeqCst);
     if let Ok(mut p) = shared.playing.lock() {
         p.clear();
     }
-    if let Err(e) = result {
-        let msg = format!("Ses aygıtı kayboldu ya da açılamadı: {e}");
-        crate::log!("Ses Paneli: {msg}");
-        // Açılışta düştüyse bekleyen tarafa da bildirilir.
-        let _ = ready.send(Err(msg.clone()));
-        *shared.error.lock().unwrap_or_else(|e| e.into_inner()) = Some(msg);
-    }
     let _ = shared.app.emit("soundpad-changed", ());
 }
 
+/// Aygıt yokken 2 sn bekler, gelen ayarları alır. `false`: panel kapatıldı.
+fn bekle(rx: &Receiver<Cmd>, secili: &mut String, levels: &mut Levels) -> bool {
+    use std::sync::mpsc::RecvTimeoutError;
+    let son = std::time::Instant::now() + Duration::from_secs(2);
+    loop {
+        match rx.recv_timeout(son.saturating_duration_since(std::time::Instant::now())) {
+            Ok(Cmd::Levels(l)) => *levels = l,
+            Ok(Cmd::Mikrofon(m)) => *secili = m,
+            Ok(Cmd::Play { .. } | Cmd::Stop(_)) => {}
+            Ok(Cmd::Quit) | Err(RecvTimeoutError::Disconnected) => return false,
+            Err(RecvTimeoutError::Timeout) => return true,
+        }
+    }
+}
+
+/// Windows'un varsayılan çıkışı ve mikrofonu (değişti mi diye bakmak için).
+unsafe fn varsayilanlar(en: &IMMDeviceEnumerator) -> [Option<String>; 2] {
+    [eRender, eCapture].map(|f| {
+        en.GetDefaultAudioEndpoint(f, eConsole)
+            .ok()
+            .and_then(|d| device_id(&d).ok())
+    })
+}
+
+unsafe fn takili(en: &IMMDeviceEnumerator, id: &str) -> bool {
+    en.GetDevice(&HSTRING::from(id))
+        .and_then(|d| d.GetState())
+        .is_ok_and(|s| s == DEVICE_STATE_ACTIVE)
+}
+
 unsafe fn engine(
-    cable_id: &str,
-    mic_id: Option<&str>,
-    mut levels: Levels,
+    secili: &mut String,
+    levels: &mut Levels,
     rx: &Receiver<Cmd>,
     shared: &Shared,
-    ready: &Sender<Result<(), String>>,
-) -> WinResult<()> {
+    ready: &mut Option<Sender<Result<(), String>>>,
+    voices: &mut Vec<Voice>,
+) -> WinResult<Bitis> {
+    let devs = devices()?;
+    let kablo = devs
+        .cable
+        .as_ref()
+        .map(|c| c.id.clone())
+        .unwrap_or_default();
+    let cable_id = kablo.as_str();
+    let mic_id = super::kullanilacak_mikrofon(&devs, secili);
     let en = enumerator()?;
+    let varsayilan = varsayilanlar(&en);
     let cable_dev = en.GetDevice(&HSTRING::from(cable_id))?;
     let cable = open(&cable_dev, 2)?;
     let cable_out: IAudioRenderClient = cable.client.GetService()?;
@@ -220,6 +305,7 @@ unsafe fn engine(
 
     // Gerçek mikrofon (izin yoksa ya da yoksa sesler yine de gider).
     let mic = mic_id
+        .as_deref()
         .and_then(|id| en.GetDevice(&HSTRING::from(id)).ok())
         .and_then(|d| match open(&d, 1) {
             Ok(s) => {
@@ -239,9 +325,22 @@ unsafe fn engine(
     if let Some((s, _)) = &mic {
         s.client.Start()?;
     }
-    let _ = ready.send(Ok(()));
+    if let Some(r) = ready.take() {
+        let _ = r.send(Ok(()));
+    }
+    // Yeniden bağlanıldıysa uyarı kalkar.
+    if shared
+        .error
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take()
+        .is_some()
+    {
+        crate::log!("Ses Paneli: yeniden bağlandı");
+        let _ = shared.app.emit("soundpad-changed", ());
+    }
+    let mut bakis = std::time::Instant::now();
 
-    let mut voices: Vec<Voice> = Vec::new();
     let mut mic_q: VecDeque<f32> = VecDeque::with_capacity(frames(MIC_MAX_MS) * 2);
     let mut last_playing: Vec<String> = Vec::new();
     let mut buf: Vec<f32> = Vec::with_capacity(frames(TARGET_MS));
@@ -274,8 +373,14 @@ unsafe fn engine(
                 Ok(Cmd::Stop(None)) => voices.clear(),
                 Ok(Cmd::Stop(Some(id))) => voices.retain(|v| v.id != id),
                 Ok(Cmd::Levels(l)) => {
-                    levels = l;
+                    *levels = l;
                     fx.set(l.voice);
+                }
+                Ok(Cmd::Mikrofon(m)) => {
+                    if *secili != m {
+                        *secili = m;
+                        return Ok(Bitis::Yenile);
+                    }
                 }
                 Ok(Cmd::Quit) | Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     let _ = cable.client.Stop();
@@ -285,9 +390,20 @@ unsafe fn engine(
                     if let Some((s, _)) = &mic {
                         let _ = s.client.Stop();
                     }
-                    return Ok(());
+                    return Ok(Bitis::Kapat);
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => break,
+            }
+        }
+
+        // Varsayılan aygıt değiştiyse ya da çıkarılan seçili mikrofon geri geldiyse yeniden kurulur.
+        if bakis.elapsed() >= Duration::from_secs(3) {
+            bakis = std::time::Instant::now();
+            if varsayilanlar(&en) != varsayilan
+                || (!secili.is_empty() && mic_id.as_deref() != Some(secili) && takili(&en, secili))
+            {
+                crate::log!("Ses Paneli: ses aygıtı değişti, yeniden kuruluyor");
+                return Ok(Bitis::Yenile);
             }
         }
 

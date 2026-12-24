@@ -848,14 +848,25 @@ fn run(
     if loading {
         crate::overlay::dictation_view(app, "loading", 0);
     }
-    let heard = d
-        .engine
-        .transcribe(
+    let wav = to_wav(&samples);
+    let yaz = || {
+        d.engine.transcribe(
             dir.root(),
             &for_dictation(dir.root(), &s.whisper),
-            &to_wav(&samples),
+            &wav,
             &whisper_prompt(&s),
         )
+    };
+    let heard = yaz()
+        .or_else(|e| {
+            // Whisper takıldıysa söylenen kaybolmasın: yeniden başlayan sunucuda bir kez daha denenir.
+            if e == "WHISPER_MISSING" {
+                return Err(e);
+            }
+            crate::log!("Sesle yazma: yeniden deneniyor ({e})");
+            crate::overlay::dictation_view(app, "loading", 0);
+            yaz()
+        })
         .map_err(|e| {
             if e == "WHISPER_MISSING" {
                 "Whisper modeli kurulu değil (Ayarlar → Ses ve mikrofon → Sesle yazma).".to_string()

@@ -753,3 +753,8 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 - [ ] Ders kaydederken mikrofonu çıkarıp tak: uyarı çıkmalı, takınca kayıt sürmeli.
 - [ ] Ders sürerken Görev Yöneticisi'nden GMID'i kapat, yeniden aç: yazı Notlar'da olmalı.
+
+## v0.326 · Ses Paneli
+
+- [ ] Panel açıkken kulaklığı çıkar, tak: birkaç saniyede arkadaşların seni yine duymalı.
+- [ ] Bilgisayarı uyut, uyandır: aynı şekilde.
