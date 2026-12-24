@@ -865,3 +865,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 
 - [ ] Giriş Salonu'ndaki oyun sonu özetinde oyunun kapağı görünüyor mu?
 - [ ] Aylık Özet > Hikâyeyi aç: oyun odasında kapaklar görünüyor mu?
+
+## v0.351 · Oyun yükü özeti
+
+- [ ] Oyundan çıkınca Oyun Modu > Özeti kopyala'ya bas, sohbete yapıştır.

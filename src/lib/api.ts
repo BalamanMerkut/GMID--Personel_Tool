@@ -52,6 +52,11 @@ export async function call<T>(cmd: string, args: Record<string, unknown> = {}): 
   return mock.handle(cmd, args) as Promise<T>;
 }
 
+declare global {
+  /** Yalnız tarayıcı denemesinde: örnek dosya yolu → gösterilebilir resim (bkz. mock.ts). */
+  var gmidResim: Record<string, string> | undefined;
+}
+
 export const api = {
   getSettings: (): Promise<Record<string, string>> =>
     inTauri ? invoke("get_settings") : Promise.resolve(browserStore()),
@@ -148,7 +153,7 @@ export const api = {
   },
 
   /** Diskteki bir dosyayı arayüzde gösterilebilir adrese çevirir. */
-  fileSrc: (path: string): string => (inTauri ? convertFileSrc(path) : path),
+  fileSrc: (path: string): string => (inTauri ? convertFileSrc(path) : (globalThis.gmidResim?.[path] ?? path)),
   /** Kapak ve küçük resimler: internet adresi olduğu gibi, bilgisayardaki dosya yolu gösterilebilir adrese çevrilir. */
   resim: (p: string | null | undefined): string | null => (!p ? null : /^(https?:|data:|blob:)/.test(p) ? p : api.fileSrc(p)),
 

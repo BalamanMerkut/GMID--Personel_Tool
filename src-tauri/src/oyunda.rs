@@ -30,7 +30,7 @@ const OLCUM: Duration = Duration::from_secs(3);
 static ETKIN: AtomicBool = AtomicBool::new(false);
 
 /// Aynı ölçümlerde oyun ve GMID dışındaki programların ortalaması; adları saklanmaz, GMID kapanınca silinir.
-static DIGERLERI: Mutex<Vec<Yuk>> = Mutex::new(Vec::new());
+static DIGERLERI: Mutex<Option<Vec<Yuk>>> = Mutex::new(None);
 
 pub fn etkin() -> bool {
     ETKIN.load(Ordering::Relaxed)
@@ -76,7 +76,9 @@ pub struct Karar {
 /// Ekran kartının ya da işlemcinin bu kadarı (yüzde) oyunda fark edilebilir.
 const BELIRGIN: f32 = 8.0;
 
-fn karar(r: &Rapor, digerleri: &[Yuk]) -> Option<Karar> {
+///
+/// `digerleri` `None`: GMID o oyundan sonra yeniden açıldı, öbür programlar artık bilinmiyor; onlar hakkında bir şey denmez.
+fn karar(r: &Rapor, digerleri: Option<&[Yuk]>) -> Option<Karar> {
     if r.olcum == 0 {
         return None;
     }
@@ -85,6 +87,7 @@ fn karar(r: &Rapor, digerleri: &[Yuk]) -> Option<Karar> {
     let islemci: f32 = r.yuk.iter().map(|y| y.islemci).sum();
     let gmid = ekran.max(islemci);
     let baska = digerleri
+        .unwrap_or_default()
         .iter()
         .max_by(|a, b| en_cok(a).total_cmp(&en_cok(b)))
         .filter(|y| en_cok(y) >= BELIRGIN);
@@ -105,7 +108,12 @@ fn karar(r: &Rapor, digerleri: &[Yuk]) -> Option<Karar> {
         _ => {
             return Some(Karar {
                 iyi: true,
-                yazi: "Arkada oyununu belirgin yoran bir program görünmedi.".into(),
+                yazi: if digerleri.is_some() {
+                    "Arkada oyununu belirgin yoran bir program görünmedi."
+                } else {
+                    "GMID oyununu belirgin yormamış."
+                }
+                .into(),
             })
         }
     };
@@ -118,7 +126,7 @@ fn bildir(app: &AppHandle, r: &Rapor) {
     let db = app.state::<Db>();
     let l = DIGERLERI.lock().unwrap_or_else(|e| e.into_inner()).clone();
     // Kısa oyunda ölçüm az, sonuç yanıltıcı olabilir.
-    let Some(k) = karar(r, &l).filter(|k| !k.iyi && r.olcum >= 5) else {
+    let Some(k) = karar(r, l.as_deref()).filter(|k| !k.iyi && r.olcum >= 5) else {
         return;
     };
     if db.setting_json::<i64>(BILDIRIM) == Some(gun) {
@@ -130,14 +138,18 @@ fn bildir(app: &AppHandle, r: &Rapor) {
 
 pub fn durum(app: &AppHandle) -> Durum {
     let son: Option<Rapor> = app.state::<Db>().setting_json(SON);
-    let digerleri = digerleri(&DIGERLERI.lock().unwrap_or_else(|e| e.into_inner()));
+    let digerleri = DIGERLERI
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_deref()
+        .map(digerleri);
     Durum {
-        karar: son.as_ref().and_then(|r| karar(r, &digerleri)),
+        karar: son.as_ref().and_then(|r| karar(r, digerleri.as_deref())),
         hafif: hafif(app),
         etkin: etkin(),
         oyun: crate::panel::oyun_acik(app).then(|| oyun_adi(app)),
         son,
-        digerleri,
+        digerleri: digerleri.unwrap_or_default(),
     }
 }
 
@@ -324,7 +336,7 @@ pub fn start_watch(app: &AppHandle) {
                 }
                 let simdi = Instant::now();
                 let (basla, sonraki, rapor) = oyun.get_or_insert_with(|| {
-                    DIGERLERI.lock().unwrap_or_else(|e| e.into_inner()).clear();
+                    *DIGERLERI.lock().unwrap_or_else(|e| e.into_inner()) = Some(Vec::new());
                     let r = Rapor {
                         at: 0,
                         oyun: oyun_adi(&app),
@@ -349,7 +361,10 @@ pub fn start_watch(app: &AppHandle) {
                     .surecler(&app.state::<Db>());
                 oyunlar.extend(crate::games::procs::tam_ekran_oyun());
                 ortala(
-                    &mut DIGERLERI.lock().unwrap_or_else(|e| e.into_inner()),
+                    DIGERLERI
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .get_or_insert_with(Vec::new),
                     rapor.olcum,
                     &yabancilar(hepsi, &oyunlar),
                 );
@@ -403,17 +418,20 @@ mod tests {
             yuk,
         };
         let az = r(vec![y("Klip kaydı", 0.5, 3.0)]);
-        assert!(karar(&az, &[]).unwrap().iyi);
-        let k = karar(&az, &[y("Discord", 9.0, 1.0), y("Chrome", 3.0, 14.6)]).unwrap();
+        assert!(karar(&az, Some(&[])).unwrap().yazi.starts_with("Arkada"));
+        // Yeniden açılınca öbür programlar bilinmez: onlar için söz verilmez.
+        let k = karar(&az, None).unwrap();
+        assert!(k.iyi && k.yazi.starts_with("GMID"), "{k:?}");
+        let k = karar(&az, Some(&[y("Discord", 9.0, 1.0), y("Chrome", 3.0, 14.6)])).unwrap();
         assert_eq!(k.yazi, "Arkada en çok Chrome yormuş (ekran kartı %15).");
         // Parçaların toplamı belirginse GMID kendini saklamaz.
         let cok = r(vec![
             y("Klip kaydı", 0.5, 7.0),
             y("GMID pencereleri", 0.1, 5.0),
         ]);
-        let k = karar(&cok, &[y("Chrome", 1.0, 9.0)]).unwrap();
+        let k = karar(&cok, Some(&[y("Chrome", 1.0, 9.0)])).unwrap();
         assert!(!k.iyi && k.yazi.contains("Klip kaydı"), "{k:?}");
-        assert!(karar(&Rapor { olcum: 0, ..cok }, &[]).is_none());
+        assert!(karar(&Rapor { olcum: 0, ..cok }, Some(&[])).is_none());
     }
 
     #[test]

@@ -131,7 +131,13 @@ const statuses: Record<string, ServerStatus> = {
 };
 
 // ---- İndirici ----
-const thumb = (a: string, b: string, t: string) =>
+/** Kapaklar gerçek uygulamadaki gibi dosya yoludur; yalnız `api.fileSrc` gösterilebilir adrese çevirir. */
+const thumb = (a: string, b: string, t: string) => {
+  const yol = `C:\\Kapaklar\\${`${a}${b}${t}`.replace(/[^a-z0-9]/gi, "_")}.jpg`;
+  (globalThis.gmidResim ??= {})[yol] = resimCiz(a, b, t);
+  return yol;
+};
+const resimCiz = (a: string, b: string, t: string) =>
   "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="320" height="180" fill="url(#g)"/><text x="20" y="160" font-family="Segoe UI,sans-serif" font-size="22" font-weight="700" fill="rgba(255,255,255,.85)">${t}</text></svg>`);
 const toolsReady = !new URLSearchParams(location.search).has("tools");
 const dl = (o: Partial<Download>): Download => ({
@@ -431,7 +437,7 @@ const mixApps = [
 const day = 86_400_000;
 const gw = (id: string, title: string, store: string, platforms: string, worth: string | null, ends: number | null, color: string, upcoming = false) => ({
   id, title, store, platforms, worth, ends, upcoming, starts: upcoming ? now() + 4 * day : now() - day,
-  image: thumb(color, "#121417", title.toUpperCase()), url: "https://store.epicgames.com/tr/free-games",
+  image: resimCiz(color, "#121417", title.toUpperCase()), url: "https://store.epicgames.com/tr/free-games",
 });
 let dealsSnap = {
   free: [
@@ -1392,7 +1398,7 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
     case "follow_add":
       if (!followed.some((f) => f.appid === a.appid))
         followed.push({ appid: a.appid as number, name: a.name as string, checked: now(), error: null, updates: a.appid === 2 ? [
-          { gid: "v1", title: "OPERATION NIGHTFALL Tanıtımını İzleyin ve Yeni Bir Oyuncu Kartı Alın", url: "https://playvalorant.com/tr-tr/news/", date: Math.floor(Date.now() / 1000) - 12 * 86400, summary: "Yeni operasyonun tanıtımı yayında.", kind: "season", image: thumb("#7a1c2a", "#120a10", "VALORANT") },
+          { gid: "v1", title: "OPERATION NIGHTFALL Tanıtımını İzleyin ve Yeni Bir Oyuncu Kartı Alın", url: "https://playvalorant.com/tr-tr/news/", date: Math.floor(Date.now() / 1000) - 12 * 86400, summary: "Yeni operasyonun tanıtımı yayında.", kind: "season", image: resimCiz("#7a1c2a", "#120a10", "VALORANT") },
           { gid: "v2", title: "VALORANT 13.11 Yama Notları", url: "https://playvalorant.com/tr-tr/news/", date: Math.floor(Date.now() / 1000) - 22 * 86400, summary: "Ajan dengeleri ve hata düzeltmeleri.", kind: "patch" },
         ] : [
           { gid: String(Date.now()), title: "Yeni güncelleme", url: "https://store.steampowered.com", date: Math.floor(Date.now() / 1000) - 3600, summary: "Hata düzeltmeleri ve denge değişiklikleri.", kind: "patch" },
@@ -1664,10 +1670,10 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
     case "games_store_search": {
       const t = String(a.term).toLocaleLowerCase("tr-TR");
       return [
-        { appid: 1086940, name: "Baldur's Gate 3", image: thumb("#6a3a2a", "#121417", "BG3") },
-        { appid: 367520, name: "Hollow Knight", image: thumb("#4a6a9a", "#121417", "HK") },
-        { appid: 1145360, name: "Hades", image: thumb("#a84838", "#121417", "HADES") },
-        { appid: 504230, name: "Celeste", image: thumb("#8a4a9a", "#121417", "CELESTE") },
+        { appid: 1086940, name: "Baldur's Gate 3", image: resimCiz("#6a3a2a", "#121417", "BG3") },
+        { appid: 367520, name: "Hollow Knight", image: resimCiz("#4a6a9a", "#121417", "HK") },
+        { appid: 1145360, name: "Hades", image: resimCiz("#a84838", "#121417", "HADES") },
+        { appid: 504230, name: "Celeste", image: resimCiz("#8a4a9a", "#121417", "CELESTE") },
       ].filter((h) => h.name.toLocaleLowerCase("tr-TR").includes(t));
     }
     case "games_add_archive": {

@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 351, tarih: "2026-12-24", baslik: "Oyun yükünü tek tıkla kopyala", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Oyun Modu'nda \"Özeti kopyala\": son oyunda GMID'in ve diğer programların yükü yazı olarak kopyalanır.", git: "gamemode" },
+      { yazi: "GMID yeniden açıldıktan sonra, artık bilmediği programlar için \"yoran yok\" demiyor.", git: "gamemode" },
+    ],
+  },
+  {
     v: 350, tarih: "2026-12-24", baslik: "Kapak resimleri yerine oturdu", nerede: "uygulama",
     maddeler: [
       { yazi: "Oyun sonu özetinde, Kaldığın yer'de, zilde ve yıl hikâyesinde kırık görünen oyun kapakları düzeldi; dosyası silinmişse yerine simge çıkıyor.", git: "home" },
