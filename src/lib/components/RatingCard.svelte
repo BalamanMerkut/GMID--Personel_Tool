@@ -4,6 +4,7 @@
   //  • İstiyorum / İzlenecek: puan yok; neden istediğin ve notlar
   //  • Diğerleri: 5 kısa soru (7'den başlar), otomatik genel puan (±1), tek cümle, tavsiye, notlar;
   //    filmde nerede/kiminle izlendi, dizide nerede kaldın. Aynı şeyi yeniden puanlamak öncekini günceller.
+  import { pencere } from "../pencere";
   import { untrack } from "svelte";
   import { api } from "../api";
   import { gelistiriciler } from "../kunye";
@@ -156,9 +157,7 @@
   const num = (v: string) => (v.trim() === "" ? null : Math.max(0, Math.round(Number(v))) || null);
 </script>
 
-<svelte:window onkeydown={(e) => e.key === "Escape" && close()} />
-
-<div class="back" role="presentation" onclick={(e) => e.target === e.currentTarget && close()}>
+<div class="back" role="presentation" use:pencere={close} onclick={(e) => e.target === e.currentTarget && close()}>
   <div class="card panel" role="dialog" aria-label={`${subj.name} puanla`}>
     <div class="head">
       {#if cover}<img class="cv" src={cover} alt="" />{/if}

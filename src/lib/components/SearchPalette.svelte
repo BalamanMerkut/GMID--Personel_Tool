@@ -2,6 +2,7 @@
 <script lang="ts">
   // Her şeyde tek arama (Ctrl+K): ekranlar ve ayarlar burada, notlar/oyunlar/filmler/videolar/klipler çekirdekte aranır.
   // Ok tuşlarıyla gezilir, Enter açar, Esc kapatır.
+  import { pencere } from "../pencere";
   import { tick } from "svelte";
   import { api } from "../api";
   import { requestFocus } from "../focus.svelte";
@@ -158,7 +159,7 @@
 </script>
 
 {#if open}
-  <div class="back" role="presentation" onclick={(e) => e.target === e.currentTarget && close()}>
+  <div class="back" role="presentation" use:pencere={close} onclick={(e) => e.target === e.currentTarget && close()}>
     <div class="pal" role="dialog" aria-label="Ara">
       <label class="field">
         <Icon name="search" size={18} />

@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 356, tarih: "2026-12-24", baslik: "Esc her pencereyi kapatır", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Kütüphane, Puanlarım, Film ve Dizi, Sunucular ve Program Kaldırıcı'daki pencereler artık Esc ile kapanıyor; üst üste açıksa yalnız en üstteki kapanır.", git: "library" },
+      { yazi: "\"Film ekle\", \"Oyun puanla\" ve \"Sunucu ekle\" açılınca hemen yazmaya başlayabilirsin.", git: "films" },
+      { yazi: "\"Bana bir film seç\" dönerken kapatınca pencere kendi kendine geri açılmıyor.", git: "films" },
+    ],
+  },
+  {
     v: 355, tarih: "2026-12-24", baslik: "Oyunun üstünde ne duruyor", nerede: "uygulama",
     maddeler: [
       { yazi: "Oyun Modu artık oyunun üstünde duran pencereleri de söylüyor (Discord ya da NVIDIA katmanı gibi); bunlar FPS'i düşürebilir ama ekran kartı yüzdesinde görünmez.", git: "gamemode" },

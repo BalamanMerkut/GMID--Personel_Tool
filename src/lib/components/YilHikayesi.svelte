@@ -2,6 +2,7 @@
 <script lang="ts">
   // Dönemin hikâyesi: malikânenin odalarında tam ekran bir gezinti. Verisi olmayan oda atlanır, sonda paylaşım kartı var.
   // Hareketler bir kez oynar (bitince ekran kartı boşa çalışmaz).
+  import { pencere } from "../pencere";
   import { onMount } from "svelte";
   import logoUrl from "../../assets/gmid-logo.webp";
   import { api } from "../api";
@@ -36,7 +37,7 @@
 
   const git = (n: number) => (i = Math.max(0, Math.min(odalar.length - 1, n)));
   function tus(e: KeyboardEvent) {
-    const yap = { ArrowRight: () => git(i + 1), ArrowLeft: () => git(i - 1), Escape: kapat }[e.key];
+    const yap = { ArrowRight: () => git(i + 1), ArrowLeft: () => git(i - 1) }[e.key];
     if (!yap) return;
     e.preventDefault();
     e.stopPropagation();
@@ -107,7 +108,7 @@
   </div>
 {/snippet}
 
-<div class="hikaye o-{oda}" role="dialog" aria-modal="true" aria-label="{baslik} hikâyesi">
+<div class="hikaye o-{oda}" use:pencere={kapat} role="dialog" aria-modal="true" aria-label="{baslik} hikâyesi">
   <header>
     <div class="cizgiler" aria-hidden="true">{#each odalar as o, k (o)}<i class:dolu={k <= i}></i>{/each}</div>
     <span class="sub small">{baslik}</span>

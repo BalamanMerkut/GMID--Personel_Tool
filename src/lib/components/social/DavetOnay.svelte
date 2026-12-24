@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Arkadaşının sunucusuna davet: adres gösterilir, onaylanınca bağlanır.
+  import { pencere } from "../../pencere";
   import Bilgi from "../Bilgi.svelte";
   import { onMount } from "svelte";
   import { nav } from "../../player.svelte";
@@ -34,9 +35,7 @@
   }
 </script>
 
-<svelte:window onkeydown={(e) => e.key === "Escape" && kapat()} />
-
-<div class="perde">
+<div class="perde" use:pencere={kapat}>
   <div class="kart" role="dialog" aria-modal="true" aria-labelledby="davet-baslik">
     <span class="muhur"><Icon name="link" size={26} /></span>
     <h3 id="davet-baslik">{davet.masa ? "Masaya davet" : "Malikâneye davet"}</h3>

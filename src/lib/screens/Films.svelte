@@ -2,6 +2,7 @@
 <script lang="ts">
   // Film & Dizi: izlediğin film ve dizileri 5 kısa soruyla puanla (Puanlarım ile aynı düzen).
   // Bilgiler (Türkçe ad, afiş, özet, yönetmen, oyuncular, tür) Wikipedia ve Wikidata'dan kendiliğinden gelir.
+  import { pencere } from "../pencere";
   import { secAc } from "../sec.svelte";
   import Bilgi from "../components/Bilgi.svelte";
   import { onMount, untrack } from "svelte";
@@ -244,6 +245,8 @@
     let step = 0;
     const steps = Math.min(12, list.length * 3);
     const spin = () => {
+      // Dönerken kapatıldıysa geri açılmasın.
+      if (step && !pick) return void (rolling = false);
       const others = list.length > 1 ? list.filter((i) => i !== pick) : list;
       pick = others[Math.floor(Math.random() * others.length)];
       step++;
@@ -482,7 +485,7 @@
 
 {#if pick}
   {@const p = pick}
-  <div class="back" role="presentation" onclick={(e) => e.target === e.currentTarget && (pick = null)}>
+  <div class="back" role="presentation" use:pencere={() => (pick = null)} onclick={(e) => e.target === e.currentTarget && (pick = null)}>
     <div class="dlg panel pickd" role="dialog" aria-label="Bana bir film seç">
       <span class="sub small up">🎲 {rolling ? "Seçiliyor…" : "Bu akşam bunu izle"}</span>
       <div class="pcv" class:spin={rolling}>
@@ -504,7 +507,7 @@
 {#if detail}
   {@const d = detail}
   {@const rec = recommendOf(d.r.recommend)}
-  <div class="back" role="presentation" onclick={(e) => e.target === e.currentTarget && (detail = null)}>
+  <div class="back" role="presentation" use:pencere={() => (detail = null)} onclick={(e) => e.target === e.currentTarget && (detail = null)}>
     <div class="dlg panel det" role="dialog" aria-label={d.t.name}>
       <div class="dhead">
         {#if src(d.t.poster)}<img class="dcover" src={src(d.t.poster)} alt="" />{/if}
@@ -577,13 +580,13 @@
 {/if}
 
 {#if adding}
-  <div class="back" role="presentation" onclick={(e) => e.target === e.currentTarget && (adding = false)}>
+  <div class="back" role="presentation" use:pencere={() => (adding = false)} onclick={(e) => e.target === e.currentTarget && (adding = false)}>
     <div class="dlg panel" role="dialog" aria-label="Film ya da dizi ekle">
       <div class="spread">
         <h3 class="h2"><Icon name="film" />Hangi film ya da dizi?</h3>
         <button class="x" onclick={() => (adding = false)} title="Kapat"><Icon name="x" size={18} /></button>
       </div>
-      <input class="search wide" type="search" placeholder="Adı (Türkçe ya da orijinal): Inception, Breaking Bad…" bind:value={addSearch} oninput={onAddSearch} />
+      <input class="search wide" data-odak type="search" placeholder="Adı (Türkçe ya da orijinal): Inception, Breaking Bad…" bind:value={addSearch} oninput={onAddSearch} />
       <div class="flist">
         {#if searching}<p class="sub small pad">Aranıyor…</p>{/if}
         {#each hits as h (h.wikiTitle)}

@@ -19,7 +19,7 @@
   const kapat = () => (acik = sabit = false);
 </script>
 
-<svelte:window onkeydown={(e) => e.key === "Escape" && acik && kapat()} onscrollcapture={() => acik && kapat()} />
+<svelte:window onkeydowncapture={(e) => e.key === "Escape" && acik && (e.preventDefault(), kapat())} onscrollcapture={() => acik && kapat()} />
 
 <button
   bind:this={dugme} type="button" class="soru" class:acik aria-label={ad} aria-expanded={acik}

@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Çalma listesi oluştur / düzenle: ad ver, şarkıları işaretle (seçim sırası liste sırası olur).
+  import { pencere } from "../pencere";
   import { untrack } from "svelte";
   import { api } from "../api";
   import { formatDuration } from "../downloads.svelte";
@@ -64,9 +65,7 @@
     d.thumbnail ? (/^(https?:|data:)/.test(d.thumbnail) ? d.thumbnail : api.fileSrc(d.thumbnail)) : "";
 </script>
 
-<svelte:window onkeydown={(e) => e.key === "Escape" && onclose()} />
-
-<div class="back" role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()}>
+<div class="back" role="presentation" use:pencere={onclose} onclick={(e) => e.target === e.currentTarget && onclose()}>
   <div class="dlg panel" role="dialog" aria-label="Çalma listesi">
     <div class="head">
       <h3 class="h2"><Icon name="list" />{existing ? "Listeyi düzenle" : "Yeni çalma listesi"}</h3>

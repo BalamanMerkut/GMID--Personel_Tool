@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // "Bu akşam ne oynasak?" / "Birlikte ne izlesek?": arkadaşlarını seç, ortak listeden oy verin, kazanan sahneye çıksın.
+  import { pencere } from "../../pencere";
   import { onDestroy } from "svelte";
   import { fade, scale } from "svelte/transition";
   import { odaAc } from "../../birlikte.svelte";
@@ -71,8 +72,6 @@
   }
 </script>
 
-<svelte:window onkeydown={(e) => e.key === "Escape" && secKapat()} />
-
 {#snippet aday(a: Aday)}
   {@const verdim = a.oylar.includes(benimId)}
   <button class="ad" class:verdim class:soluk={!verdim && kalan === 0} onclick={() => s && secOy(s, a)} aria-pressed={verdim} title={verdim ? "Oyunu geri al" : "Oy ver"}>
@@ -88,7 +87,7 @@
   </button>
 {/snippet}
 
-<div class="ort" role="presentation" transition:fade={{ duration: 140 }} onclick={(e) => e.target === e.currentTarget && secKapat()}>
+<div class="ort" role="presentation" use:pencere={secKapat} transition:fade={{ duration: 140 }} onclick={(e) => e.target === e.currentTarget && secKapat()}>
   <div class="kart" class:film role="dialog" aria-modal="true" aria-labelledby="sec-b" transition:scale={{ start: 0.97, duration: 180 }}>
     <header>
       {#if film}<span class="perde" aria-hidden="true"></span><span class="perde sag" aria-hidden="true"></span>{/if}

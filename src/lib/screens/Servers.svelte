@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import { pencere } from "../pencere";
   import Bilgi from "../components/Bilgi.svelte";
   import Sekmeler from "../components/Sekmeler.svelte";
   import { onMount } from "svelte";
@@ -516,8 +517,8 @@
 </div>
 
 {#if form}
-  <div class="modal" role="presentation" onclick={(e) => e.target === e.currentTarget && (form = null)}>
-    <form class="panel dialog" onsubmit={save}>
+  <div class="modal" role="presentation" use:pencere={() => (form = null)} onclick={(e) => e.target === e.currentTarget && (form = null)}>
+    <form class="panel dialog" aria-label={form.id ? "Sunucuyu düzenle" : "Sunucu ekle"} onsubmit={save}>
       <h3 class="h2"><Icon name="server" />{form.id ? "Sunucuyu düzenle" : "Sunucu ekle"}</h3>
       <label class="field">
         <span>Oyun</span>
@@ -528,7 +529,7 @@
       <div class="two">
         <label class="field grow">
           <span>Adres (IP ya da alan adı)</span>
-          <input type="text" bind:value={form.host} oninput={onHostInput} placeholder="ör. 185.12.34.56:27015" required />
+          <input type="text" data-odak bind:value={form.host} oninput={onHostInput} placeholder="ör. 185.12.34.56:27015" required />
         </label>
         <label class="field port">
           <span>Port</span>
@@ -574,8 +575,8 @@
 {/if}
 
 {#if needExe}
-  <div class="modal" role="presentation" onclick={(e) => e.target === e.currentTarget && (needExe = null)}>
-    <div class="panel dialog">
+  <div class="modal" role="presentation" use:pencere={() => (needExe = null)} onclick={(e) => e.target === e.currentTarget && (needExe = null)}>
+    <div class="panel dialog" role="dialog" aria-label="Oyunun yerini göster">
       <h3 class="h2"><Icon name="play" />{needExe.game.name} nerede?</h3>
       <p>
         Oyna'nın oyunu açıp seni doğrudan sunucuya sokabilmesi için <b>{needExe.game.exe}</b> dosyasını bir kez göster.

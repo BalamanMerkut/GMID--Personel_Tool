@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Program Kaldırıcı: programın kendi kaldırıcısı, sonra katı kurallarla artık taraması ve geri alınabilir silme.
+  import { pencere } from "../pencere";
   import Bilgi from "../components/Bilgi.svelte";
   import { onDestroy, onMount } from "svelte";
   import { api, formatSize } from "../api";
@@ -99,6 +100,11 @@
     clearInterval(poll);
     target = null;
     if (result) void load();
+  }
+
+  /** Kaldırma sürerken pencere kapanmaz. */
+  function vazgec() {
+    if (step === "confirm" || step === "done" || step === "results" || step === "stuck") close();
   }
 
   async function start() {
@@ -298,7 +304,7 @@
 {/snippet}
 
 {#if target}
-  <div class="back" role="presentation" onclick={(e) => e.target === e.currentTarget && (step === "confirm" || step === "done" || step === "results" || step === "stuck") && close()}>
+  <div class="back" role="presentation" use:pencere={vazgec} onclick={(e) => e.target === e.currentTarget && vazgec()}>
     <div class="dlg" role="dialog" aria-label="Program kaldır">
       <h3>{@render picon(target, 24)}{target.name}</h3>
 

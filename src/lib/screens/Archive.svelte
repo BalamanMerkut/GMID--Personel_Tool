@@ -2,6 +2,7 @@
 <script lang="ts">
   // Puanlarım: üstte vitrin (en yüksek puanın ve özet), altında üç görünüm: kapaklar, künyeli liste, stüdyolar.
   // "Filtrele" sağdaki kutuyu açar (tür, puan, stüdyo ve kişi, tavsiye, mağaza; her seçeneğin yanında kaç oyun kalacağı).
+  import { pencere } from "../pencere";
   import Bilgi from "../components/Bilgi.svelte";
   import { onMount, untrack } from "svelte";
   import { focus, takeFocus } from "../focus.svelte";
@@ -278,6 +279,8 @@
     let step = 0;
     const steps = Math.min(12, list.length * 3);
     const spin = () => {
+      // Dönerken kapatıldıysa geri açılmasın.
+      if (step && !pick) return void (rolling = false);
       const others = list.length > 1 ? list.filter((i) => i !== pick) : list;
       pick = others[Math.floor(Math.random() * others.length)];
       step++;
@@ -542,7 +545,7 @@
 
 {#if pick}
   {@const p = pick}
-  <div class="back" role="presentation" onclick={(e) => e.target === e.currentTarget && (pick = null)}>
+  <div class="back" role="presentation" use:pencere={() => (pick = null)} onclick={(e) => e.target === e.currentTarget && (pick = null)}>
     <div class="dlg panel pickd" role="dialog" aria-label="Bana bir oyun seç">
       <span class="sub small up">🎲 {rolling ? "Seçiliyor…" : "Bugün bunu oyna"}</span>
       <div class="pcv" class:spin={rolling}>
@@ -565,7 +568,7 @@
 {#if detail}
   {@const d = detail}
   {@const rec = recommendOf(d.r.recommend)}
-  <div class="back" role="presentation" onclick={(e) => e.target === e.currentTarget && (detail = null)}>
+  <div class="back" role="presentation" use:pencere={() => (detail = null)} onclick={(e) => e.target === e.currentTarget && (detail = null)}>
     <div class="dlg panel det" role="dialog" aria-label={d.g.name}>
       <div class="dhead">
         {#if arkaResim(d.g)}<img class="arka" src={arkaResim(d.g)} alt="" />{/if}
@@ -630,7 +633,7 @@
 {/if}
 
 {#if adding}
-  <div class="back" role="presentation" onclick={(e) => e.target === e.currentTarget && (adding = false)}>
+  <div class="back" role="presentation" use:pencere={() => (adding = false)} onclick={(e) => e.target === e.currentTarget && (adding = false)}>
     <div class="dlg panel" role="dialog" aria-label="Oyun puanla">
       <div class="spread">
         <h3 class="h2"><Icon name="star" />Hangi oyunu puanlıyorsun?</h3>
@@ -640,7 +643,7 @@
         <button aria-pressed={addTab === "library"} onclick={() => (addTab = "library")}>Kütüphaneden</button>
         <button aria-pressed={addTab === "steam"} onclick={() => ((addTab = "steam"), onAddSearch())}>Steam'de ara</button>
       </div>
-      <input class="search wide" type="search" placeholder={addTab === "library" ? "Kütüphanede ara…" : "Oyunun adı (ör. Hollow Knight)"} bind:value={addSearch} oninput={onAddSearch} />
+      <input class="search wide" data-odak type="search" placeholder={addTab === "library" ? "Kütüphanede ara…" : "Oyunun adı (ör. Hollow Knight)"} bind:value={addSearch} oninput={onAddSearch} />
       <div class="flist">
         {#if addTab === "library"}
           {#each unratedLibrary as g (g.id)}

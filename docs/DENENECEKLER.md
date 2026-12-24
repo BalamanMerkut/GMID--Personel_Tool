@@ -886,3 +886,7 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 ## v0.355 · Oyunun üstünde ne duruyor
 
 - [ ] En az 5 dakika tam ekran oyna, çık, Oyun Modu → "Oyun açıkken GMID": varsa "Oyunun üstünde duran" satırında program adları yazmalı.
+
+## v0.356 · Esc ile kapatma
+
+- [ ] Kütüphanede bir oyuna tıkla, Esc'ye bas: pencere kapanmalı. Film ve Dizi → Film ekle: tıklamadan yazmaya başla.

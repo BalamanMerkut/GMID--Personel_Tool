@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import { pencere } from "../pencere";
   import Bilgi from "../components/Bilgi.svelte";
   import Sekmeler from "../components/Sekmeler.svelte";
   // Klipler: NVIDIA, Xbox Game Bar, AMD, OBS, Steam, Medal kayıtları oyuna göre. Dosyalar yerinde kalır.
@@ -332,13 +333,8 @@
   }
 
   function onkey(e: KeyboardEvent) {
-    if (sesSec) {
-      if (e.key === "Escape") sesSec = null;
-      return;
-    }
-    if (!view || (e.target as HTMLElement)?.tagName === "INPUT") return;
-    if (e.key === "Escape") view = null;
-    else if (e.key === "ArrowRight") step(1);
+    if (sesSec || !view || (e.target as HTMLElement)?.tagName === "INPUT") return;
+    if (e.key === "ArrowRight") step(1);
     else if (e.key === "ArrowLeft") step(-1);
   }
 </script>
@@ -456,7 +452,7 @@
 {#if view}
   {@const c = view}
   {@const i = filtered.findIndex((x) => x.id === c.id)}
-  <div class="back" role="presentation" onclick={(e) => e.target === e.currentTarget && (view = null)}>
+  <div class="back" role="presentation" use:pencere={() => (view = null)} onclick={(e) => e.target === e.currentTarget && (view = null)}>
     <div class="dlg panel" role="dialog" aria-label={label(c)}>
       <div class="spread">
         <input class="title" bind:value={titleDraft} onblur={() => saveTitle(c)} onkeydown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} aria-label="Ad" />
@@ -527,7 +523,7 @@
 
 {#if sesSec}
   {@const { c, izler } = sesSec}
-  <div class="sesort" role="presentation" onclick={(e) => e.target === e.currentTarget && (sesSec = null)}>
+  <div class="sesort" role="presentation" use:pencere={() => (sesSec = null)} onclick={(e) => e.target === e.currentTarget && (sesSec = null)}>
     <div class="sesdlg panel" role="dialog" aria-label="Hangi sesi düzenleyelim?">
       <h3 class="h2"><Icon name="wave" />Hangi sesi düzenleyelim?</h3>
       <button class="iz" onclick={() => sesiAc(c)}><Icon name="headphones" size={20} /><b>Tüm ses</b><span class="sub small">Klipte duyduğun gibi</span></button>

@@ -4,6 +4,7 @@
   // MB ve netlik yanında yazar), hazırla, sonucu burada izle; beğenmezsen başka seçenekle dene. Kısa seçim = daha
   // net görüntü (aynı boyuta daha az saniye düşer).
   // "sosyal" kipi: aynı kırpma, ama seçenekler yerine ad ve açıklama; GMID Akış'ta paylaşılır (7 gün durur).
+  import { pencere } from "../pencere";
   import Bilgi from "./Bilgi.svelte";
   import { onMount } from "svelte";
   import { api } from "../api";
@@ -345,11 +346,6 @@
   const pct = (t: number) => (duration ? (t / duration) * 100 : 0);
 
   function onkey(e: KeyboardEvent) {
-    if (e.key === "Escape" && progress === null) {
-      e.stopPropagation();
-      onclose();
-      return;
-    }
     const t = e.target as HTMLElement | null;
     if (preview || progress !== null || t?.closest("input, textarea, [contenteditable='true']")) return;
     const k = e.key.toLowerCase();
@@ -369,7 +365,7 @@
 
 <svelte:window onkeydown={onkey} />
 
-<div class="back" role="presentation" onclick={(e) => e.target === e.currentTarget && progress === null && onclose()}>
+<div class="back" role="presentation" use:pencere={() => progress === null && onclose()} onclick={(e) => e.target === e.currentTarget && progress === null && onclose()}>
   <div class="dlg panel" role="dialog" aria-label={sosyalKip ? "Akış'ta paylaş" : "Discord'a hazırla"}>
     <div class="spread">
       <h3 class="h2">

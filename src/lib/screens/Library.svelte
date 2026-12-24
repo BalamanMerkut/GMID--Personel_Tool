@@ -1,5 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
+  import { pencere } from "../pencere";
   import { secAc } from "../sec.svelte";
   import Bilgi from "../components/Bilgi.svelte";
   import Sekmeler from "../components/Sekmeler.svelte";
@@ -288,7 +289,7 @@
 </div>
 
 {#if found}
-  <div class="back" role="presentation" onclick={(e) => e.target === e.currentTarget && (found = null)}>
+  <div class="back" role="presentation" use:pencere={() => (found = null)} onclick={(e) => e.target === e.currentTarget && (found = null)}>
     <div class="dlg panel" role="dialog" aria-label="Bulunan oyunlar">
       <div class="spread">
         <h3 class="h2"><Icon name="search" />Bulunan oyunlar</h3>
@@ -320,7 +321,7 @@
 {/if}
 
 {#if adding}
-  <div class="back" role="presentation" onclick={(e) => e.target === e.currentTarget && (adding = false)}>
+  <div class="back" role="presentation" use:pencere={() => (adding = false)} onclick={(e) => e.target === e.currentTarget && (adding = false)}>
     <div class="dlg panel" role="dialog" aria-label="Oyun ekle">
       <div class="spread">
         <h3 class="h2"><Icon name="plus" />Oyun ekle</h3>
@@ -356,7 +357,7 @@
 
 {#if detail}
   {@const g = detail}
-  <div class="back" role="presentation" onclick={(e) => e.target === e.currentTarget && (detail = null)}>
+  <div class="back" role="presentation" use:pencere={() => (detail = null)} onclick={(e) => e.target === e.currentTarget && (detail = null)}>
     <div class="dlg panel det" role="dialog" aria-label={g.name}>
       <div class="dhead">
         {#if cover(g)}<img class="dcover" src={cover(g)} alt="" />{/if}
