@@ -148,6 +148,23 @@ pub fn soyle(app: &AppHandle, e: &Emir, yanit: &str) {
     }
 }
 
+/// Kullanıcının kendi komutu ("Edgar, müzik aç") açılınca söylenenler; sırayla.
+const KENDI: [&str; 4] = ["hazir-1", "aciyorum-1", "hazir-2", "aciyorum-2"];
+
+/// Kullanıcının kendi komutu çalıştı (`oldu`) ya da açılamadı.
+pub fn kendi_komutu(app: &AppHandle, oldu: bool) {
+    static SIRA: AtomicUsize = AtomicUsize::new(0);
+    if !acik(&app.state::<crate::db::Db>()) {
+        return;
+    }
+    let ad = if oldu {
+        KENDI[SIRA.fetch_add(1, Ordering::Relaxed) % KENDI.len()]
+    } else {
+        "yapamadim"
+    };
+    cal(app, ad);
+}
+
 /// Sözü çalar, süresini döner (ms). Süren sözü keser; çalan hatırlatıcı melodisini kesmez.
 pub fn cal(app: &AppHandle, ad: &str) -> u64 {
     static SIRA: AtomicUsize = AtomicUsize::new(0);
@@ -211,6 +228,9 @@ mod tests {
             "sayac-bitti",
         ] {
             assert!(bul(ad, 0).is_some(), "{ad}");
+        }
+        for ad in KENDI {
+            assert!(bul(ad, 0).is_some() && bul(ad, 0) == bul(ad, 1), "{ad}");
         }
         // "oyun" derken "oyun-modu-ac" çalmasın.
         assert_eq!(bul("oyun", 0), bul("oyun", 1));

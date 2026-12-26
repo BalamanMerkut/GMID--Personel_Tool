@@ -935,3 +935,12 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 - [ ] Ayarlar → Uşak ve komutlar → Sesli yanıt → Dinle: ses temiz mi, çok yüksek ya da kısık mı?
 - [ ] "Edgar, klip al" ve "Edgar, 1 dakikalık sayaç kur" de: "Klibi aldım" diyor mu, süre bitince önce o mu konuşuyor?
 - [ ] Hoparlör açıkken tuşsuz konuş: Edgar kendi sesine yanıt vermiyor, değil mi?
+
+## v0.373 · Edgar kendi komutlarına da yanıt veriyor
+
+- [ ] Kendi komutunu adıyla söyle ("Edgar, …"): açılırken Edgar bir şey diyor mu? Art arda denersen söz değişiyor mu?
+
+## v0.374 · Ctrl + Alt GMID'in içinde
+
+- [ ] GMID açık ve öndeyken Ctrl + Alt'a basılı tut, "Edgar, saat kaç" de, bırak. Dinleme göstergesi çıkıyor, Edgar yanıt veriyor mu?
+- [ ] GMID'de bir not aç, Ctrl + Alt ile bir cümle söyle: nota yazılıyor mu?

@@ -17,6 +17,19 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 374, tarih: "2026-12-26", baslik: "Ctrl + Alt GMID'in içinde de çalışır", nerede: "uygulama",
+    maddeler: [
+      { yazi: "GMID penceresi öndeyken Ctrl + Alt algılanmayabiliyordu; sesle yazma ve \"Edgar, …\" artık uygulamanın içinde de çalışır.", git: "settings/usak" },
+    ],
+  },
+  {
+    v: 373, tarih: "2026-12-26", baslik: "Edgar kendi komutlarına da yanıt veriyor", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Kendi eklediğin komutu söyleyince Edgar da \"Hemen hallediyorum\", \"Derhal\" ya da \"Hemen açıyorum\" der.", git: "settings/usak" },
+      { yazi: "Açılamazsa \"Üzgünüm, bunu yapamadım\" der, nedeni ekranda yazar." },
+    ],
+  },
+  {
     v: 372, tarih: "2026-12-26", baslik: "Edgar konuşuyor", nerede: "uygulama",
     maddeler: [
       { yazi: "Edgar artık sesiyle yanıt verir: \"Klibi aldım\", \"Hemen açıyorum\", \"Bunu anlayamadım\".", git: "settings/usak" },

@@ -1193,6 +1193,7 @@ fn yap(
     let bildir = |simge: &str, baslik: &str, yazi: String| {
         crate::overlay::show_toast(app, simge, baslik, yazi);
     };
+    let usagin_adi = || usak::ad(&app.state::<crate::db::Db>());
     if matches!(is, Is::Klip | Is::Cizim | Is::Ozel(_) | Is::Usak(_)) {
         if tekrar(is, an, Instant::now(), son.as_ref()) {
             return "az önce yapıldı".into();
@@ -1213,11 +1214,13 @@ fn yap(
             let ad = format!("\u{201c}{}\u{201d}", c.soz);
             match run_custom(&c.kind, &c.target) {
                 Ok(()) => {
-                    bildir("mic", &ad, "Açılıyor\u{2026}".into());
+                    bildir("usak", &usagin_adi(), format!("{ad} açılıyor."));
+                    super::usak_ses::kendi_komutu(app, true);
                     format!("{ad} açıldı")
                 }
                 Err(e) => {
-                    bildir("mic", "Komut açılamadı", e.clone());
+                    bildir("usak", &usagin_adi(), format!("{ad} açılamadı: {e}"));
+                    super::usak_ses::kendi_komutu(app, false);
                     format!("{ad} açılamadı: {e}")
                 }
             }

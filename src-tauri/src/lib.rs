@@ -102,7 +102,7 @@ pub fn run() {
     net::yerel_adresler_dogrudan();
     let minimized = std::env::args().any(|a| a == MINIMIZED_ARG);
 
-    tauri::Builder::default()
+    let mut app = tauri::Builder::default()
         // İkinci kez çalıştırılırsa yeni kopya açılmaz, mevcut pencere öne gelir.
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             // Davet bağlantısına basıldıysa arayüz onay penceresini açar.
@@ -633,54 +633,57 @@ pub fn run() {
             commands::dictation::dictation_correct,
         ])
         .build(tauri::generate_context!())
-        .expect("GMID Tool başlatılamadı")
-        .run(|app, event| {
-            // Son pencere kapanınca uygulama kapanmasın, tepside çalışmaya devam etsin.
-            // Tepsideki "Çıkış" ise (code = Some) gerçekten kapatır.
-            match event {
-                RunEvent::ExitRequested {
-                    code: None, api, ..
-                } if close_to_tray(app) => api.prevent_exit(),
-                // Gerçekten kapanırken inen videoları durdur (açılışta kaldığı yerden devam eder).
-                RunEvent::Exit => {
-                    if let Some(r) = app.try_state::<replay::Replay>() {
-                        r.shutdown();
-                    }
-                    if let Some(d) = app.try_state::<downloader::Downloader>() {
-                        d.shutdown();
-                    }
-                    if let Some(d) = app.try_state::<dictation::Dictation>() {
-                        d.engine.shutdown();
-                    }
-                    if let Some(s) = app.try_state::<soundpad::Soundpad>() {
-                        if s.shutdown() {
-                            soundpad::mikrofonu_geri_al(app);
-                        }
-                    }
-                    // Ders kaydı sürüyorsa buraya kadarki yazı not olarak saklanır.
-                    if let Some(l) = app.try_state::<lecture::Lecture>() {
-                        l.shutdown(app);
-                    }
-                    if let (Some(g), Some(db)) =
-                        (app.try_state::<games::Games>(), app.try_state::<db::Db>())
-                    {
-                        g.shutdown(&db);
-                    }
-                    // Panel açıkken kapanırsa FPS ölçümü (PresentMon) de kapansın.
-                    if let (Some(p), Some(dir)) = (
-                        app.try_state::<perf::Perf>(),
-                        app.try_state::<paths::DataDir>(),
-                    ) {
-                        p.presentmon.stop(dir.root());
-                    }
-                    // Oyun Modu açıksa güç planı, ses çıkışı ve kilit geri alınsın.
-                    if let Some(gm) = app.try_state::<gamemode::GameMode>() {
-                        gm.restore(app, false);
+        .expect("GMID Tool başlatılamadı");
+    // Pencere kütüphanesi klavye ve fareyi "ham giriş" olarak da ister; o kayıt durdukça GMID öndeyken Windows
+    // kendi klavye kancamızı çağırmıyor (Ctrl+Alt uygulamanın içinde çalışmıyordu). Ham girişi kullanmıyoruz.
+    app.set_device_event_filter(tauri::DeviceEventFilter::Always);
+    app.run(|app, event| {
+        // Son pencere kapanınca uygulama kapanmasın, tepside çalışmaya devam etsin.
+        // Tepsideki "Çıkış" ise (code = Some) gerçekten kapatır.
+        match event {
+            RunEvent::ExitRequested {
+                code: None, api, ..
+            } if close_to_tray(app) => api.prevent_exit(),
+            // Gerçekten kapanırken inen videoları durdur (açılışta kaldığı yerden devam eder).
+            RunEvent::Exit => {
+                if let Some(r) = app.try_state::<replay::Replay>() {
+                    r.shutdown();
+                }
+                if let Some(d) = app.try_state::<downloader::Downloader>() {
+                    d.shutdown();
+                }
+                if let Some(d) = app.try_state::<dictation::Dictation>() {
+                    d.engine.shutdown();
+                }
+                if let Some(s) = app.try_state::<soundpad::Soundpad>() {
+                    if s.shutdown() {
+                        soundpad::mikrofonu_geri_al(app);
                     }
                 }
-                _ => {}
+                // Ders kaydı sürüyorsa buraya kadarki yazı not olarak saklanır.
+                if let Some(l) = app.try_state::<lecture::Lecture>() {
+                    l.shutdown(app);
+                }
+                if let (Some(g), Some(db)) =
+                    (app.try_state::<games::Games>(), app.try_state::<db::Db>())
+                {
+                    g.shutdown(&db);
+                }
+                // Panel açıkken kapanırsa FPS ölçümü (PresentMon) de kapansın.
+                if let (Some(p), Some(dir)) = (
+                    app.try_state::<perf::Perf>(),
+                    app.try_state::<paths::DataDir>(),
+                ) {
+                    p.presentmon.stop(dir.root());
+                }
+                // Oyun Modu açıksa güç planı, ses çıkışı ve kilit geri alınsın.
+                if let Some(gm) = app.try_state::<gamemode::GameMode>() {
+                    gm.restore(app, false);
+                }
             }
-        });
+            _ => {}
+        }
+    });
 }
 
 fn close_to_tray(app: &tauri::AppHandle) -> bool {

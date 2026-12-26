@@ -734,14 +734,33 @@ fn for_dictation(app: &AppHandle, cfg: &WhisperCfg) -> WhisperCfg {
     }
 }
 
+const LCTRL: u32 = 0xA2;
+const RCTRL: u32 = 0xA3;
+const LALT: u32 = 0xA4;
+
+/// Şu an basılı tuşlar, kancasız. Ctrl+Alt birlikte basılı değilse ötekilere bakılmaz (saniyede 30 kez çalışır).
+/// Fare düğmeleri, genel Shift/Ctrl/Alt kodları, oyun kolu ve menü maskesi (0xE8) sayılmaz.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn basili_tuslar(basili: &dyn Fn(u32) -> bool) -> Vec<u32> {
+    let mut v: Vec<u32> = [LCTRL, RCTRL, LALT]
+        .into_iter()
+        .filter(|k| basili(*k))
+        .collect();
+    if v.contains(&LALT) && v.len() > 1 {
+        v.extend(
+            (0x08..0xE5)
+                .filter(|k| !matches!(*k, 0x10..=0x12 | LCTRL | RCTRL | LALT | 0xC3..=0xDA))
+                .filter(|k| basili(*k)),
+        );
+    }
+    v
+}
+
 #[cfg(windows)]
 fn controller(app: AppHandle, rx: std::sync::mpsc::Receiver<win::KeyEvent>) {
     use std::collections::HashSet;
     use std::time::{Duration, Instant};
 
-    const LCTRL: u32 = 0xA2;
-    const RCTRL: u32 = 0xA3;
-    const LALT: u32 = 0xA4;
     /// Bu kadar basılı tutulunca dikte başlar (Ctrl+Alt+N gibi kısayollarla karışmasın).
     const ARM: Duration = Duration::from_millis(220);
     /// Mikrofon biraz önce açılır: açılış gecikmesi gizlenir, ilk hece kaçmaz.
@@ -778,6 +797,9 @@ fn controller(app: AppHandle, rx: std::sync::mpsc::Receiver<win::KeyEvent>) {
             }
         } else if matches!(ev, Err(std::sync::mpsc::RecvTimeoutError::Disconnected)) {
             return;
+        } else if win::foreground_is_ours() {
+            // GMID'in kendi penceresi öndeyken Windows kancayı çağırmayabilir: tuşlara doğrudan bakılır.
+            held = basili_tuslar(&win::is_down).into_iter().collect();
         }
         let ctrl = held.contains(&LCTRL) || held.contains(&RCTRL);
         let combo = ctrl && held.contains(&LALT);
@@ -1347,6 +1369,18 @@ pub fn to_wav(samples: &[i16]) -> Vec<u8> {
 mod tests {
     use super::*;
     use sound::{rms, speech_span};
+
+    #[test]
+    fn kendi_penceremizde_tuslar_kancasiz_okunur() {
+        let bas = |t: &'static [u32]| basili_tuslar(&move |k| t.contains(&k));
+        // Windows sol Ctrl ve Alt'ı genel kodlarıyla (0x11, 0x12) da basılı gösterir.
+        assert_eq!(bas(&[LCTRL, LALT, 0x11, 0x12]), [LCTRL, LALT]);
+        assert_eq!(bas(&[RCTRL, LALT, 0x01, 0xE8]), [RCTRL, LALT]);
+        // Ctrl+Alt+N başka bir kısayol: N de görülür, sesle yazma başlamaz.
+        assert!(bas(&[LCTRL, LALT, 0x4E]).contains(&0x4E));
+        assert_eq!(bas(&[LCTRL, 0x43]), [LCTRL]);
+        assert!(bas(&[0x41]).is_empty());
+    }
 
     #[test]
     fn acilista_mesgul_degil() {
