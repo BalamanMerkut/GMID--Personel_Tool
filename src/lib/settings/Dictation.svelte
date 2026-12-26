@@ -7,7 +7,6 @@
   import { api } from "../api";
   import { on } from "../bus";
   import Switch from "../components/Switch.svelte";
-  import SesliKomutlar from "./SesliKomutlar.svelte";
   import Icon from "../Icon.svelte";
   import { getJson, setJson } from "../settings.svelte";
   import { ago } from "../time";
@@ -28,13 +27,6 @@
   let words = $state(getJson<string>("dictation.words", ""));
   let sounds = $state(getJson("dictation.sounds", true));
   let preload = $state(getJson("dictation.preload", true));
-  let voiceCalc = $state(getJson("dictation.voiceCalc", false));
-  let voiceDraw = $state(getJson("dictation.voiceDraw", false));
-  function setCalc(v: boolean) {
-    voiceCalc = v;
-    void setJson("dictation.voiceCalc", v);
-    if (v) notify("Tuşsuz hesap açık: \u201chesapla yirmi artı yirmi\u201d de", "info");
-  }
   let showRaw: number | null = $state(null);
   let rules: DictRule[] = $state([]);
   let newFrom = $state("");
@@ -221,31 +213,10 @@
         <b>Oyundayken kapalı olsun</b>
         <span class="sub small">
           Açıksa bir oyun çalışırken Ctrl + Alt dinlenmez; oyun kapanınca kendiliğinden geri gelir.<Bilgi>Hızlıca açıp kapatmak için
-          üst çubuktaki <b>Sesle yazma</b> düğmesi ya da <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Y</kbd>.</Bilgi></span>
+          <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Y</kbd>.</Bilgi></span>
       </div>
       <Switch label="Oyundayken kapalı olsun" checked={offInGame} onchange={(v) => ((offInGame = v), void setJson("dictation.offInGame", v))} />
     </div>
-    <div class="line">
-      <div>
-        <b><Icon name="calc" size={15} /> Tuşsuz hesap makinesi</b>
-        <span class="sub small">
-          Tuşa basmadan, konuşurken <b>"hesapla yirmi artı yirmi"</b> de; sonuç sağ altta çıkar. Mikrofonu bu
-          bilgisayarda dinler, sesi hiçbir yere göndermez.<Bilgi>Ctrl + Alt ile söylenen "hesapla" her zamanki gibi yazılır.
-          Whisper dinler, yalnız konuşma duyunca çalışır; kurulu değilse açınca kendiliğinden iner (190 MB, bir kez).</Bilgi></span>
-      </div>
-      <Switch label="Tuşsuz hesap makinesi" checked={voiceCalc} onchange={setCalc} />
-    </div>
-    <div class="line">
-      <div>
-        <b><Icon name="edit" size={15} /> Sesli çizim tahtası</b>
-        <span class="sub small">
-          Tuşa basmadan <b>"çizim tahtası"</b> de: boş bir tuval açılır. Ok, kutu, daire, kalem, yazı; <b>Ctrl+C</b> ile kopyala,
-          Discord'da <b>Ctrl+V</b>. <button class="link" onclick={() => api.notes.openDraw()}>Şimdi aç</button>
-        </span>
-      </div>
-      <Switch label="Sesli çizim tahtası" checked={voiceDraw} onchange={(v) => ((voiceDraw = v), void setJson("dictation.voiceDraw", v))} />
-    </div>
-    <SesliKomutlar baska={voiceCalc || voiceDraw} />
     <div class="line">
       <div><b>Ses efekti</b><span class="sub small">Dinlemeye başlarken ve bırakınca kısa bir "tık" sesi.</span></div>
       <Switch label="Ses efekti" checked={sounds} onchange={(v) => ((sounds = v), void setJson("dictation.sounds", v))} />

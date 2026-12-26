@@ -193,7 +193,7 @@ pub fn reminder_snooze(
 
 // ---- sayaçlar ----
 
-fn timers_changed(app: &AppHandle) {
+pub(crate) fn timers_changed(app: &AppHandle) {
     app.state::<Scheduler>().poke();
     let _ = app.emit("timers-changed", ());
     let _ = app.emit_to(overlay::ALERTS, "alerts-changed", ());

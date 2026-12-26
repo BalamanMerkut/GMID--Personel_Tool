@@ -5,6 +5,7 @@
   import { onMount } from "svelte";
   import { api } from "../api";
   import { on } from "../bus";
+  import portre from "../../assets/usak.webp";
   import Icon from "../Icon.svelte";
   import type { IconName } from "../icons";
   import type { OsdMessage } from "../types";
@@ -30,6 +31,7 @@
     install: { label: "Kurulum", tone: "green" },
     power: { label: "Güç", tone: "red" },
     calc: { label: "Hesap makinesi", tone: "gold" },
+    usak: { label: "Uşak", tone: "gold" },
     info: { label: "GMID", tone: "gold" },
   };
 
@@ -69,7 +71,7 @@
   <!-- Aynı türden art arda gelen mesajlar (ses seviyesi, mikrofon) yeniden kaymasın; yalnız yazı değişir. -->
   {#key msg.icon}
     <div class="toast {tone}" class:leaving role="status">
-      <span class="ic"><Icon name={msg.icon as IconName} size={20} /></span>
+      {#if msg.icon === "usak"}<img class="portre" src={portre} alt="" />{:else}<span class="ic"><Icon name={msg.icon as IconName} size={20} /></span>{/if}
       <div class="txt">
         <div class="top">
           <b>{parts.title}</b>
@@ -105,6 +107,7 @@
     color: var(--a); background: color-mix(in srgb, var(--a) 16%, transparent);
     border: 1px solid color-mix(in srgb, var(--a) 28%, transparent);
   }
+  .portre { width: 48px; height: 48px; flex: none; border-radius: 50%; box-shadow: 0 0 16px rgba(227, 194, 112, 0.3); }
   .txt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
   .top { display: flex; align-items: baseline; gap: 8px; }
   .top b { font-family: var(--f-display); font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

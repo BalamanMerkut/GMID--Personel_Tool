@@ -17,6 +17,7 @@
   import Appearance from "../settings/Appearance.svelte";
   import Data from "../settings/Data.svelte";
   import Dictation from "../settings/Dictation.svelte";
+  import Usak from "../settings/Usak.svelte";
   import CommunitySettings from "../settings/Community.svelte";
   import Downloader from "../settings/Downloader.svelte";
   import Update from "../settings/Update.svelte";
@@ -65,9 +66,10 @@
     { label: "Hesap ve paylaşım", alt: "Discord girişi, neyi kim görür", icon: "users", bolum: [
       { id: "topluluk", label: "Hesap", keys: "topluluk discord giriş hesap paylaşım profil arkadaş sosyal akış gizlilik çıkış davet sunucu" },
     ] },
-    { label: "Ses ve mikrofon", alt: "Cihazlar, kilit, sesle yazma", icon: "mic", bolum: [
+    { label: "Ses ve mikrofon", alt: "Cihazlar, sesle yazma, uşak", icon: "mic", bolum: [
       { id: "ses", label: "Cihazlar", keys: "mikrofon kilit seviye kulaklık hoparlör cihaz varsayılan uygulama ses düzeyi karıştırıcı" },
-      { id: "dikte", label: "Sesle yazma", keys: "sesle yazma dikte konuş konuşarak yaz mikrofon whisper wispr ctrl alt nvidia yapay zeka toparla sesli komut hesap makinesi" },
+      { id: "dikte", label: "Sesle yazma", keys: "sesle yazma dikte konuş konuşarak yaz mikrofon whisper wispr ctrl alt nvidia yapay zeka toparla" },
+      { id: "usak", label: "Uşak ve komutlar", keys: "uşak edgar jarvis asistan sesli komut bilgisayarı kapat hesap makinesi çizim tahtası kendi komutum" },
     ] },
     { label: "Oyun ve klip", alt: "Oyun algılama, klip, sunucular", icon: "library", bolum: [
       { id: "oyunlar", label: "Oyun algılama", keys: "oyun kütüphane algılama oturum süre steam epic oynama takip klip kayıt nvidia xbox obs medal ekran görüntüsü" },
@@ -340,6 +342,8 @@
       <p class="sub small">Bildirim gelmiyor mu?<Bilgi>Windows Ayarları → Sistem → Bildirimler'de GMID Tool açık, "Rahatsız etmeyin" kapalı olmalı.</Bilgi></p>
     {:else if tab === "dikte"}
       <Dictation />
+    {:else if tab === "usak"}
+      <Usak />
     {:else if tab === "indirici"}
       <Downloader {onnavigate} />
     {:else if tab === "klip"}

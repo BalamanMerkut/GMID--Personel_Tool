@@ -17,6 +17,15 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 367, tarih: "2026-12-26", baslik: "Uşağın adı Edgar, sesle iş yapıyor", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Malikânenin uşağı Edgar geldi: \"Edgar, bilgisayarı kapat\", \"Edgar, sesi kıs\", \"Edgar, Valorant'ı aç\" de, yapsın. Ayarlardan açılır.", git: "settings/usak" },
+      { yazi: "Kapatmadan önce 30 saniyelik geri sayım çıkar; \"vazgeç\" dersen durur.", git: "settings/usak" },
+      { yazi: "Adını istediğin gibi değiştirebilirsin; adı söylenmeden hiçbir iş yapmaz.", git: "settings/usak" },
+      { yazi: "Discord botunun adı da GMID - Edgar: mesaja \"Edgar, …\" diye başlayınca yanıt verir." },
+    ],
+  },
+  {
     v: 366, tarih: "2026-12-26", baslik: "Menüde kategoriler, sürüklenen sekmeler", nerede: "uygulama",
     maddeler: [
       { yazi: "Yan menü Discord'daki gibi kategorili: Giriş Salonu en üstte, altında Oyun Salonu, Eğlence Salonu ve Çalışma Odası. Başlığa basınca toplanır." },

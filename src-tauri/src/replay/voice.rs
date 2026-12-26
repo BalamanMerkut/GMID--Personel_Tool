@@ -13,7 +13,7 @@
 
 #![cfg_attr(not(windows), allow(dead_code, unused_imports))]
 
-use super::{save_clip, settings, Replay};
+use super::{save_clip, settings, usak, Replay};
 use crate::dictation::{calc, engine::Heard, Dictation};
 use crate::paths::DataDir;
 use std::collections::VecDeque;
@@ -341,12 +341,19 @@ pub struct Mode {
     pub calc: bool,
     pub draw: bool,
     pub ozur: bool,
+    /// Uşağın adı ("Edgar, bilgisayarı kapat"); kapalıysa `None`.
+    pub usak: Option<String>,
     pub custom: Vec<Custom>,
 }
 
 impl Mode {
     fn any(&self) -> bool {
-        self.clip || self.calc || self.draw || self.ozur || !self.custom.is_empty()
+        self.clip
+            || self.calc
+            || self.draw
+            || self.ozur
+            || self.usak.is_some()
+            || !self.custom.is_empty()
     }
 }
 
@@ -401,7 +408,7 @@ fn custom_commands(db: &crate::db::Db) -> Vec<Custom> {
 }
 
 /// Karşılaştırma biçimi: `normalize` ve Türkçe harflerin sadesi ("müzik aç" ile "muzik ac" aynı sayılır).
-fn sade(s: &str) -> String {
+pub(super) fn sade(s: &str) -> String {
     normalize(s)
         .chars()
         .map(|c| match c {
@@ -426,7 +433,7 @@ const KISA_EK: [&str; 21] = [
 ];
 
 /// Duyulan sözcük, komutun sözcüğü mü (ek almış ya da bir harfi değişmiş olabilir)?
-fn sozcuk(duyulan: &str, istenen: &str) -> bool {
+pub(super) fn sozcuk(duyulan: &str, istenen: &str) -> bool {
     if duyulan == istenen {
         return true;
     }
@@ -500,6 +507,39 @@ pub enum Is {
     /// "hesapla" deyip durdu: işlem sonraki konuşmada.
     HesapBekle,
     HesapAnlasilmadi(String),
+    /// Uşağa adıyla verilen iş.
+    Usak(usak::Emir),
+}
+
+/// Ne istendiği anlaşıldı: yalnız adı duyulup gerisi çözülemeyen söz, gürültü de olabilir.
+fn belli(is: &Is) -> bool {
+    *is != Is::Usak(usak::Emir::Anlasilmadi)
+}
+
+/// Az önce söylenenden kalan: "hesapla" ya da uşağın adı denip durulmuş, bilgisayar kapanmak üzere.
+#[derive(Clone, Copy, Default)]
+struct Bekleyen {
+    hesap: bool,
+    usak: bool,
+    geri_sayim: bool,
+}
+
+/// Önce uşağın adı aranır, yoksa öteki komutlar. Uşağın bilmediği ya da bir şey açıp kapattığı sözde
+/// kullanıcının kendi cümlesi önce gelir ("Edgar, müzik listemi aç").
+fn anla(yazi: &str, mode: &Mode, b: Bekleyen, uzun: bool) -> Option<Is> {
+    use usak::Emir;
+    let is = || coz(yazi, mode, b.hesap, uzun);
+    let emir = mode
+        .usak
+        .as_deref()
+        .and_then(|ad| usak::coz(yazi, ad, b.usak, b.geri_sayim));
+    match emir {
+        None => is(),
+        Some(e @ (Emir::Ac(_) | Emir::Kapat(_) | Emir::Ara(..) | Emir::Anlasilmadi)) => {
+            is().or(Some(Is::Usak(e)))
+        }
+        Some(e) => Some(Is::Usak(e)),
+    }
 }
 
 /// Yazıda dinlenen komutlardan biri var mı. `bekleyen`: az önce yalnız "hesapla" dendi. `uzun`: susmadan süren
@@ -593,6 +633,7 @@ pub fn sure_uygun(sn: f64, mode: &Mode, oyunda: bool, bekleyen: bool) -> bool {
     (mode.clip && olur(PHRASE))
         || (mode.draw && olur(CIZIM))
         || (mode.calc && (0.4..=if oyunda { 6.0 } else { 10.0 }).contains(&sn))
+        || (mode.usak.is_some() && (0.25..=if oyunda { 5.0 } else { 10.0 }).contains(&sn))
         || mode.custom.iter().any(|c| olur(&c.phrase))
 }
 
@@ -638,12 +679,18 @@ fn ipucu(mode: &Mode) -> String {
         // Örnek işlem yazma: Whisper belirsiz seste örneği kopyalıyordu ("bölü" → "+").
         p.push("Hesapla. Artı, eksi, çarpı, bölü, yüzde, karekök, kaçtır.".into());
     }
+    if let Some(ad) = &mode.usak {
+        // Örnek komut yazma: gürültüde olduğu gibi kopyalanıp çalışmasın. Bu sözcükler tek başına iş yaptırmaz.
+        p.push(format!(
+            "{ad}. Bilgisayar, müzik, ses, mikrofon, klip, sayaç, YouTube."
+        ));
+    }
     p.extend(mode.custom.iter().map(|c| format!("{}.", c.soz)));
     p.join(" ")
 }
 
 /// Karakter düzeyinde benzerlik: 1 − düzenleme uzaklığı / uzun olanın uzunluğu.
-fn benzerlik(a: &str, b: &str) -> f64 {
+pub(super) fn benzerlik(a: &str, b: &str) -> f64 {
     let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
     let n = a.len().max(b.len());
     if n == 0 {
@@ -700,6 +747,7 @@ fn wanted(app: &AppHandle) -> Mode {
         calc: on("dictation.voiceCalc"),
         draw: on("dictation.voiceDraw"),
         ozur: OZUR.load(std::sync::atomic::Ordering::Relaxed),
+        usak: on("dictation.voiceUsak").then(|| usak::ad(&db)),
         custom: if on("dictation.voiceCustom") {
             custom_commands(&db)
         } else {
@@ -711,18 +759,24 @@ fn wanted(app: &AppHandle) -> Mode {
 /// Ayar ekranındaki durum satırı: neyi dinlediği ve son duyduğu.
 fn dinliyor(mode: &Mode, son: Option<&str>) -> String {
     let benim = (!mode.custom.is_empty()).then(|| format!("{} kendi komutun", mode.custom.len()));
-    let mut adlar: Vec<&str> = [
-        (
-            mode.clip,
-            "\u{201c}Bana haset getir, sana kaset getirdim\u{201d}",
-        ),
-        (mode.calc, "\u{201c}hesapla \u{2026}\u{201d}"),
-        (mode.draw, "\u{201c}çizim tahtası\u{201d}"),
-        (mode.ozur, "\u{201c}özür dilerim\u{201d}"),
-    ]
-    .into_iter()
-    .filter_map(|(on, n)| on.then_some(n))
-    .collect();
+    let usak = mode
+        .usak
+        .as_ref()
+        .map(|ad| format!("\u{201c}{ad}, \u{2026}\u{201d}"));
+    let mut adlar: Vec<&str> = usak.as_deref().into_iter().collect();
+    adlar.extend(
+        [
+            (
+                mode.clip,
+                "\u{201c}Bana haset getir, sana kaset getirdim\u{201d}",
+            ),
+            (mode.calc, "\u{201c}hesapla \u{2026}\u{201d}"),
+            (mode.draw, "\u{201c}çizim tahtası\u{201d}"),
+            (mode.ozur, "\u{201c}özür dilerim\u{201d}"),
+        ]
+        .into_iter()
+        .filter_map(|(on, n)| on.then_some(n)),
+    );
     adlar.extend(benim.as_deref());
     format!(
         "Dinliyor: {}{}",
@@ -739,6 +793,7 @@ fn yazici(app: &AppHandle, mode: &Mode, gelen: &Receiver<(Instant, Parca)>) {
     crate::oncelik::is_parcacigini_dusur();
     let ipucu = ipucu(mode);
     let mut bekleyen: Option<Instant> = None;
+    let mut usak_bekleyen: Option<Instant> = None;
     let mut son_is: Option<(Is, Instant)> = None;
     // Uzun konuşmaya arada bir bakılır: en çok zamanın dörtte biri kadar iş.
     let mut uzuna_bak = Instant::now();
@@ -749,9 +804,14 @@ fn yazici(app: &AppHandle, mode: &Mode, gelen: &Receiver<(Instant, Parca)>) {
             soyle("Whisper yetişemedi, bir daha söyle");
             continue;
         }
-        let bekliyor = bekleyen.is_some_and(|t: Instant| t.elapsed() < Duration::from_secs(10));
+        let taze = |t: Option<Instant>| t.is_some_and(|t| t.elapsed() < Duration::from_secs(10));
+        let b = Bekleyen {
+            hesap: taze(bekleyen),
+            usak: taze(usak_bekleyen),
+            geri_sayim: app.state::<crate::power::Power>().status().is_some(),
+        };
         let oyunda = crate::panel::oyun_acik(app);
-        let Some(n) = bakilir(&p, mode, oyunda, bekliyor) else {
+        let Some(n) = bakilir(&p, mode, oyunda, b.hesap || b.usak) else {
             if !p.uzun {
                 soyle(&format!(
                     "Ses duydum ({} sn), komut için fazla {}",
@@ -767,13 +827,14 @@ fn yazici(app: &AppHandle, mode: &Mode, gelen: &Receiver<(Instant, Parca)>) {
         }
         let ses = &p.ses[p.ses.len() - n..];
         let sn = p.sn.min(n as f64 / SN as f64);
-        let coz = |yazi: &str| coz(yazi, mode, bekliyor, uzun);
+        let coz = |yazi: &str| anla(yazi, mode, b, uzun);
         let basla = Instant::now();
         if !uzun {
             soyle("Duydum, yazıya döküyorum\u{2026}");
         }
         let olur = |h: &Heard| {
-            !h.text.trim().is_empty() && guvensiz(h, sn, coz(&h.text).is_some()).is_none()
+            !h.text.trim().is_empty()
+                && guvensiz(h, sn, coz(&h.text).is_some_and(|i| belli(&i))).is_none()
         };
         let r = crate::dictation::komut_duy(app, ses, &ipucu, uzun, &olur);
         if uzun {
@@ -802,7 +863,7 @@ fn yazici(app: &AppHandle, mode: &Mode, gelen: &Receiver<(Instant, Parca)>) {
         }
         let is = coz(yazi);
         let kisa: String = yazi.chars().take(70).collect();
-        if let Some(neden) = guvensiz(&h, sn, is.is_some()) {
+        if let Some(neden) = guvensiz(&h, sn, is.as_ref().is_some_and(belli)) {
             crate::log!(
                 "Sesli komut: elendi ({neden}; {sn:.1} sn, komut: {})",
                 is.is_some()
@@ -823,6 +884,7 @@ fn yazici(app: &AppHandle, mode: &Mode, gelen: &Receiver<(Instant, Parca)>) {
             .map(|i| yap(app, mode, i, &mut son_is))
             .unwrap_or_default();
         bekleyen = matches!(is, Some(Is::HesapBekle)).then(Instant::now);
+        usak_bekleyen = matches!(is, Some(Is::Usak(usak::Emir::Bekle))).then(Instant::now);
         if is.is_some() {
             // Komut kullanılıyor: sesle yazmanın ekran kartındaki modeli (açıksa) bellekte kalsın.
             app.state::<Dictation>().engine.touch();
@@ -849,7 +911,7 @@ fn yap(app: &AppHandle, mode: &Mode, is: &Is, son: &mut Option<(Is, Instant)>) -
         crate::overlay::show_toast(app, simge, baslik, yazi);
     };
     // Aynı komut art arda iki kez çalışmasın (uzun konuşmanın parçaları birbirinin üstüne biner).
-    if matches!(is, Is::Klip | Is::Cizim | Is::Ozel(_)) {
+    if matches!(is, Is::Klip | Is::Cizim | Is::Ozel(_) | Is::Usak(_)) {
         if son
             .as_ref()
             .is_some_and(|(i, t)| i == is && t.elapsed() < Duration::from_secs(4))
@@ -881,6 +943,7 @@ fn yap(app: &AppHandle, mode: &Mode, is: &Is, son: &mut Option<(Is, Instant)>) -
                 }
             }
         }
+        Is::Usak(e) => usak::yap(app, e),
         Is::Hesap(ifade, sonuc) => {
             bildir("calc", &format!("{ifade} ="), sonuc.clone());
             format!("{ifade} = {sonuc}")
@@ -961,6 +1024,7 @@ fn indirilir(app: &AppHandle, mode: &Mode) -> bool {
     mode.calc
         || mode.draw
         || mode.ozur
+        || mode.usak.is_some()
         || !mode.custom.is_empty()
         || crate::dictation::whisper_kullaniliyor(app)
 }
@@ -1047,7 +1111,14 @@ fn dinle(
     ver: &SyncSender<(Instant, Parca)>,
 ) -> Result<(), String> {
     let d = app.state::<Dictation>();
-    let mut ayirici = Ayirici::new(if mode.calc { 11.0 } else { 8.0 }, mode.ozur);
+    let mut ayirici = Ayirici::new(
+        if mode.calc || mode.usak.is_some() {
+            11.0
+        } else {
+            8.0
+        },
+        mode.ozur,
+    );
     let mut buf: Vec<i16> = Vec::new();
     let mut bakildi = Instant::now();
     let (mut son_paket, mut son_ses, mut acilis) = (bakildi, bakildi, bakildi);
@@ -1152,6 +1223,26 @@ mod tests {
         (0..n)
             .map(|i| (g * (i as f64 * 0.09).sin()) as i16)
             .collect()
+    }
+
+    #[test]
+    fn usak_oteki_komutlari_bozmaz() {
+        use usak::Emir;
+        let m = Mode {
+            clip: true,
+            calc: true,
+            usak: Some("Edgar".into()),
+            ..ozel(&["müzik listemi aç"])
+        };
+        let a = |s: &str| anla(s, &m, Bekleyen::default(), false);
+        assert_eq!(a("Bana haset getir, sana kaset getirdim"), Some(Is::Klip));
+        assert_eq!(a("müzik listemi aç"), Some(Is::Ozel(0)));
+        assert!(matches!(a("hesapla iki artı iki"), Some(Is::Hesap(..))));
+        assert_eq!(a("bilgisayarı kapat"), None);
+        let kapat = Some(Is::Usak(Emir::Guc("shutdown", None)));
+        assert_eq!(a("Edgar, bilgisayarı kapat"), kapat);
+        assert!(sure_uygun(0.4, &m, true, false));
+        assert!(!sure_uygun(9.0, &m, true, false));
     }
 
     #[test]

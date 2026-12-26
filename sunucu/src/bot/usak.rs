@@ -66,13 +66,25 @@ pub fn komut() -> Value {
     json!({
         "name": "uşak",
         "type": 1,
-        "description": "Malikânenin uşağına bir şey sorun (yapay zekâ)",
+        "description": "Uşak Edgar'a bir şey sorun (yapay zekâ)",
         "contexts": [0],
         "options": [{ "type": 3, "name": "soru", "description": "Ne istersiniz, efendim?", "required": true, "max_length": SORU_SINIRI }],
     })
 }
 
-/// Bota seslenen mesajın yazısı: metinde etiketlenmişse ya da uşağın bir yanıtına cevapsa.
+/// Uşağın adı (uygulamadaki sesli uşağın hazır adı da bu).
+pub const AD: &str = "Edgar";
+
+/// "Edgar, nasılsın" → "nasılsın". Yalnız söz adıyla başlıyorsa ve ad tek başına bir sözcükse.
+fn adiyla(ham: &str) -> Option<&str> {
+    let s = ham.trim_start();
+    let bas = s.get(..AD.len())?;
+    let kalan = &s[AD.len()..];
+    (bas.eq_ignore_ascii_case(AD) && !kalan.starts_with(|c: char| c.is_alphanumeric() || c == '\''))
+        .then(|| kalan.trim_start_matches([',', ':', '!', '.', ' ']))
+}
+
+/// Bota seslenen mesajın yazısı: uşağın adıyla başlıyorsa, etiketlenmişse ya da uşağın bir yanıtına cevapsa.
 /// Bot mesajları ve @everyone sayılmaz.
 pub fn seslenis(d: &Value, bot: &str, yanitlar: &HashSet<String>) -> Option<String> {
     if bot.is_empty() || d["author"]["bot"].as_bool() == Some(true) || d["guild_id"].is_null() {
@@ -84,17 +96,18 @@ pub fn seslenis(d: &Value, bot: &str, yanitlar: &HashSet<String>) -> Option<Stri
     let cevap = d["message_reference"]["message_id"]
         .as_str()
         .is_some_and(|m| yanitlar.contains(m));
-    if !etiketli && !cevap {
+    let adli = adiyla(ham);
+    if !etiketli && !cevap && adli.is_none() {
         return None;
     }
-    let mut m = ham.to_string();
+    let mut m = adli.unwrap_or(ham).to_string();
     for e in &etiketler {
         m = m.replace(e.as_str(), " ");
     }
     let m = temizle(&m);
     // Yalnız etiketlemek de seslenmektir; yazısız resim gibi yanıtlara karışılmaz.
     if m.is_empty() {
-        return etiketli.then(|| "Merhaba".to_string());
+        return (etiketli || adli.is_some()).then(|| "Merhaba".to_string());
     }
     Some(m)
 }
@@ -147,7 +160,7 @@ fn kisilik(komutlar: &[Value], tarih: &str) -> String {
         liste.push(format!("/{ad}: {ac}"));
     }
     format!(
-        "Sen GMID Malikânesi'nin baş uşağısın. GMID, birlikte oyun oynayan bir arkadaş topluluğunun Discord sunucusu; \
+        "Sen GMID Malikânesi'nin baş uşağı {AD}'sın; adın sorulursa {AD} dersin. GMID, birlikte oyun oynayan bir arkadaş topluluğunun Discord sunucusu; \
 havası eski bir malikâne: şömine, kitaplık, oyun salonu, altınlar.\n\
 Nasıl konuşursun: Türkçe, kibar, ince esprili, sakin. Herkese \"efendim\" diye hitap edersin (yanıtta bir kez yeter). \
 Cinsiyet tahmin etmezsin. Kısa konuşursun: çoğu soruya 1-4 cümle; tarif ya da adım istenirse kısa liste. Karşındaki başka \
@@ -595,6 +608,13 @@ mod tests {
             Some("nasılsın?")
         );
         assert_eq!(s(&m("<@!9>", "", false)).as_deref(), Some("Merhaba"));
+        assert_eq!(
+            s(&m("edgar, bu akşam ne oynasak?", "", false)).as_deref(),
+            Some("bu akşam ne oynasak?")
+        );
+        assert_eq!(s(&m("Edgar!", "", false)).as_deref(), Some("Merhaba"));
+        assert_eq!(s(&m("Edgar'ı izledin mi", "", false)), None);
+        assert_eq!(s(&m("dün edgar geldi", "", false)), None);
         assert_eq!(
             s(&m("peki ya sonra", "m1", false)).as_deref(),
             Some("peki ya sonra")

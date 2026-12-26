@@ -11,7 +11,7 @@
   import { notify } from "../toast.svelte";
 
   /** Tuşsuz hesap makinesi ya da çizim tahtası da açık: dinleyicinin durumu burada gösterilir. */
-  let { baska = false }: { baska?: boolean } = $props();
+  let { baska = false, usak = false }: { baska?: boolean; usak?: boolean } = $props();
 
   type Komut = { phrase: string; kind: "url" | "app"; target: string; on: boolean };
 
@@ -56,6 +56,7 @@
     const c = normal(cumle);
     if (!c) return "";
     if (c.split(" ").length < 2) return "En az iki kelime olsun (sohbette yanlışlıkla açılmasın)";
+    if (c.split(" ")[0] === normal(getJson<string>("dictation.usakAd", "") || "Edgar")) return "Uşağın adını yazma; adıyla da adsız da çalışır";
     if (AYRILMIS.some((a) => c === a || c.startsWith("hesapla "))) return "Bu cümle GMID'in kendi komutu";
     if (komutlar.some((k) => normal(k.phrase) === c)) return "Bu cümle zaten var";
     if (komutlar.length >= EN_COK) return `En çok ${EN_COK} komut`;
@@ -122,7 +123,8 @@
     <Switch label="Kendi sesli komutların" checked={acik} onchange={ac} />
   </div>
 
-  {#if acik || baska}<KomutDurumu />{/if}
+  <!-- Uşak açıkken durum onun kartında görünür. -->
+  {#if (acik || baska) && !usak}<KomutDurumu />{/if}
 
   {#if acik}
     {#if komutlar.length}

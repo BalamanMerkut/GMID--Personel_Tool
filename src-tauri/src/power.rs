@@ -63,7 +63,11 @@ pub fn schedule(app: &AppHandle, action: &str, minutes: f64) -> Result<Plan, Str
     crate::overlay::show_osd(
         app,
         "power",
-        format!("Bilgisayar {} dk sonra {}", minutes.round(), label(action)),
+        if minutes < 1.0 {
+            format!("Bilgisayar {} sn sonra {}", minutes * 60.0, label(action))
+        } else {
+            format!("Bilgisayar {} dk sonra {}", minutes.round(), label(action))
+        },
     );
     let app = app.clone();
     std::thread::spawn(move || run(app, id, at));

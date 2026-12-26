@@ -9,6 +9,7 @@
 
 mod audio;
 mod sync;
+pub mod usak;
 pub mod voice;
 
 use crate::db::Db;

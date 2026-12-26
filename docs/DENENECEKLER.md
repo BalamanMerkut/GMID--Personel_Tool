@@ -446,7 +446,7 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 - [ ] `/kur kurallar` ile kuralı değiştirince hem #kurallar kanalı hem onay ekranı değişiyor mu?
 
 ## Botun yeni yüzü (v0.279, sunucu 0.60.0)
-- [ ] Botun resmi kâhya, adı GMID - BOT oldu mu?
+- [ ] Botun resmi kâhya, adı GMID - Edgar oldu mu?
 
 ## Oyunlar tek tıkla masada (v0.280, sunucu 0.61.0)
 - [ ] Rulet, Okey, Poker ve Emlak'a bir kez tıklayınca doğrudan masa geliyor mu? Arkadaşın oturuyorsa onun masası mı açılıyor?
@@ -515,7 +515,7 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 
 - [ ] Sunucu 0.67.0 olunca `gmid-sunucu.env` dosyasının sonunda GMID_YZ_ANAHTAR= satırı çıkmalı.
 - [ ] aistudio.google.com → Get API key: ücretsiz anahtarı o satıra yapıştır, kaydet, sunucuyu yeniden başlat (faturalandırma açma, anahtarı sohbete yazma).
-- [ ] Discord'da @GMID - BOT merhaba: uşak yanıt veriyor mu? Yanıtına cevap yazınca konuşma sürüyor mu?
+- [ ] Discord'da @GMID - Edgar merhaba: uşak yanıt veriyor mu? Yanıtına cevap yazınca konuşma sürüyor mu?
 - [ ] /uşak soru:oyuncu nasıl ararım → /lfg'yi öneriyor mu?
 
 ## v0.290 · Akıcılık
@@ -901,3 +901,11 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 - [ ] Menüde Futbol'u basılı tutup Oyun Salonu'na sürükle: yerinde kalıyor mu, GMID'i kapatıp açınca da öyle mi?
 - [ ] Menüyü düzenle → Kategori ekle: adını yaz, içine bir yer sürükle
 - [ ] Oyunlar'da Sunucular ile İstatistik sekmelerinin yerini basılı tutup değiştir
+
+## v0.367 · Edgar (sesli uşak)
+
+- [ ] Ayarlar → Ses ve mikrofon → Uşak ve komutlar: Edgar'ı aç, "Edgar, saat kaç" de
+- [ ] "Edgar, bilgisayarı kapat" de, geri sayım çıkınca "vazgeç" de: durdu mu?
+- [ ] "Edgar, sesi kıs", "Edgar, sonraki şarkı", "Edgar, YouTube'u aç", "Edgar, not al yarın süt alınacak"
+- [ ] Yalnız "Edgar" de, bildirim çıkınca işi söyle
+- [ ] Discord'da botun adı GMID - Edgar oldu mu? "Edgar, nasılsın" yazınca yanıt veriyor mu?

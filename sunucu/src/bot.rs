@@ -2121,7 +2121,8 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
 }
 
 /// Botun profil resmi (GMID logosu).
-const BOT_ADI: &str = "GMID - BOT";
+/// Uygulamadaki sesli uşakla aynı kişi: adı `usak::AD`.
+const BOT_ADI: &str = "GMID - Edgar";
 const AVATAR: &[u8] = include_bytes!("../varlik/bot-avatar.png");
 
 /// Botun portresi (afişlerde).
