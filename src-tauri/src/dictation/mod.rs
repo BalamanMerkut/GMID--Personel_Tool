@@ -1200,6 +1200,12 @@ pub fn hear_timed(
         .transcribe_timed(dir.root(), &cfg, wav, language, prompt)
 }
 
+/// Uşağın sözünü çalar (sesle yazmanın tınılarıyla aynı yoldan: konuşmaya başlayınca kendiliğinden kesilir).
+#[cfg(windows)]
+pub fn ses_cal(wav: &'static [u8]) {
+    win::play(wav);
+}
+
 /// Sesli komut için: bir konuşma parçasını yazıya döker (`Engine::komut_yaz`). `None`: seste konuşma yok.
 /// `uzun`: susmadan süren ses (arkada video): ekran kartındaki modeli meşgul etmez, küçük model bakar.
 pub fn komut_duy(

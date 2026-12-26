@@ -239,6 +239,12 @@ pub async fn voice_ornek(ne: String) -> CmdResult<Vec<i32>> {
         .map_err(|e| e.to_string())?
 }
 
+/// Uşağın sesini dinletir (ayar ekranı).
+#[tauri::command]
+pub fn usak_dinlet(app: AppHandle) {
+    crate::replay::usak_ses::cal(&app, "merhaba");
+}
+
 /// Alınan söyleyişleri saklar.
 #[tauri::command]
 pub fn voice_ogret(app: AppHandle, ne: String, iz: Vec<Vec<i32>>) -> CmdResult<()> {

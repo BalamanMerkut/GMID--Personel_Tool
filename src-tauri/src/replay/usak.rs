@@ -740,6 +740,7 @@ pub fn yap(app: &AppHandle, e: &Emir) -> String {
         let ad = ad(&app.state::<crate::db::Db>());
         crate::overlay::show_toast(app, "usak", &ad, soz.clone());
     }
+    super::usak_ses::soyle(app, e, &soz);
     soz
 }
 

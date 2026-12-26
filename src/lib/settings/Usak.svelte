@@ -18,6 +18,7 @@
   /** Sesle yazma tuşuyla "Edgar, …" (hazır açık) ve tuşsuz, sürekli dinleme. */
   let tus = $state(getJson("dictation.usakTus", true));
   let acik = $state(getJson("dictation.voiceUsak", false));
+  let sesli = $state(getJson("dictation.usakSes", true));
   let ad = $state(getJson<string>("dictation.usakAd", "") || HAZIR_AD);
   let taslak = $state("");
   let duzenle = $state(false);
@@ -126,6 +127,15 @@
     {#if ogret === "ad"}<Ogret ne="ad" soz={ad} onbitti={ogretildi} onvazgec={() => (ogret = "")} />{/if}
     <div class="line">
       <div>
+        <b><Icon name="speaker" size={15} />Sesli yanıt</b>
+        <span class="sub small">{ad} yaptığını sesiyle de söyler.<Bilgi>Sözler uygulamanın içinde hazır durur, internete bir şey gitmez.
+          Ses değiştirme, hesap ve saat gibi yanıtlar ekranda yazar. Geri sayım bitince de önce {ad} haber verir.</Bilgi></span>
+      </div>
+      <button class="btn ghost sm" onclick={() => void api.voiceCommands.dinlet().catch(() => {})}><Icon name="play" size={14} />Dinle</button>
+      <Switch label="{ad}: sesli yanıt" checked={sesli} onchange={(v) => ((sesli = v), void setJson("dictation.usakSes", v))} />
+    </div>
+    <div class="line">
+      <div>
         <b><Icon name="clip" size={15} />Klip cümlesi</b>
         <span class="sub small">
           “Bana haset getir, sana kaset getirdim”{klipBiliyor ? ": öğrendi." : ": öğretirsen bilgisayarı yormaz."}<Bilgi>Öğretmezsen de çalışır,
@@ -155,7 +165,7 @@
 
 <style>
   .line { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 0; }
-  .line > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .line > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
   .line b { display: inline-flex; align-items: center; gap: 6px; }
   .yollar { display: flex; flex-direction: column; }
   .yollar .line + .line { border-top: 1px solid var(--line); }

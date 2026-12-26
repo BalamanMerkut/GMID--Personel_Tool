@@ -61,7 +61,29 @@ pub fn raise(app: &AppHandle) {
         show_window(app);
     }
     let _ = app.emit("alarm-changed", ());
+    // Sayaç bittiyse önce uşak haber verir, melodi ardından başlar (bu arada "Tamam" dendiyse başlamaz).
+    let sessiz = !setting(app, "reminders.music", true)
+        || setting::<f64>(app, "reminders.volume", 40.0) <= 0.0;
+    let bitti = !app.state::<crate::timers::Timers>().finished().is_empty();
+    if bitti && !sessiz && crate::replay::usak_ses::acik(&app.state::<Db>()) {
+        let ms = crate::replay::usak_ses::cal(app, "sayac-bitti");
+        let app = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+            if pending(&app) {
+                play(&app);
+            }
+        });
+        return;
+    }
     play(app);
+}
+
+/// Hatırlatıcı melodisi şu an çalıyor mu.
+pub fn caliyor(app: &AppHandle) -> bool {
+    let state = app.state::<Alarm>();
+    let slot = state.wav.lock().unwrap_or_else(|e| e.into_inner());
+    slot.is_some()
 }
 
 /// Bir uyarı kapatıldı/ertelendi: hiçbiri kalmadıysa melodi susar, pencere kapanır.

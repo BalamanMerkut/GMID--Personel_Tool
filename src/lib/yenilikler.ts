@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 372, tarih: "2026-12-26", baslik: "Edgar konuşuyor", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Edgar artık sesiyle yanıt verir: \"Klibi aldım\", \"Hemen açıyorum\", \"Bunu anlayamadım\".", git: "settings/usak" },
+      { yazi: "Geri sayım bitince önce Edgar haber verir, melodi ardından çalar.", git: "settings/usak" },
+      { yazi: "İstemezsen Uşak ve komutlar'daki \"Sesli yanıt\"ı kapat.", git: "settings/usak" },
+    ],
+  },
+  {
     v: 371, tarih: "2026-12-26", baslik: "Edgar adını öğreniyor", nerede: "uygulama",
     maddeler: [
       { yazi: "Tuşsuz seslenmek için Edgar'a adını dört kez söyle; sonra yalnız o adı duyunca uyanır.", git: "settings/usak" },

@@ -1452,6 +1452,7 @@ fn dinle(
         yaziyor = d.mesgul().then(|| yaziyor.unwrap_or_else(Instant::now));
         if yaziyor.is_some_and(|t| t.elapsed() < Duration::from_secs(600))
             || OGRENIYOR.load(std::sync::atomic::Ordering::SeqCst)
+            || super::usak_ses::konusuyor()
         {
             ayirici.birak();
         } else {

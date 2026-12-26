@@ -929,3 +929,9 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 
 - [ ] Ayarlar → Uşak ve komutlar → "Adını öğret": dört kez "Edgar" de, bitince "Edgar, saat kaç" de. Duydu mu?
 - [ ] Adını söylemeden konuş: "Konuşma duydum, adımı duymadım" yazıyor mu, bilgisayar rahat mı?
+
+## v0.372 · Edgar konuşuyor
+
+- [ ] Ayarlar → Uşak ve komutlar → Sesli yanıt → Dinle: ses temiz mi, çok yüksek ya da kısık mı?
+- [ ] "Edgar, klip al" ve "Edgar, 1 dakikalık sayaç kur" de: "Klibi aldım" diyor mu, süre bitince önce o mu konuşuyor?
+- [ ] Hoparlör açıkken tuşsuz konuş: Edgar kendi sesine yanıt vermiyor, değil mi?

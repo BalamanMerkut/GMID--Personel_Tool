@@ -212,7 +212,8 @@ fn chime(notes: &[f64]) -> Vec<u8> {
     super::to_wav(&samples)
 }
 
-fn play(buf: &'static [u8]) {
+/// Bellekteki WAV'ı çalar; çalan varsa keser.
+pub fn play(buf: &'static [u8]) {
     unsafe {
         let _ = PlaySoundW(
             PCWSTR(buf.as_ptr() as *const u16),

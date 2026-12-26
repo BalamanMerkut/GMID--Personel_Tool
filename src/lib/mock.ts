@@ -1950,6 +1950,8 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
     case "ozur_dinle":
     case "voice_custom_run":
       return;
+    case "usak_dinlet":
+      return null;
     case "voice_ornek":
       await new Promise((r) => setTimeout(r, 500));
       return [1, 2, 3];
