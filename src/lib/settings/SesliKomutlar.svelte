@@ -1,18 +1,13 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // Kendi sesli komutların: bir cümle ve duyunca açılacak bağlantı ya da program. Whisper (tamamen bu
-  // bilgisayarda) cümleyi duyunca hedefi açar. Hangi cümle, neyi açacağı tamamen kullanıcının seçimi.
+  // Kendi sesli komutların: bir cümle ve uşağa söylenince açılacak bağlantı ya da program. Hangi cümle, neyi açacağı tamamen kullanıcının seçimi.
   import Bilgi from "../components/Bilgi.svelte";
   import { api } from "../api";
-  import Switch from "../components/Switch.svelte";
   import Icon from "../Icon.svelte";
-  import KomutDurumu from "./KomutDurumu.svelte";
   import { getJson, setJson } from "../settings.svelte";
   import { notify } from "../toast.svelte";
 
-  /** `baska`: tuşsuz hesap makinesi ya da çizim tahtası da açık, dinleyicinin durumu burada gösterilir. `tus`: sesle
-      yazma tuşuyla seslenilen uşağın adı (kapalıysa boş): cümleler tuşsuz dinleme kapalıyken de çalışır. */
-  let { baska = false, usak = false, tus = "", acik = $bindable(false) }: { baska?: boolean; usak?: boolean; tus?: string; acik?: boolean } = $props();
+  let { ad }: { ad: string } = $props();
 
   type Komut = { phrase: string; kind: "url" | "app"; target: string; on: boolean };
 
@@ -45,18 +40,12 @@
     void setJson("dictation.voiceCommands", komutlar);
   }
 
-  function ac(v: boolean) {
-    acik = v;
-    void setJson("dictation.voiceCustom", v);
-    if (v) notify("Kendi sesli komutların açık: mikrofon bu bilgisayarda dinleniyor", "mic");
-  }
-
   /** Eklenecek komutta sorun varsa açıklaması. */
   const sorun = $derived.by(() => {
     const c = normal(cumle);
     if (!c) return "";
     if (c.split(" ").length < 2) return "En az iki kelime olsun (sohbette yanlışlıkla açılmasın)";
-    if (c.split(" ")[0] === normal(getJson<string>("dictation.usakAd", "") || "Edgar")) return "Uşağın adını yazma; adıyla da adsız da çalışır";
+    if (c.split(" ")[0] === normal(ad)) return "Uşağın adını yazma, yalnız işi yaz";
     if (AYRILMIS.some((a) => c === a || c.startsWith("hesapla "))) return "Bu cümle GMID'in kendi komutu";
     if (komutlar.some((k) => normal(k.phrase) === c)) return "Bu cümle zaten var";
     if (komutlar.length >= EN_COK) return `En çok ${EN_COK} komut`;
@@ -79,7 +68,7 @@
     if (!normal(cumle) || sorun || !t) return;
     komutlar = [...komutlar, { phrase: cumle.trim(), kind: tur, target: t, on: true }];
     kaydet();
-    notify(`Eklendi: “${cumle.trim()}” deyince ${tur === "url" ? "bağlantı" : "program"} açılacak`, "check");
+    notify(`Eklendi: “${ad}, ${cumle.trim()}” deyince ${tur === "url" ? "bağlantı" : "program"} açılacak`, "check");
     cumle = hedef = "";
   }
 
@@ -89,7 +78,7 @@
     if (komutlar.length >= EN_COK) return notify(`En çok ${EN_COK} komut`, "info");
     komutlar = [...komutlar, { phrase, kind: "url", target, on: true }];
     kaydet();
-    notify(`Eklendi: “${phrase}” de, açılsın`, "check");
+    notify(`Eklendi: “${ad}, ${phrase}” de, açılsın`, "check");
   }
 
   function sil(i: number) {
@@ -116,17 +105,11 @@
     <div>
       <b><Icon name="mic" size={15} /> Kendi sesli komutların</b>
       <span class="sub small">
-        Bir cümle yaz; duyunca seçtiğin site ya da program açılsın.<Bilgi>{#if tus}Ctrl + Alt basılı tutup adıyla söylersen (“{tus},
-        müzik aç”) düğme kapalıyken de çalışır. {/if}Düğme açıkken mikrofon sürekli bu bilgisayarda dinlenir, ses hiçbir yere gitmez. Cümleyi kelimesi kelimesine
-        söylemen gerekmez: “müzik aç” için “müziği açar mısın” da olur. Cümleyi söylemeden önce ve sonra kısacık sus.</Bilgi></span>
+        Bir cümle yaz; <b>“{ad}, müzik aç”</b> gibi söyleyince seçtiğin site ya da program açılsın.<Bilgi>Tuşla da tuşsuz da adıyla
+        söylenir. Kelimesi kelimesine olması gerekmez: “müzik aç” için “müziği açar mısın” da olur.</Bilgi></span>
     </div>
-    <Switch label="Kendi sesli komutların" checked={acik} onchange={ac} />
   </div>
 
-  <!-- Uşak açıkken durum onun kartında görünür. -->
-  {#if (acik || baska) && !usak}<KomutDurumu />{/if}
-
-  {#if acik || tus}
     {#if komutlar.length}
       <ul>
         {#each komutlar as k, i (k.phrase)}
@@ -147,7 +130,7 @@
     {#if hazirlar.length}
       <div class="hazir" role="group" aria-label="Hazır komutlar">
         {#each hazirlar as [ad, c, t] (t)}
-          <button class="chip" onclick={() => hazirEkle(c, t)} title={`“${c}” deyince açılır`}><Icon name="plus" size={13} />{ad}</button>
+          <button class="chip" onclick={() => hazirEkle(c, t)} title={`“${ad}, ${c}” deyince açılır`}><Icon name="plus" size={13} />{ad}</button>
         {/each}
       </div>
     {/if}
@@ -178,7 +161,6 @@
         <button class="btn sm" disabled={!normal(cumle) || !!sorun || !hedefi()} onclick={ekle}><Icon name="plus" size={14} />Ekle</button>
       </div>
     </div>
-  {/if}
 </div>
 
 <style>

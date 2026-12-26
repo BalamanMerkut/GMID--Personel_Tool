@@ -13,13 +13,13 @@
 
 #![cfg_attr(not(windows), allow(dead_code, unused_imports))]
 
-use super::{save_clip, settings, usak, Replay};
+use super::{save_clip, settings, tani, usak, Replay};
 use crate::dictation::{calc, engine::Heard, Dictation};
 use crate::paths::DataDir;
 use std::collections::VecDeque;
 use std::path::Path;
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 
@@ -189,6 +189,11 @@ impl Ayirici {
         self.konusuyor && self.sesli >= EN_AZ_SESLI
     }
 
+    /// Süren konuşmanın şu ana kadarki sesi.
+    pub fn suren(&self) -> &[i16] {
+        &self.ses
+    }
+
     /// Süren konuşmayı unutur (sesle yazma başladı).
     pub fn birak(&mut self) {
         self.artik.clear();
@@ -343,6 +348,10 @@ pub struct Mode {
     pub ozur: bool,
     /// Uşağın adı ("Edgar, bilgisayarı kapat"); kapalıysa `None`.
     pub usak: Option<String>,
+    /// Uşağın öğretilmiş adı: duyulmadan Whisper çalışmaz.
+    pub ad_izi: Option<Arc<tani::Tanima>>,
+    /// Öğretilmişse klip cümlesi de önce burada aranır.
+    pub klip_izi: Option<Arc<tani::Tanima>>,
     pub custom: Vec<Custom>,
 }
 
@@ -528,7 +537,12 @@ struct Bekleyen {
 /// kullanıcının kendi cümlesi önce gelir ("Edgar, müzik listemi aç").
 fn anla(yazi: &str, mode: &Mode, b: Bekleyen, uzun: bool) -> Option<Is> {
     use usak::Emir;
-    let is = || coz(yazi, mode, b.hesap, uzun);
+    // Uşak dinlenirken kullanıcının kendi cümleleri de adıyla söylenir.
+    let sessiz = mode
+        .usak
+        .as_deref()
+        .is_some_and(|ad| !b.usak && !usak::adla_baslar(yazi, ad));
+    let is = || coz(yazi, mode, b.hesap, uzun).filter(|i| !(sessiz && matches!(i, Is::Ozel(_))));
     let emir = mode
         .usak
         .as_deref()
@@ -730,6 +744,129 @@ pub fn run_custom(kind: &str, target: &str) -> Result<(), String> {
     }
 }
 
+/// Kullanıcının öğrettiği sözün izi (ayar `dictation.iz.ad` / `dictation.iz.klip`). Ses değil, yalnız ölçüleri
+/// durur; hesaba da gönderilmez.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Ogretilen {
+    /// Öğretildiği andaki ad: ad değişince yeniden öğretilir.
+    ad: String,
+    iz: Vec<Vec<i32>>,
+}
+
+/// Son okunan ayar ve ondan kurulan tanıma: saniyede bir yeniden hesaplanmasın.
+type Kurulan = (String, String, Option<Arc<tani::Tanima>>);
+
+fn ogretilen(db: &crate::db::Db, ne: &str) -> Option<Arc<tani::Tanima>> {
+    static SON: Mutex<Vec<Kurulan>> = Mutex::new(Vec::new());
+    let ham = db.setting(&format!("dictation.iz.{ne}")).ok().flatten()?;
+    let o: Ogretilen = serde_json::from_str(&ham).ok()?;
+    if ne == "ad" && o.ad != usak::ad(db) {
+        return None;
+    }
+    let mut g = SON.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((_, _, t)) = g.iter().find(|(n, h, _)| n == ne && *h == ham) {
+        return t.clone();
+    }
+    let t = tani::Tanima::yeni(o.iz.iter().map(|i| tani::geri(i)).collect()).map(Arc::new);
+    g.retain(|(n, _, _)| n != ne);
+    g.push((ne.into(), ham, t.clone()));
+    t
+}
+
+/// Öğretme sürüyor: o sırada komut dinlenmez.
+static OGRENIYOR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Öğretme: mikrofondan tek bir söz bekler ve izini döner.
+#[cfg(windows)]
+pub fn ornek_al(ne: &str) -> Result<Vec<i32>, String> {
+    use std::sync::atomic::Ordering;
+    struct Birak;
+    impl Drop for Birak {
+        fn drop(&mut self) {
+            OGRENIYOR.store(false, Ordering::SeqCst);
+        }
+    }
+    if OGRENIYOR.swap(true, Ordering::SeqCst) {
+        return Err("Zaten dinliyorum".into());
+    }
+    let _b = Birak;
+    let mic = super::audio::Mic::open()?;
+    let mut a = Ayirici::new(8.0, false);
+    let (mut buf, basla) = (Vec::new(), Instant::now());
+    while basla.elapsed() < Duration::from_secs(10) {
+        std::thread::sleep(Duration::from_millis(30));
+        if !mic.read(&mut buf) {
+            return Err("Mikrofon koptu, bir daha dene".into());
+        }
+        if let Some(p) = a.ver(&buf).pop() {
+            return ornek(&p, ne);
+        }
+        buf.clear();
+    }
+    Err("Ses duymadım. Mikrofonun açık mı?".into())
+}
+
+#[cfg(not(windows))]
+pub fn ornek_al(_ne: &str) -> Result<Vec<i32>, String> {
+    Err("yalnız Windows".into())
+}
+
+fn ornek(p: &Parca, ne: &str) -> Result<Vec<i32>, String> {
+    let s = tani::kirp(&p.ses);
+    let sn = s.len() as f64 / SN as f64;
+    let (az, cok) = if ne == "klip" {
+        (1.0, 5.0)
+    } else {
+        (0.25, 1.4)
+    };
+    if p.uzun || sn > cok {
+        return Err("Fazla uzun oldu, yalnız yazanı söyle".into());
+    }
+    if sn < az {
+        return Err("Çok kısa duydum, bir daha söyle".into());
+    }
+    Ok(tani::sakla(s))
+}
+
+/// Alınan örnekleri saklar. Birbirine benzemiyorsa hata: baştan söylenmeli.
+pub fn ogret(db: &crate::db::Db, ne: &str, iz: Vec<Vec<i32>>) -> Result<(), String> {
+    if !["ad", "klip"].contains(&ne) {
+        return Err("Bilinmeyen söz".into());
+    }
+    if iz.len() < 3 || tani::Tanima::yeni(iz.iter().map(|i| tani::geri(i)).collect()).is_none() {
+        return Err(
+            "Söyleyişlerin birbirinden çok farklı çıktı. Sessiz bir anda baştan dene".into(),
+        );
+    }
+    let ad = usak::ad(db);
+    let s = serde_json::to_string(&Ogretilen { ad, iz }).map_err(|e| e.to_string())?;
+    db.set_setting(&format!("dictation.iz.{ne}"), &s)
+        .map_err(|e| e.to_string())
+}
+
+/// Bu parça için Whisper çalışsın mı? Öğretilmiş söz duyulmadan çalışmaz. Az önce yalnız adı söylendiyse
+/// ("Edgar… sesi kıs") ya da geri sayımda kısa bir söz ("vazgeç") duyulduysa ada bakılmaz.
+fn yazilsin(p: &Parca, mode: &Mode, oyunda: bool, b: Bekleyen) -> bool {
+    let adi = |t: &Arc<tani::Tanima>| t.duydu(&p.ses, tani::BASTA);
+    if mode.ozur || b.hesap || b.usak || (b.geri_sayim && p.sn < 2.0) {
+        return true;
+    }
+    let klip = Mode {
+        clip: mode.clip,
+        ..Mode::default()
+    };
+    if mode.clip && bakilir(p, &klip, oyunda, false).is_some() {
+        let Some(t) = &mode.klip_izi else {
+            return true;
+        };
+        if t.duydu(&p.ses, usize::MAX) {
+            return true;
+        }
+    }
+    let baska = mode.calc || mode.draw || (mode.usak.is_none() && !mode.custom.is_empty());
+    baska || mode.ad_izi.as_ref().is_some_and(adi)
+}
+
 /// Hangi sesli komutlar dinlenmeli: (klip: sesli komut açık ve kayıt sürüyor, hesap makinesi, çizim tahtası,
 /// Altın Salonu özür cezası).
 fn wanted(app: &AppHandle) -> Mode {
@@ -742,17 +879,23 @@ fn wanted(app: &AppHandle) -> Mode {
     // "Oyunda en hafif": yalnız kullanıcının oyunda bilerek başlattığı özür dinlemesi sürer.
     let hafif = crate::oyunda::etkin();
     let on = |k: &str| !hafif && db.setting_json::<bool>(k).unwrap_or(false);
+    // Tuşsuz yalnız uşak dinlenir, o da adını bu bilgisayarda öğrendiyse: her konuşma yazıya dökülmesin.
+    let ad_izi = on("dictation.voiceUsak")
+        .then(|| ogretilen(&db, "ad"))
+        .flatten();
     Mode {
         clip,
-        calc: on("dictation.voiceCalc"),
-        draw: on("dictation.voiceDraw"),
+        calc: false,
+        draw: false,
         ozur: OZUR.load(std::sync::atomic::Ordering::Relaxed),
-        usak: on("dictation.voiceUsak").then(|| usak::ad(&db)),
-        custom: if on("dictation.voiceCustom") {
+        custom: if ad_izi.is_some() {
             custom_commands(&db)
         } else {
             Vec::new()
         },
+        usak: ad_izi.is_some().then(|| usak::ad(&db)),
+        ad_izi,
+        klip_izi: clip.then(|| ogretilen(&db, "klip")).flatten(),
     }
 }
 
@@ -883,6 +1026,16 @@ fn yazici(app: &AppHandle, mode: &Mode, gelen: &Receiver<(Instant, Parca)>) {
             }
             continue;
         };
+        if !yazilsin(&p, mode, oyunda, b) {
+            if !p.uzun {
+                soyle(if mode.usak.is_some() {
+                    "Konuşma duydum, adımı duymadım"
+                } else {
+                    "Konuşma duydum, klip cümlesi değildi"
+                });
+            }
+            continue;
+        }
         let uzun = p.uzun && !mode.ozur;
         if uzun && Instant::now() < uzuna_bak {
             continue;
@@ -1297,7 +1450,9 @@ fn dinle(
         }
         // Tuşa basılı tutarak yazdırılan söz komut değildir ("hesapla" yazılmak istenmiş olabilir).
         yaziyor = d.mesgul().then(|| yaziyor.unwrap_or_else(Instant::now));
-        if yaziyor.is_some_and(|t| t.elapsed() < Duration::from_secs(600)) {
+        if yaziyor.is_some_and(|t| t.elapsed() < Duration::from_secs(600))
+            || OGRENIYOR.load(std::sync::atomic::Ordering::SeqCst)
+        {
             ayirici.birak();
         } else {
             for p in ayirici.ver(&buf) {
@@ -1305,11 +1460,28 @@ fn dinle(
             }
         }
         // Konuşma sürerken model yüklenmeye başlasın: ilk komut, söz bittikten sonra beklenmesin.
+        // Öğretilmiş söz varsa önce onun duyulması beklenir (ilk 1,2 saniye).
         let konusuyor = ayirici.konusuyor();
         if konusuyor && !isitildi {
-            crate::dictation::komut_isit(app);
+            let gereksiz = !mode.ozur && (!mode.clip || mode.klip_izi.is_some());
+            match &mode.ad_izi {
+                Some(t) if gereksiz => {
+                    let s = ayirici.suren();
+                    if s.len() >= SN * 6 / 5 {
+                        isitildi = true;
+                        if t.duydu(s, tani::BASTA) {
+                            crate::dictation::komut_isit(app);
+                        }
+                    }
+                }
+                None if gereksiz => {}
+                _ => {
+                    isitildi = true;
+                    crate::dictation::komut_isit(app);
+                }
+            }
         }
-        isitildi = konusuyor;
+        isitildi &= konusuyor;
         *CANLI.lock().unwrap_or_else(|e| e.into_inner()) = Some(Canli {
             an: Instant::now(),
             mikrofon: mic.ad.clone(),
@@ -1403,6 +1575,45 @@ mod tests {
     }
 
     #[test]
+    fn whisper_yalniz_gerekince_calisir() {
+        let p = |sn: f64, uzun: bool| Parca {
+            ses: vec![0; (sn * SN as f64) as usize],
+            sn,
+            uzun,
+            son: true,
+        };
+        let sus = Bekleyen::default();
+        let usak = Mode {
+            usak: Some("Edgar".into()),
+            ad_izi: Some(Arc::default()),
+            ..Mode::default()
+        };
+        // Ad duyulmadı: kısa da uzun da olsa yazıya dökülmez.
+        assert!(!yazilsin(&p(1.5, false), &usak, false, sus));
+        assert!(!yazilsin(&p(11.0, true), &usak, false, sus));
+        let ad = Bekleyen { usak: true, ..sus };
+        assert!(yazilsin(&p(1.5, false), &usak, false, ad));
+        let say = Bekleyen {
+            geri_sayim: true,
+            ..sus
+        };
+        assert!(yazilsin(&p(0.6, false), &usak, false, say));
+        assert!(!yazilsin(&p(4.0, false), &usak, false, say));
+        // Klip cümlesi öğretilmediyse uzunluğu tutan sözlere eskisi gibi bakılır; öğretildiyse izi aranır.
+        let klip = Mode {
+            clip: true,
+            ..usak.clone()
+        };
+        assert!(yazilsin(&p(3.0, false), &klip, true, sus));
+        assert!(!yazilsin(&p(0.6, false), &klip, true, sus));
+        let klip = Mode {
+            klip_izi: Some(Arc::default()),
+            ..klip
+        };
+        assert!(!yazilsin(&p(3.0, false), &klip, true, sus));
+    }
+
+    #[test]
     fn usak_oteki_komutlari_bozmaz() {
         use usak::Emir;
         let m = Mode {
@@ -1413,7 +1624,8 @@ mod tests {
         };
         let a = |s: &str| anla(s, &m, Bekleyen::default(), false);
         assert_eq!(a("Bana haset getir, sana kaset getirdim"), Some(Is::Klip));
-        assert_eq!(a("müzik listemi aç"), Some(Is::Ozel(0)));
+        assert_eq!(a("müzik listemi aç"), None);
+        assert_eq!(a("Edgar, müzik listemi aç"), Some(Is::Ozel(0)));
         assert!(matches!(a("hesapla iki artı iki"), Some(Is::Hesap(..))));
         assert_eq!(a("bilgisayarı kapat"), None);
         let kapat = Some(Is::Usak(Emir::Guc("shutdown", None)));

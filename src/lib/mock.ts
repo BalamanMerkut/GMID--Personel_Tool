@@ -1950,6 +1950,16 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
     case "ozur_dinle":
     case "voice_custom_run":
       return;
+    case "voice_ornek":
+      await new Promise((r) => setTimeout(r, 500));
+      return [1, 2, 3];
+    case "voice_ogret":
+      {
+        const s = JSON.parse(localStorage.getItem("gmid.settings") ?? "{}");
+        s[`dictation.iz.${a.ne}`] = JSON.stringify({ ad: JSON.parse(s["dictation.usakAd"] ?? '"Edgar"'), iz: a.iz });
+        localStorage.setItem("gmid.settings", JSON.stringify(s));
+      }
+      return null;
     case "voice_canli": {
       const s = Math.max(0, Math.sin(now() / 700)) * 0.8 + 0.08;
       return { durum: "Dinliyor: 2 kendi komutun \u00b7 Son duyduğum: \u201cYouTube'u aç.\u201d \u2192 \u201cYouTube'u aç\u201d açıldı", mikrofon: "Mikrofon (HyperX QuadCast S)", seviye: s, konusuyor: s > 0.4 };

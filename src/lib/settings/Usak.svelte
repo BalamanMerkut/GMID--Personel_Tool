@@ -8,6 +8,7 @@
   import Icon from "../Icon.svelte";
   import type { IconName } from "../icons";
   import KomutDurumu from "./KomutDurumu.svelte";
+  import Ogret from "./Ogret.svelte";
   import SesliKomutlar from "./SesliKomutlar.svelte";
   import { api } from "../api";
   import { getJson, setJson } from "../settings.svelte";
@@ -17,24 +18,25 @@
   /** Sesle yazma tuşuyla "Edgar, …" (hazır açık) ve tuşsuz, sürekli dinleme. */
   let tus = $state(getJson("dictation.usakTus", true));
   let acik = $state(getJson("dictation.voiceUsak", false));
-  let kendi = $state(getJson("dictation.voiceCustom", false));
   let ad = $state(getJson<string>("dictation.usakAd", "") || HAZIR_AD);
   let taslak = $state("");
   let duzenle = $state(false);
 
-  let voiceCalc = $state(getJson("dictation.voiceCalc", false));
-  let voiceDraw = $state(getJson("dictation.voiceDraw", false));
-  function setCalc(v: boolean) {
-    voiceCalc = v;
-    void setJson("dictation.voiceCalc", v);
-    if (v) notify("Tuşsuz hesap açık: \u201chesapla yirmi artı yirmi\u201d de", "info");
-  }
+  /** Tuşsuz dinleme için öğretilen sözler: ad değişince yeniden öğretilir. */
+  const ogrendi = () => getJson<{ ad: string } | null>("dictation.iz.ad", null)?.ad === ad;
+  let adBiliyor = $state(ogrendi());
+  let klipBiliyor = $state(!!getJson("dictation.iz.klip", null));
+  let ogret = $state<"" | "ad" | "klip">("");
 
-  const tussuz = $derived(acik || voiceCalc || voiceDraw || kendi);
-  function tussuzKapat() {
-    acik = voiceCalc = voiceDraw = kendi = false;
-    for (const k of ["voiceUsak", "voiceCalc", "voiceDraw", "voiceCustom"]) void setJson(`dictation.${k}`, false);
-    notify(`Tuşsuz dinleme kapalı. Ctrl + Alt basılı tut, “${ad}, …” de`, "check");
+  function ogretildi() {
+    if (ogret === "ad") {
+      adBiliyor = true;
+      ac(true);
+    } else {
+      klipBiliyor = true;
+      notify("Klip cümlesini öğrendim", "check");
+    }
+    ogret = "";
   }
 
   let yazma = $state<boolean | null>(null);
@@ -46,7 +48,7 @@
   function ac(v: boolean) {
     acik = v;
     void setJson("dictation.voiceUsak", v);
-    if (v) notify(`${ad} dinliyor: mikrofon yalnız bu bilgisayarda dinlenir`, "mic");
+    if (v) notify(`${ad} dinliyor: “${ad}, saat kaç” de`, "mic");
   }
 
   function kaydet() {
@@ -55,19 +57,20 @@
     ad = t.charAt(0).toLocaleUpperCase("tr") + t.slice(1);
     duzenle = false;
     void setJson("dictation.usakAd", ad);
+    adBiliyor = ogrendi();
   }
 
   const ISLER: [IconName, string, string[]][] = [
     ["power", "Bilgisayar", ["bilgisayarı kapat", "yarım saat sonra kapat", "bilgisayarı kilitle"]],
     ["speaker", "Ses ve müzik", ["sesi kıs", "sesi yüzde 30 yap", "sonraki şarkı"]],
-    ["play", "Aç, kapat", ["Valorant'ı aç", "Discord'u kapat", "notlarımı aç"]],
+    ["play", "Aç, kapat", ["Valorant'ı aç", "Discord'u kapat", "çizim tahtası"]],
     ["clip", "Oyunda", ["klip al", "ekran görüntüsü al", "oyun modunu aç"]],
     ["note", "Ajanda", ["not al, yarın süt alınacak", "10 dakika sonra çayı hatırlat"]],
-    ["search", "Ara, sor", ["YouTube'da lofi aç", "saat kaç", "12 çarpı 4 kaç eder"]],
+    ["search", "Ara, sor", ["YouTube'da lofi aç", "saat kaç", "hesapla 12 çarpı 4"]],
   ];
 </script>
 
-<section class="panel usak" class:acik={tus || acik}>
+<section class="panel usak" class:acik={tus || (acik && adBiliyor)}>
   <div class="ust">
     <img src={portre} alt="" width="84" height="84" />
     <div class="kim">
@@ -96,7 +99,7 @@
           {#if tus && yazma === false}
             Sesle yazma kapalı: <a href="#settings/dikte">aç</a>, sonra {ad}'a tuşla seslen.
           {:else}
-            <b>Ctrl + Alt</b> basılı tut, <b>“{ad}, çizim tahtası”</b> de, bırak.<Bilgi>Söz {ad} ile başlıyorsa yazı yazılmaz, iş
+            <b>Ctrl + Alt</b> basılı tut, <b>“{ad}, çizim tahtası”</b> de, bırak.<Bilgi>En kesin yol: gürültüde de çalışır. Söz {ad} ile başlıyorsa yazı yazılmaz, iş
             yapılır. Bilmediği bir şeyse her zamanki gibi yazılır. Tuşa basmadıkça hiçbir şey dinlenmez, bilgisayar yorulmaz.</Bilgi>
           {/if}
         </span>
@@ -105,17 +108,36 @@
     </div>
     <div class="line">
       <div>
-        <b><Icon name="mic" size={15} />Tuşsuz, sürekli dinle</b>
+        <b><Icon name="mic" size={15} />Tuşsuz</b>
         <span class="sub small">
-          Bilgisayarı yorar: adını duymak için her konuşman yazıya dökülür.<Bilgi>Yavaş bilgisayarda komutlar gecikebilir.
-          Whisper kurulu değilse açınca bir kez iner (190 MB).</Bilgi>
+          {adBiliyor ? `Yalnız “${ad}” duyunca uyanır.` : `Önce ${ad}'a adını öğret: dört kez söylemen yeter.`}<Bilgi>Adını söyleyişin
+          bu bilgisayarda saklanır, ses kaydedilmez. {ad} yalnız o adı bekler; duyunca Whisper sözünü yazıya döker. Öteki
+          konuşmaların yazıya dökülmez, bilgisayar yorulmaz. Adını sözün başında söyle: “{ad}, sesi kıs”. Gürültülü odada adını
+          kaçırabilir; o zaman tuşu kullan. Whisper kurulu değilse bir kez iner (190 MB).</Bilgi>
         </span>
       </div>
-      <Switch label="{ad}: tuşsuz dinle" checked={acik} onchange={ac} />
+      {#if adBiliyor}
+        <button class="btn ghost sm" onclick={() => (ogret = "ad")}>Yeniden öğret</button>
+        <Switch label="{ad}: tuşsuz dinle" checked={acik} onchange={ac} />
+      {:else}
+        <button class="btn sm" disabled={ogret !== ""} onclick={() => (ogret = "ad")}><Icon name="mic" size={14} />Adını öğret</button>
+      {/if}
     </div>
+    {#if ogret === "ad"}<Ogret ne="ad" soz={ad} onbitti={ogretildi} onvazgec={() => (ogret = "")} />{/if}
+    <div class="line">
+      <div>
+        <b><Icon name="clip" size={15} />Klip cümlesi</b>
+        <span class="sub small">
+          “Bana haset getir, sana kaset getirdim”{klipBiliyor ? ": öğrendi." : ": öğretirsen bilgisayarı yormaz."}<Bilgi>Öğretmezsen de çalışır,
+          ama kayıt sürerken uzunluğu tutan her konuşma yazıya dökülür. Cümleyi Klipler'in ayarlarından kapatabilirsin.</Bilgi>
+        </span>
+      </div>
+      <button class="btn ghost sm" disabled={ogret !== ""} onclick={() => (ogret = "klip")}>{klipBiliyor ? "Yeniden öğret" : "Öğret"}</button>
+    </div>
+    {#if ogret === "klip"}<Ogret ne="klip" soz="Bana haset getir, sana kaset getirdim" onbitti={ogretildi} onvazgec={() => (ogret = "")} />{/if}
   </div>
 
-  {#if acik}<KomutDurumu />{/if}
+  {#if acik && adBiliyor}<KomutDurumu />{/if}
 
   <ul>
     {#each ISLER as [simge, baslik, sozler] (baslik)}
@@ -128,34 +150,7 @@
 </section>
 
 <section class="panel">
-  <h3 class="h2"><Icon name="mic" />Tuşsuz komutlar</h3>
-  {#if tussuz}
-    <div class="uyari">
-      <span>Tuşsuz dinleme açık: her konuşman yazıya dökülüyor.</span>
-      <button class="btn sm" onclick={tussuzKapat}>Hepsini kapat</button>
-    </div>
-  {/if}
-  <div class="line">
-    <div>
-      <b><Icon name="calc" size={15} /> Tuşsuz hesap makinesi</b>
-      <span class="sub small">
-        Tuşa basmadan, konuşurken <b>"hesapla yirmi artı yirmi"</b> de; sonuç sağ altta çıkar. Mikrofonu bu
-        bilgisayarda dinler, sesi hiçbir yere göndermez.<Bilgi>Ctrl + Alt ile söylenen "hesapla" her zamanki gibi yazılır.
-        Whisper dinler, yalnız konuşma duyunca çalışır; kurulu değilse açınca kendiliğinden iner (190 MB, bir kez).</Bilgi></span>
-    </div>
-    <Switch label="Tuşsuz hesap makinesi" checked={voiceCalc} onchange={setCalc} />
-  </div>
-  <div class="line">
-    <div>
-      <b><Icon name="edit" size={15} /> Sesli çizim tahtası</b>
-      <span class="sub small">
-        Tuşa basmadan <b>"çizim tahtası"</b> de: boş bir tuval açılır. Ok, kutu, daire, kalem, yazı; <b>Ctrl+C</b> ile kopyala,
-        Discord'da <b>Ctrl+V</b>. <button class="link" onclick={() => api.notes.openDraw()}>Şimdi aç</button>
-      </span>
-    </div>
-    <Switch label="Sesli çizim tahtası" checked={voiceDraw} onchange={(v) => ((voiceDraw = v), void setJson("dictation.voiceDraw", v))} />
-  </div>
-  <SesliKomutlar bind:acik={kendi} baska={voiceCalc || voiceDraw} usak={acik} tus={tus ? ad : ""} />
+  <SesliKomutlar {ad} />
 </section>
 
 <style>
@@ -166,7 +161,6 @@
   .yollar .line + .line { border-top: 1px solid var(--line); }
   .yollar a { color: var(--gold); }
   .sub b { display: inline; color: var(--text); }
-  .uyari { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 6px 0; padding: 10px 14px; border: 1px solid rgba(227, 194, 112, 0.35); border-radius: 12px; background: rgba(227, 194, 112, 0.08); font-size: 13px; }
   .usak { display: flex; flex-direction: column; gap: 16px; background: radial-gradient(420px 200px at 60px 40px, rgba(227, 194, 112, 0.13), transparent 70%), var(--card, transparent); }
   .ust { display: flex; align-items: center; gap: 18px; }
   img { flex: none; border-radius: 50%; filter: saturate(0.55) brightness(0.8); transition: filter 0.4s, box-shadow 0.4s; }

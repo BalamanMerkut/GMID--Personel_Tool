@@ -924,3 +924,8 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 
 - [ ] Ctrl + Alt basılı tut, "Edgar, çizim tahtası" de: yazı yazmadan tahta açılıyor mu?
 - [ ] Ayarlar → Uşak ve komutlar → "Hepsini kapat"a bas; konuşurken bilgisayar rahatladı mı?
+
+## v0.371 · Edgar adını öğreniyor
+
+- [ ] Ayarlar → Uşak ve komutlar → "Adını öğret": dört kez "Edgar" de, bitince "Edgar, saat kaç" de. Duydu mu?
+- [ ] Adını söylemeden konuş: "Konuşma duydum, adımı duymadım" yazıyor mu, bilgisayar rahat mı?

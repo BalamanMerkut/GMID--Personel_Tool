@@ -405,6 +405,9 @@ export const api = {
   voiceCommands: {
     /** Dinleyici şu an ne duyuyor (canlı ses çubuğu). */
     live: () => call<KomutCanli>("voice_canli"),
+    /** Öğretme: mikrofondan tek bir söyleyiş bekler (en çok 10 sn), ses izini döner. */
+    ornek: (ne: "ad" | "klip") => call<number[]>("voice_ornek", { ne }),
+    ogret: (ne: "ad" | "klip", iz: number[][]) => call<void>("voice_ogret", { ne, iz }),
     /** Komutu dener (ayar ekranındaki "Dene"). */
     run: (kind: "url" | "app", target: string) => call<void>("voice_custom_run", { kind, target }),
     /** Açılacak programı/dosyayı seçtirir. Vazgeçilirse `null`. */

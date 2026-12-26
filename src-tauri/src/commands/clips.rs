@@ -231,6 +231,20 @@ pub fn voice_canli() -> crate::replay::voice::CanliDurum {
     crate::replay::voice::canli()
 }
 
+/// Uşağa adını (ya da klip cümlesini) öğretme: mikrofondan bir söyleyiş bekler, izini döner.
+#[tauri::command]
+pub async fn voice_ornek(ne: String) -> CmdResult<Vec<i32>> {
+    tauri::async_runtime::spawn_blocking(move || crate::replay::voice::ornek_al(&ne))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Alınan söyleyişleri saklar.
+#[tauri::command]
+pub fn voice_ogret(app: AppHandle, ne: String, iz: Vec<Vec<i32>>) -> CmdResult<()> {
+    crate::replay::voice::ogret(&app.state::<crate::db::Db>(), &ne, iz)
+}
+
 /// Kendi sesli komutunu dener (ayar ekranındaki "Dene"): bağlantıyı ya da programı açar.
 #[tauri::command]
 pub fn voice_custom_run(kind: String, target: String) -> CmdResult<()> {

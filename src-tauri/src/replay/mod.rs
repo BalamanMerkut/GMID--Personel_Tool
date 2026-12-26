@@ -9,6 +9,7 @@
 
 mod audio;
 mod sync;
+pub mod tani;
 pub mod usak;
 pub mod voice;
 

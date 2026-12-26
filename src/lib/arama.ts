@@ -54,7 +54,7 @@ const AYAR: Yer[] = [
   y("settings/ses", "Kulaklık, hoparlör, mikrofon", "Ayarlar → Ses ve mikrofon", "speaker", "ses ve mikrofon kulaklık hoparlör mikrofon kilit ses çıkışı ses kıs uygulama sesi karıştırıcı mikser"),
   y("settings/dikte", "Sesle yazma", "Ayarlar → Ses ve mikrofon", "mic", "sesle yaz konuşarak yaz dikte whisper sesle yazma nvidia hızlandır"),
   y("settings/usak", "Uşak: sesle iş yaptır", "Ayarlar → Ses ve mikrofon", "mic", "edgar jarvis uşak asistan tuşla ctrl alt sesli asistan bilgisayarı sesle kapat adı değiştir"),
-  y("settings/usak", "Sesli hesap makinesi ve komutlar", "Ayarlar → Ses ve mikrofon", "calc", "hesap makinesi hesapla topla çarp sesli komut kendi komutum"),
+  y("settings/usak", "Kendi sesli komutların", "Ayarlar → Ses ve mikrofon", "calc", "hesap makinesi hesapla topla çarp sesli komut kendi komutum"),
   y("settings/oyunlar", "Oyun algılama", "Ayarlar → Oyun ve klip", "library", "oyun algılama oyunu tanımıyor klip klasörü steam epic klasör"),
   y("settings/klip", "Klip kaydı", "Ayarlar → Oyun ve klip", "clip", "klip kaydet klip kaydı son dakika kayıt süresi kalite fps 144 replay"),
   y("settings/sunucular", "Sunucu listesi", "Ayarlar → Oyun ve klip", "server", "sunucu listesi adres"),
