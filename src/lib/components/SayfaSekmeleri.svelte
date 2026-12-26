@@ -2,15 +2,20 @@
 <script lang="ts">
   // Her sayfanın üstünde, hep aynı yerde duran bölüm sekmeleri; canlı sayı ve "yeni" noktası taşır.
   // Sekmeler sığmazsa kaydırılır, seçili olan görünür kalır.
+  import { flip } from "svelte/animate";
   import Icon from "../Icon.svelte";
   import { tabOf, type NavGroup } from "../nav";
   import { rozet } from "../rozet.svelte";
+  import { menu, sekmeTasi, sekmeTus, siraliSekmeler } from "../menu.svelte";
+  import { surukle } from "../surukle";
   import { yeniMi } from "../yenilik.svelte";
 
   let { group, current, onnavigate }: { group: NavGroup; current: string; onnavigate: (id: string) => void } = $props();
   const acik = $derived(tabOf(current, group));
   let kok: HTMLElement | undefined = $state();
   let genis = $state(0);
+  let tutulan = $state<string | null>(null);
+  const sirali = $derived((void menu.sekmeler, siraliSekmeler(group)));
   // Sekmeye dönünce içindeki son ekran açılır.
   const son: Record<string, string> = {};
   $effect(() => {
@@ -22,10 +27,17 @@
 </script>
 
 {#if group.tabs.length > 1}
-  <nav class="sekme" aria-label="{group.label} bölümleri" bind:this={kok} bind:clientWidth={genis}>
-    {#each group.tabs as t (t.id)}
+  <nav class="sekme" aria-label="{group.label} bölümleri" bind:this={kok} bind:clientWidth={genis} data-surukle>
+    {#each sirali as t (t.id)}
       {@const r = t.parts.map((p) => rozet(p.id)).find((x) => x)}
-      <button class:on={t.id === acik?.id} aria-current={t.id === acik?.id ? "page" : undefined} onclick={() => t.id !== acik?.id && onnavigate(son[t.id] ?? t.id)}>
+      <button
+        class:on={t.id === acik?.id}
+        class:tutulan={tutulan === t.id}
+        data-tok={t.id}
+        use:surukle={{ id: t.id, eksen: "x", tasi: (id, h) => sekmeTasi(group, id, h), durum: (x) => (tutulan = x) }}
+        onkeydown={(e) => sekmeTus(e, group, t.id)}
+        animate:flip={{ duration: 160 }}
+        aria-current={t.id === acik?.id ? "page" : undefined} onclick={() => t.id !== acik?.id && onnavigate(son[t.id] ?? t.id)}>
         <span class="sm"><Icon name={t.icon} size={16} /></span>
         <span>{t.label}</span>
         {#if r}<i class="bd {r.ton}" class:dot={!r.yazi} title={r.ipucu}>{r.yazi}</i>
@@ -36,7 +48,7 @@
 {/if}
 
 <style>
-  .sekme { display: flex; gap: 4px; padding: 0 22px; overflow-x: auto; scrollbar-width: none; container-type: inline-size; }
+  .sekme { position: relative; display: flex; gap: 4px; padding: 0 22px; overflow-x: auto; scrollbar-width: none; container-type: inline-size; }
   .sekme::-webkit-scrollbar { display: none; }
   button {
     display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 9px 12px 11px; border: 0; border-bottom: 2px solid transparent;
@@ -44,6 +56,7 @@
   }
   button:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
   .on { color: var(--gold-glow); border-bottom-color: var(--gold); }
+  .tutulan { color: var(--gold-glow); background: rgba(227, 194, 112, 0.14); box-shadow: inset 0 0 0 1px var(--gold); }
   .bd { font-style: normal; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; font-size: 12px; font-weight: 700; display: grid; place-items: center; background: var(--teal); color: #071415; }
   .bd.red { background: #e5484d; color: #fff; }
   .bd.dot { min-width: 9px; width: 9px; height: 9px; padding: 0; animation: goz 1.2s ease-in-out infinite; }

@@ -895,3 +895,9 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 - [ ] Küçük monitörde Ctrl+Shift+G: bütün kartlar ve notun tamamı görünüyor mu, yazılar okunuyor mu?
 - [ ] Klipler → bir klip: çubuğu tutup ileri geri sarabiliyor musun, düğmelerin hepsi ekranda mı?
 - [ ] GMID'i küçük monitöre taşı: yazılar kendiliğinden küçülüyor mu? (Ayarlar → Görünüm → Yazı ve düğme boyutu: Otomatik)
+
+## v0.366 · Menüde kategoriler
+
+- [ ] Menüde Futbol'u basılı tutup Oyun Salonu'na sürükle: yerinde kalıyor mu, GMID'i kapatıp açınca da öyle mi?
+- [ ] Menüyü düzenle → Kategori ekle: adını yaz, içine bir yer sürükle
+- [ ] Oyunlar'da Sunucular ile İstatistik sekmelerinin yerini basılı tutup değiştir

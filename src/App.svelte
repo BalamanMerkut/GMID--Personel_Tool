@@ -233,7 +233,7 @@
           {#if menu.eski}<span class="crumb">{group && group.tabs.length > 1 ? group.label : (roomOf(route) ?? "GMID Tool")}</span>{/if}
           <h1>{baslik}</h1>
         </div>
-        {#if ajanda && group}<AgendaTabs tabs={group.tabs} current={route} onnavigate={navigate} />{/if}
+        {#if ajanda && group}<AgendaTabs {group} current={route} onnavigate={navigate} />{/if}
         <button class="find" onclick={() => (searchOpen = true)} title="Her şeyde ara (Ctrl+K)">
           <Icon name="search" size={15} /><span>Ara</span><kbd>Ctrl K</kbd>
         </button>

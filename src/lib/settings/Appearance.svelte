@@ -145,7 +145,7 @@
 <section class="panel menu-ayar">
   <h3 class="h2"><Icon name="list" />Menü ve süsler</h3>
   <div class="msatir">
-    <div><b>Menüyü düzenle</b><span class="sub small">Sırala, istemediğini gizle. Gizlenen yer aramada (Ctrl+K) yine bulunur.</span></div>
+    <div><b>Menüyü düzenle</b><span class="sub small">Kategoriler, sıra ve gizlenenler; "Sıfırla" sekmeleri de baştaki sırasına döndürür.</span></div>
     <button class="btn ghost" disabled={menu.eski} onclick={menuSifirla}>Sıfırla</button>
     <button class="btn" disabled={menu.eski || menu.duzenle} onclick={() => (menu.duzenle = true)}><Icon name="edit" size={16} />Düzenle</button>
   </div>

@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 366, tarih: "2026-12-26", baslik: "Menüde kategoriler, sürüklenen sekmeler", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Yan menü Discord'daki gibi kategorili: Giriş Salonu en üstte, altında Oyun Salonu, Eğlence Salonu ve Çalışma Odası. Başlığa basınca toplanır." },
+      { yazi: "Menüyü düzenle'de kendi kategorini ekle, adlandır, sil; yerleri istediğin odaya koy.", git: "settings/gorunum" },
+      { yazi: "Menüdeki bir yeri ya da sayfanın üstündeki sekmeyi basılı tutup sürükle, yeri hemen değişsin." },
+    ],
+  },
+  {
     v: 365, tarih: "2026-12-26", baslik: "Küçük ekrana sığan arayüz", nerede: "uygulama",
     maddeler: [
       { yazi: "Küçük monitörde ya da küçük pencerede arayüz kendiliğinden küçülür, hiçbir şey ekranın altında kalmaz.", git: "settings/gorunum" },

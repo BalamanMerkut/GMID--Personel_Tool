@@ -3,11 +3,12 @@
   import logo from "../../assets/gmid-logo.webp";
   import Icon from "../Icon.svelte";
   import { groupOf, NAV_ALT, NAV_ESKI } from "../nav";
-  import { eskiMenu, gizle, gorunenMenu, menu, menuSifirla, siraliMenu, tasi } from "../menu.svelte";
+  import { AD_SINIRI, baslikTok, eskiMenu, girisi, girisKaydir, girisTasi, gizle, gorunenler, kategoriAdi, kategoriEkle, kategoriKaydir, kategoriSil, kategoriTasi, kategoriTopla, menu, menuSifirla, siraliSekmeler } from "../menu.svelte";
+  import { surukle } from "../surukle";
   import { grupRozeti, rozetBaslat } from "../rozet.svelte";
   import { bakildi, yeniMi } from "../yenilik.svelte";
   import { player } from "../player.svelte";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { api, inTauri } from "../api";
   import { onceHazirla } from "../footballCache";
   import { getJson } from "../settings.svelte";
@@ -48,37 +49,28 @@
       openGroup = openGroup === g.id ? null : g.id;
       return;
     }
-    onnavigate(last[g.id] ?? g.tabs[0].id);
+    onnavigate(last[g.id] ?? (menu.eski ? g.tabs : siraliSekmeler(g))[0].id);
   }
   const yeniGrup = (g: NavGroup) => g.id !== currentGroup && g.tabs.some((t) => t.parts.some((p) => yeniMi(p.id)));
   $effect(() => bakildi(current));
 
-  // Menüyü düzenle: tutup sürükle ya da ok tuşları; göz simgesi gizler.
+  // Girişler her an basılı tutup sürüklenir; "Menüyü düzenle" ayrıca kategori ekler, adlandırır, gizler.
   let tutulan = $state<string | null>(null);
-  let satirlar: HTMLElement[] = $state([]);
-  function tut(e: PointerEvent, id: string) {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    tutulan = id;
-    const oynat = (ev: PointerEvent) => {
-      const i = satirlar.findIndex((el) => el && ev.clientY < el.getBoundingClientRect().bottom);
-      tasi(id, i < 0 ? satirlar.length - 1 : i);
-    };
-    const birak = () => {
-      tutulan = null;
-      window.removeEventListener("pointermove", oynat);
-      window.removeEventListener("pointerup", birak);
-      window.removeEventListener("pointercancel", birak);
-    };
-    window.addEventListener("pointermove", oynat);
-    window.addEventListener("pointerup", birak);
-    window.addEventListener("pointercancel", birak);
-  }
-  function tutTus(e: KeyboardEvent, id: string, i: number) {
+  const surGiris = (id: string) => ({ id, eksen: "y" as const, tasi: girisTasi, durum: (t: string | null) => (tutulan = t) });
+  const surKategori = (id: string) => ({ id, eksen: "y" as const, blok: true, tasi: kategoriTasi, durum: (t: string | null) => (tutulan = t) });
+  function ok(e: KeyboardEvent, kaydir: (yon: number) => void) {
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
     e.preventDefault();
-    tasi(id, i + (e.key === "ArrowUp" ? -1 : 1));
-    (e.currentTarget as HTMLElement).focus();
+    kaydir(e.key === "ArrowUp" ? -1 : 1);
+    const el = e.currentTarget as HTMLElement;
+    void tick().then(() => el.isConnected && el.focus());
+  }
+  async function ekle() {
+    const id = kategoriEkle();
+    await tick();
+    const el = document.querySelector<HTMLInputElement>(`[data-ad="${id}"]`);
+    el?.scrollIntoView({ block: "nearest" });
+    el?.select();
   }
   function duzenle() {
     if (mini) setMini(false);
@@ -155,15 +147,33 @@
   {/snippet}
   {#if menu.duzenle && !menu.eski}
     <nav class="duzen" aria-label="Menüyü düzenle">
-      <p>Tutup sürükle, istemediğini gizle. Gizlenen yer aramada (Ctrl+K) yine bulunur.</p>
-      {#each siraliMenu() as g, i (g.id)}
-        {@const gz = menu.gizli.includes(g.id)}
-        <div class="ds" class:tutulan={tutulan === g.id} class:gz bind:this={satirlar[i]}>
-          <button class="tut" aria-label="{g.label}: taşımak için sürükle ya da yukarı/aşağı ok" title="Sürükle" onpointerdown={(e) => tut(e, g.id)} onkeydown={(e) => tutTus(e, g.id, i)}><Icon name="tut" size={16} /></button>
-          <Icon name={g.icon} size={18} /><span class="label">{g.label}</span>
-          {#if g.id !== "home"}<button class="goz" onclick={() => gizle(g.id, !gz)} aria-label={gz ? `${g.label}: göster` : `${g.label}: gizle`} title={gz ? "Göster" : "Gizle"}><Icon name={gz ? "eyeoff" : "eye"} size={16} /></button>{/if}
-        </div>
-      {/each}
+      <p>Tutup sürükle, kategorilere yerleştir. Gizlenen yer aramada (Ctrl+K) yine bulunur.</p>
+      <!-- Dıştaki kap kategorileri, içteki satırlar girişleri taşır. -->
+      <div class="kutular" data-surukle>
+        {#each menu.kategoriler as k, n (k.id)}
+          <div class="kutu" data-blok={k.id} class:ust={!n} class:tutulan={tutulan === k.id}>
+            {#if n}
+              <div class="kb" data-tok={baslikTok(k.id)}>
+                <button class="tut" aria-label="{k.ad}: kategoriyi taşımak için sürükle ya da yukarı/aşağı ok" title="Kategoriyi sürükle" use:surukle={surKategori(k.id)} onkeydown={(e) => ok(e, (y) => kategoriKaydir(k.id, y))}><Icon name="tut" size={15} /></button>
+                <input data-ad={k.id} value={k.ad} maxlength={AD_SINIRI} aria-label="Kategori adı" onchange={(e) => (kategoriAdi(k.id, e.currentTarget.value), (e.currentTarget.value = k.ad))} onkeydown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
+                <button class="goz" onclick={() => kategoriSil(k.id)} aria-label="{k.ad}: kategoriyi sil" title="Kategoriyi sil; içindekiler üsttekine geçer"><Icon name="trash" size={15} /></button>
+              </div>
+            {/if}
+            {#each k.uyeler as u (u)}
+              {@const g = girisi(u)}
+              {@const gz = menu.gizli.includes(u)}
+              <div class="ds" class:tutulan={tutulan === u} class:gz data-tok={u} use:surukle={surGiris(u)}>
+                <button class="tut" aria-label="{g.label}: taşımak için sürükle ya da yukarı/aşağı ok" title="Sürükle" onkeydown={(e) => ok(e, (y) => girisKaydir(u, y))}><Icon name="tut" size={15} /></button>
+                <Icon name={g.icon} size={17} /><span class="label">{g.label}</span>
+                {#if u !== "home"}<button class="goz" onclick={() => gizle(u, !gz)} aria-label={gz ? `${g.label}: göster` : `${g.label}: gizle`} title={gz ? "Göster" : "Gizle"}><Icon name={gz ? "eyeoff" : "eye"} size={16} /></button>{/if}
+              </div>
+            {:else}
+              {#if n}<span class="bos">Buraya sürükle</span>{/if}
+            {/each}
+          </div>
+        {/each}
+      </div>
+      <button class="ekle" onclick={ekle}><Icon name="plus" size={15} />Kategori ekle</button>
       <button class="btn bitti" onclick={() => (menu.duzenle = false)}><Icon name="check" size={16} />Bitti</button>
       <button class="kucuk" onclick={menuSifirla}>Baştaki hâline döndür</button>
       <button class="kucuk" onclick={() => eskiMenu(true)}>Eski uzun menüye dön</button>
@@ -204,8 +214,18 @@
       <button class="kucuk" onclick={() => eskiMenu(false)}>Yeni kısa menüye geç</button>
     </nav>
   {:else}
-    <nav bind:this={navEl}>
-      {#each gorunenMenu(current) as g (g.id)}{@render giris(g, false)}{/each}
+    <nav bind:this={navEl} class="kisa" data-surukle>
+      {#each menu.kategoriler as k, n (k.id)}
+        {@const l = gorunenler(k, current, tutulan, mini)}
+        <div class="oda" class:tutulan={tutulan === k.id} data-blok={k.id}>
+        {#if n && k.uyeler.some((u) => !menu.gizli.includes(u))}
+          <button class="kat" class:kapali={k.kapali} data-tok={baslikTok(k.id)} use:surukle={surKategori(k.id)} aria-expanded={!k.kapali} onclick={() => kategoriTopla(k.id)}><span>{k.ad}</span><Icon name="chevr" size={12} /></button>
+        {/if}
+        {#each l as g (g.id)}
+          <div class="gr" class:tutulan={tutulan === g.id} data-tok={g.id} use:surukle={surGiris(g.id)}>{@render giris(g, !n)}</div>
+        {/each}
+        </div>
+      {/each}
       <button class="kucuk duz" onclick={duzenle} class:kalici={menu.gizli.length > 0} title="Menüyü düzenle: sırala, gizle, geri getir"><Icon name={menu.gizli.length ? "eyeoff" : "edit"} size={14} /><span>{menu.gizli.length ? `${menu.gizli.length} yer gizli · düzenle` : "Menüyü düzenle"}</span></button>
     </nav>
   {/if}
@@ -346,11 +366,35 @@
   .duz { margin-top: 4px; opacity: 0; transition: opacity 0.15s; }
   .side:hover .duz, .duz:focus-visible, .duz.kalici { opacity: 1; }
   .mini .kucuk { display: none; }
+  /* Daraltılmışken kategori başlığı ince bir çizgidir. */
+  .mini .kat { height: 1px; margin: 5px 6px; padding: 0; width: auto; background: var(--line); pointer-events: none; }
+  .mini .kat > * , .mini .kat :global(svg) { display: none; }
   .duzen p { margin: 4px 8px 8px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
-  .ds { display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 4px 0 2px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); color: var(--text); font-weight: 500; transition: border-color 0.15s, background 0.15s; }
+  /* Kategori başlığı: Discord'daki gibi küçük, basınca toplanır; girişler hafifçe altında kalır. */
+  .kisa, .kutular { position: relative; }
+  .kat { gap: 6px; padding: 12px 10px 4px; font: 700 12px var(--f-display); letter-spacing: 0.06em; color: var(--gold-dim); }
+  .kat:hover { background: none; color: var(--gold); }
+  .kat span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kat :global(svg) { flex: none; opacity: 0.7; transform: rotate(90deg); transition: transform 0.2s; }
+  .kat.kapali :global(svg) { transform: none; }
+  .oda { display: flex; flex-direction: column; gap: 2px; border-radius: 10px; }
+  .oda.tutulan { background: rgba(227, 194, 112, 0.06); box-shadow: inset 0 0 0 1px var(--gold-dim); }
+  .gr { border-radius: 10px; }
+  .gr.tutulan { background: rgba(227, 194, 112, 0.12); box-shadow: inset 0 0 0 1px var(--gold); }
+  .kutular { display: flex; flex-direction: column; gap: 8px; }
+  .kutu { display: flex; flex-direction: column; gap: 3px; padding: 5px; border-radius: 12px; border: 1px dashed var(--line-2); }
+  .kutu.ust { border-style: solid; }
+  .kutu.tutulan { border: 1px solid var(--gold); background: rgba(227, 194, 112, 0.06); }
+  .kb { display: flex; align-items: center; gap: 2px; }
+  .kb button { width: 26px; height: 28px; padding: 0; justify-content: center; flex: none; }
+  .kb input { flex: 1; min-width: 0; padding: 4px 6px; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--gold-glow); font: 700 13px var(--f-display); }
+  .kb input:hover, .kb input:focus { border-color: var(--line-2); background: rgba(0, 0, 0, 0.25); outline: none; }
+  .bos { padding: 8px; text-align: center; font-size: 12px; color: var(--dim); }
+  .ekle { justify-content: center; margin-top: 8px; border: 1px dashed var(--gold-dim); color: var(--gold-glow); }
+  .ds { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 4px 0 2px; cursor: grab; border-radius: 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); color: var(--text); font-weight: 500; transition: border-color 0.15s, background 0.15s; }
   .ds.gz { opacity: 0.5; }
   .ds.tutulan { border-color: var(--gold); background: rgba(227, 194, 112, 0.12); }
-  .ds button { width: 30px; height: 32px; padding: 0; justify-content: center; flex: none; }
+  .ds button { width: 26px; height: 30px; padding: 0; justify-content: center; flex: none; }
   .tut { cursor: grab; touch-action: none; color: var(--dim); }
   .tutulan .tut { cursor: grabbing; }
   .bitti { justify-content: center; margin: 8px 0 2px; color: #1a1408; background: var(--gold); }
@@ -400,6 +444,8 @@
   }
   /* Kısa ekran (768 px ve altı yükseklik): menü sıkışır ki alt bölümler kaydırmadan görünsün. */
   @media (max-height: 820px) {
+    .kat { padding: 8px 10px 2px; }
+    .mini .kat { padding: 0; margin: 3px 6px; }
     .brand { padding: 12px 14px 8px 16px; }
     .brand img { width: 38px; height: 38px; }
     .room { padding: 10px 10px 4px; }
