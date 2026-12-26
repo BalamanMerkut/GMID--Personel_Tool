@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
   // Malikânenin uşağı: adıyla seslenince verilen işi yapar ("Edgar, bilgisayarı kapat"). Adı kullanıcı değiştirebilir.
+  import { onMount } from "svelte";
   import portre from "../../assets/usak.webp";
   import Bilgi from "../components/Bilgi.svelte";
   import Switch from "../components/Switch.svelte";
@@ -13,7 +14,10 @@
   import { notify } from "../toast.svelte";
 
   const HAZIR_AD = "Edgar";
+  /** Sesle yazma tuşuyla "Edgar, …" (hazır açık) ve tuşsuz, sürekli dinleme. */
+  let tus = $state(getJson("dictation.usakTus", true));
   let acik = $state(getJson("dictation.voiceUsak", false));
+  let kendi = $state(getJson("dictation.voiceCustom", false));
   let ad = $state(getJson<string>("dictation.usakAd", "") || HAZIR_AD);
   let taslak = $state("");
   let duzenle = $state(false);
@@ -25,6 +29,16 @@
     void setJson("dictation.voiceCalc", v);
     if (v) notify("Tuşsuz hesap açık: \u201chesapla yirmi artı yirmi\u201d de", "info");
   }
+
+  const tussuz = $derived(acik || voiceCalc || voiceDraw || kendi);
+  function tussuzKapat() {
+    acik = voiceCalc = voiceDraw = kendi = false;
+    for (const k of ["voiceUsak", "voiceCalc", "voiceDraw", "voiceCustom"]) void setJson(`dictation.${k}`, false);
+    notify(`Tuşsuz dinleme kapalı. Ctrl + Alt basılı tut, “${ad}, …” de`, "check");
+  }
+
+  let yazma = $state<boolean | null>(null);
+  onMount(() => void api.dictation.status().then((s) => (yazma = s.enabled && s.whisperReady)).catch(() => {}));
 
   /** Rust'taki `usak::ad` ile aynı kural. */
   const uygun = $derived(/^\p{L}{3,16}$/u.test(taslak.trim()));
@@ -53,7 +67,7 @@
   ];
 </script>
 
-<section class="panel usak" class:acik>
+<section class="panel usak" class:acik={tus || acik}>
   <div class="ust">
     <img src={portre} alt="" width="84" height="84" />
     <div class="kim">
@@ -67,13 +81,38 @@
       {:else}
         <h3 class="h2">{ad}<button class="kalem" onclick={() => ((taslak = ad), (duzenle = true))} aria-label="Adını değiştir" title="Adını değiştir"><Icon name="edit" size={15} /></button></h3>
         <span class="sub small">
-          Malikânenin uşağı: <b>“{ad}, bilgisayarı kapat”</b> de, yapsın.<Bilgi>Yalnız adını söyleyince iş yapar. Mikrofon bu
-          bilgisayarda dinlenir, ses internete gitmez; Whisper kurulu değilse açınca bir kez iner (190 MB).
-          Kapatma ve yeniden başlatmadan önce 30 saniyelik geri sayım çıkar: “vazgeç” dersen ya da İptal'e basarsan durur.</Bilgi>
+          Malikânenin uşağı: <b>“{ad}, bilgisayarı kapat”</b> de, yapsın.<Bilgi>Yalnız adını söyleyince iş yapar. Ses
+          internete gitmez. Kapatma ve yeniden başlatmadan önce 30 saniyelik geri sayım çıkar: “vazgeç” dersen ya da İptal'e basarsan durur.</Bilgi>
         </span>
       {/if}
     </div>
-    <Switch label="{ad}: sesli uşak" checked={acik} onchange={ac} />
+  </div>
+
+  <div class="yollar">
+    <div class="line">
+      <div>
+        <b><Icon name="keyboard" size={15} />Sesle yazma tuşuyla</b>
+        <span class="sub small">
+          {#if tus && yazma === false}
+            Sesle yazma kapalı: <a href="#settings/dikte">aç</a>, sonra {ad}'a tuşla seslen.
+          {:else}
+            <b>Ctrl + Alt</b> basılı tut, <b>“{ad}, çizim tahtası”</b> de, bırak.<Bilgi>Söz {ad} ile başlıyorsa yazı yazılmaz, iş
+            yapılır. Bilmediği bir şeyse her zamanki gibi yazılır. Tuşa basmadıkça hiçbir şey dinlenmez, bilgisayar yorulmaz.</Bilgi>
+          {/if}
+        </span>
+      </div>
+      <Switch label="Sesle yazma tuşuyla {ad}" checked={tus} onchange={(v) => ((tus = v), void setJson("dictation.usakTus", v))} />
+    </div>
+    <div class="line">
+      <div>
+        <b><Icon name="mic" size={15} />Tuşsuz, sürekli dinle</b>
+        <span class="sub small">
+          Bilgisayarı yorar: adını duymak için her konuşman yazıya dökülür.<Bilgi>Yavaş bilgisayarda komutlar gecikebilir.
+          Whisper kurulu değilse açınca bir kez iner (190 MB).</Bilgi>
+        </span>
+      </div>
+      <Switch label="{ad}: tuşsuz dinle" checked={acik} onchange={ac} />
+    </div>
   </div>
 
   {#if acik}<KomutDurumu />{/if}
@@ -89,7 +128,13 @@
 </section>
 
 <section class="panel">
-  <h3 class="h2"><Icon name="mic" />Adsız komutlar</h3>
+  <h3 class="h2"><Icon name="mic" />Tuşsuz komutlar</h3>
+  {#if tussuz}
+    <div class="uyari">
+      <span>Tuşsuz dinleme açık: her konuşman yazıya dökülüyor.</span>
+      <button class="btn sm" onclick={tussuzKapat}>Hepsini kapat</button>
+    </div>
+  {/if}
   <div class="line">
     <div>
       <b><Icon name="calc" size={15} /> Tuşsuz hesap makinesi</b>
@@ -110,13 +155,18 @@
     </div>
     <Switch label="Sesli çizim tahtası" checked={voiceDraw} onchange={(v) => ((voiceDraw = v), void setJson("dictation.voiceDraw", v))} />
   </div>
-  <SesliKomutlar baska={(voiceCalc || voiceDraw) && !acik} usak={acik} />
+  <SesliKomutlar bind:acik={kendi} baska={voiceCalc || voiceDraw} usak={acik} tus={tus ? ad : ""} />
 </section>
 
 <style>
   .line { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 0; }
   .line > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .line b { display: inline-flex; align-items: center; gap: 6px; }
+  .yollar { display: flex; flex-direction: column; }
+  .yollar .line + .line { border-top: 1px solid var(--line); }
+  .yollar a { color: var(--gold); }
+  .sub b { display: inline; color: var(--text); }
+  .uyari { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 6px 0; padding: 10px 14px; border: 1px solid rgba(227, 194, 112, 0.35); border-radius: 12px; background: rgba(227, 194, 112, 0.08); font-size: 13px; }
   .usak { display: flex; flex-direction: column; gap: 16px; background: radial-gradient(420px 200px at 60px 40px, rgba(227, 194, 112, 0.13), transparent 70%), var(--card, transparent); }
   .ust { display: flex; align-items: center; gap: 18px; }
   img { flex: none; border-radius: 50%; filter: saturate(0.55) brightness(0.8); transition: filter 0.4s, box-shadow 0.4s; }

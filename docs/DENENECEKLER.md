@@ -919,3 +919,8 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 
 - [ ] Art arda üç komut söyle: birikip topluca açılıyor mu?
 - [ ] Ayarlar → Ses ve mikrofon → Uşak ve komutlar: "Son duyduğum" satırının sonunda kaç saniye yazıyor?
+
+## v0.370 · Edgar'a tuşla seslen
+
+- [ ] Ctrl + Alt basılı tut, "Edgar, çizim tahtası" de: yazı yazmadan tahta açılıyor mu?
+- [ ] Ayarlar → Uşak ve komutlar → "Hepsini kapat"a bas; konuşurken bilgisayar rahatladı mı?

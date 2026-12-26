@@ -1071,7 +1071,7 @@ fn run(
         &heard,
         &s.whisper.lang,
     );
-    if raw.is_empty() {
+    if raw.is_empty() || crate::replay::voice::tusla(app, &raw) {
         return Ok(None);
     }
     let engine = format!(

@@ -535,9 +535,9 @@ fn anla(yazi: &str, mode: &Mode, b: Bekleyen, uzun: bool) -> Option<Is> {
         .and_then(|ad| usak::coz(yazi, ad, b.usak, b.geri_sayim));
     match emir {
         None => is(),
-        Some(e @ (Emir::Ac(_) | Emir::Kapat(_) | Emir::Ara(..) | Emir::Anlasilmadi)) => {
-            is().or(Some(Is::Usak(e)))
-        }
+        Some(
+            e @ (Emir::Ac(_) | Emir::Kapat(_) | Emir::Ara(..) | Emir::Medya(_) | Emir::Anlasilmadi),
+        ) => is().or(Some(Is::Usak(e))),
         Some(e) => Some(Is::Usak(e)),
     }
 }
@@ -983,6 +983,51 @@ fn yazici(app: &AppHandle, mode: &Mode, gelen: &Receiver<(Instant, Parca)>) {
     }
 }
 
+/// Sesle yazma tuşuyla söylenen söz uşağa mı ("Edgar, çizim tahtası")? Öyleyse işi yapar, yazı yazılmaz. Tuşa
+/// basılmadan hiçbir şey dinlenmez: bilgisayarı yormayan yol bu (ayar `dictation.usakTus`, hazır açık).
+/// Kullanıcının kendi cümleleri de adıyla söylenince çalışır.
+pub fn tusla(app: &AppHandle, yazi: &str) -> bool {
+    static BEKLE: Mutex<Option<Instant>> = Mutex::new(None);
+    let db = app.state::<crate::db::Db>();
+    if !db.setting_json::<bool>("dictation.usakTus").unwrap_or(true) {
+        return false;
+    }
+    let ad = usak::ad(&db);
+    let mode = Mode {
+        custom: custom_commands(&db),
+        ..Mode::default()
+    };
+    let bekleyen = {
+        let mut g = BEKLE.lock().unwrap_or_else(|e| e.into_inner());
+        g.take()
+            .is_some_and(|t| t.elapsed() < Duration::from_secs(15))
+    };
+    let geri_sayim = app.state::<crate::power::Power>().status().is_some();
+    let Some(is) = tusla_coz(yazi, &ad, &mode, bekleyen, geri_sayim) else {
+        return false;
+    };
+    if is == Is::Usak(usak::Emir::Bekle) {
+        *BEKLE.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+    }
+    yap(app, &mode, &is, Instant::now(), &mut None);
+    crate::log!("Sesle yazma: uşağa söylendi, iş yapıldı, yazı yazılmadı");
+    true
+}
+
+fn tusla_coz(yazi: &str, ad: &str, mode: &Mode, bekleyen: bool, geri_sayim: bool) -> Option<Is> {
+    use usak::Emir;
+    let ozel = || {
+        (bekleyen || usak::adla_baslar(yazi, ad))
+            .then(|| coz(yazi, mode, false, false))
+            .flatten()
+    };
+    match usak::tusla(yazi, ad, bekleyen, geri_sayim) {
+        None => ozel(),
+        Some(e @ (Emir::Not(_) | Emir::Vazgec)) => Some(Is::Usak(e)),
+        Some(e) => ozel().or(Some(Is::Usak(e))),
+    }
+}
+
 /// Komutu çalıştırır; ne yapıldığını döner (durum satırı ve günlük).
 /// `an`: sözün bittiği an.
 fn yap(
@@ -1336,6 +1381,25 @@ mod tests {
         let son = Some((kis.clone(), sn(6.0)));
         assert!(!tekrar(&kis, sn(7.0), sn(7.5), son.as_ref()));
         assert!(tekrar(&kis, sn(5.0), sn(7.5), son.as_ref()));
+    }
+
+    #[test]
+    fn tusla_kendi_komutun_adiyla_acilir() {
+        let mode = Mode {
+            custom: vec![Custom {
+                phrase: "müzik listemi aç".into(),
+                soz: "müzik listemi aç".into(),
+                kind: "url".into(),
+                target: "https://a".into(),
+                on: true,
+            }],
+            ..Mode::default()
+        };
+        let t = |s: &str| tusla_coz(s, "Edgar", &mode, false, false);
+        assert_eq!(t("Edgar, müzik listemi aç."), Some(Is::Ozel(0)));
+        assert_eq!(t("Müzik listemi aç."), None);
+        assert_eq!(t("Bana haset getir, sana kaset getirdim."), None);
+        assert_eq!(t("Edgar, çizim tahtası"), Some(Is::Usak(usak::Emir::Cizim)));
     }
 
     #[test]

@@ -10,15 +10,15 @@
   import { getJson, setJson } from "../settings.svelte";
   import { notify } from "../toast.svelte";
 
-  /** Tuşsuz hesap makinesi ya da çizim tahtası da açık: dinleyicinin durumu burada gösterilir. */
-  let { baska = false, usak = false }: { baska?: boolean; usak?: boolean } = $props();
+  /** `baska`: tuşsuz hesap makinesi ya da çizim tahtası da açık, dinleyicinin durumu burada gösterilir. `tus`: sesle
+      yazma tuşuyla seslenilen uşağın adı (kapalıysa boş): cümleler tuşsuz dinleme kapalıyken de çalışır. */
+  let { baska = false, usak = false, tus = "", acik = $bindable(false) }: { baska?: boolean; usak?: boolean; tus?: string; acik?: boolean } = $props();
 
   type Komut = { phrase: string; kind: "url" | "app"; target: string; on: boolean };
 
   const AYRILMIS = ["hesapla", "çizim tahtası", "özür dilerim", "bana haset getir sana kaset getirdim"];
   const EN_COK = 30;
 
-  let acik = $state(getJson("dictation.voiceCustom", false));
   let komutlar = $state<Komut[]>(getJson<Komut[]>("dictation.voiceCommands", []));
   let cumle = $state("");
   let tur = $state<"url" | "app">("url");
@@ -116,8 +116,8 @@
     <div>
       <b><Icon name="mic" size={15} /> Kendi sesli komutların</b>
       <span class="sub small">
-        Bir cümle yaz; duyunca seçtiğin site ya da program açılsın. Açıkken mikrofon sürekli <b>bu bilgisayarda</b> dinlenir, ses
-        hiçbir yere gitmez.<Bilgi>Whisper dinler ve yalnız konuşma duyunca çalışır. Cümleyi kelimesi kelimesine
+        Bir cümle yaz; duyunca seçtiğin site ya da program açılsın.<Bilgi>{#if tus}Ctrl + Alt basılı tutup adıyla söylersen (“{tus},
+        müzik aç”) düğme kapalıyken de çalışır. {/if}Düğme açıkken mikrofon sürekli bu bilgisayarda dinlenir, ses hiçbir yere gitmez. Cümleyi kelimesi kelimesine
         söylemen gerekmez: “müzik aç” için “müziği açar mısın” da olur. Cümleyi söylemeden önce ve sonra kısacık sus.</Bilgi></span>
     </div>
     <Switch label="Kendi sesli komutların" checked={acik} onchange={ac} />
@@ -126,7 +126,7 @@
   <!-- Uşak açıkken durum onun kartında görünür. -->
   {#if (acik || baska) && !usak}<KomutDurumu />{/if}
 
-  {#if acik}
+  {#if acik || tus}
     {#if komutlar.length}
       <ul>
         {#each komutlar as k, i (k.phrase)}

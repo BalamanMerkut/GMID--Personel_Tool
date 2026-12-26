@@ -17,6 +17,16 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 370, tarih: "2026-12-26", baslik: "Edgar'a tuşla seslen", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Ctrl + Alt basılı tut, \"Edgar, çizim tahtası\" de, bırak: yazı yazılmaz, iş yapılır.", git: "settings/usak" },
+      { yazi: "Tuşa basmadıkça hiçbir şey dinlenmez: bilgisayar yorulmaz, komut gecikmez." },
+      { yazi: "Edgar'ın bilmediği bir şeyse söylediğin her zamanki gibi yazılır." },
+      { yazi: "Kendi cümlelerin de böyle çalışır: \"Edgar, müzik listemi aç\".", git: "settings/usak" },
+      { yazi: "Tuşsuz dinlemenin hepsi tek düğmeyle kapanır.", git: "settings/usak" },
+    ],
+  },
+  {
     v: 369, tarih: "2026-12-26", baslik: "Sesli komutlar birikip topluca açılmaz", nerede: "uygulama",
     maddeler: [
       { yazi: "Bilgisayar yoğunken söylediğin eski komutlar sırada beklemez; son söylediğin öne geçer.", git: "settings/usak" },

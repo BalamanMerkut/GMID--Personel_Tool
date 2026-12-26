@@ -21,7 +21,7 @@ const SAKLANAN = new Set(
   player.autoNext player.bigLyrics player.dubLang player.repeat player.showText player.showTextVideo player.shuffle
   player.subLang player.view player.volume karaoke.guide karaoke.musicGain karaoke.volume
   dictation.autoLearn dictation.lang dictation.learnNotify dictation.offInGame dictation.preload dictation.sounds
-  dictation.tidy dictation.vocabOnlyUnsure dictation.words dictation.usakAd dictation.voiceUsak dictation.voiceCalc
+  dictation.tidy dictation.vocabOnlyUnsure dictation.words dictation.usakAd dictation.voiceUsak dictation.usakTus dictation.voiceCalc
   dictation.voiceDraw dictation.voiceCustom dictation.voiceCommands
   clips.osd replay.settings games.ask games.track deals.prefs deals.toast follow.games follow.toast
   servers.notify servers.watch drivers.notify videos.audioLang videos.notify videos.parallel videos.subLangs

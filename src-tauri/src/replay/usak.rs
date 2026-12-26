@@ -115,6 +115,30 @@ pub fn coz(yazi: &str, ad: &str, bekleyen: bool, geri_sayim: bool) -> Option<Emi
     (e != Emir::Anlasilmadi || seslenis).then_some(e)
 }
 
+/// Söz uşağın adıyla mı başlıyor ("Edgar, …", "Hey Edgar, …")?
+pub fn adla_baslar(yazi: &str, ad: &str) -> bool {
+    let ham: Vec<&str> = yazi.split_whitespace().take(3).collect();
+    let (w, ad) = (ayir(&ham), sade(ad));
+    let i = usize::from(w.first().is_some_and(|x| x.s == "hey"));
+    let ayri = |a: &Sozcuk, b: &Sozcuk| a.s.len() > 1 && format!("{}{}", a.s, b.s) == ad;
+    w.get(i).is_some_and(|x| adi_mi(&x.s, &ad))
+        || w.get(i..i + 2).is_some_and(|p| ayri(&p[0], &p[1]))
+}
+
+/// Sesle yazma tuşuyla söylenen uşağa mı? Değilse yazı her zamanki gibi yazılır. Söz adıyla başlamalı ya da az
+/// önce yalnız adı söylenmiş olmalı; "vazgeç" geri sayımda tek başına geçer. Uşağın bilmediği iş ve sohbet
+/// yazılır: Discord'daki uşağa yazılıyor olabilir.
+pub fn tusla(yazi: &str, ad: &str, bekleyen: bool, geri_sayim: bool) -> Option<Emir> {
+    let n = yazi.split_whitespace().count();
+    let adiyla = adla_baslar(yazi, ad);
+    if !adiyla && !(bekleyen && n <= 12) && !(geri_sayim && n <= 2) {
+        return None;
+    }
+    let e = coz(yazi, ad, bekleyen, geri_sayim)?;
+    let uzun = n > 14 && !matches!(e, Emir::Not(_));
+    (!uzun && !matches!(e, Emir::Anlasilmadi | Emir::Soz(_))).then_some(e)
+}
+
 fn vazgecme(s: &str) -> bool {
     ["vazgec", "iptal", "bosver"]
         .iter()
@@ -958,6 +982,50 @@ mod tests {
 
     fn c(s: &str) -> Option<Emir> {
         coz(s, "Edgar", false, false)
+    }
+
+    #[test]
+    fn tusla_yalniz_seslenince() {
+        let t = |s: &str| tusla(s, "Edgar", false, false);
+        assert_eq!(t("Edgar, çizim tahtası."), Some(Emir::Cizim));
+        assert_eq!(t("Hey Edgar sesi kıs"), Some(Emir::Ses(-10)));
+        assert_eq!(
+            t("Ed Gar, bilgisayarı kapat."),
+            Some(Emir::Guc("shutdown", None))
+        );
+        assert_eq!(t("Edgar."), Some(Emir::Bekle));
+        assert!(matches!(
+            t("Edgar, not al, yarın sabah dokuzda okulda toplantı var, giderken de fotokopileri ve kalemleri yanıma alacağım"),
+            Some(Emir::Not(_))
+        ));
+        // Bunlar yazılır: ad ortada, bilinmeyen iş, sohbet, uzun mesaj, adsız söz.
+        for s in [
+            "Bilgisayarı kapat Edgar",
+            "Dün Edgar bilgisayarı kapattı",
+            "Edgar, bugün hava nasıl olacak?",
+            "Edgar, nasılsın?",
+            "Edgar dün akşam bana uğradı, oturduk konuştuk, giderken de bilgisayarı kapatmayı unutmuş yine her zamanki gibi",
+            "Çizim tahtası",
+            "Hesapla yirmi artı yirmi",
+            "",
+        ] {
+            assert_eq!(t(s), None, "{s}");
+        }
+        assert_eq!(
+            tusla("Sesi kıs.", "Edgar", true, false),
+            Some(Emir::Ses(-10))
+        );
+        assert_eq!(tusla("Yarın gelirim.", "Edgar", true, false), None);
+        assert_eq!(tusla("Vazgeç.", "Edgar", false, true), Some(Emir::Vazgec));
+        assert_eq!(
+            tusla(
+                "Randevuyu iptal ettim, haftaya gidiyorum.",
+                "Edgar",
+                false,
+                true
+            ),
+            None
+        );
     }
 
     #[test]
