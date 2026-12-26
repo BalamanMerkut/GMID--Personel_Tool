@@ -6,8 +6,12 @@
   import { api } from "../api";
   import Switch from "../components/Switch.svelte";
   import Icon from "../Icon.svelte";
+  import KomutDurumu from "./KomutDurumu.svelte";
   import { getJson, setJson } from "../settings.svelte";
   import { notify } from "../toast.svelte";
+
+  /** Tuşsuz hesap makinesi ya da çizim tahtası da açık: dinleyicinin durumu burada gösterilir. */
+  let { baska = false }: { baska?: boolean } = $props();
 
   type Komut = { phrase: string; kind: "url" | "app"; target: string; on: boolean };
 
@@ -19,7 +23,6 @@
   let cumle = $state("");
   let tur = $state<"url" | "app">("url");
   let hedef = $state("");
-  let durum = $state<string | null>(null);
 
   /** Tek tıkla eklenen komutlar (aynı adrese komut varsa gösterilmez). */
   const HAZIR: [string, string, string][] = [
@@ -37,14 +40,6 @@
       .replace(/[^\p{L}\p{N}]+/gu, " ")
       .trim();
   const adi = (k: Komut) => (k.kind === "app" ? (k.target.split(/[\\/]/).pop() ?? k.target) : k.target.replace(/^https?:\/\//i, ""));
-
-  $effect(() => {
-    if (!acik) return;
-    const tick = () => void api.replay.status().then((r) => (durum = r.voice)).catch(() => {});
-    tick();
-    const t = setInterval(tick, 1500);
-    return () => clearInterval(t);
-  });
 
   function kaydet() {
     void setJson("dictation.voiceCommands", komutlar);
@@ -123,10 +118,11 @@
         Bir cümle yaz; duyunca seçtiğin site ya da program açılsın. Açıkken mikrofon sürekli <b>bu bilgisayarda</b> dinlenir, ses
         hiçbir yere gitmez.<Bilgi>Whisper dinler ve yalnız konuşma duyunca çalışır. Cümleyi kelimesi kelimesine
         söylemen gerekmez: “müzik aç” için “müziği açar mısın” da olur. Cümleyi söylemeden önce ve sonra kısacık sus.</Bilgi></span>
-      {#if acik && durum}<span class="sub small durum">{durum}</span>{/if}
     </div>
     <Switch label="Kendi sesli komutların" checked={acik} onchange={ac} />
   </div>
+
+  {#if acik || baska}<KomutDurumu />{/if}
 
   {#if acik}
     {#if komutlar.length}
@@ -188,7 +184,6 @@
   .ust { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
   .ust > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 260px; }
   .ust b { display: inline-flex; align-items: center; gap: 6px; }
-  .durum { color: var(--teal, var(--muted)); }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   li {
     display: flex;

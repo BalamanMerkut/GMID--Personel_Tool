@@ -59,11 +59,62 @@ pub fn ozur_durum() -> (u32, Option<String>) {
     )
 }
 
-/// 48 kHz stereo → 16 kHz mono (üç karenin ortalaması). Artakalan örnekler kuyrukta kalır.
-pub fn downsample(q: &mut VecDeque<i16>, out: &mut Vec<i16>) {
-    while q.len() >= 6 {
-        let s: i32 = q.drain(..6).map(i32::from).sum();
-        out.push((s / 6) as i16);
+/// Dinleyicinin şu anki hâli (ayar ekranındaki ses çubuğu).
+struct Canli {
+    an: Instant,
+    mikrofon: String,
+    seviye: f32,
+    konusuyor: bool,
+}
+
+static CANLI: Mutex<Option<Canli>> = Mutex::new(None);
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CanliDurum {
+    pub durum: Option<String>,
+    /// Dinlenen mikrofonun Windows'taki adı; dinlenmiyorsa `None`.
+    pub mikrofon: Option<String>,
+    /// 0..1
+    pub seviye: f32,
+    /// Gelen ses konuşma sayılıyor.
+    pub konusuyor: bool,
+}
+
+pub fn canli() -> CanliDurum {
+    let g = CANLI.lock().unwrap_or_else(|e| e.into_inner());
+    let c = g
+        .as_ref()
+        .filter(|c| c.an.elapsed() < Duration::from_secs(2));
+    CanliDurum {
+        durum: state(),
+        mikrofon: c.map(|c| c.mikrofon.clone()),
+        seviye: c.map_or(0.0, |c| c.seviye),
+        konusuyor: c.is_some_and(|c| c.konusuyor),
+    }
+}
+
+/// Ses seviyesi çubukta: −60 dB boş, −10 dB dolu (kulağın duyduğu gibi logaritmik).
+fn cubuk(rms: f64) -> f32 {
+    ((20.0 * (rms.max(1.0) / 32_768.0).log10() + 60.0) / 50.0).clamp(0.0, 1.0) as f32
+}
+
+/// Mikrofon yeniden açılmalı mı: kullanıcı başka mikrofona geçti; akış durdu (bilgisayar uyudu, sürücü takıldı);
+/// uzun süredir tam sessizlik geliyor. Süreler: son paketten, son sesten ve son açılıştan beri.
+pub fn yeniden_ac(
+    degisti: bool,
+    paket: Duration,
+    ses: Duration,
+    acilis: Duration,
+) -> Option<&'static str> {
+    if degisti {
+        Some("varsayılan mikrofon değişti")
+    } else if paket.min(acilis) > Duration::from_secs(3) {
+        Some("mikrofondan veri gelmiyor")
+    } else if ses.min(acilis) > Duration::from_secs(30) {
+        Some("mikrofon tam sessiz")
+    } else {
+        None
     }
 }
 
@@ -92,7 +143,7 @@ pub struct Parca {
     pub son: bool,
 }
 
-/// Mikrofon akışını konuşma parçalarına böler. Eşik ortama uyar: son 10 saniyenin sessiz yerlerinin 2,5 katı.
+/// Mikrofon akışını konuşma parçalarına böler. Eşik ortama uyar: son 10 saniyenin sessiz yerlerinin 2,2 katı.
 pub struct Ayirici {
     /// Bundan uzun konuşma bölünerek verilir.
     en_cok: usize,
@@ -124,6 +175,11 @@ impl Ayirici {
         }
     }
 
+    /// Süren sesin konuşma olduğu belli (tık değil).
+    pub fn konusuyor(&self) -> bool {
+        self.konusuyor && self.sesli >= EN_AZ_SESLI
+    }
+
     /// Süren konuşmayı unutur (sesle yazma başladı).
     pub fn birak(&mut self) {
         self.artik.clear();
@@ -142,10 +198,10 @@ impl Ayirici {
     fn esik(&self) -> f64 {
         let mut v: Vec<f64> = self.seviye.iter().copied().collect();
         v.sort_by(|a, b| a.total_cmp(b));
-        // Sürekli uğultu (fan) taban sayılır, konuşma onun üstünde aranır. En az 90: sessiz odada mikrofonun
-        // cızırtısı konuşma sayılmasın.
+        // Sürekli uğultu (fan) taban sayılır, konuşma onun üstünde aranır. En az 60: sessiz odada mikrofonun
+        // cızırtısı konuşma sayılmasın ama sesle yazmanın duyduğu kısık mikrofon da kaçmasın.
         v.get(v.len() / 6)
-            .map_or(f64::MAX, |taban| (taban * 2.5).max(90.0))
+            .map_or(f64::MAX, |taban| (taban * 2.2).max(60.0))
     }
 
     pub fn ver(&mut self, s: &[i16]) -> Vec<Parca> {
@@ -629,6 +685,8 @@ fn dinliyor(mode: &Mode, son: Option<&str>) -> String {
 /// iş parçacığında). Dinleyici kapanınca biter. Her sözün sonucu ayar ekranında yazar: komut çalışmadıysa
 /// neden çalışmadığı görülsün.
 fn yazici(app: &AppHandle, mode: &Mode, gelen: &Receiver<(Instant, Parca)>) {
+    // Dinleyicinin kendisi değil yalnız bu iş işlemciyi oyundan sonra alır: ses kopmasın.
+    crate::oncelik::is_parcacigini_dusur();
     let ipucu = ipucu(mode);
     let mut bekleyen: Option<Instant> = None;
     let mut son_is: Option<(Is, Instant)> = None;
@@ -661,10 +719,13 @@ fn yazici(app: &AppHandle, mode: &Mode, gelen: &Receiver<(Instant, Parca)>) {
         let sn = p.sn.min(n as f64 / SN as f64);
         let coz = |yazi: &str| coz(yazi, mode, bekliyor, uzun);
         let basla = Instant::now();
+        if !uzun {
+            soyle("Duydum, yazıya döküyorum\u{2026}");
+        }
         let olur = |h: &Heard| {
             !h.text.trim().is_empty() && guvensiz(h, sn, coz(&h.text).is_some()).is_none()
         };
-        let r = crate::dictation::komut_duy(app, ses, &ipucu, &olur);
+        let r = crate::dictation::komut_duy(app, ses, &ipucu, uzun, &olur);
         if uzun {
             uzuna_bak = Instant::now() + basla.elapsed() * 3;
         }
@@ -676,7 +737,9 @@ fn yazici(app: &AppHandle, mode: &Mode, gelen: &Receiver<(Instant, Parca)>) {
             }
             Err(e) => {
                 crate::log!("Sesli komut: Whisper yazamadı: {e}");
-                soyle("Whisper yanıt vermedi, bir daha söyle");
+                if !uzun {
+                    soyle("Whisper yanıt vermedi, bir daha söyle");
+                }
                 continue;
             }
         };
@@ -851,13 +914,16 @@ fn indirilir(app: &AppHandle, mode: &Mode) -> bool {
 }
 
 fn run(app: &AppHandle) {
-    // Sürekli açık: işlemciyi oyundan arta kalan zamanda kullansın.
-    crate::oncelik::is_parcacigini_dusur();
     loop {
         let mode = wanted(app);
         if !mode.any() {
             app.state::<Dictation>().engine.komut_kapat();
-            set(crate::oyunda::etkin().then(|| "Oyun açık: dinlenmiyor (en hafif)".into()));
+            set(crate::oyunda::etkin().then(|| {
+                format!(
+                    "{} açık: \u{201c}En hafif\u{201d} seçili olduğu için sesli komutlar dinlenmiyor (Araçlar → Bilgisayar → Oyun Modu)",
+                    crate::oyunda::oyun_adi(app)
+                )
+            }));
             std::thread::sleep(Duration::from_secs(2));
             continue;
         }
@@ -866,12 +932,16 @@ fn run(app: &AppHandle) {
             if istendi {
                 crate::dictation::hizli_model(app);
             }
-            set(Some(if istendi {
-                "Hazırlanıyor: Whisper iniyor (190 MB, bir kez)".into()
-            } else {
-                "Whisper kurulu değil: Ayarlar → Ses ve mikrofon → Sesle yazma ekranından kur"
-                    .into()
-            }));
+            set(Some(
+                if let Some(e) = crate::dictation::hizli_model_hatasi() {
+                    format!("Whisper inemedi, birkaç dakikada bir yeniden denenecek: {e}")
+                } else if istendi {
+                    "Hazırlanıyor: Whisper iniyor (190 MB, bir kez)".into()
+                } else {
+                    "Whisper kurulu değil: Ayarlar → Ses ve mikrofon → Sesle yazma ekranından kur"
+                        .into()
+                },
+            ));
             std::thread::sleep(Duration::from_secs(3));
             continue;
         }
@@ -884,7 +954,7 @@ fn run(app: &AppHandle) {
         }
         if let Err(e) = listen(app, &mode) {
             set(Some(e));
-            std::thread::sleep(Duration::from_secs(10));
+            std::thread::sleep(Duration::from_secs(3));
         }
     }
 }
@@ -892,9 +962,10 @@ fn run(app: &AppHandle) {
 /// Dinlenecekler değişene kadar mikrofonu izler.
 #[cfg(windows)]
 fn listen(app: &AppHandle, mode: &Mode) -> Result<(), String> {
-    let mic = super::audio::Mic::open().ok_or("Mikrofon açılamadı")?;
+    let mic = super::audio::Mic::open()?;
     crate::log!(
-        "Sesli komut dinliyor (klip: {}, hesap: {}, çizim: {}, özür: {}, kendi komutları: {})",
+        "Sesli komut dinliyor (mikrofon: {}, klip: {}, hesap: {}, çizim: {}, özür: {}, kendi komutları: {})",
+        mic.ad,
         mode.clip,
         mode.calc,
         mode.draw,
@@ -909,7 +980,7 @@ fn listen(app: &AppHandle, mode: &Mode) -> Result<(), String> {
         .name("sesli-komut-yazici".into())
         .spawn(move || yazici(&app2, &mode2, &al))
         .map_err(|e| e.to_string())?;
-    let r = dinle(app, mode, &mic, &ver);
+    let r = dinle(app, mode, mic, &ver);
     drop(ver);
     // Süren yazı bitsin: yeni dinleyicinin durum satırının üstüne yazmasın.
     let _ = is.join();
@@ -920,16 +991,18 @@ fn listen(app: &AppHandle, mode: &Mode) -> Result<(), String> {
 fn dinle(
     app: &AppHandle,
     mode: &Mode,
-    mic: &super::audio::Mic,
+    mut mic: super::audio::Mic,
     ver: &SyncSender<(Instant, Parca)>,
 ) -> Result<(), String> {
     let d = app.state::<Dictation>();
     let mut ayirici = Ayirici::new(if mode.calc { 11.0 } else { 8.0 }, mode.ozur);
-    let mut q = VecDeque::new();
     let mut buf: Vec<i16> = Vec::new();
     let mut bakildi = Instant::now();
-    let mut son_ses = Instant::now();
+    let (mut son_paket, mut son_ses, mut acilis) = (bakildi, bakildi, bakildi);
     let mut sessiz = false;
+    // Sesle yazma ne zamandır sürüyor. Takılı kalırsa komutlar sonsuza dek susmasın.
+    let mut yaziyor: Option<Instant> = None;
+    let mut isitildi = false;
     loop {
         std::thread::sleep(Duration::from_millis(50));
         if bakildi.elapsed() >= Duration::from_secs(1) {
@@ -941,15 +1014,32 @@ fn dinle(
             // Çalışan mikrofon hiç tam sessiz olmaz: kapalı ya da yanlış mikrofon seçili.
             if !sessiz && son_ses.elapsed() > Duration::from_secs(20) {
                 sessiz = true;
-                crate::log!("Sesli komut: mikrofondan hiç ses gelmiyor");
-                set(Some("Mikrofondan hiç ses gelmiyor: Windows'ta varsayılan mikrofon kapalı ya da başka bir aygıt seçili olabilir".into()));
+                crate::log!("Sesli komut: mikrofondan hiç ses gelmiyor ({})", mic.ad);
+                set(Some(format!(
+                    "\u{201c}{}\u{201d} hiç ses vermiyor: kapalı olabilir ya da Windows'ta başka bir mikrofon seçili olmalı",
+                    mic.ad
+                )));
+            }
+            if let Some(neden) = yeniden_ac(
+                mic.degisti(),
+                son_paket.elapsed(),
+                son_ses.elapsed(),
+                acilis.elapsed(),
+            ) {
+                mic = super::audio::Mic::open()?;
+                crate::log!("Sesli komut: {neden}, şimdi dinlenen: {}", mic.ad);
+                acilis = Instant::now();
+                ayirici.birak();
             }
             d.engine.komut_bossa_kapat();
         }
-        if !mic.read(&mut q) {
+        if !mic.read(&mut buf) {
             return Err("Mikrofon koptu, yeniden bağlanıyor".into());
         }
-        downsample(&mut q, &mut buf);
+        if buf.is_empty() {
+            continue;
+        }
+        son_paket = Instant::now();
         if buf.iter().any(|v| v.unsigned_abs() > 2) {
             son_ses = Instant::now();
             if std::mem::take(&mut sessiz) {
@@ -957,13 +1047,26 @@ fn dinle(
             }
         }
         // Tuşa basılı tutarak yazdırılan söz komut değildir ("hesapla" yazılmak istenmiş olabilir).
-        if d.mesgul() {
+        yaziyor = d.mesgul().then(|| yaziyor.unwrap_or_else(Instant::now));
+        if yaziyor.is_some_and(|t| t.elapsed() < Duration::from_secs(600)) {
             ayirici.birak();
         } else {
             for p in ayirici.ver(&buf) {
                 let _ = ver.try_send((Instant::now(), p));
             }
         }
+        // Konuşma sürerken model yüklenmeye başlasın: ilk komut, söz bittikten sonra beklenmesin.
+        let konusuyor = ayirici.konusuyor();
+        if konusuyor && !isitildi {
+            crate::dictation::komut_isit(app);
+        }
+        isitildi = konusuyor;
+        *CANLI.lock().unwrap_or_else(|e| e.into_inner()) = Some(Canli {
+            an: Instant::now(),
+            mikrofon: mic.ad.clone(),
+            seviye: cubuk(crate::dictation::sound::rms(&buf)),
+            konusuyor,
+        });
         buf.clear();
     }
 }
@@ -1289,11 +1392,31 @@ mod tests {
     }
 
     #[test]
-    fn stereo_48k_becomes_mono_16k() {
-        let mut q: VecDeque<i16> = [6, 6, 0, 0, 0, 0, 9].into_iter().collect();
-        let mut out = Vec::new();
-        downsample(&mut q, &mut out);
-        assert_eq!(out, vec![2]);
-        assert_eq!(q.len(), 1);
+    fn mikrofon_yeniden_acilir() {
+        let sn = Duration::from_secs;
+        assert_eq!(yeniden_ac(false, sn(0), sn(5), sn(900)), None);
+        // Kulaklık takıldı: eski mikrofon ses vermeyi sürdürse de geçilir.
+        assert!(yeniden_ac(true, sn(0), sn(0), sn(900)).is_some());
+        // Uykudan sonra akış durdu; yeni açılan mikrofona ise süre tanınır.
+        assert!(yeniden_ac(false, sn(4), sn(4), sn(900)).is_some());
+        assert_eq!(yeniden_ac(false, sn(4), sn(4), sn(1)), None);
+        // Tam sessiz mikrofon yarım dakikada bir denenir.
+        assert!(yeniden_ac(false, sn(0), sn(40), sn(31)).is_some());
+        assert_eq!(yeniden_ac(false, sn(0), sn(40), sn(20)), None);
+        assert_eq!(cubuk(0.0), 0.0);
+        assert!(cubuk(100.0) > 0.1 && cubuk(3000.0) > 0.7 && cubuk(32_000.0) == 1.0);
+    }
+
+    #[test]
+    fn kisik_mikrofon_duyulur() {
+        // Sesle yazmanın duyduğu en kısık ses (kare seviyesi ~85) burada da konuşma sayılır.
+        let mut s = vec![0i16; SN * 2];
+        s.extend(ton(SN, 120.0));
+        assert!(crate::dictation::sound::speech_span(&s).is_some());
+        let mut a = Ayirici::new(6.0, false);
+        a.ver(&s);
+        assert!(a.konusuyor());
+        assert_eq!(a.ver(&vec![0i16; SN]).len(), 1);
+        assert!(!a.konusuyor());
     }
 }

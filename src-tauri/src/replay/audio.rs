@@ -120,11 +120,12 @@ mod win {
     use std::sync::{mpsc, Arc, Mutex};
     use std::time::{Duration, Instant};
     use windows::core::{implement, Interface, Ref};
+    use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
     use windows::Win32::Media::Audio::{
         eCapture, eConsole, eRender, ActivateAudioInterfaceAsync,
         IActivateAudioInterfaceAsyncOperation, IActivateAudioInterfaceCompletionHandler,
         IActivateAudioInterfaceCompletionHandler_Impl, IAudioCaptureClient, IAudioClient,
-        IMMDeviceEnumerator, MMDeviceEnumerator, AUDCLNT_BUFFERFLAGS_SILENT,
+        IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator, AUDCLNT_BUFFERFLAGS_SILENT,
         AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM, AUDCLNT_STREAMFLAGS_LOOPBACK,
         AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, AUDIOCLIENT_ACTIVATION_PARAMS,
         AUDIOCLIENT_ACTIVATION_PARAMS_0, AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK,
@@ -137,8 +138,8 @@ mod win {
         PROPVARIANT, PROPVARIANT_0, PROPVARIANT_0_0, PROPVARIANT_0_0_0,
     };
     use windows::Win32::System::Com::{
-        CoCreateInstance, CoInitializeEx, IAgileObject, IAgileObject_Impl, BLOB, CLSCTX_ALL,
-        COINIT_MULTITHREADED,
+        CoCreateInstance, CoInitializeEx, CoTaskMemFree, IAgileObject, IAgileObject_Impl, BLOB,
+        CLSCTX_ALL, COINIT_MULTITHREADED, STGM_READ,
     };
     use windows::Win32::System::Variant::VT_BLOB;
 
@@ -307,10 +308,34 @@ mod win {
         discord_root(&procs, &parents)
     }
 
-    /// Kaynağın şu anki hedefi: masaüstünde hariç tutulacak, Discord'da alınacak süreç (0: yok).
+    /// Windows'un şu anki varsayılan mikrofonu.
+    unsafe fn varsayilan(en: &IMMDeviceEnumerator) -> Option<(IMMDevice, String)> {
+        let dev = en.GetDefaultAudioEndpoint(eCapture, eConsole).ok()?;
+        let p = dev.GetId().ok()?;
+        let id = p.to_string().unwrap_or_default();
+        CoTaskMemFree(Some(p.0 as *const _));
+        Some((dev, id))
+    }
+
+    /// Varsayılan mikrofonun kimliğinden sayı: kullanıcı başka mikrofona geçince değişir (0: mikrofon yok).
+    fn mikrofon_no() -> u32 {
+        use std::hash::{Hash, Hasher};
+        unsafe {
+            CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
+                .ok()
+                .and_then(|en| varsayilan(&en))
+                .map_or(0, |(_, id)| {
+                    let mut h = std::collections::hash_map::DefaultHasher::new();
+                    id.hash(&mut h);
+                    h.finish() as u32 | 1
+                })
+        }
+    }
+
+    /// Kaynağın şu anki hedefi: varsayılan mikrofon; masaüstünde hariç tutulacak, Discord'da alınacak süreç (0: yok).
     fn target_of(s: Source) -> u32 {
         match s {
-            Source::Mic => 0,
+            Source::Mic => mikrofon_no(),
             Source::Desktop => discord_pid().unwrap_or_else(std::process::id),
             Source::Discord => discord_pid().unwrap_or(0),
         }
@@ -325,25 +350,101 @@ mod win {
         zero: std::sync::Mutex<Option<Instant>>,
     }
 
-    /// Varsayılan mikrofon (48 kHz stereo), sesli komut için (klip kaydından bağımsız).
-    pub struct Mic(Capture);
+    /// Varsayılan mikrofon, sesli komut için: sesle yazmadaki gibi 16 kHz tek kanal (Windows dönüştürür).
+    pub struct Mic {
+        _client: IAudioClient,
+        cap: IAudioCaptureClient,
+        en: IMMDeviceEnumerator,
+        kimlik: String,
+        pub ad: String,
+    }
 
     impl Mic {
-        pub fn open() -> Option<Mic> {
+        pub fn open() -> Result<Mic, String> {
+            let hata = |e: windows::core::Error| {
+                if e.code().0 as u32 == 0x8007_0005 {
+                    "Mikrofon izni yok: Windows Ayarlar → Gizlilik → Mikrofon".to_string()
+                } else {
+                    format!("Mikrofon açılamadı: {e}")
+                }
+            };
             unsafe {
                 let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-                let sh = Shared {
-                    split: AtomicBool::new(false),
-                    stop: AtomicBool::new(false),
-                    zero: Mutex::new(None),
+                let en: IMMDeviceEnumerator =
+                    CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).map_err(hata)?;
+                let (dev, kimlik) = varsayilan(&en).ok_or("Mikrofon bulunamadı")?;
+                let ad = dev
+                    .OpenPropertyStore(STGM_READ)
+                    .and_then(|s| s.GetValue(&PKEY_Device_FriendlyName))
+                    .map(|v| v.to_string())
+                    .unwrap_or_default();
+                let client: IAudioClient = dev.Activate(CLSCTX_ALL, None).map_err(hata)?;
+                let fmt = WAVEFORMATEX {
+                    wFormatTag: WAVE_FORMAT_PCM as u16,
+                    nChannels: 1,
+                    nSamplesPerSec: 16_000,
+                    nAvgBytesPerSec: 32_000,
+                    nBlockAlign: 2,
+                    wBitsPerSample: 16,
+                    cbSize: 0,
                 };
-                open(Source::Mic, 0, &sh).map(Mic)
+                // 1 sn'lik tampon: bilgisayar çok yoğunken de ses kopmasın.
+                client
+                    .Initialize(
+                        AUDCLNT_SHAREMODE_SHARED,
+                        AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM
+                            | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
+                        10_000_000,
+                        0,
+                        &fmt,
+                        None,
+                    )
+                    .map_err(hata)?;
+                let cap: IAudioCaptureClient = client.GetService().map_err(hata)?;
+                client.Start().map_err(hata)?;
+                Ok(Mic {
+                    _client: client,
+                    cap,
+                    en,
+                    kimlik,
+                    ad,
+                })
             }
         }
 
-        /// Gelenleri kuyruğa ekler; mikrofon koptuysa `false`.
-        pub fn read(&self, q: &mut VecDeque<i16>) -> bool {
-            unsafe { drain(&self.0, q) }
+        /// Kullanıcı Windows'ta başka mikrofona mı geçti (kulaklık taktı)? Eski mikrofon çalışmayı sürdürdüğü
+        /// için bu kendiliğinden anlaşılmaz.
+        pub fn degisti(&self) -> bool {
+            unsafe { varsayilan(&self.en) }.is_some_and(|(_, id)| id != self.kimlik)
+        }
+
+        /// Gelenleri ekler; mikrofon koptuysa `false`.
+        pub fn read(&self, out: &mut Vec<i16>) -> bool {
+            unsafe {
+                loop {
+                    match self.cap.GetNextPacketSize() {
+                        Ok(0) => return true,
+                        Ok(_) => {}
+                        Err(_) => return false,
+                    }
+                    let mut data = std::ptr::null_mut();
+                    let (mut frames, mut flags) = (0u32, 0u32);
+                    if self
+                        .cap
+                        .GetBuffer(&mut data, &mut frames, &mut flags, None, None)
+                        .is_err()
+                    {
+                        return false;
+                    }
+                    let n = frames as usize;
+                    if flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32 != 0 || data.is_null() {
+                        out.resize(out.len() + n, 0);
+                    } else {
+                        out.extend_from_slice(std::slice::from_raw_parts(data as *const i16, n));
+                    }
+                    let _ = self.cap.ReleaseBuffer(frames);
+                }
+            }
         }
     }
 
@@ -430,12 +531,9 @@ mod win {
             let mut written: i64 = late as i64;
             let mut bytes: Vec<u8> = Vec::new();
             while !shared.stop.load(Ordering::Relaxed) {
-                // Mikrofon kopunca hemen, Discord açılıp kapanınca 5 sn içinde yeniden bağlanır.
+                // Mikrofon kopunca ya da değişince, Discord açılıp kapanınca 5 sn içinde yeniden bağlanır.
                 let every = if cap.is_none() { 3 } else { 5 };
-                if on
-                    && (s != Source::Mic || cap.is_none())
-                    && checked.elapsed() >= Duration::from_secs(every)
-                {
+                if on && checked.elapsed() >= Duration::from_secs(every) {
                     checked = Instant::now();
                     let t = target_of(s);
                     let stale = cap.as_ref().is_some_and(|c: &Capture| c.target != t);

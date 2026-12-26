@@ -1512,3 +1512,13 @@ export interface ConvJob {
   error: string;
   size: number;
 }
+
+/** Sesli komut dinleyicisinin şu anki hâli. */
+export interface KomutCanli {
+  durum: string | null;
+  /** Dinlenen mikrofon; dinlenmiyorsa null. */
+  mikrofon: string | null;
+  /** 0..1 */
+  seviye: number;
+  konusuyor: boolean;
+}

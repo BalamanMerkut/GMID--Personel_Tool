@@ -32,6 +32,7 @@ function browserStore(): Record<string, string> {
 }
 
 import type {
+  KomutCanli,
   FootballGroup, FootballTransfer,
   FootballLeaders,
   FootballMatch,
@@ -399,6 +400,8 @@ export const api = {
 
   /** Kendi sesli komutları: cümleyi duyunca bağlantı ya da program açılır. */
   voiceCommands: {
+    /** Dinleyici şu an ne duyuyor (canlı ses çubuğu). */
+    live: () => call<KomutCanli>("voice_canli"),
     /** Komutu dener (ayar ekranındaki "Dene"). */
     run: (kind: "url" | "app", target: string) => call<void>("voice_custom_run", { kind, target }),
     /** Açılacak programı/dosyayı seçtirir. Vazgeçilirse `null`. */

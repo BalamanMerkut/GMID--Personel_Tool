@@ -73,6 +73,7 @@ impl LiveCc {
         duration_ms: Option<u64>,
         cookies: &str,
     ) -> String {
+        istek_geldi();
         let mut cur = self.cur.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(s) = cur.as_ref() {
             // Hata vermiş oturum yeniden denenince gerçekten yeniden başlar (eskiden aynı hatayı döndürüp duruyordu).
@@ -132,6 +133,7 @@ impl LiveCc {
         }) else {
             return json!({ "status": "gone" });
         };
+        istek_geldi();
         s.want.store(at_ms, Ordering::SeqCst);
         *s.seen.lock().unwrap_or_else(|e| e.into_inner()) = Instant::now();
         let st = s.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -150,6 +152,7 @@ impl LiveCc {
         let cur = self.cur.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(s) = cur.as_ref().filter(|s| s.id == id) {
             s.stop.store(true, Ordering::SeqCst);
+            *SON_ISTEK.lock().unwrap_or_else(|e| e.into_inner()) = None;
         }
     }
 }
@@ -292,6 +295,46 @@ fn resplit(segs: Vec<Seg>) -> Vec<Seg> {
         out.push(p);
     }
     out
+}
+
+/// Şu an bir videonun altyazısı yazılıyor mu? Sesli komutlar bu sırada ekran kartındaki modele girmez: altyazı
+/// onu bekler, komutun ipucu da altyazıya karışabilir.
+static SON_ISTEK: Mutex<Option<Instant>> = Mutex::new(None);
+
+pub fn etkin() -> bool {
+    SON_ISTEK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .is_some_and(|t| t.elapsed() < Duration::from_secs(10))
+}
+
+fn istek_geldi() {
+    *SON_ISTEK.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+}
+
+/// Whisper'a adlar doğru yazılsın diye videonun başlığı ipucu verilir; müzikte ve anlaşılmayan seste onu konuşma
+/// sanıp yazabiliyor. Satırın sözcüklerinin çoğu başlıktan geliyor ve başlığın çoğunu kapsıyorsa şüphelidir.
+fn baslik_yankisi(satir: &str, baslik: &str) -> bool {
+    let sozler = |s: &str| -> Vec<String> {
+        s.to_lowercase()
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| w.chars().count() > 1)
+            .map(str::to_string)
+            .collect()
+    };
+    let (s, b) = (sozler(satir), sozler(baslik));
+    if s.len() < 3 || b.len() < 3 {
+        return false;
+    }
+    let ortak = |a: &[String], b: &[String]| {
+        a.iter().filter(|w| b.contains(w)).count() as f64 / a.len() as f64
+    };
+    ortak(&s, &b) >= 0.6 && ortak(&b, &s) >= 0.5
+}
+
+/// Başlık bir kez, birkaç saniyede söylenebilir; yinelenen ya da ekranda uzun kalan satır uydurmadır.
+fn yanki_uydurma(sn: f64, once_vardi: bool) -> bool {
+    once_vardi || sn > 10.0
 }
 
 /// Müzik ve sessizlikte Whisper'ın uydurduğu satırlar.
@@ -614,6 +657,8 @@ fn run(app: &AppHandle, s: &Session) {
     let (mut reconnects, mut failures) = (0, 0);
     let mut first = true;
     let mut prev_len = 0;
+    // Başlık altyazıya sızdıysa bu videoda bir daha ipucu verilmez.
+    let mut ipucu = s.title.as_str();
     // Yazmak videodan yavaş kalıyorsa (ekran kartı yok) en hızlı modele geçilir.
     let mut hizli = false;
     while !s.stop.load(Ordering::SeqCst) {
@@ -709,7 +754,7 @@ fn run(app: &AppHandle, s: &Session) {
             );
         }
         let t0 = Instant::now();
-        let (heard_lang, segs) = match crate::dictation::hear_timed(app, &wav, &lang, &s.title, hizli) {
+        let (heard_lang, segs) = match crate::dictation::hear_timed(app, &wav, &lang, ipucu, hizli) {
             Ok(v) => v,
             Err(e) if e == "WHISPER_MISSING" => {
                 return fail(
@@ -729,6 +774,12 @@ fn run(app: &AppHandle, s: &Session) {
             }
         };
         (reconnects, failures) = (0, 0);
+        if !ipucu.is_empty() && segs.iter().any(|(_, _, t)| baslik_yankisi(t, ipucu)) {
+            // Gerçekten söylendiyse ipucusuz da aynısı yazılır.
+            crate::log!("Anlık çeviri: başlık altyazıya karıştı, parça ipucusuz yeniden yazılıyor");
+            ipucu = "";
+            continue;
+        }
         // İlk parça model yüklemesini de içerebilir, sayılmaz.
         if !first && !hizli && yetisemiyor(t0.elapsed(), len) {
             crate::log!("Anlık çeviri: yazmak videodan yavaş, en hızlı modele geçiliyor");
@@ -745,6 +796,20 @@ fn run(app: &AppHandle, s: &Session) {
             // Sunucu dili tam adıyla verebiliyor ("english", "turkish"): eklenti kısa kodla bakar.
             lang = lang_code(&heard_lang);
         }
+        // İpucu verilmese de Whisper önceki yazıyı hatırlayıp başlığı yineleyebiliyor.
+        let mut yanki_vardi = {
+            let st = s.state.lock().unwrap_or_else(|e| e.into_inner());
+            st.segs.iter().any(|g| baslik_yankisi(&g.t, &s.title))
+        };
+        let segs: Vec<_> = segs
+            .into_iter()
+            .filter(|(a, b, t)| {
+                let yanki = baslik_yankisi(t, &s.title);
+                let uydurma = yanki && yanki_uydurma(b - a, yanki_vardi);
+                yanki_vardi |= yanki;
+                !uydurma
+            })
+            .collect();
         // Parça bir sonraki yazılmış yere dayanıyorsa sonundaki satır da tutulur (orası zaten yazılmış).
         let last_chunk = from + len >= end;
         // Parçanın sonunda yarım kalan satır bir sonraki parçaya bırakılır (cümle bölünmesin).
@@ -787,6 +852,29 @@ mod tests {
         assert_eq!(lang_code("German"), "de");
         assert_eq!(lang_code("en"), "en");
         assert_eq!(lang_code("klingon"), "klingon");
+    }
+
+    #[test]
+    fn baslik_altyaziya_karismaz() {
+        let b = "Fully Automating a Coffee Shop from Scratch (PlateUp!)";
+        for t in [
+            "Fully Automating a Coffee Shop from Scratch",
+            "Automating a coffee shop from Scratch Myan.",
+            "Fully automating a coffee shop from scratch, PlateUp!",
+        ] {
+            assert!(baslik_yankisi(t, b), "{t}");
+        }
+        for t in [
+            "So today we are going to build a coffee shop.",
+            "Coffee!",
+            "Let's start from scratch.",
+            "",
+        ] {
+            assert!(!baslik_yankisi(t, b), "{t}");
+        }
+        assert!(!baslik_yankisi("we are going home", ""));
+        assert!(!yanki_uydurma(4.0, false));
+        assert!(yanki_uydurma(25.0, false) && yanki_uydurma(4.0, true));
     }
 
     #[test]

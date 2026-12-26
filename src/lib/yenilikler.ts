@@ -17,6 +17,16 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 363, tarih: "2026-12-26", baslik: "Altyazı ve sesli komut düzeltmeleri", nerede: "uygulama",
+    maddeler: [
+      { yazi: "YouTube altyazısında videonun başlığı konuşma gibi yazılıp kalabiliyordu; artık fark edilip o yer yeniden yazılır. Sesli komutlar da altyazıyı bekletmez." },
+      { yazi: "Sonradan kulaklık takınca ya da mikrofon değişince sesli komutlar eski mikrofonda kalıyordu; artık sesle yazmanın kullandığı mikrofona kendiliğinden geçer.", git: "settings/ses" },
+      { yazi: "Bilgisayar uyuyup uyanınca donan mikrofon üç saniyede yeniden açılır, kısık ses de duyulur." },
+      { yazi: "Canlı ses çubuğu: hangi mikrofonun dinlendiği ve seni duyup duymadığı ekranda görünür.", git: "settings/ses" },
+      { yazi: "Whisper sen konuşurken hazırlanır, ilk komut daha az bekletir. Klip kaydı da değişen mikrofona geçer." },
+    ],
+  },
+  {
     v: 362, tarih: "2026-12-26", baslik: "Sesli komutlar onarıldı, Twitter'da altyazı kendiliğinden çıkmıyor", nerede: "uygulama",
     maddeler: [
       { yazi: "Büyük Whisper modeli kurulu bilgisayarlarda komutları dinleyen küçük model hiç inmeyebiliyordu; artık kendiliğinden iner (190 MB, bir kez).", git: "settings/ses" },

@@ -929,3 +929,10 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Klip kaydı açıkken "Bana haset getir, sana kaset getirdim" de: klip alınmalı
 - [ ] Arkada video çalarken (hoparlörden) bir komut söyle
 - [ ] Twitter'da gezerken altyazı şeridi çıkmamalı; eklenti penceresi → "Bu sitede aç" deyince çıkmalı
+
+## v0.363 · Sesli komutlar
+
+- [ ] Ayarlar → Ses ve mikrofon → Sesle yazma → Kendi sesli komutların: konuşunca çubuk altın rengine dönmeli, yanında doğru mikrofonun adı yazmalı
+- [ ] "YouTube'u aç" de: önce "Duydum, yazıya döküyorum…", sonra sonucu yazmalı
+- [ ] GMID açıkken kulaklık tak ya da Windows'ta mikrofonu değiştir: birkaç saniyede ad değişmeli
+- [ ] "Fully Automating a Coffee Shop from Scratch (PlateUp!)" videosunda altyazı: 3:31'de başlık değil konuşma yazmalı, takılmamalı

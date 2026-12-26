@@ -669,6 +669,13 @@ fn yedek_model(app: &AppHandle) {
     }
 }
 
+static HIZLI_HATA: Mutex<Option<String>> = Mutex::new(None);
+
+/// Hızlı model son denemede neden inmedi.
+pub fn hizli_model_hatasi() -> Option<String> {
+    HIZLI_HATA.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 /// Canlı altyazı da kullanır: "Hızlı" model kurulu değilse arkada iner.
 pub fn hizli_model(app: &AppHandle) {
     use crate::transcript::whisper;
@@ -698,8 +705,10 @@ pub fn hizli_model(app: &AppHandle) {
             "mic",
             "Whisper'ın hızlı modeli iniyor (190 MB, bir kez)",
         );
+        *HIZLI_HATA.lock().unwrap_or_else(|e| e.into_inner()) = None;
         if let Err(e) = whisper::install(&app, &root, "small") {
             crate::log!("Sesle yazma: yedek model inmedi: {e}");
+            *HIZLI_HATA.lock().unwrap_or_else(|e| e.into_inner()) = Some(e.to_string());
         }
         INIYOR.store(false, Ordering::SeqCst);
     });
@@ -1181,28 +1190,44 @@ pub fn hear_timed(
 }
 
 /// Sesli komut için: bir konuşma parçasını yazıya döker (`Engine::komut_yaz`). `None`: seste konuşma yok.
+/// `uzun`: susmadan süren ses (arkada video): ekran kartındaki modeli meşgul etmez, küçük model bakar.
 pub fn komut_duy(
     app: &AppHandle,
     samples: &[i16],
     prompt: &str,
+    uzun: bool,
     olur: &dyn Fn(&engine::Heard) -> bool,
 ) -> Result<Option<engine::Heard>, String> {
     let Some((from, to)) = sound::speech_span(samples) else {
         return Ok(None);
     };
     let cfg = komut_ayari(app);
-    // Dil "otomatik"se Türkçe: iki kelimelik seste dil tahmini tutmuyor.
-    let lang = if cfg.lang == "en" { "en" } else { "tr" };
     let mut heard = app.state::<Dictation>().engine.komut_yaz(
         app.state::<DataDir>().root(),
         &cfg,
         &to_wav(&sound::prepare(&samples[from..to])),
         prompt,
-        lang,
+        !uzun && !crate::livecc::etkin(),
         olur,
     )?;
     heard.text = crate::transcript::parse::clean_dictation(&heard.text);
     Ok(Some(heard))
+}
+
+/// Biri konuşmaya başladı: komutu yazacak model bellekte değilse arkada yüklenir. Oyunda yüklenmez (takım
+/// konuşmasının çoğu komut olamaz, oyun boşuna yavaşlamasın).
+pub fn komut_isit(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let cfg = komut_ayari(&app);
+        if !cfg.oyunda {
+            app.state::<Dictation>().engine.komut_isit(
+                app.state::<DataDir>().root(),
+                &cfg,
+                !crate::livecc::etkin(),
+            );
+        }
+    });
 }
 
 fn komut_ayari(app: &AppHandle) -> WhisperCfg {

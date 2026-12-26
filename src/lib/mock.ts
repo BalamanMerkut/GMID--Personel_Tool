@@ -1950,6 +1950,10 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
     case "ozur_dinle":
     case "voice_custom_run":
       return;
+    case "voice_canli": {
+      const s = Math.max(0, Math.sin(now() / 700)) * 0.8 + 0.08;
+      return { durum: "Dinliyor: 2 kendi komutun \u00b7 Son duyduğum: \u201cYouTube'u aç.\u201d \u2192 \u201cYouTube'u aç\u201d açıldı", mikrofon: "Mikrofon (HyperX QuadCast S)", seviye: s, konusuyor: s > 0.4 };
+    }
     case "ozur_sayaci":
       return { sayi: Math.floor((now() / 1500) % 1000), durum: "Dinliyor: \u201cözür dilerim\u201d" };
     default:

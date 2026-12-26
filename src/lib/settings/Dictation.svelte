@@ -30,20 +30,11 @@
   let preload = $state(getJson("dictation.preload", true));
   let voiceCalc = $state(getJson("dictation.voiceCalc", false));
   let voiceDraw = $state(getJson("dictation.voiceDraw", false));
-  let calcState = $state<string | null>(null);
   function setCalc(v: boolean) {
     voiceCalc = v;
     void setJson("dictation.voiceCalc", v);
     if (v) notify("Tuşsuz hesap açık: \u201chesapla yirmi artı yirmi\u201d de", "info");
   }
-  // Dinleyicinin durumu (indiriliyor, dinliyor, son duyduğu) açıkken birkaç saniyede bir yenilenir.
-  $effect(() => {
-    if (!voiceCalc && !voiceDraw) return;
-    const tick = () => void api.replay.status().then((r) => (calcState = r.voice)).catch(() => {});
-    tick();
-    const t = setInterval(tick, 2500);
-    return () => clearInterval(t);
-  });
   let showRaw: number | null = $state(null);
   let rules: DictRule[] = $state([]);
   let newFrom = $state("");
@@ -241,7 +232,6 @@
           Tuşa basmadan, konuşurken <b>"hesapla yirmi artı yirmi"</b> de; sonuç sağ altta çıkar. Mikrofonu bu
           bilgisayarda dinler, sesi hiçbir yere göndermez.<Bilgi>Ctrl + Alt ile söylenen "hesapla" her zamanki gibi yazılır.
           Whisper dinler, yalnız konuşma duyunca çalışır; kurulu değilse açınca kendiliğinden iner (190 MB, bir kez).</Bilgi></span>
-        {#if (voiceCalc || voiceDraw) && calcState}<span class="sub small calc">{calcState}</span>{/if}
       </div>
       <Switch label="Tuşsuz hesap makinesi" checked={voiceCalc} onchange={setCalc} />
     </div>
@@ -255,7 +245,7 @@
       </div>
       <Switch label="Sesli çizim tahtası" checked={voiceDraw} onchange={(v) => ((voiceDraw = v), void setJson("dictation.voiceDraw", v))} />
     </div>
-    <SesliKomutlar />
+    <SesliKomutlar baska={voiceCalc || voiceDraw} />
     <div class="line">
       <div><b>Ses efekti</b><span class="sub small">Dinlemeye başlarken ve bırakınca kısa bir "tık" sesi.</span></div>
       <Switch label="Ses efekti" checked={sounds} onchange={(v) => ((sounds = v), void setJson("dictation.sounds", v))} />
@@ -531,5 +521,4 @@
   .prop { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px 6px 12px; border-radius: 10px; background: rgba(227, 194, 112, 0.08); font-size: 13px; }
   .link { border: 0; background: none; padding: 0; color: var(--teal); font-weight: 600; font-size: inherit; }
   .link:hover { color: var(--neon); }
-  .calc { display: block; margin-top: 6px; color: var(--teal, var(--muted)); }
 </style>

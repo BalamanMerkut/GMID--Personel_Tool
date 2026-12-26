@@ -176,7 +176,7 @@ fn yay(app: &AppHandle) {
     let _ = app.emit("oyunda", durum(app));
 }
 
-fn oyun_adi(app: &AppHandle) -> String {
+pub fn oyun_adi(app: &AppHandle) -> String {
     app.state::<crate::games::Games>()
         .running_ids()
         .first()

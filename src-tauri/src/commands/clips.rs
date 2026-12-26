@@ -225,6 +225,12 @@ pub fn ozur_sayaci() -> OzurDurum {
     OzurDurum { sayi, durum }
 }
 
+/// Sesli komut dinleyicisi şu an ne duyuyor (ayar ekranındaki ses çubuğu).
+#[tauri::command]
+pub fn voice_canli() -> crate::replay::voice::CanliDurum {
+    crate::replay::voice::canli()
+}
+
 /// Kendi sesli komutunu dener (ayar ekranındaki "Dene"): bağlantıyı ya da programı açar.
 #[tauri::command]
 pub fn voice_custom_run(kind: String, target: String) -> CmdResult<()> {

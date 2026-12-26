@@ -362,6 +362,15 @@ pub fn komut_modeli(root: &Path) -> Option<&'static Model> {
         .then_some(m)
 }
 
+/// Dil "otomatik"se Türkçe: iki kelimelik seste dil tahmini tutmuyor.
+fn komut_dili(cfg: &WhisperCfg) -> &'static str {
+    if cfg.lang == "en" {
+        "en"
+    } else {
+        "tr"
+    }
+}
+
 /// Komut isteği: yeniden denemesiz (gürültüde uydurma artmasın, beklenmesin). `dar`: Whisper'ın 30 sn'lik
 /// penceresinin yarısına bakılır; süre yarıya yakın iner ama yazı bozulabilir, yalnız oyun açıkken.
 fn komut_istegi(
@@ -806,18 +815,19 @@ impl Ic {
     }
 
     /// Kısa bir komutu yazıya döker. Sesle yazmanın ekran kartındaki modeli hazırsa ve oyun açık değilse o
-    /// yazar; değilse işlemcideki küçük model. Ekran kartına yalnız komut için model yüklenmez. `olur`: yazı işe
-    /// yarar mı; oyunda dar pencereyle yazılan bozuksa bir kez tam pencereyle yazılır.
+    /// yazar; değilse işlemcideki küçük model. Ekran kartına yalnız komut için model yüklenmez. `kart`: ekran
+    /// kartındaki model kullanılabilir (altyazı yazarken kullanılmaz). `olur`: yazı işe yarar mı; oyunda dar pencereyle yazılan bozuksa bir kez tam pencereyle yazılır.
     pub fn komut_yaz(
         &self,
         root: &Path,
         cfg: &WhisperCfg,
         wav: &[u8],
         prompt: &str,
-        lang: &str,
+        kart: bool,
         olur: &dyn Fn(&Heard) -> bool,
     ) -> Result<Heard, String> {
-        if !cfg.oyunda {
+        let lang = komut_dili(cfg);
+        if kart && !cfg.oyunda {
             if let Some(port) = self.kart_hazir(&kart_anahtari(cfg)) {
                 match komut_istegi(port, wav, prompt, lang, true, false) {
                     Ok(h) => {
@@ -841,6 +851,20 @@ impl Ic {
             self.komut_kapat();
         }
         r
+    }
+
+    /// Komut modelini önceden yükler (ekran kartındaki hazırsa ve kullanılabilirse gerek yok).
+    pub fn komut_isit(&self, root: &Path, cfg: &WhisperCfg, kart: bool) {
+        if kart && self.kart_hazir(&kart_anahtari(cfg)).is_some() {
+            return;
+        }
+        if komut_modeli(root).is_none() {
+            return;
+        }
+        *kilit(&self.komut_son) = Some(Instant::now());
+        if let Err(e) = self.komut_port(root, komut_dili(cfg)) {
+            crate::log!("Sesli komut: Whisper açılamadı: {e}");
+        }
     }
 
     fn komut_port(&self, root: &Path, lang: &str) -> Result<u16, String> {
@@ -1747,7 +1771,7 @@ HTTPServer(('127.0.0.1', port), H).serve_forever()
         // Sesli komut: kendi küçük modeli ve sunucusu; sesle yazmanınkine karışmaz, tek başına kapanır.
         assert_eq!(
             engine
-                .komut_yaz(&root, &cfg, &wav, "Müzik aç.", "tr", &|_| true)
+                .komut_yaz(&root, &cfg, &wav, "Müzik aç.", true, &|_| true)
                 .unwrap_err(),
             "WHISPER_MISSING"
         );
@@ -1761,20 +1785,20 @@ HTTPServer(('127.0.0.1', port), H).serve_forever()
             ..cfg.clone()
         };
         let h = engine
-            .komut_yaz(&root, &oyunda, &wav, "Müzik aç.", "tr", &|_| true)
+            .komut_yaz(&root, &oyunda, &wav, "Müzik aç.", true, &|_| true)
             .unwrap();
         assert!(h.text.contains("prompt=Müzik aç."), "{}", h.text);
         assert!(h.text.contains("pencere=768 dil=tr"), "{}", h.text);
         // Dar pencerede yazılan işe yaramadıysa ve oyun açık değilken tam pencere.
         for (c, olur) in [(&oyunda, false), (&cfg, true)] {
             let h = engine
-                .komut_yaz(&root, c, &wav, "", "tr", &|_| olur)
+                .komut_yaz(&root, c, &wav, "", true, &|_| olur)
                 .unwrap();
             assert!(!h.text.contains("pencere=768"), "{}", h.text);
         }
         let pid = engine.komut.lock().unwrap().as_ref().unwrap().child.id();
         engine
-            .komut_yaz(&root, &cfg, &wav, "", "tr", &|_| true)
+            .komut_yaz(&root, &cfg, &wav, "", true, &|_| true)
             .unwrap();
         assert_eq!(
             engine.komut.lock().unwrap().as_ref().unwrap().child.id(),
