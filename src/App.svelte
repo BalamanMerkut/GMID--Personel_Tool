@@ -65,7 +65,6 @@
   import Zil from "./lib/components/Zil.svelte";
   import BirlikteSec from "./lib/components/social/BirlikteSec.svelte";
   import { sec, secAc } from "./lib/sec.svelte";
-  import DictationToggle from "./lib/components/DictationToggle.svelte";
   import Player from "./lib/components/Player.svelte";
   import { nav, player, stopPlayer } from "./lib/player.svelte";
   import { activeSummary, downloads, startDownloadsSync } from "./lib/downloads.svelte";
@@ -238,7 +237,6 @@
         <button class="find" onclick={() => (searchOpen = true)} title="Her şeyde ara (Ctrl+K)">
           <Icon name="search" size={15} /><span>Ara</span><kbd>Ctrl K</kbd>
         </button>
-        <DictationToggle onnavigate={navigate} />
         {#if dl.count}
           <button class="dlind" onclick={() => navigate("videos")} title="İndirici · {dl.count} indiriliyor · %{dl.percent}">
             <Icon name="download" size={17} />
@@ -413,7 +411,7 @@
     letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold-dim);
   }
   /* Ajanda'nın kısayolları başlığın yanında durur: menü genişken kalan yere göre sağdakiler kısalır. */
-  .dar .find span, .dar .find kbd, .dar .ibar, .cokdar .uz, .cokdar :global(.dt span) { display: none; }
+  .dar .find span, .dar .find kbd, .dar .ibar, .cokdar .uz { display: none; }
   .dar .find { padding: 7px 9px; }
   .cokdar { gap: 9px; }
   .cokdar :global(.atabs .tab:not(.on)) { padding: 7px 8px; }

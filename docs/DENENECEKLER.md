@@ -3,12 +3,9 @@
 Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe yanına ✅ / ❌ ve kısa not yazabilirsin.
 Önce Kontrol Odası → "Şimdi denetle" → "Güncelle" ile en son sürüme geç. Sunucu ve bot denemeleri kendi bilgisayarında, `gmid-sunucu-windows-x64.exe` ile yapılır (GMID'de sunucu adresi `http://127.0.0.1:8780`).
 
-## Canlı altyazı (Chrome eklentisi)
-Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (↻) → YouTube sekmesinde F5. Eklenti en son sürümde (1.12.0) olmalı.
-- [ ] Şarkılarda paketler arası yazı kaybı düzeldi mi? (v0.199)
-- [ ] Yaş sınırlı video (ör. 2Pac – Hit 'Em Up) artık altyazı veriyor mu? (v0.198)
-- [ ] Videonun ortasına atlayınca hazırlanmış kısımlar hemen görünüyor, baştan almıyor mu? (v0.197)
-- [ ] Çift dil: üstte asıl dil (İngilizce), altta Türkçe, hafif renk farkıyla. Eklenti menüsünde "Asıl dili de göster" açık/kapalı (v0.200)
+## ✅ Kararlı (sen onayladın)
+
+- Sesle yazma, sesli komutlar ve canlı altyazı: v0.364'te hızlı ve kararlı (26 Aralık 2026).
 
 ## Sticker yapıcı (Araçlar → Fotoğraf → Sticker)
 - [ ] "Arka plan: Kalsın · kare / Kalsın · yuvarlak" (bulanık videolarda WhatsApp gibi) (v0.200)
@@ -65,12 +62,6 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Ajanda'da dar pencerede sağ üstteki Ara / Sesle yazma / İndirme yalnız simgeye dönüyor, sekmelerle çakışmıyor mu?
 - [ ] Puanlarım (Oyun Arşivi) filtre paneli Film & Dizi'deki gibi yeni görünümde mi?
 - [ ] Çark & Çekiliş'te sayfanın altında yatay kaydırma çubuğu artık çıkmıyor mu?
-
-## Altyazı çeviri dili (v0.212, eklenti 1.11.0: chrome://extensions → yenile + F5)
-- [ ] Eklenti penceresinde "Çeviri dili" → İngilizce seç; Türkçe bir YouTube videosunda CC'ye bas: altta İngilizce şerit (üstte Türkçe asıl dil) çıkıyor mu?
-- [ ] Video oynarken dili değiştirince şerit sayfa yenilemeden yeni dile geçiyor mu?
-- [ ] İngilizce videoda çeviri dili İngilizceyken şerit çıkmıyor (video zaten o dilde) mu?
-- [ ] Yabancı videonun elle yazılmış Türkçe altyazısı varsa (çeviri dili Türkçe) makine çevirisi yerine o gösteriliyor mu?
 
 ## Ses değiştirici (v0.213; Ses Paneli → Ses Değiştirici)
 - [ ] Ses Paneli açıkken "Robot", "Kalın", "Telsiz" kartına bas: Discord'daki arkadaşın sesini değişmiş duyuyor mu? Cızırtı, kesilme var mı?
@@ -194,13 +185,6 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Sayaç dolunca pencere kapanıp "Uzaklaştırman kalktı" yazıyor mu? Discord yasağı da seçildiyse Discord'daki yasak kalkıyor mu?
 - [ ] Bir kez daha cezalandır, bu sefer yönetimden "Kaldır" → deneme hesabındaki pencere birkaç saniyede kapanıyor mu?
 
-## Kendi sesli komutların (v0.230)
-- [ ] Kontrol Odası → Sesle yazma → "Kendi sesli komutların"ı aç.
-- [ ] Cümle "video sitesini aç", Bağlantı "youtube.com" → Ekle → "Dene" tarayıcıda açıyor mu?
-- [ ] Program sekmesi → "Program seç…" ile bir .exe ya da kısayol seç → Ekle → Dene açıyor mu?
-- [ ] Mikrofona cümleyi söyle → birkaç saniye içinde açılıyor, sağ altta bildirim çıkıyor mu? Sohbette cümle geçmeyince açılmıyor mu?
-- [ ] Bir komutun kutucuğunu kaldır → o cümle artık bir şey açmıyor mu?
-
 ## Bot her şeyi kendisi kursun (v0.231; yeni sunucu .exe'si gerekir)
 - [ ] Yeni `gmid-sunucu-windows-x64.exe`'yi indir (penceresinde 0.28.0), botu sunucudan çıkar, penceredeki yeni davet bağlantısıyla ekle: Discord artık **Yönetici** izni soruyor mu?
 - [ ] Sunucu Ayarları → Roller'de botun rolünü en üste sürükle.
@@ -321,11 +305,6 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Kâhya karesine gelince ortada kâhya kartı ("Efendim, …") çıkıyor, etkisi uygulanıyor mu?
 - [ ] Vergiler Şömine Başı'ndaki kumbarada birikiyor, oraya gelen alıyor mu? Muhafız → Mahzen; Mahzen'den Kefalet / çift zar ile çıkılıyor mu?
 - [ ] Bilgisayarlar kendi kendine oynuyor mu? Tur sınırı dolunca kazanan ve altın ödülü görünüyor mu?
-
-## Sesli komutlarda Whisper doğrulaması (v0.248)
-- [ ] Kontrol Odası → Sesle yazma'da Whisper kurulu olsun. Sesli komutlar'da bir kendi komutun olsun (ör. "video sitesini aç").
-- [ ] Cümleyi hızlı ya da biraz kısık söyle: eskiden kaçıyorsa şimdi bir iki saniye gecikmeyle açılıyor mu?
-- [ ] Sohbette benzemeyen sözler komutu yanlışlıkla açmıyor mu?
 
 ## Tek sekme bileşeni (v0.249)
 - [ ] Kliplerim, Medya → Videolar, Oturum Geçmişi, Futbol ve Altın Salonu'nda sekmeler aynı görünüyor mu? Seçince altın zemin kayarak geçiyor mu?
@@ -901,44 +880,18 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Sunucuda olmayan bir hesapla davetten gir: önce kural onayı, sonra "Neyle ilgileniyorsun?" çıkıyor mu, seçtiği roller geliyor mu?
 - [ ] Çıkmıyorsa Discord'da `/kur giriş` yaz; bot hazır olduğunu ya da neyin eksik olduğunu söylemeli.
 
-## v0.359 · Sesle yazma ve altyazı: hazır olmadan başlamıyor, takılmıyor
-
-- [ ] GMID'i kapatıp aç, hemen Ctrl + Alt basılı tut: "Model yükleniyor" yazmalı, birazdan "Hazır, konuş" demeli; sonra konuşunca birkaç saniyede yazmalı.
-- [ ] "En doğru (tam boy)" seçili bir arkadaşında dene: ilk dakikalarda yazılar hafif modelle gelmeli, sonra "Ekran kartı hazır" bildirimi çıkmalı.
-- [ ] Görev Yöneticisi'nde en çok bir tane büyük whisper-server olmalı; GMID'i tamamen kapatınca o da kapanmalı.
-- [ ] YouTube'da altyazısız bir videoda CC'ye bas: neyi beklediği (ses, model, yazı) saniyesiyle yazmalı ve altyazı gelmeli.
-
-## v0.360 · Sesli komutlar
-
-- [ ] Ayarlar → Ses ve mikrofon → Sesle yazma → Kendi sesli komutların: YouTube'a dokunup ekle, "YouTube'u aç" de. Açılıyor mu?
-- [ ] Aynı satırdaki "Son duyduğum" yazısı söylediğinle aynı mı?
-- [ ] "YouTube'u açar mısın" deyince de açılıyor mu?
-- [ ] "hesapla yirmi artı yirmi" ve "çizim tahtası" çalışıyor mu?
-- [ ] Oyunda "Bana haset getir, sana kaset getirdim" deyince klip alınıyor mu?
-- [ ] Arkadaşlarınla konuşurken kendi kendine bir şey açılıyor mu (açılmamalı)?
-
 ## v0.361 · Davet bağlantısı
 
 - [ ] Ayarlar → Hesap ve paylaşım → Diğerlerinden çık: senin hesabınla girmiş arkadaşların çıkmalı, sen girişli kalmalısın
 - [ ] Discord'daki kartta Bağlan'a kendin bas: yanıtta "hesabınızı taşımaz" yazmalı
 - [ ] Arkadaşın karttaki Bağlan'a kendisi bassın: pencerede kendi adı yazmalı, girince yönetici bölümleri görünmemeli
 
-## v0.362 · Sesli komutlar ve Twitter
+## v0.364 · Bayrakla çeviri (sunucu 0.79.0)
 
-- [ ] Ayarlar → Ses ve mikrofon → Sesle yazma → Kendi sesli komutların: "YouTube'u aç" de; açılmazsa altındaki "Son duyduğum" satırı nedenini yazmalı
-- [ ] Klip kaydı açıkken "Bana haset getir, sana kaset getirdim" de: klip alınmalı
-- [ ] Arkada video çalarken (hoparlörden) bir komut söyle
-- [ ] Twitter'da gezerken altyazı şeridi çıkmamalı; eklenti penceresi → "Bu sitede aç" deyince çıkmalı
-
-## v0.363 · Sesli komutlar
-
-- [ ] Ayarlar → Ses ve mikrofon → Sesle yazma → Kendi sesli komutların: konuşunca çubuk altın rengine dönmeli, yanında doğru mikrofonun adı yazmalı
-- [ ] "YouTube'u aç" de: önce "Duydum, yazıya döküyorum…", sonra sonucu yazmalı
-- [ ] GMID açıkken kulaklık tak ya da Windows'ta mikrofonu değiştir: birkaç saniyede ad değişmeli
-- [ ] "Fully Automating a Coffee Shop from Scratch (PlateUp!)" videosunda altyazı: 3:31'de başlık değil konuşma yazmalı, takılmamalı
-
-## v0.364 · Sesli komutlar ve bayrakla çeviri (sunucu 0.79.0)
-
-- [ ] GMID'i yeniden başlat, Ctrl+Alt'a hiç basmadan "çizim tahtası" de: çubuk konuşurken altın rengine dönüyor, tahta açılıyor mu?
-- [ ] Aynı şeyi klavyede yazarken ve arkada müzik varken dene: komut duyuluyor mu, durum satırı ne diyor?
 - [ ] Discord'da Türkçe bir mesaja 🇬🇧 tepkisi ver: İngilizcesi yanıt olarak geliyor mu? 🇹🇷 ile İngilizce bir mesaj Türkçe oluyor mu?
+
+## v0.365 · Küçük ekrana sığma
+
+- [ ] Küçük monitörde Ctrl+Shift+G: bütün kartlar ve notun tamamı görünüyor mu, yazılar okunuyor mu?
+- [ ] Klipler → bir klip: çubuğu tutup ileri geri sarabiliyor musun, düğmelerin hepsi ekranda mı?
+- [ ] GMID'i küçük monitöre taşı: yazılar kendiliğinden küçülüyor mu? (Ayarlar → Görünüm → Yazı ve düğme boyutu: Otomatik)

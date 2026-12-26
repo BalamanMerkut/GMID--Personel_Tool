@@ -171,7 +171,7 @@
         <button aria-pressed={boyut === b} onclick={() => boyutSec(b)}>{l}</button>
       {/each}
     </div>
-    <span class="sub small">Otomatik'te pencere büyüdükçe yazılar da büyür.</span>
+    <span class="sub small">Otomatik'te yazılar pencereye göre büyür ya da küçülür.</span>
   </div>
   <div class="divider"></div>
 

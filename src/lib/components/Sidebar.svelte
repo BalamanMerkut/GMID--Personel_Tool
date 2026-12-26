@@ -119,7 +119,7 @@
 
 <aside class="side" class:mini aria-label="Malikâne odaları">
   <button class="edge" onclick={() => setMini(!mini)} aria-label={mini ? "Menüyü genişlet" : "Menüyü daralt"} title={mini ? "Menüyü genişlet" : "Menüyü daralt"}>
-    <Icon name="chevl" size={18} />
+    <i><Icon name="chevl" size={13} /></i>
   </button>
   <div class="brand">
     <img src={logo} alt="GMID" />
@@ -321,14 +321,20 @@
 
   /* Menüyü daraltıp açan kenar düğmesi */
   .edge {
-    position: absolute; right: -15px; top: 50%; margin-top: -30px; z-index: 4;
-    width: 30px; height: 60px; padding: 0; justify-content: center; border-radius: 15px;
-    border: 1px solid var(--line-2); background: var(--coal-2); color: var(--muted);
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
-    transition: color 0.2s, border-color 0.2s, background 0.2s;
+    position: absolute; right: -10px; top: 50%; margin-top: -36px; z-index: 4;
+    width: 20px; height: 72px; padding: 0; justify-content: center; background: none;
   }
-  .edge:hover { color: var(--gold); border-color: var(--gold); background: var(--coal); }
-  .edge :global(svg) { transition: transform 0.3s; }
+  .edge:hover { background: none; }
+  /* Dinlenirken menünün kenarında ince bir altın çizgi; üzerine gelince ok çıkan zarif bir kulp olur. */
+  .edge i {
+    display: grid; place-items: center; width: 18px; height: 44px; border-radius: 9px; border: 1px solid var(--gold-dim);
+    background: var(--coal); color: var(--gold-glow); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    transform: scaleX(0.17); opacity: 0.85; transition: transform 0.2s cubic-bezier(0.3, 0.7, 0.2, 1), opacity 0.2s;
+  }
+  .edge i :global(svg) { opacity: 0; }
+  .edge:hover i, .edge:focus-visible i { transform: none; opacity: 1; }
+  .edge:hover i :global(svg), .edge:focus-visible i :global(svg) { opacity: 1; }
+  .edge :global(svg) { transition: transform 0.3s, opacity 0.15s; }
   .mini .edge :global(svg) { transform: scaleX(-1); }
 
   /* Alt bölümler: girişin altında, ikonlarıyla açılır */

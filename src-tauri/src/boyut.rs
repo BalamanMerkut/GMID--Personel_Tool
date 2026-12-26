@@ -1,6 +1,6 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Yazı ve düğme boyutu: ana pencerenin yakınlaştırması. "Otomatik"te pencere büyüdükçe (2K ve 4K ekranlar)
-//! arayüz de büyür; elle seçilen boyut, pencere daraltılınca ekrana sığacak kadar küçülür. Oyun İçi Panel,
+//! arayüz de büyür, küçük monitörde küçülür; elle seçilen boyut, pencere daraltılınca ekrana sığacak kadar küçülür. Oyun İçi Panel,
 //! bildirimler, uyarılar ve sesle yazma göstergesi de aynı ayara uyar.
 
 use crate::db::Db;
@@ -17,6 +17,11 @@ static SON: AtomicU32 = AtomicU32::new(100);
 /// Uygulanacak yüzde. `en`, `boy`: pencerenin içi, ekran ölçeği düşülmüş piksel.
 fn yuzde(secim: u32, en: f64, boy: f64) -> u32 {
     if secim == 0 {
+        // Küçük monitör ya da küçük pencere: ekranlar 1280×720'ye göre çizildi, daha darında arayüz de küçülür.
+        let dar = (en / 1280.0).min(boy / 720.0) * 100.0;
+        if dar < 96.0 {
+            return if dar >= 88.0 { 90 } else { 85 };
+        }
         let sigan = (en / 2048.0).min(boy / 1000.0) * 100.0;
         return BASAMAK
             .into_iter()
@@ -66,7 +71,8 @@ pub fn uygula(w: &WebviewWindow, zorla: bool) {
 /// Oyun İçi Panel ekranı kaplar: yerine konduktan sonra çağrılır.
 pub fn panele(w: &WebviewWindow) {
     if let Some(y) = pencereye_gore(w) {
-        yakinlastir(w, y);
+        // Küçük ekranda panel kendini sığdırır (GamePanel.svelte, `sigdir`).
+        yakinlastir(w, y.max(100));
     }
 }
 
@@ -81,7 +87,8 @@ pub fn kucuge(w: &WebviewWindow, mantiksal: (f64, f64)) -> (f64, f64) {
         secim(w),
         f64::from(m.size().width) / olcek,
         f64::from(m.size().height) / olcek,
-    );
+    )
+    .max(100);
     yakinlastir(w, y);
     let k = f64::from(y) / 100.0;
     let yeni = (mantiksal.0 * k, mantiksal.1 * k);
@@ -110,6 +117,14 @@ mod tests {
         assert_eq!(yuzde(0, 2560.0, 900.0), 100, "geniş ama basık");
         assert_eq!(yuzde(0, 3440.0, 1360.0), 125);
         assert_eq!(yuzde(0, 3840.0, 2080.0), 150);
+    }
+
+    #[test]
+    fn otomatik_kucuk_pencerede_kuculur() {
+        assert_eq!(yuzde(0, 1366.0, 728.0), 100, "dizüstü, tam ekran");
+        assert_eq!(yuzde(0, 1280.0, 680.0), 90, "%150 ölçekli Full HD");
+        assert_eq!(yuzde(0, 1093.0, 576.0), 85, "%125 ölçekli 1366×768");
+        assert_eq!(yuzde(0, 900.0, 600.0), 85, "en küçük pencere");
     }
 
     #[test]

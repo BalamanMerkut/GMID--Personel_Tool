@@ -17,6 +17,15 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 365, tarih: "2026-12-26", baslik: "Küçük ekrana sığan arayüz", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Küçük monitörde ya da küçük pencerede arayüz kendiliğinden küçülür, hiçbir şey ekranın altında kalmaz.", git: "settings/gorunum" },
+      { yazi: "Oyun içi panel (Ctrl+Shift+G) ekrana göre yayılıp küçülür; notlar hep görünür." },
+      { yazi: "Kliplerde yeni oynatıcı: kalın ilerleme çubuğu, 5 saniye geri ve ileri, ses, tam ekran.", git: "clips" },
+      { yazi: "Yan menüyü daraltan düğme ince bir çizgi oldu; üzerine gelince oku çıkar. Üst çubuktaki sesle yazma düğmesi kalktı, yeri Ayarlar." },
+    ],
+  },
+  {
     v: 364, tarih: "2026-12-26", baslik: "Sesli komutlar duyuyor, bayrakla çeviri", nerede: "uygulama",
     maddeler: [
       { yazi: "Sesli komutlar düzeldi: GMID açıldıktan sonra Ctrl+Alt ile bir kez yazana kadar hiçbir komut duyulmuyordu.", git: "settings/ses" },

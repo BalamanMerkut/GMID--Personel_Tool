@@ -11,6 +11,7 @@
   import { focus, takeFocus } from "../focus.svelte";
   import { on } from "../bus";
   import ClipTrim from "../components/ClipTrim.svelte";
+  import KlipOynatici from "../components/KlipOynatici.svelte";
   import Icon from "../Icon.svelte";
   import { sagMenuAc, type Isler } from "../sagMenu.svelte";
   import HoverPreview from "../components/HoverPreview.svelte";
@@ -461,8 +462,7 @@
       <div class="stage">
         {#key c.id}
           {#if c.kind === "clip"}
-            <!-- svelte-ignore a11y_media_has_caption -->
-            <video bind:this={vid} src={src(c.path)} controls autoplay poster={c.thumb ? src(c.thumb) : undefined}></video>
+            <KlipOynatici bind:el={vid} src={src(c.path)} poster={c.thumb ? src(c.thumb) : undefined} />
           {:else}
             <img src={src(c.path)} alt={label(c)} />
           {/if}
@@ -623,8 +623,8 @@
   .title:hover, .title:focus { border-color: var(--line-2); background: var(--coal-2); }
   .x { border: 0; background: none; color: var(--muted); padding: 6px; border-radius: 8px; display: grid; }
   .x:hover { color: var(--text); background: rgba(255, 255, 255, 0.07); }
-  .stage { position: relative; background: #000; border-radius: 12px; overflow: hidden; display: grid; place-items: center; max-height: 64vh; }
-  .stage video, .stage img { width: 100%; max-height: 64vh; object-fit: contain; display: block; }
+  .stage { position: relative; background: #000; border-radius: 12px; overflow: hidden; display: grid; place-items: center; flex: none; }
+  .stage img { width: 100%; max-height: max(180px, calc(100vh - 270px)); object-fit: contain; display: block; }
   .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(12, 14, 17, 0.7); color: var(--text); display: grid; place-items: center; opacity: 0.6; }
   .nav:hover { opacity: 1; }
   .nav.prev { left: 10px; }

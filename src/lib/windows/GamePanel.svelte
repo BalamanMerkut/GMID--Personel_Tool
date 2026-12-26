@@ -17,6 +17,34 @@
   import { oyunNotuAdi } from "../oyunNotu";
   import type { AppVolume, FootballMatch, GmidPlayerState, NetReport, NowPlaying, AudioState, Clip, Countdown, Game, GameModeStatus, NoteSummary, PanelOpen, PerfSample, Reminder, SoundpadStatus } from "../types";
 
+  const KENAR = 20;
+  const EN_KUCUK = 0.7;
+  /** Panel, içindeki kartlarla birlikte ekrana sığana kadar küçülür: küçük monitörde notlar altta kalmasın. */
+  let govde: HTMLElement | undefined = $state();
+  let kat = $state(1);
+  let genis = $state(false);
+  function sigdir() {
+    if (!govde) return;
+    const yer = window.innerHeight - 2 * KENAR;
+    const dene = (g: boolean, k: number) => {
+      govde!.classList.toggle("genis", g);
+      govde!.style.setProperty("--k", String(k));
+      genis = g;
+      kat = k;
+      return govde!.getBoundingClientRect().height <= yer;
+    };
+    // Önce hafifçe küçülür; yetmezse kartlar yana yayılır (daha çok sütun), en son yazılar küçülür.
+    for (const k of [1, 0.95, 0.9]) if (dene(false, k)) return;
+    for (const k of [1, 0.95, 0.9, 0.85, 0.8, 0.75, EN_KUCUK]) if (dene(true, k)) return;
+  }
+  $effect(() => {
+    if (!govde) return;
+    const ro = new ResizeObserver(sigdir);
+    ro.observe(govde);
+    ro.observe(document.documentElement);
+    return () => ro.disconnect();
+  });
+
   let audio = $state<AudioState | null>(null);
   let game = $state<Game | null>(null);
   // Ping: tek tıkla kısa bağlantı testi (alt-tab yok).
@@ -475,7 +503,7 @@
 </script>
 
 <div class="shade" role="presentation" onclick={(e) => e.target === e.currentTarget && !duzen && close()}>
-  <div class="wrap">
+  <div class="wrap" class:genis bind:this={govde} style:--k={kat}>
     <header class="top">
       <div class="brand"><span class="logo">GMID</span><span class="sub small">Oyun Paneli</span></div>
       {#if game}
@@ -778,8 +806,11 @@
 
 <style>
   :global(html), :global(body) { background: transparent !important; overflow: hidden; }
-  .shade { position: fixed; inset: 0; background: rgba(6, 7, 9, 0.62); display: grid; place-items: center; padding: 32px; animation: fade 0.16s ease-out; }
-  .wrap { width: min(1180px, 100%); display: flex; flex-direction: column; gap: 16px; }
+  .shade { position: fixed; inset: 0; background: rgba(6, 7, 9, 0.62); display: flex; overflow: auto; padding: 20px; animation: fade 0.16s ease-out; }
+  .wrap { zoom: var(--k); width: min(calc(1180px / var(--k)), 100%); margin: auto; container-type: inline-size; display: flex; flex-direction: column; gap: 16px; }
+  .wrap.genis { width: min(calc(1640px / var(--k)), 100%); gap: 12px; }
+  .genis .grid { grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 12px; }
+  .genis .clip img { max-height: 120px; }
   .top { display: flex; align-items: center; gap: 18px; padding: 12px 16px; border-radius: 16px; background: rgba(18, 20, 23, 0.92); border: 1px solid rgba(227, 194, 112, 0.35); }
   .brand { display: flex; flex-direction: column; }
   .logo { font-family: var(--f-display); font-weight: 800; color: var(--gold); letter-spacing: 0.08em; }
@@ -910,7 +941,7 @@
   .msg { align-self: center; padding: 8px 16px; border-radius: 999px; background: rgba(18, 20, 23, 0.96); border: 1px solid var(--gold-dim); font-weight: 600; }
   .hint { text-align: center; margin: 0; }
   @keyframes fade { from { opacity: 0; } }
-  @media (max-width: 1100px) {
-    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @container (max-width: 1000px) {
+    .wrap:not(.genis) .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 </style>
