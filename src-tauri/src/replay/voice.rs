@@ -4,7 +4,8 @@
 //!
 //! Hepsini Whisper dinler, tamamen bilgisayarda (internete ses gitmez). Whisper ağırdır, sürekli çalıştırılmaz:
 //! 1. `Ayirici` mikrofonu ses seviyesinden izler, konuşmanın başını ve sonunu bulur (işlemciye yükü yok gibi).
-//! 2. `sure_uygun`: komut olamayacak kadar uzun ya da kısa konuşmalar atılır.
+//! 2. `bakilir`: komut olamayacak kadar uzun ya da kısa konuşmalar atılır. Hiç susmadan süren konuşma (arkada
+//!    video, telsizde sohbet) parça parça bakılır ama arada bir ve yalnız komutun kendisi duyulursa.
 //! 3. Kalan parçayı Whisper yazıya döker (`dictation::komut_duy`), `coz` yazıda komut arar: Türkçe ekler
 //!    ("müziği açar mısın") ve küçük yazım farkları sayılır.
 //!
@@ -71,6 +72,10 @@ const KARE: usize = 480;
 const SN: usize = 16_000;
 /// Konuşmanın bittiği bu kadar sessizlikten anlaşılır (18 kare: 0,54 sn).
 const BITIS: usize = 18;
+/// Sessizlikteki tek bir ses (klavye, tık) saymayı baştan başlatmaz, bu kadar geri alır; hece ise birkaç karedir.
+const GERI: usize = 3;
+/// Uzun konuşma bölününce sonraki parça bu kadar geriden başlar (2 sn): araya denk gelen komut bölünmesin.
+const BINDIRME: usize = 2 * SN;
 /// Konuşma sayılması için gereken sesli kare (0,24 sn): tık, nefes, klavye elensin.
 const EN_AZ_SESLI: usize = 8;
 /// Konuşmanın başına eklenen önceki ses (0,3 sn): ilk hece kesilmesin.
@@ -81,34 +86,39 @@ pub struct Parca {
     pub ses: Vec<i16>,
     /// Konuşmanın süresi (saniye; başındaki pay ve sonundaki sessizlik hariç).
     pub sn: f64,
+    /// Susmadan süren uzun bir konuşmanın parçası.
+    pub uzun: bool,
+    /// Konuşma bununla bitti.
+    pub son: bool,
 }
 
 /// Mikrofon akışını konuşma parçalarına böler. Eşik ortama uyar: son 10 saniyenin sessiz yerlerinin 2,5 katı.
 pub struct Ayirici {
-    /// Bundan uzun konuşma komut değildir: bitene kadar atılır (`kes` ise bölünerek verilir).
+    /// Bundan uzun konuşma bölünerek verilir.
     en_cok: usize,
-    kes: bool,
+    /// Parçalar birbirinin üstüne binmez (özür sayacı: aynı söz iki kez sayılmasın).
+    ayrik: bool,
     artik: Vec<i16>,
     seviye: VecDeque<f64>,
     on: VecDeque<i16>,
     ses: Vec<i16>,
     konusuyor: bool,
-    tasti: bool,
+    uzun: bool,
     sesli: usize,
     sessiz: usize,
 }
 
 impl Ayirici {
-    pub fn new(en_cok_sn: f64, kes: bool) -> Ayirici {
+    pub fn new(en_cok_sn: f64, ayrik: bool) -> Ayirici {
         Ayirici {
             en_cok: (en_cok_sn * SN as f64) as usize,
-            kes,
+            ayrik,
             artik: Vec::new(),
             seviye: VecDeque::new(),
             on: VecDeque::new(),
             ses: Vec::new(),
             konusuyor: false,
-            tasti: false,
+            uzun: false,
             sesli: 0,
             sessiz: 0,
         }
@@ -124,7 +134,7 @@ impl Ayirici {
     fn sifirla(&mut self) {
         self.ses.clear();
         self.konusuyor = false;
-        self.tasti = false;
+        self.uzun = false;
         self.sesli = 0;
         self.sessiz = 0;
     }
@@ -168,27 +178,21 @@ impl Ayirici {
             }
             return None;
         }
-        if !self.tasti {
-            self.ses.extend_from_slice(k);
-        }
+        self.ses.extend_from_slice(k);
         // Süren konuşmada alçak heceler de konuşmadır.
         if r > esik * 0.6 {
             self.sesli += 1;
-            self.sessiz = 0;
+            self.sessiz = self.sessiz.saturating_sub(GERI);
         } else {
             self.sessiz += 1;
         }
         if self.sessiz >= BITIS {
-            let p = (!self.tasti && self.sesli >= EN_AZ_SESLI).then(|| self.parca(self.sessiz));
+            let p = (self.sesli >= EN_AZ_SESLI).then(|| self.parca(self.sessiz, true));
             self.sifirla();
             return p;
         }
-        if self.ses.len() >= self.en_cok && !self.tasti {
-            if !self.kes {
-                self.tasti = true;
-                self.ses.clear();
-                return None;
-            }
+        if self.ses.len() >= self.en_cok {
+            self.uzun = true;
             // Ara vermeden sayılan sözler: son saniyenin en sessiz yerinden bölünür, kelime ortadan kesilmesin.
             let n = self.ses.len() / KARE;
             let yer = (n.saturating_sub(33)..n)
@@ -199,20 +203,28 @@ impl Ayirici {
                     v(a).total_cmp(&v(b))
                 })
                 .unwrap_or(n);
-            let kalan = self.ses.split_off(yer * KARE);
-            let p = self.parca(0);
+            let geri = if self.ayrik { 0 } else { BINDIRME };
+            let kalan = self.ses[(yer * KARE).saturating_sub(geri)..].to_vec();
+            self.ses.truncate(yer * KARE);
+            let p = self.parca(0, false);
             self.ses = kalan;
-            self.sesli = self.ses.len() / KARE;
+            // Yalnız bindirme payı kaldıysa (konuşma tam burada bitti) aynı ses bir daha verilmez.
+            self.sesli = (self.ses.len() - geri.min(self.ses.len())) / KARE;
             self.sessiz = 0;
             return Some(p);
         }
         None
     }
 
-    fn parca(&mut self, sessiz: usize) -> Parca {
+    fn parca(&mut self, sessiz: usize, son: bool) -> Parca {
         let ses = std::mem::take(&mut self.ses);
         let sn = (ses.len() / KARE).saturating_sub(ON_PAY + sessiz) as f64 * 0.03;
-        Parca { ses, sn }
+        Parca {
+            ses,
+            sn,
+            uzun: self.uzun,
+            son,
+        }
     }
 }
 
@@ -364,12 +376,14 @@ pub fn uyum(duyulan: &str, cumle: &str) -> f64 {
         .min(0.95)
 }
 
+/// Uzun konuşmada komut sözcüğü sözcüğüne geçmeli: sohbette benzeyen bir söz site açmasın.
+const UYUM_UZUN: f64 = 0.98;
 /// Komut sayılması için gereken uyum. Klip cümlesi uzun ve benzersiz: "hasret", "kasete" gibi duyulsa da olur.
 const UYUM: f64 = 0.8;
 const UYUM_KLIP: f64 = 0.68;
 
 /// Duyulan yazıdaki komut.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub enum Is {
     Klip,
     Cizim,
@@ -382,8 +396,10 @@ pub enum Is {
     HesapAnlasilmadi(String),
 }
 
-/// Yazıda dinlenen komutlardan biri var mı. `bekleyen`: az önce yalnız "hesapla" dendi.
-pub fn coz(yazi: &str, mode: &Mode, bekleyen: bool) -> Option<Is> {
+/// Yazıda dinlenen komutlardan biri var mı. `bekleyen`: az önce yalnız "hesapla" dendi. `uzun`: susmadan süren
+/// konuşmanın parçası.
+pub fn coz(yazi: &str, mode: &Mode, bekleyen: bool, uzun: bool) -> Option<Is> {
+    let gereken = if uzun { UYUM_UZUN } else { UYUM };
     if mode.clip && uyum(yazi, PHRASE) >= UYUM_KLIP {
         return Some(Is::Klip);
     }
@@ -392,15 +408,15 @@ pub fn coz(yazi: &str, mode: &Mode, bekleyen: bool) -> Option<Is> {
         .iter()
         .enumerate()
         .map(|(i, c)| (i, uyum(yazi, &c.phrase), c.phrase.len()))
-        .filter(|(_, u, _)| *u >= UYUM)
+        .filter(|(_, u, _)| *u >= gereken)
         .max_by(|a, b| a.1.total_cmp(&b.1).then(a.2.cmp(&b.2)));
     if let Some((i, _, _)) = ozel {
         return Some(Is::Ozel(i));
     }
-    if mode.draw && uyum(yazi, CIZIM) >= UYUM {
+    if mode.draw && uyum(yazi, CIZIM) >= gereken {
         return Some(Is::Cizim);
     }
-    if !mode.calc {
+    if !mode.calc || uzun {
         return None;
     }
     let kucuk = yazi.to_lowercase();
@@ -474,14 +490,30 @@ pub fn sure_uygun(sn: f64, mode: &Mode, oyunda: bool, bekleyen: bool) -> bool {
         || mode.custom.iter().any(|c| olur(&c.phrase))
 }
 
-/// Whisper'ın yazdığına güvenilir mi? Gürültüde ipucundaki cümleyi olduğu gibi yazabiliyor: o sürede
-/// söylenemeyecek kadar uzun ya da kendisinin de emin olmadığı yazı komut sayılmaz.
-pub fn guvenilir(h: &Heard, sn: f64) -> bool {
+/// Bu parça Whisper'a verilir mi, verilirse ne kadarı? Susmadan süren konuşma oyun dışında bakılır; oyunda
+/// yalnız klip cümlesi için, sonundaki birkaç saniye (heyecanla konuşurken söylenen cümle kaçmasın).
+pub fn bakilir(p: &Parca, mode: &Mode, oyunda: bool, bekleyen: bool) -> Option<usize> {
+    if !p.uzun || mode.ozur {
+        return sure_uygun(p.sn, mode, oyunda, bekleyen).then_some(p.ses.len());
+    }
+    match (oyunda, mode.clip && p.son) {
+        (false, _) => Some(p.ses.len()),
+        (true, true) => Some(p.ses.len().min(SN * 11 / 2)),
+        (true, false) => None,
+    }
+}
+
+/// Whisper'ın yazdığına neden güvenilmez? Gürültüde ipucundaki cümleyi olduğu gibi yazabiliyor: o sürede
+/// söylenemeyecek kadar uzun ya da kendisinin de hiç emin olmadığı yazı komut sayılmaz. `komut`: yazıda komut
+/// geçiyor; "haset getir" gibi alışılmadık sözlerden Whisper doğru yazsa da az emin olur.
+pub fn guvensiz(h: &Heard, sn: f64, komut: bool) -> Option<&'static str> {
     if h.text.chars().count() as f64 * 0.033 > sn + 0.15 {
-        return false;
+        return Some("gürültü sandım");
     }
     let n = h.words.len();
-    n == 0 || h.words.iter().map(|w| w.1).sum::<f32>() / n as f32 >= 0.35
+    let en_az = if komut { 0.18 } else { 0.35 };
+    (n > 0 && h.words.iter().map(|w| w.1).sum::<f32>() / (n as f32) < en_az)
+        .then_some("emin olamadım, biraz daha yüksek söyle")
 }
 
 /// Whisper'a ipucu: dinlenen cümleler ("YouTube" gibi adlar doğru yazılsın).
@@ -594,44 +626,85 @@ fn dinliyor(mode: &Mode, son: Option<&str>) -> String {
 }
 
 /// Konuşma parçalarını sırayla Whisper'a verir ve bulduğu komutu çalıştırır (dinlemeyi bekletmemek için ayrı
-/// iş parçacığında). Dinleyici kapanınca biter.
+/// iş parçacığında). Dinleyici kapanınca biter. Her sözün sonucu ayar ekranında yazar: komut çalışmadıysa
+/// neden çalışmadığı görülsün.
 fn yazici(app: &AppHandle, mode: &Mode, gelen: &Receiver<(Instant, Parca)>) {
     let ipucu = ipucu(mode);
     let mut bekleyen: Option<Instant> = None;
-    // Aynı komut art arda iki kez açılmasın.
-    let mut son_is: Option<(usize, Instant)> = None;
+    let mut son_is: Option<(Is, Instant)> = None;
+    // Uzun konuşmaya arada bir bakılır: en çok zamanın dörtte biri kadar iş.
+    let mut uzuna_bak = Instant::now();
+    let soyle = |s: &str| set(Some(dinliyor(mode, Some(s))));
     while let Ok((an, p)) = gelen.recv() {
         // Whisper yetişemediyse eski sözler atlanır: dakikalar sonra klip alınmasın.
         if !mode.ozur && an.elapsed() > Duration::from_secs(10) {
+            soyle("Whisper yetişemedi, bir daha söyle");
             continue;
         }
         let bekliyor = bekleyen.is_some_and(|t: Instant| t.elapsed() < Duration::from_secs(10));
         let oyunda = crate::panel::oyun_acik(app);
-        if !sure_uygun(p.sn, mode, oyunda, bekliyor) {
+        let Some(n) = bakilir(&p, mode, oyunda, bekliyor) else {
+            if !p.uzun {
+                soyle(&format!(
+                    "Ses duydum ({} sn), komut için fazla {}",
+                    format!("{:.1}", p.sn).replace('.', ","),
+                    if p.sn < 1.0 { "kısa" } else { "uzun" }
+                ));
+            }
+            continue;
+        };
+        let uzun = p.uzun && !mode.ozur;
+        if uzun && Instant::now() < uzuna_bak {
             continue;
         }
+        let ses = &p.ses[p.ses.len() - n..];
+        let sn = p.sn.min(n as f64 / SN as f64);
+        let coz = |yazi: &str| coz(yazi, mode, bekliyor, uzun);
         let basla = Instant::now();
-        let h = match crate::dictation::komut_duy(app, &p.ses, &ipucu) {
+        let olur = |h: &Heard| {
+            !h.text.trim().is_empty() && guvensiz(h, sn, coz(&h.text).is_some()).is_none()
+        };
+        let r = crate::dictation::komut_duy(app, ses, &ipucu, &olur);
+        if uzun {
+            uzuna_bak = Instant::now() + basla.elapsed() * 3;
+        }
+        let h = match r {
             Ok(Some(h)) => h,
-            Ok(None) => continue,
+            Ok(None) => {
+                soyle("Ses çok kısık geldi, biraz daha yüksek söyle");
+                continue;
+            }
             Err(e) => {
                 crate::log!("Sesli komut: Whisper yazamadı: {e}");
-                set(Some(dinliyor(
-                    mode,
-                    Some("Whisper yanıt vermedi, bir daha söyle"),
-                )));
+                soyle("Whisper yanıt vermedi, bir daha söyle");
                 continue;
             }
         };
         let yazi = h.text.trim();
-        if yazi.is_empty() || !guvenilir(&h, p.sn) {
+        if yazi.is_empty() {
+            if !uzun {
+                soyle("Ses duydum ama söz anlaşılmadı");
+            }
+            continue;
+        }
+        let is = coz(yazi);
+        let kisa: String = yazi.chars().take(70).collect();
+        if let Some(neden) = guvensiz(&h, sn, is.is_some()) {
+            crate::log!(
+                "Sesli komut: elendi ({neden}; {sn:.1} sn, komut: {})",
+                is.is_some()
+            );
+            if !uzun {
+                soyle(&format!(
+                    "Son duyduğum: \u{201c}{kisa}\u{201d} \u{2192} {neden}"
+                ));
+            }
             continue;
         }
         if mode.ozur {
-            let n = ozur_say(yazi, p.sn);
+            let n = ozur_say(yazi, sn);
             OZUR_SAYI.fetch_add(n, std::sync::atomic::Ordering::Relaxed);
         }
-        let is = coz(yazi, mode, bekliyor);
         let ne = is
             .as_ref()
             .map(|i| yap(app, mode, i, &mut son_is))
@@ -641,31 +714,35 @@ fn yazici(app: &AppHandle, mode: &Mode, gelen: &Receiver<(Instant, Parca)>) {
             // Komut kullanılıyor: sesle yazmanın ekran kartındaki modeli (açıksa) bellekte kalsın.
             app.state::<Dictation>().engine.touch();
             crate::log!(
-                "Sesli komut: {ne} ({:.1} sn ses, {:.1} sn'de yazıldı)",
-                p.sn,
+                "Sesli komut: {ne} ({sn:.1} sn ses, {:.1} sn'de yazıldı)",
                 basla.elapsed().as_secs_f64()
             );
         }
-        let kisa: String = yazi.chars().take(70).collect();
-        set(Some(dinliyor(
-            mode,
-            Some(&format!(
-                "Son duyduğum: \u{201c}{kisa}\u{201d}{}",
-                if ne.is_empty() {
-                    String::new()
-                } else {
-                    format!(" \u{2192} {ne}")
-                }
-            )),
-        )));
+        // Arkadaki videonun sözleri ekranı doldurmasın.
+        if !uzun || is.is_some() {
+            soyle(&format!(
+                "Son duyduğum: \u{201c}{kisa}\u{201d} \u{2192} {}",
+                if ne.is_empty() { "komut değil" } else { &ne }
+            ));
+        }
     }
 }
 
 /// Komutu çalıştırır; ne yapıldığını döner (durum satırı ve günlük).
-fn yap(app: &AppHandle, mode: &Mode, is: &Is, son: &mut Option<(usize, Instant)>) -> String {
+fn yap(app: &AppHandle, mode: &Mode, is: &Is, son: &mut Option<(Is, Instant)>) -> String {
     let bildir = |simge: &str, baslik: &str, yazi: String| {
         crate::overlay::show_toast(app, simge, baslik, yazi);
     };
+    // Aynı komut art arda iki kez çalışmasın (uzun konuşmanın parçaları birbirinin üstüne biner).
+    if matches!(is, Is::Klip | Is::Cizim | Is::Ozel(_)) {
+        if son
+            .as_ref()
+            .is_some_and(|(i, t)| i == is && t.elapsed() < Duration::from_secs(4))
+        {
+            return "az önce yapıldı".into();
+        }
+        *son = Some((is.clone(), Instant::now()));
+    }
     match is {
         Is::Klip => {
             save_clip(app);
@@ -676,10 +753,6 @@ fn yap(app: &AppHandle, mode: &Mode, is: &Is, son: &mut Option<(usize, Instant)>
             "çizim tahtası açıldı".into()
         }
         Is::Ozel(i) => {
-            if son.is_some_and(|(j, t)| j == *i && t.elapsed() < Duration::from_secs(4)) {
-                return "zaten açılıyor".into();
-            }
-            *son = Some((*i, Instant::now()));
             let c = &mode.custom[*i];
             let ad = format!("\u{201c}{}\u{201d}", c.soz);
             match run_custom(&c.kind, &c.target) {
@@ -767,6 +840,16 @@ pub fn start(app: &AppHandle) {
         });
 }
 
+/// Komutların küçük Whisper modeli sorulmadan insin mi? Klip cümlesi varsayılan açık: Whisper'ı hiç kurmamış
+/// kişiye onun için 190 MB inmez.
+fn indirilir(app: &AppHandle, mode: &Mode) -> bool {
+    mode.calc
+        || mode.draw
+        || mode.ozur
+        || !mode.custom.is_empty()
+        || crate::dictation::whisper_kullaniliyor(app)
+}
+
 fn run(app: &AppHandle) {
     // Sürekli açık: işlemciyi oyundan arta kalan zamanda kullansın.
     crate::oncelik::is_parcacigini_dusur();
@@ -779,8 +862,7 @@ fn run(app: &AppHandle) {
             continue;
         }
         if !crate::dictation::komut_hazir(app) {
-            // Klip cümlesi varsayılan açık: onun için kimseye sormadan 190 MB inmez.
-            let istendi = mode.calc || mode.draw || mode.ozur || !mode.custom.is_empty();
+            let istendi = indirilir(app, &mode);
             if istendi {
                 crate::dictation::hizli_model(app);
             }
@@ -792,6 +874,13 @@ fn run(app: &AppHandle) {
             }));
             std::thread::sleep(Duration::from_secs(3));
             continue;
+        }
+        // Şu an ekran kartındaki büyük model yazabiliyor ama o bellekten atılınca (boşta, oyunda) komutlar
+        // susmasın: küçük model de insin.
+        if !crate::dictation::engine::komut_modeli(app.state::<DataDir>().root()).is_some()
+            && indirilir(app, &mode)
+        {
+            crate::dictation::hizli_model(app);
         }
         if let Err(e) = listen(app, &mode) {
             set(Some(e));
@@ -839,12 +928,21 @@ fn dinle(
     let mut q = VecDeque::new();
     let mut buf: Vec<i16> = Vec::new();
     let mut bakildi = Instant::now();
+    let mut son_ses = Instant::now();
+    let mut sessiz = false;
     loop {
         std::thread::sleep(Duration::from_millis(50));
         if bakildi.elapsed() >= Duration::from_secs(1) {
             bakildi = Instant::now();
-            if wanted(app) != *mode {
+            // Yazacak model kalmadıysa (silindi ya da ekran kartındaki kapandı) dinlemek boşuna: baştan bakılır.
+            if wanted(app) != *mode || !crate::dictation::komut_hazir(app) {
                 return Ok(());
+            }
+            // Çalışan mikrofon hiç tam sessiz olmaz: kapalı ya da yanlış mikrofon seçili.
+            if !sessiz && son_ses.elapsed() > Duration::from_secs(20) {
+                sessiz = true;
+                crate::log!("Sesli komut: mikrofondan hiç ses gelmiyor");
+                set(Some("Mikrofondan hiç ses gelmiyor: Windows'ta varsayılan mikrofon kapalı ya da başka bir aygıt seçili olabilir".into()));
             }
             d.engine.komut_bossa_kapat();
         }
@@ -852,6 +950,12 @@ fn dinle(
             return Err("Mikrofon koptu, yeniden bağlanıyor".into());
         }
         downsample(&mut q, &mut buf);
+        if buf.iter().any(|v| v.unsigned_abs() > 2) {
+            son_ses = Instant::now();
+            if std::mem::take(&mut sessiz) {
+                set(Some(dinliyor(mode, None)));
+            }
+        }
         // Tuşa basılı tutarak yazdırılan söz komut değildir ("hesapla" yazılmak istenmiş olabilir).
         if d.mesgul() {
             ayirici.birak();
@@ -908,7 +1012,7 @@ mod tests {
             "Off, bana haset getir sana kaset getirdim.",
             "Bana aset getir sana kaset getirdim",
         ] {
-            assert_eq!(coz(s, &m, false), Some(Is::Klip), "{s}");
+            assert_eq!(coz(s, &m, false, false), Some(Is::Klip), "{s}");
         }
         for s in [
             "Bana su getir.",
@@ -917,7 +1021,7 @@ mod tests {
             "Bana bir tane mermi getir sana can vereyim",
             "",
         ] {
-            assert_eq!(coz(s, &m, false), None, "{s}");
+            assert_eq!(coz(s, &m, false, false), None, "{s}");
         }
     }
 
@@ -932,7 +1036,7 @@ mod tests {
             "müziği kapat",
             "video sitesini aç",
         ]);
-        let ne = |s: &str| match coz(s, &m, false) {
+        let ne = |s: &str| match coz(s, &m, false, false) {
             Some(Is::Ozel(i)) => Some(m.custom[i].soz.as_str()),
             _ => None,
         };
@@ -975,10 +1079,13 @@ mod tests {
             calc: true,
             ..Mode::default()
         };
-        assert_eq!(coz("Çizim tahtası.", &m, false), Some(Is::Cizim));
-        assert_eq!(coz("Çizim tahtasını aç.", &m, false), Some(Is::Cizim));
-        assert_eq!(coz("Tahtayı sil", &m, false), None);
-        let sonuc = |s: &str, b: bool| match coz(s, &m, b) {
+        assert_eq!(coz("Çizim tahtası.", &m, false, false), Some(Is::Cizim));
+        assert_eq!(
+            coz("Çizim tahtasını aç.", &m, false, false),
+            Some(Is::Cizim)
+        );
+        assert_eq!(coz("Tahtayı sil", &m, false, false), None);
+        let sonuc = |s: &str, b: bool| match coz(s, &m, b, false) {
             Some(Is::Hesap(_, r)) => Some(r),
             _ => None,
         };
@@ -987,17 +1094,17 @@ mod tests {
             Some("40")
         );
         assert_eq!(sonuc("Şey, HESAPLA 20 x 3", false).as_deref(), Some("60"));
-        assert_eq!(coz("Hesapla.", &m, false), Some(Is::HesapBekle));
+        assert_eq!(coz("Hesapla.", &m, false, false), Some(Is::HesapBekle));
         assert_eq!(sonuc("120 bölü 4", true).as_deref(), Some("30"));
         assert_eq!(sonuc("120 bölü 4", false), None);
-        assert_eq!(coz("Hesapla bakalım ne tutuyor", &m, false), None);
-        assert_eq!(coz("Hesapladım ben onu, 20 lira", &m, false), None);
+        assert_eq!(coz("Hesapla bakalım ne tutuyor", &m, false, false), None);
+        assert_eq!(coz("Hesapladım ben onu, 20 lira", &m, false, false), None);
         assert!(matches!(
-            coz("Hesapla 20 elma", &m, false),
+            coz("Hesapla 20 elma", &m, false, false),
             Some(Is::HesapAnlasilmadi(_))
         ));
         // Kapalı komut dinlenmez.
-        assert_eq!(coz("Çizim tahtası", &Mode::default(), false), None);
+        assert_eq!(coz("Çizim tahtası", &Mode::default(), false, false), None);
     }
 
     #[test]
@@ -1014,21 +1121,19 @@ mod tests {
 
     #[test]
     fn uydurma_yazi_elenir() {
+        let iyi = |h: &Heard, sn: f64| guvensiz(h, sn, false).is_none();
         let h = |t: &str, g: f32| Heard {
             text: t.into(),
             words: t.split(' ').map(|w| (w.to_string(), g)).collect(),
         };
-        assert!(guvenilir(&h("müzik aç", 0.8), 0.7));
-        assert!(!guvenilir(&h("müzik aç", 0.2), 0.7));
+        assert!(iyi(&h("müzik aç", 0.8), 0.7));
+        // Komut geçiyorsa az emin olması yeter.
+        assert_eq!(guvensiz(&h("müzik aç", 0.2), 0.7, true), None);
+        assert!(guvensiz(&h("müzik aç", 0.1), 0.7, true).is_some());
+        assert!(!iyi(&h("müzik aç", 0.2), 0.7));
         // 0,4 sn'lik bir gürültüye ipucunun tamamı yazılmış.
-        assert!(!guvenilir(
-            &h("bana haset getir sana kaset getirdim", 0.9),
-            0.4
-        ));
-        assert!(guvenilir(
-            &h("bana haset getir sana kaset getirdim", 0.9),
-            1.6
-        ));
+        assert!(!iyi(&h("bana haset getir sana kaset getirdim", 0.9), 0.4));
+        assert!(iyi(&h("bana haset getir sana kaset getirdim", 0.9), 1.6));
     }
 
     #[test]
@@ -1102,7 +1207,7 @@ mod tests {
     }
 
     #[test]
-    fn uzun_konusma_atilir_ya_da_bolunur() {
+    fn uzun_konusma_bolunur() {
         // Heceler: 0,25 sn ses, 0,1 sn ara.
         let hece = |n: usize| -> Vec<i16> {
             (0..n)
@@ -1117,11 +1222,47 @@ mod tests {
         s.extend(hece(40));
         s.extend(vec![0i16; SN]);
         let mut a = Ayirici::new(6.0, false);
-        assert!(a.ver(&s).is_empty());
-        // Atılan konuşmadan sonraki söz yine duyulur.
+        let p = a.ver(&s);
+        assert!(p.len() >= 3 && p.iter().all(|p| p.uzun), "{}", p.len());
+        assert!(p.iter().rev().skip(1).all(|p| !p.son) && p[p.len() - 1].son);
+        // Parçalar birbirinin üstüne biner: araya denk gelen komut bölünmez.
+        let toplam: usize = p.iter().map(|p| p.ses.len()).sum();
+        assert!(toplam > SN * 16, "{toplam}");
+        let (klip, m) = (
+            Mode {
+                clip: true,
+                ..Mode::default()
+            },
+            ozel(&["müzik aç"]),
+        );
+        let (bas, son) = (&p[0], &p[p.len() - 1]);
+        assert_eq!(bakilir(bas, &m, false, false), Some(bas.ses.len()));
+        assert_eq!(bakilir(bas, &klip, true, false), None);
+        assert_eq!(bakilir(son, &m, true, false), None);
+        assert!(bakilir(son, &klip, true, false).is_some_and(|n| n <= SN * 11 / 2));
+        // Uzun konuşmada yalnız komutun kendisi.
+        assert_eq!(
+            coz("neyse şimdi müzik aç da dinleyelim", &m, false, true),
+            Some(Is::Ozel(0))
+        );
+        assert_eq!(coz("müsik as da dinleyelim", &m, false, true), None);
+        // Sonraki kısa söz yine duyulur.
         let mut t = hece(4);
         t.extend(vec![0i16; SN]);
-        assert_eq!(a.ver(&t).len(), 1);
+        let p = a.ver(&t);
+        assert!(p.len() == 1 && !p[0].uzun);
+        // Söz bitince basılan tuşlar (0,03 sn'lik tıklar) sözü uzatmaz.
+        let mut t = hece(4);
+        for _ in 0..12 {
+            t.extend(vec![0i16; SN * 3 / 10]);
+            t.extend(ton(KARE, 3000.0));
+        }
+        let p = a.ver(&t);
+        assert!(
+            !p.is_empty() && p[0].sn < 2.8,
+            "{:?}",
+            p.first().map(|p| p.sn)
+        );
         let mut a = Ayirici::new(6.0, true);
         let p = a.ver(&s);
         assert_eq!(p.len(), 3);

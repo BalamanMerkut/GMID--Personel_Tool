@@ -18,7 +18,8 @@ Kullanım:
  - Altyazı çevirisi: yabancı dildeki videonun altyazısı (YouTube ve altyazılı diğer siteler) anında
    seçilen dile (varsayılan Türkçe; eklenti penceresinde "Çeviri dili") çevrilip videonun altında ince
    bir şeritte görünür. Eklenti penceresinden açılıp kapanır;
-   şeridin sağındaki ✕ yalnız o videoda gizler. YouTube'da CC düğmesine (ya da C tuşuna) basınca çalışır.
+   şeridin sağındaki ✕ yalnız o videoda gizler. Twitter (X), Instagram, TikTok gibi videoların akarken
+   kendiliğinden oynadığı sitelerde kapalı gelir; eklenti penceresinde "Bu sitede aç" ile açılır. YouTube'da CC düğmesine (ya da C tuşuna) basınca çalışır.
  - Seçince çevir: sayfada bir yazı seç; yanında çıkan küçük GMID noktasının üstüne gelince Türkçesi
    görünür. Eklenti penceresinden kapatılabilir.
  - Eklenti, sayfa tanınmasa bile oynatıcının yüklediği videoyu (mp4, m3u8, mpd) yakalar;

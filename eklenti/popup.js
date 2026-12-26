@@ -196,8 +196,43 @@ start();
 
 // Altyazı çevirisi aç/kapat (translate.js dinler).
 const ccBox = document.getElementById("cc");
-chrome.storage.local.get({ ccTranslate: true }, (s) => (ccBox.checked = s.ccTranslate !== false));
-ccBox.addEventListener("change", () => chrome.storage.local.set({ ccTranslate: ccBox.checked }));
+chrome.storage.local.get({ ccTranslate: true }, (s) => {
+  ccBox.checked = s.ccTranslate !== false;
+  ccSiteView();
+});
+ccBox.addEventListener("change", async () => {
+  await chrome.storage.local.set({ ccTranslate: ccBox.checked });
+  ccSiteView();
+});
+// Altyazı bu sitede açık mı: akan sitelerde (Twitter, Instagram…) kapalı gelir. translate.js'teki listeyle aynı.
+const AKIS = ["x.com", "twitter.com", "instagram.com", "facebook.com", "threads.net", "threads.com", "tiktok.com", "reddit.com", "linkedin.com", "bsky.app", "9gag.com", "pinterest.com", "tumblr.com"];
+const altinda = (h, s) => h === s || h.endsWith("." + s);
+async function ccSiteView() {
+  const kutu = document.getElementById("ccsite");
+  const { ccSites } = await chrome.storage.local.get({ ccSites: {} });
+  let h = "";
+  try {
+    h = new URL(await currentUrl()).hostname.replace(/^www\./, "");
+  } catch {
+    /* site değil */
+  }
+  if (!h || !ccBox.checked) return void (kutu.hidden = true);
+  const kayit = Object.keys(ccSites).find((s) => altinda(h, s));
+  const akis = AKIS.find((s) => altinda(h, s));
+  const acik = kayit ? ccSites[kayit] !== false : !akis;
+  const yt = altinda(h, "youtube.com");
+  kutu.hidden = false;
+  kutu.classList.toggle("off", !acik);
+  document.getElementById("ccsitetxt").textContent = acik
+    ? yt ? "YouTube: CC düğmesine basınca çıkar" : `${h}: açık`
+    : akis ? `${h}: kapalı, gezerken her videoda çıkmasın` : `${h}: kapalı`;
+  const b = document.getElementById("ccsitebtn");
+  b.textContent = acik ? "Bu sitede kapat" : "Bu sitede aç";
+  b.onclick = async () => {
+    await chrome.storage.local.set({ ccSites: { ...ccSites, [kayit || akis || h]: !acik } });
+    ccSiteView();
+  };
+}
 const selBox = document.getElementById("sel");
 chrome.storage.local.get({ selTranslate: true }, (s) => (selBox.checked = s.selTranslate !== false));
 selBox.addEventListener("change", () => chrome.storage.local.set({ selTranslate: selBox.checked }));

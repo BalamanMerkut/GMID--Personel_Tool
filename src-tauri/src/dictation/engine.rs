@@ -356,20 +356,21 @@ pub fn islemci_modeli(root: &Path, secilen: &str) -> Option<&'static Model> {
 }
 
 /// Sesli komutların işlemcideki modeli: hep en küçüğü (sık çalışır; büyükleri konuştukça işlemciyi doldurur).
-fn komut_modeli(root: &Path) -> Option<&'static Model> {
+pub fn komut_modeli(root: &Path) -> Option<&'static Model> {
     let m = whisper::find_model("small");
     (whisper::model_path(root, m).is_file() && whisper::server_exe(root, false).is_file())
         .then_some(m)
 }
 
-/// Komut isteği: yeniden denemesiz (gürültüde uydurma artmasın, beklenmesin). İşlemcide Whisper'ın 30 sn'lik
-/// penceresinin yarısına bakılır: komutlar kısa, süre yarıya yakın iner.
+/// Komut isteği: yeniden denemesiz (gürültüde uydurma artmasın, beklenmesin). `dar`: Whisper'ın 30 sn'lik
+/// penceresinin yarısına bakılır; süre yarıya yakın iner ama yazı bozulabilir, yalnız oyun açıkken.
 fn komut_istegi(
     port: u16,
     wav: &[u8],
     prompt: &str,
     lang: &str,
     gpu: bool,
+    dar: bool,
 ) -> Result<Heard, String> {
     let v = post_inference_as(
         port,
@@ -381,7 +382,7 @@ fn komut_istegi(
         gpu,
         false,
         Some(lang),
-        (!gpu).then_some(768),
+        dar.then_some(768),
     )?;
     Ok(Heard {
         text: verbose_text(&v),
@@ -805,7 +806,8 @@ impl Ic {
     }
 
     /// Kısa bir komutu yazıya döker. Sesle yazmanın ekran kartındaki modeli hazırsa ve oyun açık değilse o
-    /// yazar; değilse işlemcideki küçük model. Ekran kartına yalnız komut için model yüklenmez.
+    /// yazar; değilse işlemcideki küçük model. Ekran kartına yalnız komut için model yüklenmez. `olur`: yazı işe
+    /// yarar mı; oyunda dar pencereyle yazılan bozuksa bir kez tam pencereyle yazılır.
     pub fn komut_yaz(
         &self,
         root: &Path,
@@ -813,10 +815,11 @@ impl Ic {
         wav: &[u8],
         prompt: &str,
         lang: &str,
+        olur: &dyn Fn(&Heard) -> bool,
     ) -> Result<Heard, String> {
         if !cfg.oyunda {
             if let Some(port) = self.kart_hazir(&kart_anahtari(cfg)) {
-                match komut_istegi(port, wav, prompt, lang, true) {
+                match komut_istegi(port, wav, prompt, lang, true, false) {
                     Ok(h) => {
                         self.komut_kapat();
                         return Ok(h);
@@ -829,7 +832,10 @@ impl Ic {
         }
         let port = self.komut_port(root, lang)?;
         *kilit(&self.komut_son) = Some(Instant::now());
-        let r = komut_istegi(port, wav, prompt, lang, false);
+        let mut r = komut_istegi(port, wav, prompt, lang, false, cfg.oyunda);
+        if cfg.oyunda && r.as_ref().is_ok_and(|h| !olur(h)) {
+            r = komut_istegi(port, wav, prompt, lang, false, false);
+        }
         if r.is_err() {
             // Çöktüyse ya da takıldıysa bir sonraki komutta temiz açılsın.
             self.komut_kapat();
@@ -1741,7 +1747,7 @@ HTTPServer(('127.0.0.1', port), H).serve_forever()
         // Sesli komut: kendi küçük modeli ve sunucusu; sesle yazmanınkine karışmaz, tek başına kapanır.
         assert_eq!(
             engine
-                .komut_yaz(&root, &cfg, &wav, "Müzik aç.", "tr")
+                .komut_yaz(&root, &cfg, &wav, "Müzik aç.", "tr", &|_| true)
                 .unwrap_err(),
             "WHISPER_MISSING"
         );
@@ -1755,12 +1761,21 @@ HTTPServer(('127.0.0.1', port), H).serve_forever()
             ..cfg.clone()
         };
         let h = engine
-            .komut_yaz(&root, &oyunda, &wav, "Müzik aç.", "tr")
+            .komut_yaz(&root, &oyunda, &wav, "Müzik aç.", "tr", &|_| true)
             .unwrap();
         assert!(h.text.contains("prompt=Müzik aç."), "{}", h.text);
         assert!(h.text.contains("pencere=768 dil=tr"), "{}", h.text);
+        // Dar pencerede yazılan işe yaramadıysa ve oyun açık değilken tam pencere.
+        for (c, olur) in [(&oyunda, false), (&cfg, true)] {
+            let h = engine
+                .komut_yaz(&root, c, &wav, "", "tr", &|_| olur)
+                .unwrap();
+            assert!(!h.text.contains("pencere=768"), "{}", h.text);
+        }
         let pid = engine.komut.lock().unwrap().as_ref().unwrap().child.id();
-        engine.komut_yaz(&root, &cfg, &wav, "", "tr").unwrap();
+        engine
+            .komut_yaz(&root, &cfg, &wav, "", "tr", &|_| true)
+            .unwrap();
         assert_eq!(
             engine.komut.lock().unwrap().as_ref().unwrap().child.id(),
             pid

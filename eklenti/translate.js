@@ -3,7 +3,7 @@
 // eklenti penceresinde "Çeviri dili") çevrilip videonun altında ince, kalın yazılı tek bir şeritte gösterilir.
 // YouTube: oynatıcının indirdiği altyazı (sniff.js yakalar) önce YouTube'un kendi çevirisiyle (tlang=tr) istenir,
 // olmazsa satırlar Google Çeviri ile çevrilir. Diğer siteler: videonun kendi altyazı izi (<track>) varsa o çevrilir.
-// Açıp kapatmak: eklenti penceresindeki "Altyazıyı Türkçeye çevir".
+// Açıp kapatmak: eklenti penceresindeki "Altyazıyı çevir"; site site "Bu sitede kapat/aç".
 (() => {
   if (window.__gmidTr) return;
   window.__gmidTr = true;
@@ -11,6 +11,30 @@
   let TO = "tr";
   const YT = /(^|\.)youtube\.com$/.test(location.hostname);
   let on = true;
+  /**
+   * Akarken videoların kendiliğinden oynadığı siteler: her videoda şerit çıkmasın diye altyazı burada kapalı gelir;
+   * eklenti penceresindeki "Bu sitede aç" ile açılır (ccSites: { site: açık mı }). popup.js'teki listeyle aynı.
+   */
+  const AKIS = ["x.com", "twitter.com", "instagram.com", "facebook.com", "threads.net", "threads.com", "tiktok.com", "reddit.com", "linkedin.com", "bsky.app", "9gag.com", "pinterest.com", "tumblr.com"];
+  let want = true;
+  let sites = {};
+  const altinda = (h, s) => h === s || h.endsWith("." + s);
+  /** Bu sayfada açık mı? Gömülü oynatıcıda sekmenin sitesine de bakılır. */
+  function siteOn() {
+    const ust = location.ancestorOrigins?.length ? location.ancestorOrigins[location.ancestorOrigins.length - 1] : location.origin;
+    let tepe = location.hostname;
+    try {
+      tepe = new URL(ust).hostname;
+    } catch {
+      /* gömülü sayfanın kendi adı kalır */
+    }
+    for (const h of new Set([tepe, location.hostname])) {
+      const s = Object.keys(sites).find((s) => altinda(h, s));
+      if (s) return sites[s] !== false;
+    }
+    // YouTube'da (gömülü de olsa) zaten yalnız CC düğmesine basınca çalışır.
+    return YT || !AKIS.some((s) => altinda(tepe, s) || altinda(location.hostname, s));
+  }
   /** YouTube'da altyazı yalnız kullanıcı CC düğmesine basınca (ya da C tuşu) çalışır. */
   let userOn = false;
   /** Altyazısı hiç olmayan videoda CC düğmesi basılı kalmaz: tıklama yine de bizim altyazıyı açar/kapatır. */
@@ -527,8 +551,10 @@
     const foreign = (t) => !(t.language || "").toLowerCase().startsWith(TO);
     const pick = tracks.find((t) => t.mode === "showing" && foreign(t)) || tracks.find(foreign);
     if (!pick) return;
+    izler.push([video, pick, pick.mode]);
     pick.mode = "hidden"; // sitenin kendi altyazısı yerine şerit
-    pick.addEventListener("cuechange", async () => {
+    const satir = async () => {
+      if (!on) return;
       const raw = [...(pick.activeCues || [])].map((c) => (c.text || "").replace(/<[^>]+>/g, "")).join(" ").replace(/\s+/g, " ").trim();
       activeVideo = video;
       trackOrig = raw;
@@ -540,7 +566,21 @@
         trackCue = raw;
       }
       loop();
-    });
+    };
+    // Aynı iz yeniden ele alınırsa (kapatıp açınca) eski dinleyicinin yerine geçer.
+    pick.oncuechange = satir;
+    if (pick.activeCues?.length) satir(); // satırın ortasında açıldı
+  }
+  /** Şeride alınan izler [video, iz, önceki hâli]: kapatılınca sitenin kendi altyazısı eski hâline döner. */
+  let izler = [];
+  function birak() {
+    for (const [v, t, mode] of izler) {
+      v.__gmidTr = false;
+      if (t.mode === "hidden") t.mode = mode;
+    }
+    izler = [];
+    activeVideo = null;
+    trackCue = "";
   }
   function genericFrame() {
     const video = activeVideo;
@@ -684,24 +724,29 @@
     if (v && document.querySelector("#movie_player video")) return void startLive(v);
     if (tries < 30) setTimeout(() => kick(tries + 1), 400);
   }
-  function apply(v) {
-    on = v !== false;
+  function apply() {
+    on = want && siteOn();
     if (window === top || YT) ccOn(on && (userOn || !YT));
     document.documentElement.classList.toggle("gmid-cc", on && (userOn || !YT) && cues.length > 0);
     if (!on) {
-      show("");
+      if (host) show("");
+      birak();
       stopLive();
     }
     else {
+      // Açıldığında oynayan video beklemeden başlasın.
+      if (!YT) for (const v of document.querySelectorAll("video")) if (!v.paused) hookTracks(v);
       loop();
       kick();
     }
   }
-  chrome.storage.local.get({ ccTranslate: true, ccStyle: "none", ccDual: true, ccLang: "tr" }, (s) => {
+  chrome.storage.local.get({ ccTranslate: true, ccStyle: "none", ccDual: true, ccLang: "tr", ccSites: {} }, (s) => {
     dual = s.ccDual !== false;
     TO = (s.ccLang || "tr").toLowerCase();
     applyStyle(s.ccStyle);
-    apply(s.ccTranslate);
+    want = s.ccTranslate !== false;
+    sites = s.ccSites || {};
+    apply();
   });
   chrome.storage.onChanged.addListener((c) => {
     if (c.ccStyle) applyStyle(c.ccStyle.newValue);
@@ -710,7 +755,9 @@
       shown = null;
       loop();
     }
-    if (c.ccTranslate) apply(c.ccTranslate.newValue);
+    if (c.ccTranslate) want = c.ccTranslate.newValue !== false;
+    if (c.ccSites) sites = c.ccSites.newValue || {};
+    if (c.ccTranslate || c.ccSites) apply();
     if (c.ccLang) setLang(c.ccLang.newValue);
   });
 })();

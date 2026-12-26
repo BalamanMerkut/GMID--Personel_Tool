@@ -1185,6 +1185,7 @@ pub fn komut_duy(
     app: &AppHandle,
     samples: &[i16],
     prompt: &str,
+    olur: &dyn Fn(&engine::Heard) -> bool,
 ) -> Result<Option<engine::Heard>, String> {
     let Some((from, to)) = sound::speech_span(samples) else {
         return Ok(None);
@@ -1198,6 +1199,7 @@ pub fn komut_duy(
         &to_wav(&sound::prepare(&samples[from..to])),
         prompt,
         lang,
+        olur,
     )?;
     heard.text = crate::transcript::parse::clean_dictation(&heard.text);
     Ok(Some(heard))
@@ -1205,6 +1207,15 @@ pub fn komut_duy(
 
 fn komut_ayari(app: &AppHandle) -> WhisperCfg {
     for_dictation(app, &settings(&app.state::<Db>()).whisper)
+}
+
+/// Kişi Whisper'ı zaten kullanıyor mu (bir modeli kurulu)? Öyleyse komutların küçük modeli sorulmadan iner.
+pub fn whisper_kullaniliyor(app: &AppHandle) -> bool {
+    use crate::transcript::whisper;
+    let dir = app.state::<DataDir>();
+    whisper::MODELS
+        .iter()
+        .any(|m| whisper::model_path(dir.root(), m).is_file())
 }
 
 /// Sesli komutları yazacak bir Whisper kurulu mu (ya da ekran kartında hazır mı)?

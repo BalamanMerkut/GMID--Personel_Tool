@@ -922,3 +922,10 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] Ayarlar → Hesap ve paylaşım → Diğerlerinden çık: senin hesabınla girmiş arkadaşların çıkmalı, sen girişli kalmalısın
 - [ ] Discord'daki kartta Bağlan'a kendin bas: yanıtta "hesabınızı taşımaz" yazmalı
 - [ ] Arkadaşın karttaki Bağlan'a kendisi bassın: pencerede kendi adı yazmalı, girince yönetici bölümleri görünmemeli
+
+## v0.362 · Sesli komutlar ve Twitter
+
+- [ ] Ayarlar → Ses ve mikrofon → Sesle yazma → Kendi sesli komutların: "YouTube'u aç" de; açılmazsa altındaki "Son duyduğum" satırı nedenini yazmalı
+- [ ] Klip kaydı açıkken "Bana haset getir, sana kaset getirdim" de: klip alınmalı
+- [ ] Arkada video çalarken (hoparlörden) bir komut söyle
+- [ ] Twitter'da gezerken altyazı şeridi çıkmamalı; eklenti penceresi → "Bu sitede aç" deyince çıkmalı

@@ -42,7 +42,7 @@
     if (!acik) return;
     const tick = () => void api.replay.status().then((r) => (durum = r.voice)).catch(() => {});
     tick();
-    const t = setInterval(tick, 2500);
+    const t = setInterval(tick, 1500);
     return () => clearInterval(t);
   });
 

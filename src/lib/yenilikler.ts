@@ -17,6 +17,15 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 362, tarih: "2026-12-26", baslik: "Sesli komutlar onarıldı, Twitter'da altyazı kendiliğinden çıkmıyor", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Büyük Whisper modeli kurulu bilgisayarlarda komutları dinleyen küçük model hiç inmeyebiliyordu; artık kendiliğinden iner (190 MB, bir kez).", git: "settings/ses" },
+      { yazi: "Arkada video ya da sohbet varken söylenen, klavye sesine karışan komutlar da duyulur." },
+      { yazi: "Komut çalışmazsa nedeni yazar: ne duyduğu, sesin kısık geldiği ya da mikrofonun kapalı olduğu.", git: "settings/ses" },
+      { yazi: "Altyazı çevirisi Twitter, Instagram, TikTok gibi akan sitelerde kapalı gelir. Eklenti penceresinden her siteye ayrı ayrı açılıp kapanır." },
+    ],
+  },
+  {
     v: 361, tarih: "2026-12-24", baslik: "Davet bağlantısı artık hesabını başkasına vermiyor", nerede: "uygulama",
     maddeler: [
       { yazi: "Discord'daki karttan çıkan bağlantı, düğmeye basan kişinin hesabını açıyordu; onu arkadaşına veren kişi farkında olmadan kendi hesabını (ve yöneticiliğini) veriyordu. Yöneticinin bağlantısı artık hesap taşımaz: açan kendi Discord hesabıyla girer." },
