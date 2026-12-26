@@ -56,9 +56,13 @@ export function getJson<T>(key: string, fallback: T): T {
   }
 }
 
+/** Hesapta saklanan ayarlar için haber (bkz. profilAyar.svelte.ts). */
+const degisti = (ad: string) => window.dispatchEvent(new CustomEvent("gmid-ayar", { detail: ad }));
+
 export async function setJson(key: string, value: unknown): Promise<void> {
   raw[key] = JSON.stringify(value);
   await api.setSetting(key, raw[key]);
+  degisti(key);
 }
 
 export async function loadSettings(): Promise<void> {
@@ -78,6 +82,7 @@ export async function loadSettings(): Promise<void> {
 export async function save<K extends keyof Settings>(key: K, value: Settings[K]): Promise<void> {
   settings[key] = value;
   await api.setSetting(KEYS[key], JSON.stringify(value));
+  degisti(KEYS[key]);
 }
 
 /** "Otomatik" kalite: hareket azaltma açıksa hafif, değilse yüksek. */

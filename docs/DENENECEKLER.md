@@ -909,3 +909,8 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 - [ ] "Edgar, sesi kıs", "Edgar, sonraki şarkı", "Edgar, YouTube'u aç", "Edgar, not al yarın süt alınacak"
 - [ ] Yalnız "Edgar" de, bildirim çıkınca işi söyle
 - [ ] Discord'da botun adı GMID - Edgar oldu mu? "Edgar, nasılsın" yazınca yanıt veriyor mu?
+
+## v0.368 · Ayarlar hesapta
+
+- [ ] Ayarlar → Hesap ve paylaşım: "Ayarlarım profilimde dursun" altında kaç ayar kayıtlı yazıyor mu?
+- [ ] Başka bir bilgisayarda Discord ile gir: menü düzenin ve kısayolların geliyor mu?

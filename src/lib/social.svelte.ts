@@ -909,6 +909,7 @@ function baslat() {
   if (!sosyal.anahtar) return;
   calisiyor = true;
   baglan();
+  window.dispatchEvent(new Event("gmid-oturum"));
   void gecelerYukle();
   void turnuvalarYukle();
   void uyelerYukle();

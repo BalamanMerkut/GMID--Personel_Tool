@@ -76,6 +76,7 @@ impl Db {
         crate::istatistik::kur(&c)?;
         crate::tunel::kur(&c)?;
         crate::rapor::kur(&c)?;
+        crate::tercih::kur(&c)?;
         Ok(Db(c))
     }
 

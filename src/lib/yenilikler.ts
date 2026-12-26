@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 368, tarih: "2026-12-26", baslik: "Ayarların Discord hesabında", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Bilgisayarına format atsan da Discord ile yeniden girince menün, kısayolların, favori takımların ve sesli komutların geri gelir.", git: "settings/topluluk" },
+      { yazi: "Yeni bilgisayarda yaptığın seçimlerin üstüne yazılmaz; hepsini almak istersen \"Buraya getir\"e bas.", git: "settings/topluluk" },
+      { yazi: "Dosyaların, notların ve klasör yolların gönderilmez; kapatınca sunucudaki kayıt silinir.", git: "settings/topluluk" },
+    ],
+  },
+  {
     v: 367, tarih: "2026-12-26", baslik: "Uşağın adı Edgar, sesle iş yapıyor", nerede: "uygulama",
     maddeler: [
       { yazi: "Malikânenin uşağı Edgar geldi: \"Edgar, bilgisayarı kapat\", \"Edgar, sesi kıs\", \"Edgar, Valorant'ı aç\" de, yapsın. Ayarlardan açılır.", git: "settings/usak" },

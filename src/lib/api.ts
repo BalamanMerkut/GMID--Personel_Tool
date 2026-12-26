@@ -71,6 +71,9 @@ export const api = {
     }
   },
 
+  /** Ayarlar Discord hesabından geldi: kısayollar ve yazı boyutu yenilenir. */
+  ayarlarGeldi: async (): Promise<void> => (inTauri ? invoke("ayarlar_geldi") : undefined),
+
   /** Ayarlar'da yazı boyutu değişti: pencere hemen yakınlaşır. */
   boyutUygula: async (): Promise<void> => (inTauri ? invoke("boyut_uygula") : undefined),
 

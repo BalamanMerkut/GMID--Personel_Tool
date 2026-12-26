@@ -12,6 +12,8 @@
   import Avatar from "../components/social/Avatar.svelte";
   import { nav } from "../player.svelte";
   import { cikis, digerlerindenCik, esitleSimdi, girisYap, oyunHaberiDegistir, paylasimDegistir, profilGoster, sosyal, gecici, sunucuDegistir, VARSAYILAN_SUNUCU } from "../social.svelte";
+  import { profilAyar, profilAyarAc, profildenGetir } from "../profilAyar.svelte";
+  import { ago } from "../time";
   import { notify } from "../toast.svelte";
 
   let esitleniyor = $state(false);
@@ -25,6 +27,19 @@
     }
   }
   const hata = (e: unknown) => notify(String(e instanceof Error ? e.message : e), "info");
+
+  let getiriliyor = $state(false);
+  let sor = $state(false);
+  async function getir() {
+    getiriliyor = true;
+    try {
+      if (!(await profildenGetir())) notify("Bu bilgisayardaki ayarlar zaten profilindekiyle aynı", "check");
+    } catch (e) {
+      hata(e);
+    } finally {
+      getiriliyor = sor = false;
+    }
+  }
 
   let kapatiliyor = $state(false);
   async function digerleriniKapat() {
@@ -68,6 +83,23 @@
           hesabınla girmiştir. Bunu yapınca çıkar; Discord'daki karttan Bağlan'a kendisi basınca kendi hesabıyla gelir.</Bilgi></span>
       </div>
       <button class="btn ghost sm" disabled={kapatiliyor} onclick={digerleriniKapat}><Icon name="shield" size={15} />{kapatiliyor ? "Kapatılıyor…" : "Diğerlerinden çık"}</button>
+    </div>
+    <div class="line">
+      <div style="flex: 1">
+        <b>Ayarlarım profilimde dursun</b>
+        <span class="sub small">{profilAyar.acik && profilAyar.son ? `${profilAyar.sayi} ayar profilinde · ${ago(profilAyar.son)}` : "Format atsan da Discord ile girince ayarların geri gelir."}<Bilgi>Menü düzenin,
+          kısayolların, favori takımların, sesle yazma sözlüğün ve benzeri seçimlerin GMID sunucusunda, hesabında saklanır.
+          Dosyaların, notların ve klasör yolların gönderilmez. Kapatınca sunucudaki kayıt silinir.</Bilgi></span>
+      </div>
+      {#if profilAyar.acik && profilAyar.sayi}
+        {#if sor}
+          <button class="btn sm" disabled={getiriliyor} onclick={getir}>Buradakileri değiştir</button>
+          <button class="btn ghost sm" onclick={() => (sor = false)}>Vazgeç</button>
+        {:else}
+          <button class="btn ghost sm" onclick={() => (sor = true)} title="Profilindeki ayarları bu bilgisayara uygular"><Icon name="download" size={15} />Buraya getir</button>
+        {/if}
+      {/if}
+      <Switch label="Ayarlarım profilimde dursun" checked={profilAyar.acik} onchange={(v) => profilAyarAc(v).catch(hata)} />
     </div>
   {:else}
     <div class="hesap">

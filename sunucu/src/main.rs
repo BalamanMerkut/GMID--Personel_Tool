@@ -39,6 +39,7 @@ mod sira;
 mod sosyal;
 mod sosyal_api;
 mod tavla;
+mod tercih;
 mod topluluk;
 mod tunel;
 mod turnuva;
@@ -118,6 +119,10 @@ pub fn uygulama(s: Arc<Sunucu>) -> Router {
         .route("/ws", get(ws::baglan))
         .route("/api/kisiler", get(sosyal_api::kisiler))
         .route("/api/profil", put(sosyal_api::profil_kaydet))
+        .route(
+            "/api/ayarlarim",
+            get(tercih::oku).put(tercih::yaz).delete(tercih::sil),
+        )
         .route("/api/profil/gorunum", put(topluluk::gorunum_kaydet))
         .route("/api/profil/{id}", get(sosyal_api::profil))
         .route("/api/akis", get(sosyal_api::akis))

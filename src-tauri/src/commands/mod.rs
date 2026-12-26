@@ -52,6 +52,13 @@ pub fn set_setting(db: State<'_, Db>, key: String, value: String) -> CmdResult<(
     db.set_setting(&key, &value).map_err(|e| e.to_string())
 }
 
+/// Ayarlar hesaptan geldi: kısayollar ve yazı boyutu yenileriyle kurulur (gerisi her kullanımda okunur).
+#[tauri::command]
+pub fn ayarlar_geldi(app: AppHandle) {
+    crate::hotkeys::register_all(&app);
+    boyut_uygula(app);
+}
+
 /// Ayarlar'da yazı boyutu değişti: ana pencere hemen yakınlaşır.
 #[tauri::command]
 pub fn boyut_uygula(app: AppHandle) {

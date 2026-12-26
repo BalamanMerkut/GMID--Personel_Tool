@@ -309,6 +309,7 @@ pub fn run() {
             commands::get_settings,
             commands::set_setting,
             commands::boyut_uygula,
+            commands::ayarlar_geldi,
             commands::take_splash,
             commands::take_pending_route,
             commands::app_info,

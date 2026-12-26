@@ -15,6 +15,7 @@
   import Toast from "./lib/components/Toast.svelte";
   import { findScreen, groupOf, NAV_ORDER, roomOf, SCREENS, tabOf } from "./lib/nav";
   import { menu, menuYukle } from "./lib/menu.svelte";
+  import { profilAyarBaslat } from "./lib/profilAyar.svelte";
   import { requestFocus } from "./lib/focus.svelte";
   import { yenilikYukle } from "./lib/yenilik.svelte";
   import { yilbasiYukle } from "./lib/yilbasi.svelte";
@@ -180,6 +181,7 @@
       }
       kurtarma = getJson("veri.kurtarma", null);
       menuYukle();
+      const gelenAyar = profilAyarBaslat();
       yilbasiYukle();
       const ilkAcilis = !getJson("ui.welcomed", false);
       yenilikYukle(ilkAcilis);
@@ -188,6 +190,7 @@
       showSplash = splash && settings.splash;
       revealed = !showSplash;
       ready = true;
+      if (gelenAyar) notify("Ayarların Discord profilinden geri geldi", "check");
 
       const pending = await api.takePendingRoute().catch(() => null);
       if (pending) navigate(pending);
