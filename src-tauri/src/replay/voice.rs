@@ -785,6 +785,48 @@ fn dinliyor(mode: &Mode, son: Option<&str>) -> String {
     )
 }
 
+/// Whisper yavaş kaldığında bekleyen söz bu kadar eskidiyse ve ardından yenisi geldiyse bırakılır.
+const BAYAT: Duration = Duration::from_secs(5);
+/// Sözün üstünden bu kadar geçtiyse komut yapılmaz: vazgeçilmiş işler sonradan açılmasın. Klip hariç: kayıt
+/// geçmişi zaten tutar, geç de olsa alınır.
+const GEC: Duration = Duration::from_secs(10);
+
+/// Sırada yalnız işe yarayacak sözler kalır: birikenler Whisper yetişince peş peşe çalışmasın, son söylenen
+/// eskilerin bitmesini beklemesin. Bir söz, ardından komut olabilecek (`aday`) yenisi geldiyse ve eskidiyse ya
+/// da ardında üç aday varsa bırakılır; en yeni aday hiç atılmaz. Kaç söz bırakıldığını döner.
+fn ayikla<T>(
+    sira: &mut VecDeque<(Instant, T)>,
+    simdi: Instant,
+    aday: impl Fn(&T) -> bool,
+) -> usize {
+    let ilk = sira.len();
+    let mut yeni = 0;
+    let mut kalan = VecDeque::with_capacity(ilk);
+    while let Some((an, p)) = sira.pop_back() {
+        let eski = simdi.saturating_duration_since(an) > BAYAT;
+        if yeni >= 3 || (yeni > 0 && eski) {
+            continue;
+        }
+        yeni += usize::from(aday(&p));
+        kalan.push_front((an, p));
+    }
+    *sira = kalan;
+    ilk - sira.len()
+}
+
+/// Bu komut az önce yapılanın tekrarı mı? `an`: sözün bittiği an. Öncekinin sonucu görülmeden söylendiyse
+/// sabırsızlıkla tekrarlanmıştır. Uzun konuşmanın parçaları üst üste bindiği için 4 sn içinde de bir kez yapılır;
+/// ses ve şarkı değiştirme ise art arda istenebilir.
+fn tekrar(is: &Is, an: Instant, simdi: Instant, son: Option<&(Is, Instant)>) -> bool {
+    use usak::Emir;
+    let art_arda = matches!(is, Is::Usak(Emir::Ses(_) | Emir::Medya("next" | "prev")));
+    son.is_some_and(|(i, t)| {
+        i == is
+            && (an <= *t
+                || (!art_arda && simdi.saturating_duration_since(*t) < Duration::from_secs(4)))
+    })
+}
+
 /// Konuşma parçalarını sırayla Whisper'a verir ve bulduğu komutu çalıştırır (dinlemeyi bekletmemek için ayrı
 /// iş parçacığında). Dinleyici kapanınca biter. Her sözün sonucu ayar ekranında yazar: komut çalışmadıysa
 /// neden çalışmadığı görülsün.
@@ -798,9 +840,29 @@ fn yazici(app: &AppHandle, mode: &Mode, gelen: &Receiver<(Instant, Parca)>) {
     // Uzun konuşmaya arada bir bakılır: en çok zamanın dörtte biri kadar iş.
     let mut uzuna_bak = Instant::now();
     let soyle = |s: &str| set(Some(dinliyor(mode, Some(s))));
-    while let Ok((an, p)) = gelen.recv() {
+    let mut sira: VecDeque<(Instant, Parca)> = VecDeque::new();
+    loop {
+        if sira.is_empty() {
+            match gelen.recv() {
+                Ok(x) => sira.push_back(x),
+                Err(_) => return,
+            }
+        }
+        sira.extend(gelen.try_iter());
+        if !mode.ozur {
+            let oyunda = crate::panel::oyun_acik(app);
+            let n = ayikla(&mut sira, Instant::now(), |p| {
+                !p.uzun && sure_uygun(p.sn, mode, oyunda, false)
+            });
+            if n > 0 {
+                crate::log!("Sesli komut: Whisper yetişemedi, bekleyen {n} eski söz bırakıldı");
+            }
+        }
+        let Some((an, p)) = sira.pop_front() else {
+            continue;
+        };
         // Whisper yetişemediyse eski sözler atlanır: dakikalar sonra klip alınmasın.
-        if !mode.ozur && an.elapsed() > Duration::from_secs(10) {
+        if !mode.ozur && an.elapsed() > GEC {
             soyle("Whisper yetişemedi, bir daha söyle");
             continue;
         }
@@ -833,6 +895,10 @@ fn yazici(app: &AppHandle, mode: &Mode, gelen: &Receiver<(Instant, Parca)>) {
             soyle("Duydum, yazıya döküyorum\u{2026}");
         }
         let olur = |h: &Heard| {
+            // Zaten geç kalındıysa ikinci kez yazdırılmaz.
+            if an.elapsed() > BAYAT {
+                return true;
+            }
             !h.text.trim().is_empty()
                 && guvensiz(h, sn, coz(&h.text).is_some_and(|i| belli(&i))).is_none()
         };
@@ -879,25 +945,37 @@ fn yazici(app: &AppHandle, mode: &Mode, gelen: &Receiver<(Instant, Parca)>) {
             let n = ozur_say(yazi, sn);
             OZUR_SAYI.fetch_add(n, std::sync::atomic::Ordering::Relaxed);
         }
-        let ne = is
-            .as_ref()
-            .map(|i| yap(app, mode, i, &mut son_is))
-            .unwrap_or_default();
+        let gecikme = an.elapsed();
+        let ne = match &is {
+            None => String::new(),
+            Some(i) if gecikme > GEC && *i != Is::Klip => {
+                crate::overlay::show_toast(
+                    app,
+                    "mic",
+                    "Geç anladım",
+                    "Bilgisayar yoğundu, komutu yapmadım. Bir daha söyle.",
+                );
+                "geç anlaşıldı, yapılmadı".into()
+            }
+            Some(i) => yap(app, mode, i, an, &mut son_is),
+        };
         bekleyen = matches!(is, Some(Is::HesapBekle)).then(Instant::now);
         usak_bekleyen = matches!(is, Some(Is::Usak(usak::Emir::Bekle))).then(Instant::now);
         if is.is_some() {
             // Komut kullanılıyor: sesle yazmanın ekran kartındaki modeli (açıksa) bellekte kalsın.
             app.state::<Dictation>().engine.touch();
             crate::log!(
-                "Sesli komut: {ne} ({sn:.1} sn ses, {:.1} sn'de yazıldı)",
-                basla.elapsed().as_secs_f64()
+                "Sesli komut: {ne} ({sn:.1} sn ses, {:.1} sn'de yazıldı, söz biteli {:.1} sn)",
+                basla.elapsed().as_secs_f64(),
+                gecikme.as_secs_f64()
             );
         }
         // Arkadaki videonun sözleri ekranı doldurmasın.
         if !uzun || is.is_some() {
             soyle(&format!(
-                "Son duyduğum: \u{201c}{kisa}\u{201d} \u{2192} {}",
-                if ne.is_empty() { "komut değil" } else { &ne }
+                "Son duyduğum: \u{201c}{kisa}\u{201d} \u{2192} {} ({} sn'de anladım)",
+                if ne.is_empty() { "komut değil" } else { &ne },
+                format!("{:.1}", gecikme.as_secs_f64()).replace('.', ",")
             ));
         } else {
             soyle("Arkada sürekli ses var; komutu duyarsam yaparım");
@@ -906,16 +984,19 @@ fn yazici(app: &AppHandle, mode: &Mode, gelen: &Receiver<(Instant, Parca)>) {
 }
 
 /// Komutu çalıştırır; ne yapıldığını döner (durum satırı ve günlük).
-fn yap(app: &AppHandle, mode: &Mode, is: &Is, son: &mut Option<(Is, Instant)>) -> String {
+/// `an`: sözün bittiği an.
+fn yap(
+    app: &AppHandle,
+    mode: &Mode,
+    is: &Is,
+    an: Instant,
+    son: &mut Option<(Is, Instant)>,
+) -> String {
     let bildir = |simge: &str, baslik: &str, yazi: String| {
         crate::overlay::show_toast(app, simge, baslik, yazi);
     };
-    // Aynı komut art arda iki kez çalışmasın (uzun konuşmanın parçaları birbirinin üstüne biner).
     if matches!(is, Is::Klip | Is::Cizim | Is::Ozel(_) | Is::Usak(_)) {
-        if son
-            .as_ref()
-            .is_some_and(|(i, t)| i == is && t.elapsed() < Duration::from_secs(4))
-        {
+        if tekrar(is, an, Instant::now(), son.as_ref()) {
             return "az önce yapıldı".into();
         }
         *son = Some((is.clone(), Instant::now()));
@@ -1089,8 +1170,8 @@ fn listen(app: &AppHandle, mode: &Mode) -> Result<(), String> {
         mode.custom.len()
     );
     set(Some(dinliyor(mode, None)));
-    // Kuyruk kısa: Whisper yetişemezse yeni sözler beklemez, düşer.
-    let (ver, al) = sync_channel(if mode.ozur { 16 } else { 3 });
+    // Yetişemeyince eskiler `ayikla` ile düşer; kuyruk dolup en yeni söz kaybolmasın.
+    let (ver, al) = sync_channel(16);
     let (app2, mode2) = (app.clone(), mode.clone());
     let is = std::thread::Builder::new()
         .name("sesli-komut-yazici".into())
@@ -1223,6 +1304,38 @@ mod tests {
         (0..n)
             .map(|i| (g * (i as f64 * 0.09).sin()) as i16)
             .collect()
+    }
+
+    #[test]
+    fn birikenler_pes_pese_calismaz() {
+        let t = Instant::now();
+        let sn = |n: f64| t + Duration::from_secs_f64(n);
+        let sira =
+            |l: &[f64]| -> VecDeque<(Instant, f64)> { l.iter().map(|n| (sn(*n), *n)).collect() };
+        // Whisper 8 sn takıldı: 5 sn'den eskiler bırakılır, yeniler sırasıyla kalır.
+        let mut s = sira(&[0.0, 2.0, 5.0, 7.0]);
+        assert_eq!(ayikla(&mut s, sn(8.0), |_| true), 2);
+        assert_eq!(s, sira(&[5.0, 7.0]));
+        // Tek söz geç de olsa durur; çok birikirse son üçü.
+        let mut s = sira(&[0.0]);
+        assert_eq!(ayikla(&mut s, sn(9.0), |_| true), 0);
+        let mut s = sira(&[1.0, 2.0, 3.0, 4.0]);
+        assert_eq!(ayikla(&mut s, sn(4.5), |_| true), 1);
+        // Komut olamayacak uzunluktaki yeni söz, bekleyen komutu düşürmez.
+        let mut s = sira(&[1.0, 7.0]);
+        assert_eq!(ayikla(&mut s, sn(8.0), |n| *n < 5.0), 0);
+
+        // 1. saniyede söylenen komut 6. saniyede yapıldı; 3. saniyedeki tekrar açılmaz, 11.deki açılır.
+        let son = Some((Is::Ozel(0), sn(6.0)));
+        assert!(tekrar(&Is::Ozel(0), sn(3.0), sn(9.5), son.as_ref()));
+        assert!(!tekrar(&Is::Ozel(0), sn(11.0), sn(11.5), son.as_ref()));
+        assert!(tekrar(&Is::Ozel(0), sn(7.0), sn(7.5), son.as_ref()));
+        assert!(!tekrar(&Is::Ozel(1), sn(3.0), sn(9.5), son.as_ref()));
+        // Sesi iki kez kısmak istenebilir, ama birikmiş tekrarı değil.
+        let kis = Is::Usak(usak::Emir::Ses(-10));
+        let son = Some((kis.clone(), sn(6.0)));
+        assert!(!tekrar(&kis, sn(7.0), sn(7.5), son.as_ref()));
+        assert!(tekrar(&kis, sn(5.0), sn(7.5), son.as_ref()));
     }
 
     #[test]

@@ -914,3 +914,8 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 
 - [ ] Ayarlar → Hesap ve paylaşım: "Ayarlarım profilimde dursun" altında kaç ayar kayıtlı yazıyor mu?
 - [ ] Başka bir bilgisayarda Discord ile gir: menü düzenin ve kısayolların geliyor mu?
+
+## v0.369 · Sesli komut gecikmesi
+
+- [ ] Art arda üç komut söyle: birikip topluca açılıyor mu?
+- [ ] Ayarlar → Ses ve mikrofon → Uşak ve komutlar: "Son duyduğum" satırının sonunda kaç saniye yazıyor?

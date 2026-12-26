@@ -418,13 +418,27 @@ fn kart_anahtari(cfg: &WhisperCfg) -> String {
     format!("{}|{}", whisper::find_model(&cfg.model).id, cfg.lang)
 }
 
+fn cekirdek() -> usize {
+    std::thread::available_parallelism().map_or(4, |n| n.get())
+}
+
+/// Sesli komutu yazan iş parçacığı sayısı. Oyunda az: oyun takılmasın. Oyun yokken işlemcinin yarısı: komut
+/// bekletmesin (Whisper gerçek çekirdek sayısından sonra hızlanmaz).
+fn komut_parcacik(cekirdek: usize, oyunda: bool) -> usize {
+    if oyunda {
+        (cekirdek / 3).clamp(2, 4)
+    } else {
+        (cekirdek / 2).clamp(2, 8)
+    }
+}
+
 /// Whisper sunucusunu başlatır ve hazır olmasını bekler (en çok `limit`).
 fn spawn_whisper(
     root: &Path,
     model: &Path,
     lang: &str,
     gpu: bool,
-    komut: bool,
+    komut: Option<usize>,
     limit: Duration,
     ic: &Ic,
 ) -> Result<(Child, u16), String> {
@@ -434,17 +448,7 @@ fn spawn_whisper(
     }
     let port = free_port()?;
     // Normal öncelik: düşük öncelikte, işlemci doluyken açılışı dakikalarca sürüyordu.
-    // Sesli komutlar az iş parçacığıyla: konuşurken oyun ve başka programlar takılmasın.
-    let threads = std::thread::available_parallelism()
-        .map(|n| {
-            if komut {
-                (n.get() / 3).clamp(2, 4)
-            } else {
-                n.get().clamp(1, 8)
-            }
-        })
-        .unwrap_or(4)
-        .to_string();
+    let threads = komut.unwrap_or(cekirdek().clamp(1, 8)).to_string();
     let mut cmd = Command::new(&program);
     cmd.arg("-m")
         .arg(model)
@@ -459,7 +463,7 @@ fn spawn_whisper(
         .stdout(Stdio::null())
         .stderr(log_file(
             root,
-            match (gpu, komut) {
+            match (gpu, komut.is_some()) {
                 (true, _) => "whisper-sunucu.log",
                 (false, false) => "whisper-sunucu-islemci.log",
                 (false, true) => "whisper-sunucu-komut.log",
@@ -485,7 +489,11 @@ fn spawn_whisper(
         Ok(()) => {
             crate::log!(
                 "{}: Whisper sunucusu hazır ({}, {:.1} sn)",
-                if komut { "Sesli komut" } else { "Sesle yazma" },
+                if komut.is_some() {
+                    "Sesli komut"
+                } else {
+                    "Sesle yazma"
+                },
                 if gpu { "NVIDIA" } else { "işlemci" },
                 started.elapsed().as_secs_f64()
             );
@@ -691,7 +699,7 @@ impl Ic {
         let started = Instant::now();
         let yol = whisper::model_path(root, m);
         let (mut child, port) =
-            spawn_whisper(root, &yol, &cfg.lang, true, false, KART_ACILIS, self)?;
+            spawn_whisper(root, &yol, &cfg.lang, true, None, KART_ACILIS, self)?;
         let sina = |child: &mut Child| -> Result<String, String> {
             let log = std::fs::read(tools::dir(root).join("whisper-sunucu.log"))
                 .map(|b| String::from_utf8_lossy(&b).into_owned())
@@ -754,7 +762,7 @@ impl Ic {
             &yol,
             &cfg.lang,
             false,
-            false,
+            None,
             Duration::from_secs(60),
             self,
         )
@@ -840,7 +848,7 @@ impl Ic {
                 }
             }
         }
-        let port = self.komut_port(root, lang)?;
+        let port = self.komut_port(root, lang, cfg.oyunda)?;
         *kilit(&self.komut_son) = Some(Instant::now());
         let mut r = komut_istegi(port, wav, prompt, lang, false, cfg.oyunda);
         if cfg.oyunda && r.as_ref().is_ok_and(|h| !olur(h)) {
@@ -862,15 +870,18 @@ impl Ic {
             return;
         }
         *kilit(&self.komut_son) = Some(Instant::now());
-        if let Err(e) = self.komut_port(root, komut_dili(cfg)) {
+        if let Err(e) = self.komut_port(root, komut_dili(cfg), cfg.oyunda) {
             crate::log!("Sesli komut: Whisper açılamadı: {e}");
         }
     }
 
-    fn komut_port(&self, root: &Path, lang: &str) -> Result<u16, String> {
+    fn komut_port(&self, root: &Path, lang: &str, oyunda: bool) -> Result<u16, String> {
+        let parcacik = komut_parcacik(cekirdek(), oyunda);
+        // Oyun açılınca (kapanınca) sunucu az (çok) iş parçacığıyla yeniden açılır.
+        let key = format!("{lang}|{parcacik}");
         let mut g = kilit(&self.komut);
         if let Some(s) = g.as_mut() {
-            if s.key == lang && s.alive() {
+            if s.key == key && s.alive() {
                 return Ok(s.port);
             }
         }
@@ -879,13 +890,20 @@ impl Ic {
         }
         let model = komut_modeli(root).ok_or("WHISPER_MISSING")?;
         let yol = whisper::model_path(root, model);
-        let (child, port) =
-            spawn_whisper(root, &yol, lang, false, true, Duration::from_secs(40), self)?;
+        let (child, port) = spawn_whisper(
+            root,
+            &yol,
+            lang,
+            false,
+            Some(parcacik),
+            Duration::from_secs(40),
+            self,
+        )?;
         crate::util::onceligi_dusur(&child);
         *g = Some(Server {
             child,
             port,
-            key: lang.to_string(),
+            key,
             bilgi: Running {
                 model: model.label.to_string(),
                 card: None,
@@ -1657,6 +1675,14 @@ pub fn install_llm(app: &AppHandle, root: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn komut_parcacigi_oyunda_az() {
+        assert_eq!(komut_parcacik(12, true), 4);
+        assert_eq!(komut_parcacik(12, false), 6);
+        assert_eq!(komut_parcacik(32, false), 8);
+        assert_eq!(komut_parcacik(2, false), 2);
+    }
 
     #[test]
     fn oyun_acilinca_model_atilir() {

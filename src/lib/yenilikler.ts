@@ -17,6 +17,15 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 369, tarih: "2026-12-26", baslik: "Sesli komutlar birikip topluca açılmaz", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Bilgisayar yoğunken söylediğin eski komutlar sırada beklemez; son söylediğin öne geçer.", git: "settings/usak" },
+      { yazi: "Aynı komutu sabırsızlanıp tekrar söylersen iki kez açılmaz." },
+      { yazi: "10 saniyeden geç anlaşılan komut yapılmaz, haber verilir; klip yine alınır." },
+      { yazi: "Oyun kapalıyken sesli komutlar işlemciyi daha çok kullanır, daha çabuk yazılır." },
+    ],
+  },
+  {
     v: 368, tarih: "2026-12-26", baslik: "Ayarların Discord hesabında", nerede: "uygulama",
     maddeler: [
       { yazi: "Bilgisayarına format atsan da Discord ile yeniden girince menün, kısayolların, favori takımların ve sesli komutların geri gelir.", git: "settings/topluluk" },
