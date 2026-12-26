@@ -73,6 +73,17 @@ const UNDO_SECS: u64 = 20;
 /// Öğrenince haber ver (sağ altta Geri al kartı + kısa bildirim); varsayılan açık.
 pub const LEARN_NOTIFY_KEY: &str = "dictation.learnNotify";
 
+/// Sesle yazmanın durumu ve son hatası. Açılışta "idle": boş başlayınca `mesgul` sesli komutları ilk dikteye
+/// kadar susturuyordu.
+#[derive(Clone)]
+struct Evre(&'static str, Option<String>);
+
+impl Default for Evre {
+    fn default() -> Self {
+        Evre("idle", None)
+    }
+}
+
 #[derive(Default)]
 pub struct Dictation {
     pub engine: Engine,
@@ -81,7 +92,7 @@ pub struct Dictation {
     busy: AtomicBool,
     /// Meşgul olmaya başladığı an (ms): bir dikte takılı kalırsa sonrakileri sonsuza dek engellemesin.
     busy_since: AtomicU64,
-    phase: Mutex<(&'static str, Option<String>)>,
+    phase: Mutex<Evre>,
     history: Mutex<VecDeque<Entry>>,
     /// Her dikte artırır: yapıştırılan yazının izlenmesi yeni diktede biter.
     generation: AtomicU64,
@@ -382,7 +393,7 @@ impl Dictation {
                 error: error.as_deref(),
             },
         );
-        *self.phase.lock().unwrap_or_else(|e| e.into_inner()) = (phase, error);
+        *self.phase.lock().unwrap_or_else(|e| e.into_inner()) = Evre(phase, error);
     }
 
     pub fn status(&self, app: &AppHandle) -> Status {
@@ -391,7 +402,7 @@ impl Dictation {
         let root = dir.root();
         let model = crate::transcript::whisper::find_model(&s.whisper.model);
         let running = self.engine.running();
-        let (phase, last_error) = self.phase.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let Evre(phase, last_error) = self.phase.lock().unwrap_or_else(|e| e.into_inner()).clone();
         Status {
             supported: cfg!(windows),
             enabled: db.setting_json(ENABLED_KEY).unwrap_or(false),
@@ -1330,6 +1341,12 @@ pub fn to_wav(samples: &[i16]) -> Vec<u8> {
 mod tests {
     use super::*;
     use sound::{rms, speech_span};
+
+    #[test]
+    fn acilista_mesgul_degil() {
+        // GMID açılır açılmaz, hiç dikte yapılmadan sesli komutlar dinlenir.
+        assert!(!Dictation::default().mesgul());
+    }
 
     fn tone(n: usize, amp: f64) -> Vec<i16> {
         (0..n)

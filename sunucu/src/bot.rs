@@ -6,6 +6,7 @@
 //! sınırını değiştirebilir, kişi çıkarabilir. Oda boşalınca silinir. Açılan odalar veritabanında tutulur:
 //! bot kapalıyken boşalan odalar bir sonraki açılışta silinir.
 //!
+//! Bayrak tepkisiyle çeviri: bkz. `ceviri`.
 //! Kayıt botu: bkz. `kayit` (denetim kaydı → "denetim-kaydı" kanalı).
 //! Oyuncu aranıyor: bkz. `lfg` (`/lfg`, kart, ➕ Katıl ile odaya alma).
 //! Müzik botu: bkz. `muzik` ve `api` (GMID Tool'dan gönderilen şarkılar, `/p`, `/s`, `/q`, `/dc`, düğmeli panel: `calar`).
@@ -23,6 +24,7 @@ pub mod api;
 pub(crate) mod bakiye;
 mod blackjack;
 mod calar;
+mod ceviri;
 mod cizim;
 mod davet;
 mod destek;
@@ -70,8 +72,8 @@ fn adres(ad: &str, varsayilan: &str) -> String {
     std::env::var(ad).unwrap_or_else(|_| varsayilan.to_string())
 }
 /// GUILDS + GUILD_MODERATION + GUILD_VOICE_STATES (hiçbiri ayrıcalıklı değil).
-/// Sunucular, moderasyon (denetim kaydı), ses durumları, sunucu mesajları.
-const NIYETLER: u64 = 1 | (1 << 2) | (1 << 7) | (1 << 9);
+/// Sunucular, moderasyon (denetim kaydı), ses durumları, sunucu mesajları, tepkiler (bayrakla çeviri).
+const NIYETLER: u64 = 1 | (1 << 2) | (1 << 7) | (1 << 9) | (1 << 10);
 /// Ayrıcalıklı niyetler (Developer Portal'da açılır): üyeler (katıldı/ayrıldı) ve mesaj içeriği (silinen
 /// mesajın içeriği). Açık değilse Discord 4014 ile reddeder; bot onlarsız yeniden bağlanır.
 const AYRICALIKLI: u64 = (1 << 1) | (1 << 15);
@@ -192,6 +194,13 @@ enum Is {
         mesaj: String,
         kisi: String,
         soru: String,
+    },
+    /// Mesaja bayrak tepkisi kondu.
+    Cevir {
+        kanal: String,
+        mesaj: String,
+        kisi: String,
+        dil: &'static str,
     },
     /// `/futbol …` (etkileşimin tamamı).
     Futbol(Value),
@@ -800,6 +809,23 @@ impl Durum {
                     }
                 }
             }
+            "MESSAGE_REACTION_ADD" if !d["guild_id"].is_null() => {
+                if let (Some(dil), Some(kanal), Some(mesaj), Some(kisi)) = (
+                    d["emoji"]["name"].as_str().and_then(ceviri::dil),
+                    d["channel_id"].as_str(),
+                    d["message_id"].as_str(),
+                    d["user_id"].as_str(),
+                ) {
+                    if d["member"]["user"]["bot"] != true && !self.muzisyen_mi(kisi) {
+                        isler.push(Is::Cevir {
+                            kanal: kanal.into(),
+                            mesaj: mesaj.into(),
+                            kisi: kisi.into(),
+                            dil,
+                        });
+                    }
+                }
+            }
             "MESSAGE_CREATE" => {
                 isler.extend(self.lfg_mesaj(d));
                 if let Some((id, m)) = kayit::mesaj_oku(d) {
@@ -1190,6 +1216,7 @@ struct Bot {
     /// Müzisyenler: ilki botun kendisi, ötekiler `GMID_MUZIK2_TOKEN` ile gelen yardımcılar.
     muzikler: Vec<muzik::Muzik>,
     usak: usak::Usak,
+    ceviri: ceviri::Ceviri,
     /// Sıradaki işler ayrı bir iş parçacığında; müzik işleri bu çalışma zamanında yürür.
     rt: tokio::runtime::Handle,
 }
@@ -1459,6 +1486,12 @@ impl Bot {
                 kisi,
                 soru,
             } => usakla(move |b| b.usak_seslenis(&kanal, &mesaj, &kisi, &soru)),
+            Is::Cevir {
+                kanal,
+                mesaj,
+                kisi,
+                dil,
+            } => usakla(move |b| b.cevir(&kanal, &mesaj, &kisi, dil)),
             Is::Futbol(d) => self.futbol_komutu(&d),
             Is::Puan(d) => self.puan_komutu(&d),
             Is::Bakiye {
@@ -1958,6 +1991,7 @@ pub fn baslat(s: Arc<Sunucu>) -> bool {
             .map(|_| muzik::Muzik::default())
             .collect(),
         usak: Default::default(),
+        ceviri: Default::default(),
         rt: tokio::runtime::Handle::current(),
     });
     let _ = BOT.set(bot.clone());

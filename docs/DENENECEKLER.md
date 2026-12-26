@@ -936,3 +936,9 @@ Eklenti değişikliği için: chrome://extensions → GMID eklentisini yenile (�
 - [ ] "YouTube'u aç" de: önce "Duydum, yazıya döküyorum…", sonra sonucu yazmalı
 - [ ] GMID açıkken kulaklık tak ya da Windows'ta mikrofonu değiştir: birkaç saniyede ad değişmeli
 - [ ] "Fully Automating a Coffee Shop from Scratch (PlateUp!)" videosunda altyazı: 3:31'de başlık değil konuşma yazmalı, takılmamalı
+
+## v0.364 · Sesli komutlar ve bayrakla çeviri (sunucu 0.79.0)
+
+- [ ] GMID'i yeniden başlat, Ctrl+Alt'a hiç basmadan "çizim tahtası" de: çubuk konuşurken altın rengine dönüyor, tahta açılıyor mu?
+- [ ] Aynı şeyi klavyede yazarken ve arkada müzik varken dene: komut duyuluyor mu, durum satırı ne diyor?
+- [ ] Discord'da Türkçe bir mesaja 🇬🇧 tepkisi ver: İngilizcesi yanıt olarak geliyor mu? 🇹🇷 ile İngilizce bir mesaj Türkçe oluyor mu?

@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 364, tarih: "2026-12-26", baslik: "Sesli komutlar duyuyor, bayrakla çeviri", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Sesli komutlar düzeldi: GMID açıldıktan sonra Ctrl+Alt ile bir kez yazana kadar hiçbir komut duyulmuyordu.", git: "settings/ses" },
+      { yazi: "Oda gürültülüyken ya da klavyeye basarken de komutun bittiği hemen anlaşılır." },
+      { yazi: "Discord'da bir mesaja bayrak tepkisi ver (İngiltere, Türkiye, Almanya…): bot o mesajı o dile çevirip yanıtlar." },
+    ],
+  },
+  {
     v: 363, tarih: "2026-12-26", baslik: "Altyazı ve sesli komut düzeltmeleri", nerede: "uygulama",
     maddeler: [
       { yazi: "YouTube altyazısında videonun başlığı konuşma gibi yazılıp kalabiliyordu; artık fark edilip o yer yeniden yazılır. Sesli komutlar da altyazıyı bekletmez." },

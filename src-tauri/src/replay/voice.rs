@@ -126,7 +126,10 @@ const BITIS: usize = 18;
 /// Sessizlikteki tek bir ses (klavye, tık) saymayı baştan başlatmaz, bu kadar geri alır; hece ise birkaç karedir.
 const GERI: usize = 3;
 /// Uzun konuşma bölününce sonraki parça bu kadar geriden başlar (2 sn): araya denk gelen komut bölünmesin.
-const BINDIRME: usize = 2 * SN;
+const BINDIRME: usize = 67 * KARE;
+/// Konuşmanın tepesinin bu kadarından (−14 dB) alçak ses, konuşma değil odadır: dalgalanan oda sesi, müzik ve
+/// klavye yüzünden cümlenin sonu kaçmasın.
+const TEPE_PAYI: f64 = 0.2;
 /// Konuşma sayılması için gereken sesli kare (0,24 sn): tık, nefes, klavye elensin.
 const EN_AZ_SESLI: usize = 8;
 /// Konuşmanın başına eklenen önceki ses (0,3 sn): ilk hece kesilmesin.
@@ -153,6 +156,10 @@ pub struct Ayirici {
     seviye: VecDeque<f64>,
     on: VecDeque<i16>,
     ses: Vec<i16>,
+    /// `ses`in karelerinin seviyesi.
+    duzey: Vec<f64>,
+    /// Bu konuşmanın en yüksek yeri (peş peşe üç karenin en alçağı: tek tık sayılmaz).
+    tepe: f64,
     konusuyor: bool,
     uzun: bool,
     sesli: usize,
@@ -168,6 +175,8 @@ impl Ayirici {
             seviye: VecDeque::new(),
             on: VecDeque::new(),
             ses: Vec::new(),
+            duzey: Vec::new(),
+            tepe: 0.0,
             konusuyor: false,
             uzun: false,
             sesli: 0,
@@ -189,6 +198,8 @@ impl Ayirici {
 
     fn sifirla(&mut self) {
         self.ses.clear();
+        self.duzey.clear();
+        self.tepe = 0.0;
         self.konusuyor = false;
         self.uzun = false;
         self.sesli = 0;
@@ -202,6 +213,25 @@ impl Ayirici {
         // cızırtısı konuşma sayılmasın ama sesle yazmanın duyduğu kısık mikrofon da kaçmasın.
         v.get(v.len() / 6)
             .map_or(f64::MAX, |taban| (taban * 2.2).max(60.0))
+    }
+
+    /// Süren konuşmada bundan alçağı sessizliktir. Alçak heceler de konuşmadır: başlama eşiğinden düşük.
+    fn sessizlik(&self) -> f64 {
+        (self.esik() * 0.6).max(self.tepe * TEPE_PAYI)
+    }
+
+    /// Konuşmadan önce birikmiş oda sesi atılır (0,3 sn pay kalır): komut "fazla uzun" sayılmasın.
+    fn basini_kirp(&mut self) {
+        let t = self.sessizlik();
+        // Tek tık baş sayılmaz: üç karenin ikisi sesli olmalı.
+        let bas = self
+            .duzey
+            .windows(3)
+            .position(|w| w[0] > t && w[1..].iter().any(|v| *v > t))
+            .unwrap_or(0)
+            .saturating_sub(ON_PAY);
+        self.ses.drain(..bas * KARE);
+        self.duzey.drain(..bas);
     }
 
     pub fn ver(&mut self, s: &[i16]) -> Vec<Parca> {
@@ -228,6 +258,11 @@ impl Ayirici {
             self.on.drain(..fazla);
             if r > esik {
                 self.ses = self.on.drain(..).collect();
+                self.duzey = self
+                    .ses
+                    .chunks(KARE)
+                    .map(crate::dictation::sound::rms)
+                    .collect();
                 self.konusuyor = true;
                 self.sesli = 1;
                 self.sessiz = 0;
@@ -235,17 +270,27 @@ impl Ayirici {
             return None;
         }
         self.ses.extend_from_slice(k);
-        // Süren konuşmada alçak heceler de konuşmadır.
-        if r > esik * 0.6 {
+        self.duzey.push(r);
+        let son3 = self.duzey[self.duzey.len().saturating_sub(3)..].iter();
+        self.tepe = self.tepe.max(son3.copied().fold(f64::MAX, f64::min));
+        if r > self.sessizlik() {
             self.sesli += 1;
             self.sessiz = self.sessiz.saturating_sub(GERI);
         } else {
             self.sessiz += 1;
         }
         if self.sessiz >= BITIS {
-            let p = (self.sesli >= EN_AZ_SESLI).then(|| self.parca(self.sessiz, true));
+            if !self.uzun {
+                self.basini_kirp();
+            }
+            let t = self.sessizlik();
+            let yeter = self.uzun || self.duzey.iter().filter(|v| **v > t).count() >= EN_AZ_SESLI;
+            let p = (yeter && self.sesli >= EN_AZ_SESLI).then(|| self.parca(self.sessiz, true));
             self.sifirla();
             return p;
+        }
+        if self.ses.len() >= self.en_cok && !self.uzun {
+            self.basini_kirp();
         }
         if self.ses.len() >= self.en_cok {
             self.uzun = true;
@@ -264,6 +309,11 @@ impl Ayirici {
             self.ses.truncate(yer * KARE);
             let p = self.parca(0, false);
             self.ses = kalan;
+            self.duzey = self
+                .ses
+                .chunks(KARE)
+                .map(crate::dictation::sound::rms)
+                .collect();
             // Yalnız bindirme payı kaldıysa (konuşma tam burada bitti) aynı ses bir daha verilmez.
             self.sesli = (self.ses.len() - geri.min(self.ses.len())) / KARE;
             self.sessiz = 0;
@@ -787,6 +837,8 @@ fn yazici(app: &AppHandle, mode: &Mode, gelen: &Receiver<(Instant, Parca)>) {
                 "Son duyduğum: \u{201c}{kisa}\u{201d} \u{2192} {}",
                 if ne.is_empty() { "komut değil" } else { &ne }
             ));
+        } else {
+            soyle("Arkada sürekli ses var; komutu duyarsam yaparım");
         }
     }
 }
@@ -1418,5 +1470,57 @@ mod tests {
         assert!(a.konusuyor());
         assert_eq!(a.ver(&vec![0i16; SN]).len(), 1);
         assert!(!a.konusuyor());
+    }
+
+    /// Oda sesi dalgalanırken (±5 dB; fan, sokak, mikrofonun kendi ayarı) ve tuşa basılırken de sözün sonu hemen
+    /// bulunur. Eskiden komut 8-10 sn'lik bir parçanın içinde kayboluyordu.
+    #[test]
+    fn dalgali_odada_sozun_sonu_bulunur() {
+        for tohum in 1..=12u32 {
+            let mut x = tohum * 7919;
+            let mut rast = move || {
+                x ^= x << 13;
+                x ^= x >> 17;
+                x ^= x << 5;
+                x as f64 / u32::MAX as f64 * 2.0 - 1.0
+            };
+            let (bas, son) = (SN * 5, SN * 5 + SN * 14 / 10);
+            let (mut kat, mut dalga, mut tik) = (1.0, 0.0, 0.0);
+            let s: Vec<i16> = (0..son + SN * 5)
+                .map(|i| {
+                    if i % 1600 == 0 {
+                        dalga = dalga * 0.5 + rast() * 5.0;
+                        kat = 10f64.powf(dalga / 20.0);
+                    }
+                    if tohum % 3 == 0 && i % 4800 == 0 {
+                        tik = 900.0;
+                    }
+                    tik *= 0.99;
+                    // Heceler: 0,2 sn ses, 0,08 sn ara.
+                    let hece = (bas..son).contains(&i) && (i - bas) % 4480 < 3200;
+                    let ses = if hece {
+                        3000.0 * (i as f64 * 0.09).sin()
+                    } else {
+                        0.0
+                    };
+                    (ses + rast() * (200.0 * kat + tik)) as i16
+                })
+                .collect();
+            let mut a = Ayirici::new(8.0, false);
+            let mut bulundu = None;
+            for (j, c) in s.chunks(800).enumerate() {
+                let an = (j + 1) * 800;
+                for p in a.ver(c) {
+                    if an > son && bulundu.is_none() {
+                        bulundu = Some((p.sn, p.uzun, (an - son) as f64 / SN as f64));
+                    }
+                }
+            }
+            let (sn, uzun, gecikme) = bulundu.expect("söz hiç bulunmadı");
+            assert!(
+                !uzun && (0.9..2.2).contains(&sn) && gecikme < 1.2,
+                "{tohum}: {sn} sn, uzun {uzun}, {gecikme} sn sonra"
+            );
+        }
     }
 }
