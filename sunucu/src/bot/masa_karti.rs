@@ -28,6 +28,8 @@ fn oyun_adi(oyun: &str) -> &'static str {
         "okey101" => "101 Okey",
         "bjmasa" => "Blackjack",
         "kazik" => "Dost Kazığı",
+        "satranc" => "Satranç",
+        "dama" => "Dama",
         "tavla" => "Tavla",
         "rulet" => "Rulet",
         "emlak" => "Malikâne Emlak",
@@ -38,7 +40,10 @@ fn oyun_adi(oyun: &str) -> &'static str {
 /// Şimdi oturulabilir mi (uygulamadaki `masaAcik` ile aynı kural).
 fn acik_mi(m: &Value) -> bool {
     let oyun = m["oyun"].as_str().unwrap_or("");
-    let botlu = matches!(oyun, "okey" | "okey101" | "tavla" | "kazik");
+    let botlu = matches!(
+        oyun,
+        "okey" | "okey101" | "tavla" | "kazik" | "satranc" | "dama"
+    );
     if m["oynaniyor"] == true && !matches!(oyun, "rulet" | "bjmasa" | "poker") {
         return false;
     }

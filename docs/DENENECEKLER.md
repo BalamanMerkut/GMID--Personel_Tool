@@ -960,3 +960,9 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 ## v0.377 · Dost Kazığı (v0.377)
 
 - [ ] Altın Salonu → Dost Kazığı: bir arkadaşınla ya da bilgisayarlarla bir oyun bitirin; bildiğiniz kuraldan farklı bir yer varsa söyleyin
+
+## v0.378 · Satranç ve dama
+
+- [ ] Bir arkadaşınla satranç masası aç: hamleler iki tarafta da akıcı mı, saat doğru işliyor mu.
+- [ ] Bilgisayarın Zor seviyesi sana göre yeterince zor mu, Kolay gerçekten kolay mı.
+- [ ] Damada bir taşla iki üç taş birden al: sıçramalar anlaşılıyor mu.

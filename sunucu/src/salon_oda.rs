@@ -1,5 +1,5 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-//! Salon oyun odaları: Rulet, Okey, 101 Okey, Emlak, Tavla, Blackjack Masası, Dost Kazığı. Hepsi aynı kalıpta çalışır: oda açılır, koltuklara oturulur
+//! Salon oyun odaları: Rulet, Okey, 101 Okey, Emlak, Tavla, Blackjack Masası, Dost Kazığı, Satranç, Dama. Hepsi aynı kalıpta çalışır: oda açılır, koltuklara oturulur
 //! (sunucu listesi gibi lobide boş koltuk "+" olarak görünür), oyun kuralları kendi modülünde saf kod
 //! olarak durur; altın hareketleri (`Odeme`) burada cüzdana işlenir. Poker kendi masa düzeninde kalır.
 //!
@@ -8,9 +8,10 @@
 
 use crate::api::{hata, Sonuc};
 use crate::db::{simdi, Db, Kullanici};
+use crate::ikili::Tur;
 use crate::istatistik::Bitis;
 use crate::salon::{hata_cevir, oyuncu, Hata, R};
-use crate::{bjmasa, emlak, kazik, okey, okey101, rulet, tavla, Sunucu};
+use crate::{bjmasa, emlak, ikili, kazik, okey, okey101, rulet, tavla, Sunucu};
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
@@ -122,6 +123,9 @@ impl Odeme {
 
 pub type Sonucu = Result<Vec<Odeme>, &'static str>;
 
+/// İki kişinin birbirine karşı skoru tutulan oyunlar.
+const IKILI: [&str; 3] = ["tavla", "satranc", "dama"];
+
 /// Masanın hamlesini beklediği koltuk.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Bekleyen {
@@ -164,6 +168,8 @@ pub enum Oda {
     Tavla(tavla::Masa),
     Bjmasa(bjmasa::Masa),
     Kazik(kazik::Masa),
+    Satranc(ikili::Masa),
+    Dama(ikili::Masa),
 }
 
 impl Oda {
@@ -176,6 +182,8 @@ impl Oda {
             "tavla" => Oda::Tavla(tavla::Masa::yeni(&ben.id, ayar, t)?),
             "bjmasa" => Oda::Bjmasa(bjmasa::Masa::yeni(&ben.id, ayar, t)?),
             "kazik" => Oda::Kazik(kazik::Masa::yeni(&ben.id, ayar, t)?),
+            "satranc" => Oda::Satranc(ikili::Masa::yeni(Tur::Satranc, &ben.id, ayar)?),
+            "dama" => Oda::Dama(ikili::Masa::yeni(Tur::Dama, &ben.id, ayar)?),
             _ => return Err("Böyle bir oyun yok"),
         })
     }
@@ -188,6 +196,8 @@ impl Oda {
             Oda::Tavla(_) => "tavla",
             Oda::Bjmasa(_) => "bjmasa",
             Oda::Kazik(_) => "kazik",
+            Oda::Satranc(_) => "satranc",
+            Oda::Dama(_) => "dama",
         }
     }
     pub fn o(&self) -> &dyn Oyun {
@@ -199,6 +209,7 @@ impl Oda {
             Oda::Tavla(m) => m,
             Oda::Bjmasa(m) => m,
             Oda::Kazik(m) => m,
+            Oda::Satranc(m) | Oda::Dama(m) => m,
         }
     }
     pub fn o_mut(&mut self) -> &mut dyn Oyun {
@@ -210,6 +221,7 @@ impl Oda {
             Oda::Tavla(m) => m,
             Oda::Bjmasa(m) => m,
             Oda::Kazik(m) => m,
+            Oda::Satranc(m) | Oda::Dama(m) => m,
         }
     }
     fn insan_var(&self) -> bool {
@@ -278,15 +290,19 @@ impl Db {
     }
 
     fn odeme_isle(&self, o: Vec<Odeme>) -> R<()> {
-        // Tavla: iki insanın birbirine karşı skoru da tutulur (bilgisayara karşı sayılmaz).
+        // İki kişilik oyunlar: iki insanın birbirine karşı skoru da tutulur (bilgisayara karşı sayılmaz).
         let biten = |b: Bitis| {
             o.iter().find_map(|x| match x.sonuc {
-                Some(("tavla", net, y)) if y == b => Some((x.kullanici.as_str(), net)),
+                Some((oyun, net, y)) if y == b && IKILI.contains(&oyun) => {
+                    Some((oyun, x.kullanici.as_str(), net))
+                }
                 _ => None,
             })
         };
-        if let (Some((g, net)), Some((m, _))) = (biten(Bitis::Kazandi), biten(Bitis::Kaybetti)) {
-            self.mac_yaz("tavla", g, m, net);
+        if let (Some((oyun, g, net)), Some((_, m, _))) =
+            (biten(Bitis::Kazandi), biten(Bitis::Kaybetti))
+        {
+            self.mac_yaz(oyun, g, m, net);
         }
         for x in o {
             if x.miktar < 0 {
@@ -501,11 +517,11 @@ impl Db {
 
 fn oda_cevap(db: &Db, id: i64, o: &Oda, ben: &Kullanici) -> R<Value> {
     let mut oda = o.o().gorunum(Some(&ben.id), simdi());
-    if o.ad() == "tavla" {
+    if IKILI.contains(&o.ad()) {
         let mut l = o.o().koltuklar().iter().flatten();
         let rakip = l.find_map(|k| k.kullanici.as_ref().filter(|u| **u != ben.id));
         if let (Some(r), Some(_)) = (rakip, koltugu(o.o().koltuklar(), &ben.id)) {
-            oda["aramizda"] = json!(db.karsilikli_skor(&ben.id, r, Some("tavla"))?);
+            oda["aramizda"] = json!(db.karsilikli_skor(&ben.id, r, Some(o.ad()))?);
         }
     }
     Ok(json!({

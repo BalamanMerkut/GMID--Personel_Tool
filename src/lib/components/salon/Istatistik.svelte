@@ -1,6 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // Altın Salonu karnesi: oyun oyun galibiyet, altın farkı ve seri; rakiplere karşı skor (düello, tavla) ve son düellolar.
+  // Altın Salonu karnesi: oyun oyun galibiyet, altın farkı ve seri; rakiplere karşı skor (düello, tavla, satranç, dama) ve son düellolar.
   // Rakibe tıklayınca onun karnesi açılır. Sayım sunucuda (`istatistik.rs`).
   import Bilgi from "../Bilgi.svelte";
   import Icon from "../../Icon.svelte";
@@ -14,7 +14,7 @@
   type Duello = { zaman: number; rakip: string; rakip_ad: string; kazandi: boolean; bahis: number; zar: string; rakip_zar: string };
   type Veri = { kisi: Kisi; oyunlar: Oyun[]; rakipler: Rakip[]; duellolar: Duello[]; aramizda: [number, number] | null };
 
-  const SIMGE: Record<string, IconName> = { duello: "dice", blackjack: "heart", slot: "sparkle", yazitura: "coin", rulet: "wheel", poker: "users", okey: "grid", okey101: "grid", tavla: "board", emlak: "castle", kazik: "users" };
+  const SIMGE: Record<string, IconName> = { duello: "dice", blackjack: "heart", slot: "sparkle", yazitura: "coin", rulet: "wheel", poker: "users", okey: "grid", okey101: "grid", tavla: "board", satranc: "castle", dama: "board", emlak: "castle", kazik: "users" };
   const fmt = (n: number) => n.toLocaleString("tr-TR");
   const isaretli = (n: number) => (n > 0 ? "+" : "") + fmt(n);
 
@@ -89,7 +89,7 @@
     {#if v.rakipler.length}
       <div class="iki">
         <section class="panel">
-          <h3 class="h2"><Icon name="shield" size={18} />{kim === "ben" ? "Rakiplerin" : "Rakipleri"}<Bilgi>Düellolar ve arkadaşına karşı oynadığın tavlalar sayılır.</Bilgi></h3>
+          <h3 class="h2"><Icon name="shield" size={18} />{kim === "ben" ? "Rakiplerin" : "Rakipleri"}<Bilgi>Düellolar ve arkadaşına karşı oynadığın tavla, satranç ve dama sayılır.</Bilgi></h3>
           {#each v.rakipler as r (r.id)}
             <button class="rakip" onclick={() => (kim = r.id)} title={`${r.ad} karnesi`}>
               <Avatar kisi={r} boy={32} nokta={false} /><span class="ad">{r.ad}</span>

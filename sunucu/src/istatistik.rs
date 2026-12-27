@@ -1,7 +1,7 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Altın Salonu istatistikleri: her oyunun bitişi `oyun_sonucu` ile deftere yazılır (oynanan, kazanan, altın, en
 //! büyük kazanç, seri). Düellolar ayrıca tek tek saklanır (`salon_duello`): kim kiminle, bahis, zarlar, kazanan;
-//! iki kişilik masa oyunları (tavla) `salon_mac`ta durur. İki kişinin birbirine karşı skoru ikisinden çıkar. İstatistik yazılamazsa oyun etkilenmez, yalnız günlüğe düşer.
+//! iki kişilik masa oyunları (tavla, satranç, dama) `salon_mac`ta durur. İki kişinin birbirine karşı skoru ikisinden çıkar. İstatistik yazılamazsa oyun etkilenmez, yalnız günlüğe düşer.
 
 use crate::api::{hata, Sonuc};
 use crate::db::{simdi, Db};
@@ -16,7 +16,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 /// (kimlik, görünen ad), ekranda bu sırayla.
-pub const OYUNLAR: [(&str, &str); 11] = [
+pub const OYUNLAR: [(&str, &str); 13] = [
     ("duello", "Düello"),
     ("blackjack", "Blackjack"),
     ("slot", "Slot"),
@@ -27,6 +27,8 @@ pub const OYUNLAR: [(&str, &str); 11] = [
     ("okey101", "101 Okey"),
     ("kazik", "Dost Kazığı"),
     ("tavla", "Tavla"),
+    ("satranc", "Satranç"),
+    ("dama", "Dama"),
     ("emlak", "Emlak"),
 ];
 

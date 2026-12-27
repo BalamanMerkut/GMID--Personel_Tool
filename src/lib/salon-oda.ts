@@ -2,7 +2,7 @@
 // Salon oyun odaları (Rulet, Okey, 101 Okey, Tavla, Emlak) için ortak sunucu çağrıları.
 import { istek } from "./social.svelte";
 
-export type OdaOyunu = "rulet" | "okey" | "okey101" | "tavla" | "emlak" | "bjmasa" | "kazik";
+export type OdaOyunu = "rulet" | "okey" | "okey101" | "tavla" | "emlak" | "bjmasa" | "kazik" | "satranc" | "dama";
 export type LobiKoltuk = { ad: string; avatar: string | null; bot: boolean; kullanici?: string | null } | null;
 /** Açık masalar listesinin bir satırı. */
 export type LobiOda = { id: number; sahip: string; alt: string; durum: string; oynaniyor: boolean; koltuklar: LobiKoltuk[]; not?: string };

@@ -1,6 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts" module>
-  export type OyunId = "slot" | "yazitura" | "blackjack" | "poker" | "okey" | "okey101" | "bjmasa" | "kazik" | "tavla" | "rulet" | "emlak";
+  export type OyunId = "slot" | "yazitura" | "blackjack" | "poker" | "okey" | "okey101" | "bjmasa" | "kazik" | "tavla" | "satranc" | "dama" | "rulet" | "emlak";
   export const OYUN_ADI: Record<OyunId, string> = {
     slot: "Malikâne Slotu",
     yazitura: "Yazı Tura",
@@ -11,6 +11,8 @@
     bjmasa: "Blackjack Masası",
     kazik: "Dost Kazığı",
     tavla: "Tavla",
+    satranc: "Satranç",
+    dama: "Dama",
     rulet: "Rulet",
     emlak: "Malikâne Emlak",
   };
@@ -21,6 +23,8 @@
   import AcikMasalar from "./AcikMasalar.svelte";
   import OyunSimge from "./OyunSimge.svelte";
   import Switch from "../Switch.svelte";
+  import TahtaBoya from "./TahtaBoya.svelte";
+  import TahtaTas from "./TahtaTas.svelte";
   import { ses, SES_AYARI, sesAcik } from "../../oyunSes";
   import { setJson } from "../../settings.svelte";
 
@@ -42,6 +46,8 @@
     ["okey", "4 kişi · bilgisayar eşli"],
     ["okey101", "Katlamalı da olur · 4 kişi"],
     ["tavla", "2 kişi · bilgisayara karşı da olur"],
+    ["satranc", "2 kişi · bilgisayara karşı da olur"],
+    ["dama", "Türk daması · 2 kişi"],
     ["bjmasa", "Ortak krupiye · 4 kişi"],
     ["kazik", "Kazığı rakibine at · 2-4 kişi"],
     ["rulet", "Ortak çark · 8 kişi"],
@@ -71,6 +77,11 @@
         <span class="taslar">{#each [["1", "#1d5bc4"], ["0", "#c0392b"], ["1", "#d48a06"]] as [n, r], i (i)}<i style:color={r}>{n}<u style:background={r}></u></i>{/each}</span><span class="istaka"></span>
       {:else if id === "tavla"}
         <span class="mini-tavla">{#each Array(6) as _, i (i)}<u></u>{/each}<i class="acik"></i><i></i><i class="acik"></i></span><span class="zarlar">🎲🎲</span>
+      {:else if id === "satranc" || id === "dama"}
+        <svg class="takim" viewBox="0 0 220 150"><TahtaBoya />
+          <g transform="translate(110 118) scale(1 0.42) rotate(45)">{#each Array(16) as _, i (i)}<rect x={(i % 4) * 34 - 68} y={Math.floor(i / 4) * 34 - 68} width="34" height="34" fill={id === "dama" ? "#a87742" : (i + Math.floor(i / 4)) % 2 ? "#7a4a29" : "#ecd9ae"} stroke={id === "dama" ? "#e3c270" : "none"} stroke-opacity="0.6" />{/each}<rect x="-70" y="-70" width="140" height="140" fill="none" stroke="#e3c270" stroke-width="4" /></g>
+          {#each id === "satranc" ? [["K", 82, 74, 1.25], ["q", 142, 78, 1.15], ["n", 50, 104, 0.8], ["R", 172, 106, 0.8], ["P", 110, 112, 0.85]] as const : [["m", 72, 84, 0.95], ["M", 150, 84, 0.95], ["D", 110, 104, 1.15]] as const as [h, x, y, b] (h)}<g transform="translate({x} {y}) scale({b})"><TahtaTas harf={h} /></g>{/each}
+        </svg>
       {:else if id === "rulet"}
         <span class="cark"><OyunSimge ad="rulet" boy={150} /></span>
       {:else}
@@ -117,6 +128,10 @@
   .okey { --z: radial-gradient(ellipse at 50% 20%, #a06c35, #462a11 78%); }
   .bjmasa { --z: radial-gradient(ellipse at 50% 20%, #2c7f7a, #0f3a3c 78%); }
   .yirmibir { position: absolute; bottom: 20%; padding: 2px 14px; border-radius: 999px; font: 800 20px var(--f-display); color: #1b1608; background: var(--gold-glow); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5); }
+  .satranc { --z: radial-gradient(ellipse at 50% 85%, rgba(255, 150, 60, 0.4), transparent 60%), radial-gradient(ellipse at 50% 20%, #3d4a63, #171b27 78%); }
+  .dama { --z: radial-gradient(ellipse at 50% 20%, #7d6a35, #2f240f 78%); }
+  .takim { width: min(100%, 236px); }
+  .oyun:hover .takim { transform: scale(1.07); }
   .kazik { --z: radial-gradient(ellipse at 50% 20%, #a23c52, #3b111b 78%); }
   .kazik-puan { position: absolute; bottom: 18%; padding: 2px 15px; border-radius: 999px; font: 800 21px var(--f-display); color: #fff; background: #b8433c; box-shadow: 0 0 0 2px var(--gold), 0 6px 14px rgba(0, 0, 0, 0.5); }
   .kazik .kagit { transform-origin: 50% 100%; margin-top: -20px; }

@@ -196,7 +196,7 @@ export function davetCoz(metin: string): Davet | null {
     const kod = p.get("k");
     if (!adresUygun(adres) || (kod !== null && !/^[0-9a-f]{64}$/.test(kod))) return null;
     const m = p.get("m") ?? "";
-    return { adres, kod, masa: /^(okey(?:101)?|tavla|rulet|emlak|bjmasa|kazik|poker)-\d{1,9}$/.test(m) ? m : null };
+    return { adres, kod, masa: /^(okey(?:101)?|tavla|rulet|emlak|bjmasa|kazik|satranc|dama|poker)-\d{1,9}$/.test(m) ? m : null };
   } catch {
     return null;
   }

@@ -40,6 +40,16 @@
     <path d="M4 4.5h4L6 13ZM12 4.5h4L14 13Z" fill="#ecd6a3" /><path d="M8 4.5h4L10 13ZM16 4.5h4L18 13Z" fill="#b5444b" />
     <circle cx="8.5" cy="16.5" r="3" fill="#f3e6c6" stroke="#a07a3a" stroke-width="0.7" /><circle cx="15.5" cy="16.5" r="3" fill="#17130f" stroke="#d9b65e" stroke-width="0.7" />
   </svg>
+{:else if ad === "satranc"}
+  <svg width={boy} height={boy} viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="1.500" y="1.500" width="21" height="21" rx="3" fill="#7a4a29" stroke="#e3c270" stroke-width="1.200" /><path d="M2 2h10v10H2ZM12 12h10v10H12Z" fill="#ecd9ae" />
+    <path d="M6.500 19.500h11v-2l-1.700-1.500-.8-6 2-1.500V4.500h-2.300v1.700h-1.500V4.500h-2.400v1.700H9.300V4.500H7v4l2 1.500-.8 6-1.700 1.500Z" fill="#221915" stroke="#e3c270" stroke-width="0.900" stroke-linejoin="round" /><path d="M10.900 15v-2.200a1.100 1.100 0 0 1 2.200 0V15Z" fill="#ffcf6b" />
+  </svg>
+{:else if ad === "dama"}
+  <svg width={boy} height={boy} viewBox="0 0 24 24" aria-hidden="true">
+    <ellipse cx="12" cy="17" rx="10" ry="5.800" fill="#17110e" stroke="#e3c270" stroke-width="0.900" /><ellipse cx="12" cy="13.500" rx="10" ry="5.800" fill="#2c221d" stroke="#e3c270" stroke-width="0.900" />
+    <path d="M6.500 14.500 5.500 6l3.700 3L12 4.500 14.800 9l3.700-3-1 8.500Z" fill="#f0cf7c" stroke="#6b4a12" stroke-width="0.900" stroke-linejoin="round" />
+  </svg>
 {:else if ad === "emlak"}
   <svg width={boy} height={boy} viewBox="0 0 24 24" aria-hidden="true">
     <path d="M3 11 L12 3 L21 11 V21 H3 Z" fill="#e3c270" stroke="#5a3b1e" stroke-width="1" stroke-linejoin="round" />

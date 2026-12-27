@@ -7,7 +7,7 @@
 
   let { baska, git, kalkti }: { baska: { id: number; oyun: OdaOyunu }; git?: (oyun: OdaOyunu) => void; kalkti?: () => void } = $props();
 
-  const OYUN: Record<OdaOyunu, string> = { rulet: "Rulet", okey: "Okey", okey101: "101 Okey", tavla: "Tavla", emlak: "Emlak", bjmasa: "Blackjack", kazik: "Dost Kazığı" };
+  const OYUN: Record<OdaOyunu, string> = { rulet: "Rulet", okey: "Okey", okey101: "101 Okey", tavla: "Tavla", emlak: "Emlak", bjmasa: "Blackjack", kazik: "Dost Kazığı", satranc: "Satranç", dama: "Dama" };
   let kalkiyor = $state(false);
   async function kalk() {
     kalkiyor = true;

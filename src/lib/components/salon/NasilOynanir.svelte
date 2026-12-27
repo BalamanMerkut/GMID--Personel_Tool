@@ -7,9 +7,11 @@
   import EmlakResim from "./EmlakResim.svelte";
   import Kart from "./Kart.svelte";
   import OkeyTas from "./OkeyTas.svelte";
+  import TahtaBoya from "./TahtaBoya.svelte";
+  import TahtaTas from "./TahtaTas.svelte";
   import TavlaZar from "./TavlaZar.svelte";
 
-  type Oyun = "okey" | "okey101" | "tavla" | "rulet" | "emlak" | "blackjack" | "kazik";
+  type Oyun = "okey" | "okey101" | "tavla" | "rulet" | "emlak" | "blackjack" | "kazik" | "satranc" | "dama";
   let { oyun }: { oyun: Oyun } = $props();
   let acik = $state(false);
 
@@ -68,6 +70,24 @@
         ["En az puan kazanır", "Önünde kalan kartlar puan yazar: 3'lü 30, vale 20, as, kız ve papaz 10, ötekiler sayısı kadar."],
       ],
     },
+    satranc: {
+      ad: "Satranç",
+      kartlar: [
+        ["Rakibin şahını sıkıştır", "Şaha saldırmaya şah çekmek denir. Kaçacak yeri kalmazsa mattır, oyunu kazanırsın."],
+        ["Her taş kendi yolunda gider", "Kale düz, fil (mum alevi) çapraz, vezir iki türlü, at L biçiminde gider. Taşa basınca gidebileceği kareler parlar."],
+        ["Rok ve terfi", "Şahı kaleye doğru iki kare götürürsen kale yanına geçer. Son sıraya varan piyon vezire dönüşür."],
+        ["Saatine dikkat", "Saatin yalnız sıra sendeyken işler, süresi biten kaybeder. Hamlesiz kalma ve üç kez aynı konum beraberliktir."],
+      ],
+    },
+    dama: {
+      ad: "Dama",
+      kartlar: [
+        ["Bir kare ileri ya da yana", "Taşlar çapraz ve geri gitmez. Fildişi başlar."],
+        ["Alabiliyorsan almak zorundasın", "Yanındaki rakip taşın arkası boşsa üstünden atlarsın. Birkaç yol varsa en çok taş alan oynanır."],
+        ["Son sıraya varan dama olur", "Dama düz çizgide istediği kadar gider, uzaktaki taşı da alır. İki atlayış arasında geri dönemez."],
+        ["Rakibi taşsız bırak", "Taşı ya da oynayacak yeri kalmayan kaybeder. İki tarafta da tek taş kalırsa berabere biter."],
+      ],
+    },
     blackjack: {
       ad: "Blackjack",
       kartlar: [
@@ -109,6 +129,17 @@
   {#each Array(n) as _, i (i)}<path d="M{12 + i * 36} 100h32L{28 + i * 36} 24Z" fill={i % 2 ? "#8c2f36" : "#e3c78f"} />{/each}
 {/snippet}
 
+<!-- Tahtadan bir parça: 6 × 2 kare; taşlar [harf, sütun, satır], oklar kare ortasından kare ortasına. -->
+{#snippet parca(taslar: [string, number, number][], oklar: [number, number, number, number][], parlak: [number, number][] = [])}
+  <svg viewBox="-3 -3 486 166"><TahtaBoya />
+    {#each Array(12) as _, i (i)}<rect x={(i % 6) * 80} y={Math.floor(i / 6) * 80} width="80" height="80" fill={oyun === "dama" ? "#a87742" : (i + Math.floor(i / 6)) % 2 ? "#7a4a29" : "#e8d3a4"} stroke={oyun === "dama" ? "#5a3517" : "none"} stroke-width="2" />{/each}
+    <rect x="-1" y="-1" width="482" height="162" fill="none" stroke="#e3c270" stroke-width="3" />
+    {#each parlak as [x, y] (`${x}.${y}`)}<circle cx={x * 80 + 40} cy={y * 80 + 40} r="13" fill="#6fdca0" stroke="#0f3a22" stroke-width="2" />{/each}
+    {#each taslar as [h, x, y] (`${x}.${y}`)}<g transform="translate({x * 80 + 40} {y * 80 + 40}) scale(0.94)"><TahtaTas harf={h} /></g>{/each}
+    {#each oklar as [a, b, c, d], j (j)}<path d="M{a * 80 + 40} {b * 80 + 40}L{c * 80 + 40} {d * 80 + 40}" stroke="#ff9a3c" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 14" /><circle cx={c * 80 + 40} cy={d * 80 + 40} r="10" fill="#ff9a3c" stroke="#5a2a08" stroke-width="2" />{/each}
+  </svg>
+{/snippet}
+
 {#snippet resim(i: number)}
   {#if oyun === "okey"}
     {#if i === 0}
@@ -144,6 +175,16 @@
         {@render ucgenler(3)}{@render pul(28, 86, false)}{@render pul(100, 86, false)}<path d="M100 62Q124 24 146 32" fill="none" stroke="#ffe08a" stroke-width="3.5" stroke-dasharray="2 8" stroke-linecap="round" />
       {/if}
     </svg>
+  {:else if oyun === "satranc"}
+    {#if i === 0}{@render parca([["k", 5, 0], ["R", 0, 0], ["Q", 1, 1]], [[0, 0, 4, 0]])}
+    {:else if i === 1}{@render parca([["N", 0, 1], ["R", 3, 0]], [], [[2, 0], [4, 0], [5, 0], [3, 1]])}
+    {:else if i === 2}{@render parca([["K", 2, 0], ["R", 1, 0], ["P", 4, 1], ["Q", 5, 0]], [[4, 1, 4, 0]])}
+    {:else}<span class="saatler"><u class="akan">4:32</u><u>6:10</u></span>{/if}
+  {:else if oyun === "dama"}
+    {#if i === 0}{@render parca([["M", 1, 1], ["M", 4, 1]], [], [[0, 1], [2, 1], [1, 0], [3, 1], [5, 1], [4, 0]])}
+    {:else if i === 1}{@render parca([["M", 0, 1], ["m", 1, 1], ["m", 3, 1]], [[0, 1, 2, 1], [2, 1, 4, 1]])}
+    {:else if i === 2}{@render parca([["D", 0, 1], ["m", 3, 1]], [], [[4, 1], [5, 1]])}
+    {:else}{@render parca([["M", 1, 1], ["M", 2, 0], ["D", 4, 0]], [])}{/if}
   {:else if oyun === "rulet"}
     {#if i === 0}
       <span class="fisler">{#each [["10", "#4f7fc4"], ["50", "#b8322f"], ["100", "#2f8a57"]] as [n, r] (n)}<i class="fis" style:--r={r}>{n}</i>{/each}</span><b class="ok">→</b><span class="sayilar"><u class="k">7</u><u class="s">8<i class="fis kucuk" style:--r="#b8322f">50</i></u><u class="k">9</u></span>
@@ -226,6 +267,11 @@
   .rakip { display: flex; flex-direction: column; align-items: center; font-size: 36px; line-height: 1.15; }
   .rakip small { font: 800 15px var(--f-display); color: #ffe9a8; }
   .r-tavla { background: radial-gradient(ellipse at 50% 30%, #6b3c22, #2c160b); }
+  .r-satranc { background: radial-gradient(ellipse at 50% 30%, #44516b, #1a1f2c); }
+  .r-dama { background: radial-gradient(ellipse at 50% 30%, #7d6a35, #2f240f); }
+  .saatler { display: flex; gap: 14px; }
+  .saatler u { padding: 8px 18px; border-radius: 12px; text-decoration: none; font: 800 26px var(--f-display); color: rgba(255, 255, 255, 0.7); background: rgba(0, 0, 0, 0.35); }
+  .saatler .akan { color: #1b1608; background: linear-gradient(180deg, #f3dc9a, var(--gold)); }
   .r-emlak { background: radial-gradient(ellipse at 50% 30%, #36568c, #15233f); }
   .resim > svg { height: 104px; }
   .yz { font: 800 15px var(--f-display); fill: #ffe08a; }

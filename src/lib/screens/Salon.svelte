@@ -15,6 +15,7 @@
   import Okey101 from "../components/salon/Okey101.svelte";
   import DostKazigi from "../components/salon/DostKazigi.svelte";
   import BlackjackMasasi from "../components/salon/BlackjackMasasi.svelte";
+  import IkiliTahta from "../components/salon/IkiliTahta.svelte";
   import Tavla from "../components/salon/Tavla.svelte";
   import OyunMenusu, { OYUN_ADI, type OyunId } from "../components/salon/OyunMenusu.svelte";
   import OyunSahnesi from "../components/salon/OyunSahnesi.svelte";
@@ -143,7 +144,7 @@
     simge="coin"
     baslik="Altın Salonu'na buyur"
     aciklama="Altın biriktir, şansını dene, arkadaşlarla aynı masaya otur. Altın oyun parasıdır; gerçek para değildir."
-    ozellikler={["Saatlik, günlük ve haftalık altın ödülü", "Yazı tura, Malikâne Slotu, blackjack", "Arkadaşlarla poker, okey, 101, tavla, rulet ve emlak masaları"]}
+    ozellikler={["Saatlik, günlük ve haftalık altın ödülü", "Yazı tura, Malikâne Slotu, blackjack", "Arkadaşlarla poker, okey, tavla, satranç, dama, rulet ve emlak masaları"]}
   />
 {:else}
   <div class="salon">
@@ -227,6 +228,7 @@
         {:else if oyun === "bjmasa"}<BlackjackMasasi bind:altin={o.altin} {masaNo} git={ac} />
         {:else if oyun === "kazik"}<DostKazigi bind:altin={o.altin} {masaNo} git={ac} />
         {:else if oyun === "okey101"}<Okey101 bind:altin={o.altin} {masaNo} git={ac} />
+        {:else if oyun === "satranc" || oyun === "dama"}{#key oyun}<IkiliTahta {oyun} bind:altin={o.altin} {masaNo} git={ac} />{/key}
         {:else if oyun === "tavla"}<Tavla bind:altin={o.altin} {masaNo} git={ac} />
         {:else if oyun === "rulet"}<Rulet bind:altin={o.altin} {masaNo} git={ac} />
         {:else}<Emlak bind:altin={o.altin} {masaNo} git={ac} />{/if}

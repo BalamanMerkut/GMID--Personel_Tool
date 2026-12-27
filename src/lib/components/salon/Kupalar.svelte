@@ -14,6 +14,7 @@
   const SIMGE: Record<string, [IconName, string]> = {
     masa: ["users", "#5cc08a"],
     kazik: ["users", "#c9566c"],
+    zeka: ["book", "#d9b98a"],
     "ilk-duello": ["dice", "#e06a5a"],
     "yazi-tura": ["coin", "#e3c270"],
     slot: ["sparkle", "#ff9a4a"],

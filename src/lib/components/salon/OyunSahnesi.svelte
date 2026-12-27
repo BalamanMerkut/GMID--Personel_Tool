@@ -29,8 +29,8 @@
 <div class="sahne-tam t-{tema}" use:disari bind:this={kutu} tabindex="-1" role="region" aria-label={ad}>
   <div class="zemin" aria-hidden="true">
     {#if tema === "slot"}<i class="perde sol"></i><i class="perde sag"></i><i class="sacak"></i>{/if}
-    {#if tema === "yazitura"}<i class="ates"></i>{/if}
-    {#if tema === "okey" || tema === "okey101" || tema === "tavla" || tema === "blackjack" || tema === "bjmasa" || tema === "kazik" || tema === "poker"}<i class="lamba"></i>{/if}
+    {#if tema === "yazitura" || tema === "satranc"}<i class="ates"></i>{/if}
+    {#if tema === "okey" || tema === "okey101" || tema === "tavla" || tema === "satranc" || tema === "dama" || tema === "blackjack" || tema === "bjmasa" || tema === "kazik" || tema === "poker"}<i class="lamba"></i>{/if}
     {#if tema === "emlak"}
       <svg viewBox="0 0 1200 240" preserveAspectRatio="xMidYMax slice"><path d="M0 240V170h60v-22h14v22h30v-60l26-34 26 34v60h70v-90h12v-16h12v16h16V74h12v16h16V74h12v16h12v90h90v-40h18v-14h14v14h20v-14h14v14h18v40h120V96l40-48 40 48v84h60v-30h14v-14h12v14h18v-14h12v14h14v30h90V84h12V68h12v16h16V68h12v16h16V68h12v16h12v86H1200V240Z" /></svg>
     {/if}
@@ -49,7 +49,7 @@
   .ic :global(.panel) { background: rgba(14, 15, 18, 0.78); }
   .t-emlak .ic { width: min(1760px, 100%); }
   /* Bilgi satırı geri düğmesiyle aynı hizada: masaya daha çok yer kalır. */
-  .t-okey .ic, .t-okey101 .ic, .t-bjmasa .ic, .t-kazik .ic, .t-tavla .ic, .t-poker .ic, .t-rulet .ic { width: min(1560px, 100%); }
+  .t-okey .ic, .t-okey101 .ic, .t-bjmasa .ic, .t-kazik .ic, .t-tavla .ic, .t-satranc .ic, .t-dama .ic, .t-poker .ic, .t-rulet .ic { width: min(1560px, 100%); }
   .ic:has(:global(.ust)) { justify-content: flex-start; padding-top: 16px; padding-bottom: 16px; gap: 12px; }
   .ic :global(.ust) { padding-left: 122px; min-height: 42px; }
   /* Masa + yanındaki panel (yeni masa ayarları, açık masalar). Panel masanın üstüne hiç binmez. */
@@ -85,6 +85,9 @@
   .t-okey, .t-okey101 { --z: radial-gradient(ellipse 70% 60% at 50% 38%, #6b4524, #38220f 60%, #1a0f07); }
   .t-kazik { --z: radial-gradient(ellipse 75% 65% at 50% 38%, #5a2a1c, #2b120d 60%, #120706); }
   .t-tavla { --z: radial-gradient(ellipse 70% 60% at 50% 40%, #5c2f1c, #2d150b 60%, #140905); }
+  /* Kütüphane: iki yanda loş kitap rafları, altta şöminenin ışığı. */
+  .t-satranc { --z: linear-gradient(90deg, rgba(18, 10, 5, 0.62), #1b110a 26% 74%, rgba(18, 10, 5, 0.62)), repeating-linear-gradient(180deg, #2a180c 0 3px, #120a05 3px 12px, rgba(0, 0, 0, 0.55) 12px 30px, transparent 46px 128px), repeating-linear-gradient(90deg, #0d0704 0 2px, #45211d 2px 20px, #0d0704 20px 22px, #24352f 22px 35px, #0d0704 35px 37px, #4d371d 37px 59px, #0d0704 59px 61px, #272d3d 61px 74px, #0d0704 74px 76px, #42241a 76px 97px, #5a4a30 97px 107px), #120a05; }
+  .t-dama { --z: radial-gradient(ellipse 70% 60% at 50% 40%, #4d3a1c, #2a1c0c 60%, #140c05); }
   .lamba { position: absolute; left: 50%; top: -12vh; width: 90vw; height: 80vh; margin-left: -45vw; background: radial-gradient(ellipse 50% 60% at 50% 0, rgba(255, 224, 150, 0.26), transparent 75%); }
   .t-rulet { --z: radial-gradient(ellipse 75% 65% at 50% 35%, #4d1620, #260a10 62%, #100508); }
   .t-emlak { --z: radial-gradient(1.5px 1.5px at 12% 18%, #fff, transparent), radial-gradient(1.5px 1.5px at 31% 9%, #ffe9b0, transparent), radial-gradient(1.5px 1.5px at 58% 14%, #fff, transparent), radial-gradient(1.5px 1.5px at 77% 7%, #fff, transparent), radial-gradient(1.5px 1.5px at 91% 20%, #ffe9b0, transparent), linear-gradient(180deg, #0a1730, #14284d 55%, #1c3157); }

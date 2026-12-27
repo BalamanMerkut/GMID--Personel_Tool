@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 378, tarih: "2026-12-27", baslik: "Satranç ve dama", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Altın Salonu'na satranç geldi: arkadaşınla ya da üç seviyeli bilgisayara karşı.", git: "salon:satranc" },
+      { yazi: "Türk daması da geldi; alınacak taş varsa kendiliğinden parlar.", git: "salon:dama" },
+      { yazi: "Taşlar malikânenin takımı: kale kule, fil mum alevi, piyon papyonlu uşak." },
+    ],
+  },
+  {
     v: 377, tarih: "2026-12-27", baslik: "Dost Kazığı", nerede: "uygulama",
     maddeler: [
       { yazi: "Dost Kazığı geldi: eşini bulan kartları toplar, kazığı istediği rakibine atar; 2-4 kişi, boş yerlere bilgisayar oturur", git: "salon:kazik" },
