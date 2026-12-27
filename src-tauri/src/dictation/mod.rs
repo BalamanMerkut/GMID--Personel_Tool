@@ -465,6 +465,12 @@ pub fn apply(app: &AppHandle) {
         std::thread::spawn(move || app2.state::<Dictation>().engine.shutdown());
         return;
     }
+    // Kapatılıp yeniden açıldı ya da model değişti: ilk tuşta yükleme beklenmesin.
+    #[cfg(windows)]
+    if d.hook.load(Ordering::SeqCst) {
+        let app2 = app.clone();
+        std::thread::spawn(move || onceden_yukle(&app2));
+    }
     // Gösterge penceresi önceden hazır olsun: ilk dikte gecikmeli görünmesin.
     crate::overlay::prepare_osd(app);
     #[cfg(windows)]
@@ -485,47 +491,50 @@ pub fn apply(app: &AppHandle) {
         let app4 = app.clone();
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_secs(20));
-            let d = app4.state::<Dictation>();
-            let preload = app4
-                .state::<Db>()
-                .setting_json::<bool>(PRELOAD_KEY)
-                .unwrap_or(true);
-            if preload && d.enabled.load(Ordering::SeqCst) && !crate::panel::foreground_fullscreen()
-            {
-                warm_up(&app4);
+            // Önde tam ekran bir şey varsa o kapanınca (eskiden o oturumda hiç yüklenmiyordu).
+            while crate::panel::foreground_fullscreen() {
+                std::thread::sleep(std::time::Duration::from_secs(10));
             }
+            onceden_yukle(&app4);
         });
-        // Uzun süre kullanılmayan sunucular kapanır.
+        // Uzun süre kullanılmayan sunucular, bellek darsa kapanır.
         let app3 = app.clone();
         std::thread::spawn(move || {
             let mut oyun: Option<std::time::Instant> = None;
             // Model oyun için bellekten atıldıysa oyun bitince yeniden hazırlanır.
             let mut geri_yukle = false;
+            let mut cokus: Option<std::time::Instant> = None;
             loop {
                 std::thread::sleep(std::time::Duration::from_secs(20));
                 let d = app3.state::<Dictation>();
                 if crate::panel::oyun_acik(&app3) {
                     let basla = *oyun.get_or_insert_with(std::time::Instant::now);
-                    if d.engine.stop_if_idle(Some(basla.elapsed())) {
+                    if d.engine
+                        .stop_if_idle(Some(basla.elapsed()), crate::oyunda::etkin())
+                    {
                         crate::log!("Sesle yazma: oyun açık, model bellekten atıldı");
                         geri_yukle = true;
                     }
                     continue;
                 }
-                // Oyun ekran kartını doldurduğu için hafif model yüklendiyse seçilen model geri gelsin.
-                if oyun.take().is_some() && d.engine.hafif_model() {
-                    d.engine.shutdown();
+                if oyun.take().is_some() {
+                    // Oyun ekran kartını doldurduğu için hafif model yüklendiyse seçilen model geri gelsin.
+                    if d.engine.hafif_model() {
+                        d.engine.shutdown();
+                    }
+                    // GMID oyun açıkken başladıysa model hiç yüklenmemiştir: oyun bitince o da yüklenir.
                     geri_yukle = true;
                 }
-                d.engine.stop_if_idle(None);
-                if std::mem::take(&mut geri_yukle)
-                    && d.enabled.load(Ordering::SeqCst)
-                    && app3
-                        .state::<Db>()
-                        .setting_json::<bool>(PRELOAD_KEY)
-                        .unwrap_or(true)
-                {
-                    warm_up(&app3);
+                d.engine.stop_if_idle(None, false);
+                // Sunucu kendiliğinden kapandıysa (uyku, sürücü yenilenmesi) tuşa basılmadan geri gelsin;
+                // hep çöküyorsa on dakikada bir denenir.
+                if d.engine.cokmus() && !cokus.is_some_and(|t| t.elapsed().as_secs() < 600) {
+                    cokus = Some(std::time::Instant::now());
+                    crate::log!("Sesle yazma: Whisper sunucusu kapanmış, yeniden açılıyor");
+                    geri_yukle = true;
+                }
+                if std::mem::take(&mut geri_yukle) {
+                    onceden_yukle(&app3);
                 }
             }
         });
@@ -565,6 +574,21 @@ fn paused_for_game(app: &AppHandle) -> bool {
         .setting_json::<bool>(OFF_IN_GAME_KEY)
         .unwrap_or(false)
         && !app.state::<crate::games::Games>().running_ids().is_empty()
+}
+
+/// Sesle yazma açıksa ve "Açılışta hazırla" seçiliyse modeli yükler; oyun açıkken yüklenmez.
+#[cfg(windows)]
+fn onceden_yukle(app: &AppHandle) {
+    let istenir = app
+        .state::<Db>()
+        .setting_json::<bool>(PRELOAD_KEY)
+        .unwrap_or(true);
+    if istenir
+        && app.state::<Dictation>().enabled.load(Ordering::SeqCst)
+        && !crate::panel::oyun_acik(app)
+    {
+        warm_up(app);
+    }
 }
 
 /// Modelleri önceden yükler ve bekler (açılış, oyun sonrası, ayarlar ekranındaki "Hazırla" düğmesi).
@@ -612,6 +636,10 @@ fn hazir_olunca(app: &AppHandle) {
             return;
         }
     }
+    crate::log!(
+        "Sesle yazma: tuşa basıldı, model hazır değil ({})",
+        app.state::<Dictation>().engine.neden_hazir_degil(&cfg)
+    );
     crate::overlay::dictation_view(app, "notready", 0);
     let app2 = app.clone();
     let yukleme = std::thread::spawn(move || warm_up_key(&app2));

@@ -966,3 +966,8 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 - [ ] Bir arkadaşınla satranç masası aç: hamleler iki tarafta da akıcı mı, saat doğru işliyor mu.
 - [ ] Bilgisayarın Zor seviyesi sana göre yeterince zor mu, Kolay gerçekten kolay mı.
 - [ ] Damada bir taşla iki üç taş birden al: sıçramalar anlaşılıyor mu.
+
+## v0.379 · Sesle yazma hep hazır (v0.379; uygulama)
+
+- [ ] Bilgisayarı yarım saatten uzun kullanıp hiç dikte yapmadan Ctrl+Alt'a bas: "Model yükleniyor" demeden dinliyor mu?
+- [ ] Oyundayken birkaç kez aralıklı sesle yaz: her seferinde yeniden yüklenmeden çalışıyor mu, FPS aynı mı?

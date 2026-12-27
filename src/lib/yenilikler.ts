@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 379, tarih: "2026-12-27", baslik: "Sesle yazma hep hazır", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Ctrl+Alt'a basınca sık sık \"Model yükleniyor\" yazmıyor: model, bellekte yer olduğu sürece boştayken de oyunda da hazır bekler", git: "settings/ses" },
+      { yazi: "Oyun bitince ya da sesle yazmayı kapatıp açınca model kendiliğinden yüklenir, ilk basışı beklemez" },
+    ],
+  },
+  {
     v: 378, tarih: "2026-12-27", baslik: "Satranç ve dama", nerede: "uygulama",
     maddeler: [
       { yazi: "Altın Salonu'na satranç geldi: arkadaşınla ya da üç seviyeli bilgisayara karşı.", git: "salon:satranc" },

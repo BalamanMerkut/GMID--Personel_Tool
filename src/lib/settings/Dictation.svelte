@@ -225,8 +225,8 @@
       <div>
         <b>Açılışta hazırla</b>
         <span class="sub small">
-          GMID açıldıktan biraz sonra model arka planda yüklenir; ilk dikte beklemez.<Bilgi>Model bellekte birkaç GB yer tutar. Oyun açıkken 5 dakika,
-          oyun yokken yarım saat kullanılmazsa bellekten atılır; sonraki basışta birkaç saniyede geri yüklenir.</Bilgi></span>
+          GMID açıldıktan biraz sonra model arka planda yüklenir; ilk dikte beklemez.<Bilgi>Model bellekte birkaç GB yer tutar ama boştayken bilgisayarı yormaz: yer
+          olduğu sürece hazır bekler. Yalnız bellek daralırsa (çoğunlukla ağır bir oyunda) atılır, oyun bitince kendiliğinden geri yüklenir.</Bilgi></span>
       </div>
       <Switch label="Açılışta hazırla" checked={preload} onchange={(v) => ((preload = v), void setJson("dictation.preload", v))} />
     </div>

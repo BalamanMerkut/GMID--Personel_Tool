@@ -269,17 +269,19 @@ pub fn tam_ekran_oyun() -> Option<u32> {
     None
 }
 
-/// Öndeki pencere başlık çubuklu ve büyütülmüş mü: görev çubuğu olmayan ekranda sıradan pencere de bütün ekranı
-/// kaplar, oyun sayılmasın.
+/// Öndeki pencere kenarından boyutlanabilen ve büyütülmüş bir program penceresi mi: görev çubuğu olmayan (ya da
+/// gizlenen) ekranda bütün ekranı kaplar, oyun sayılmasın. Başlık çubuğunu kendi çizen programlarda `WS_CAPTION`
+/// bulunmayabilir, `WS_THICKFRAME` bulunur.
 #[cfg(windows)]
 fn buyutulmus() -> bool {
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetForegroundWindow, GetWindowLongPtrW, IsZoomed, GWL_STYLE, WS_CAPTION,
+        GetForegroundWindow, GetWindowLongPtrW, IsZoomed, GWL_STYLE, WS_CAPTION, WS_THICKFRAME,
     };
     unsafe {
         let h = GetForegroundWindow();
+        let bicim = GetWindowLongPtrW(h, GWL_STYLE) as u32;
         IsZoomed(h).as_bool()
-            && GetWindowLongPtrW(h, GWL_STYLE) as u32 & WS_CAPTION.0 == WS_CAPTION.0
+            && (bicim & WS_CAPTION.0 == WS_CAPTION.0 || bicim & WS_THICKFRAME.0 != 0)
     }
 }
 

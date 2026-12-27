@@ -23,11 +23,13 @@ const LLAMA_RELEASES: &str = "https://api.github.com/repos/ggml-org/llama.cpp/re
 pub const LLM_FILE: &str = "google_gemma-3-4b-it-Q4_K_M.gguf";
 const LLM_URL: &str =
     "https://huggingface.co/bartowski/google_gemma-3-4b-it-GGUF/resolve/main/google_gemma-3-4b-it-Q4_K_M.gguf";
-/// Oyun açıkken kullanılmayan sunucular bu süreden sonra kapanır (ekran kartı belleği oyuna kalsın).
+/// Oyun açıkken ve bellek darken kullanılmayan sunucular bu süreden sonra kapanır (ekran kartı belleği oyuna kalsın).
 pub const IDLE_STOP_GAME: Duration = Duration::from_secs(5 * 60);
-/// Oyun yokken de model birkaç GB yer tutar: bir süre kullanılmayınca atılır. Sonraki dikte onu konuşma
-/// sürerken yeniden yükler (birkaç saniye).
+/// Oyun yokken bellek darsa bu kadar kullanılmayınca atılır. Yer varsa model hep hazır durur (`yer_bol`): her
+/// atılış, sonraki tuşta "Model yükleniyor" demektir.
 pub const IDLE_STOP: Duration = Duration::from_secs(30 * 60);
+/// Belleğe en sık bu kadar arayla bakılır (oyunda da çalışır, yük olmasın).
+const BELLEK_ARASI: Duration = Duration::from_secs(60);
 
 /// Sesli komutların sunucusu bu kadar süre konuşma duymayınca kapanır (yeniden açılması 1-2 sn).
 const KOMUT_BOS: Duration = Duration::from_secs(5 * 60);
@@ -113,6 +115,17 @@ fn kapanmali(bos: Duration, oyun: Option<Duration>) -> bool {
     }
 }
 
+/// Boştaki model yerinde kalabilir mi? Boştaki sunucu işlem yapmaz, yalnız bellek tutar: başkasına yetecek kadar
+/// yer varken atmak bir şey kazandırmaz. `kartta`: ekran kartında duran bir model var. `ram` ve `kart`: boş ve
+/// toplam MB; okunamayan bellek dar sayılır.
+fn yer_bol(kartta: bool, oyunda: bool, ram: Option<(u64, u64)>, kart: Option<(u64, u64)>) -> bool {
+    let ram_bol = ram.is_some_and(|(bos, _)| bos >= if oyunda { 3072 } else { 2048 });
+    // Oyun, sahne değişince daha çok ekran kartı belleği ister: ona pay bırakılır.
+    let kart_bol =
+        kart.is_some_and(|(bos, toplam)| bos >= if oyunda { (toplam / 6).max(2048) } else { 1024 });
+    ram_bol && (!kartta || kart_bol)
+}
+
 /// İki ayrı sunucu yeri var: ekran kartındaki (seçilen model) ve işlemcideki (her zaman hafif bir model).
 /// Ekran kartının ilk hazırlığı dakikalar sürebilir; dikte onu hiç yarıda kesmez ve sonuna kadar beklemez,
 /// bu sürede işlemcideki hafif modelle yazar.
@@ -125,6 +138,8 @@ pub struct Ic {
     komut: Mutex<Option<Server>>,
     komut_son: Mutex<Option<Instant>>,
     last_used: Mutex<Option<Instant>>,
+    /// Belleğe en son ne zaman bakıldı ve yer vardı.
+    yer_vardi: Mutex<Option<Instant>>,
     /// NVIDIA sürümü çalışmadıysa nedeni (işlemciye geçildi).
     pub gpu_failed: Mutex<Option<String>>,
     /// Ne zaman başarısız oldu: bir süre sonra ekran kartı yeniden denenir (oyun ekran kartı belleğini
@@ -192,9 +207,26 @@ fn kilit_en_cok<T>(m: &Mutex<T>, sure: Duration) -> Option<MutexGuard<'_, T>> {
             Ok(g) => return Some(g),
             Err(TryLockError::Poisoned(e)) => return Some(e.into_inner()),
             Err(TryLockError::WouldBlock) if start.elapsed() >= sure => return None,
-            Err(TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(50)),
+            Err(TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(1)),
         }
     }
+}
+
+/// Kısa bir bakış için kilit: başka bir sorgunun (ayarlar ekranı, sesli komut) milisaniyelik tutuşu "model yok"
+/// sanılmasın; gerçekten yüklenen model de beklenmez.
+fn kisa_kilit<T>(m: &Mutex<T>) -> Option<MutexGuard<'_, T>> {
+    kilit_en_cok(m, Duration::from_millis(80))
+}
+
+/// Ana bellek (boş, toplam) MB.
+fn ana_bellek() -> Option<(u64, u64)> {
+    #[cfg(windows)]
+    {
+        const MB: u64 = 1024 * 1024;
+        crate::perf::bellek().map(|(dolu, toplam)| (toplam.saturating_sub(dolu) / MB, toplam / MB))
+    }
+    #[cfg(not(windows))]
+    None
 }
 
 fn free_port() -> Result<u16, String> {
@@ -515,15 +547,59 @@ impl Ic {
         *kilit(&self.last_used) = Some(Instant::now());
     }
 
-    /// Uzun süre kullanılmadıysa sunucuları kapatır (arka plan zamanlayıcısı çağırır). `oyun`: oyun ne
-    /// zamandır açık. Bir şey kapandıysa `true`.
-    pub fn stop_if_idle(&self, oyun: Option<Duration>) -> bool {
+    /// Uzun süre kullanılmadıysa ve bellek darsa sunucuları kapatır (arka plan zamanlayıcısı çağırır). `oyun`:
+    /// oyun ne zamandır açık. `hep`: belleğe bakmadan kapat ("En hafif" kipi). Bir şey kapandıysa `true`.
+    pub fn stop_if_idle(&self, oyun: Option<Duration>, hep: bool) -> bool {
         let bos = kilit(&self.last_used).map(|t| t.elapsed());
         if !self.acik_sunucu() || !bos.is_some_and(|b| kapanmali(b, oyun)) {
             return false;
         }
+        if !hep {
+            if kilit(&self.yer_vardi).is_some_and(|t| t.elapsed() < BELLEK_ARASI) {
+                return false;
+            }
+            let kartta = [&self.kart, &self.llama]
+                .iter()
+                .any(|m| kisa_kilit(m).is_some_and(|g| g.is_some()));
+            let ram = ana_bellek();
+            let kart = kartta.then(crate::perf::ekran_bellegi).flatten();
+            if yer_bol(kartta, oyun.is_some(), ram, kart) {
+                *kilit(&self.yer_vardi) = Some(Instant::now());
+                return false;
+            }
+            crate::log!(
+                "Sesle yazma: bellek dar (boş/toplam MB: ana {ram:?}, ekran kartı {kart:?}), boştaki model atılıyor"
+            );
+        }
+        *kilit(&self.yer_vardi) = None;
         self.shutdown();
         true
+    }
+
+    /// Yazacak sunucu kendi kendine kapanmış mı (çökme, sürücü yenilenmesi, uyku)? Biz kapattıysak `false`.
+    pub fn cokmus(&self) -> bool {
+        let bak = |m: &Mutex<Option<Server>>| kisa_kilit(m)?.as_mut().map(Server::alive);
+        match (bak(&self.kart), bak(&self.islemci)) {
+            (Some(true), _) | (_, Some(true)) => false,
+            (kart, islemci) => kart.is_some() || islemci.is_some(),
+        }
+    }
+
+    /// "Model yükleniyor" neden gösterildi (günlük için).
+    pub fn neden_hazir_degil(&self, cfg: &WhisperCfg) -> String {
+        if self.kart_hazirlaniyor() {
+            return "ekran kartında yükleniyor".into();
+        }
+        if self.cokmus() {
+            return "Whisper sunucusu kendiliğinden kapanmış".into();
+        }
+        match kisa_kilit(&self.kart) {
+            None => "yer meşgul".into(),
+            Some(g) => match g.as_ref() {
+                Some(s) => format!("yüklü olan {}, istenen {}", s.key, kart_anahtari(cfg)),
+                None => "bellekte model yok".into(),
+            },
+        }
     }
 
     /// Bir Whisper sunucusu çalışıyor mu (model bellekte)?
@@ -587,7 +663,11 @@ impl Ic {
 
     /// Ekran kartındaki sunucu bu istek için hazırsa adresi (beklemez).
     fn kart_hazir(&self, anahtar: &str) -> Option<u16> {
-        let mut g = self.kart.try_lock().ok()?;
+        let mut g = if self.kart_hazirlaniyor() {
+            self.kart.try_lock().ok()?
+        } else {
+            kisa_kilit(&self.kart)?
+        };
         let s = g.as_mut()?;
         (s.key == anahtar && s.alive()).then_some(s.port)
     }
@@ -637,6 +717,8 @@ impl Ic {
             Ok(s) => {
                 let port = s.port;
                 *guard = Some(s);
+                // Kapanış sürerken hazır model "yok" görünmesin.
+                drop(guard);
                 // İki kopya birden bellekte durmasın. O an yazan bir istek kesilirse kartta yeniden denenir.
                 let yedek = self.islemci.try_lock().ok().and_then(|mut g| g.take());
                 if let Some(y) = yedek {
@@ -789,10 +871,7 @@ impl Ic {
     /// Konuşmaya başlanabilir mi: bu ayarla yazacak bir sunucu bellekte hazır. Beklemez.
     pub fn yazabilir(&self, cfg: &WhisperCfg) -> bool {
         self.kart_hazir(&kart_anahtari(cfg)).is_some()
-            || self
-                .islemci
-                .try_lock()
-                .is_ok_and(|mut g| g.as_mut().is_some_and(|s| s.alive()))
+            || kisa_kilit(&self.islemci).is_some_and(|mut g| g.as_mut().is_some_and(|s| s.alive()))
     }
 
     /// Ekran kartını hemen yeniden denesin ("Hazırla" düğmesi, ekran kartı anahtarı).
@@ -936,7 +1015,7 @@ impl Ic {
     /// Çalışan sunucunun modeli ve kartı. Yüklenen beklenmez: durum sorgusu takılmasın.
     pub fn running(&self) -> Option<Running> {
         [&self.kart, &self.islemci].iter().find_map(|m| {
-            let mut g = m.try_lock().ok()?;
+            let mut g = kisa_kilit(m)?;
             let s = g.as_mut()?;
             s.alive().then(|| s.bilgi.clone())
         })
@@ -1696,6 +1775,84 @@ mod tests {
         // Oyunda kullanıldı: beş dakika hazır kalır.
         assert!(!kapanmali(s(100), Some(s(1000))));
         assert!(kapanmali(s(301), Some(s(1000))));
+    }
+
+    #[test]
+    fn yer_varken_model_atilmaz() {
+        let ram = Some((9000, 32_000));
+        // 12 GB kart, model yüklü, 8 GB boş: oyun yokken de oyunda da kalır.
+        assert!(yer_bol(true, false, ram, Some((8000, 12_282))));
+        assert!(yer_bol(true, true, ram, Some((8000, 12_282))));
+        // Oyun kartı doldurdu: atılır. Aynı boşluk masaüstünde yeter.
+        assert!(!yer_bol(true, true, ram, Some((1500, 12_282))));
+        assert!(yer_bol(true, false, ram, Some((1500, 12_282))));
+        assert!(!yer_bol(true, false, ram, Some((700, 8192))));
+        // 24 GB kartta oyuna daha büyük pay.
+        assert!(!yer_bol(true, true, ram, Some((3000, 24_564))));
+        // Ana bellek darsa kart boş da olsa atılır; model işlemcideyse karta bakılmaz.
+        assert!(!yer_bol(
+            true,
+            false,
+            Some((900, 16_000)),
+            Some((8000, 12_282))
+        ));
+        assert!(yer_bol(false, true, ram, None));
+        assert!(!yer_bol(false, true, Some((2500, 8000)), None));
+        // Okunamıyorsa eskisi gibi: atılır.
+        assert!(!yer_bol(true, false, ram, None) && !yer_bol(false, false, None, None));
+    }
+
+    /// Model yüklüyken ayarlar ekranı ve sesli komut da aynı anda soruyor: hiçbir soru "yüklü değil" dememeli.
+    #[test]
+    #[cfg(unix)]
+    fn yuklu_model_hep_yuklu_gorunur() {
+        let e = Engine::default();
+        let cfg = WhisperCfg {
+            model: "turbo".into(),
+            lang: "tr".into(),
+            gpu: true,
+            oyunda: false,
+            hizli: false,
+        };
+        *kilit(&e.kart) = Some(Server {
+            child: Command::new("sleep").arg("60").spawn().unwrap(),
+            port: 1,
+            key: kart_anahtari(&cfg),
+            bilgi: Running::default(),
+            hafif: false,
+        });
+        let dur = AtomicBool::new(false);
+        let (mut soru, mut eski, mut yanlis) = (0, 0, 0);
+        std::thread::scope(|s| {
+            for _ in 0..3 {
+                s.spawn(|| {
+                    while !dur.load(Ordering::Relaxed) {
+                        e.running();
+                        e.hafif_model();
+                        // Gerçekte saniyede birkaç kez sorulur; burada binlerce.
+                        std::thread::sleep(Duration::from_micros(100));
+                    }
+                });
+            }
+            let basla = Instant::now();
+            while basla.elapsed() < Duration::from_millis(400) {
+                soru += 1;
+                eski += usize::from(e.kart.try_lock().is_err());
+                yanlis += usize::from(!e.yazabilir(&cfg));
+            }
+            dur.store(true, Ordering::Relaxed);
+        });
+        println!("{soru} soru: eski yol {eski}, yeni yol {yanlis} kez yanlış \"yüklü değil\" dedi");
+        assert_eq!(yanlis, 0);
+        assert!(!e.cokmus());
+        // Kendiliğinden kapanan fark edilir, bizim kapattığımız çökme sayılmaz.
+        let _ = kilit(&e.kart).as_mut().unwrap().child.kill();
+        let _ = kilit(&e.kart).as_mut().unwrap().child.wait();
+        assert!(e.cokmus() && !e.yazabilir(&cfg));
+        assert!(e.neden_hazir_degil(&cfg).contains("kendiliğinden"));
+        kilit(&e.kart).take();
+        assert!(!e.cokmus());
+        assert_eq!(e.neden_hazir_degil(&cfg), "bellekte model yok");
     }
 
     #[test]
