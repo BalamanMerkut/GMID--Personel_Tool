@@ -68,7 +68,7 @@
         ["Kazığı rakibine at", "Topladıklarını kartınla birlikte seçtiğin rakibin önüne koyarsın. Aynısı yoksa bir kartını ortaya bırakırsın."],
         ["Önündekini başkasına geçir", "Önünde en üstte duran kazığın aynısı elindeyse, üstüne ekleyip başkasına atarsın."],
         ["En az puan kazanır", "Önünde kalan kartlar puan yazar: 3'lü 30, vale 20, as, kız ve papaz 10, ötekiler sayısı kadar."],
-        ["Iskartalı masa", "Ortaya bırakılan kart öncekinin üstüne konur. Yalnız en üstteki görünür ve toplanır, alttakiler kapalı kalır."],
+        ["Iskartalı masa", "Ortada 4 açık kart durur, eşi olmayan kart yandaki ıskartaya atılır. Kazığı tek yerden alırsın. Hiç kazık yemeyen −100 alır."],
         ["Eşli masa", "Karşında oturan eşindir. Kazık yalnız rakiplere atılır, ikinizin puanı toplanır, az olan takım kazanır."],
       ],
     },

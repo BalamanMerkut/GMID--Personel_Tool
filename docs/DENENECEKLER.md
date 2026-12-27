@@ -1002,3 +1002,9 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 
 - [ ] GMID'i güncelledikten sonra 1-2 dk bekle, konuşurken klip al: ses görüntüyle aynı anda mı?
 - [ ] Klip baştan sona aynı ekranı mı gösteriyor?
+
+## v0.386 · Iskartalı Dost Kazığı ve hediyelerin yeri
+
+- [ ] Iskartalı masada 4 açık kart ve yanında ayrı ıskarta yığını var mı, kurallar arkadaşlarının bildiği gibi mi?
+- [ ] Aynı kart birkaç yerdeyken önce yer, sonra kişi seçiliyor mu?
+- [ ] Hediye gönderince bardak masanın köşesine konuyor mu?

@@ -179,6 +179,7 @@
         {@const net = (x.net ?? 0) - (o.asama === "sonuc" && !sonuclar && e ? e.odeme - e.bahis : 0)}
         {@const s = sonuclar && e?.sonuc ? SONUC[e.sonuc] : null}
         <div class="koltuk k{i}" data-koltuk={x.koltuk?.kullanici ?? undefined} class:sira={o.asama === "oyun" && o.sira === i} class:ben={ben === i} class:sonuk={o.asama !== "bahis" && !e}>
+          {#if x.koltuk}<MasaHediye kisi={x.koltuk.kullanici} ad={x.koltuk.ad} boy={48} stil="position:absolute;left:calc(50% + 74px);bottom:58px" />{/if}
           <div class="alan">
             {#if e?.kartlar.length}
               <div class="kartlar" class:batti={e.deger > 21}>{#each e.kartlar as k, j (j + ":" + k)}<IskambilKart kart={k} i={j} />{/each}</div>
@@ -192,7 +193,6 @@
           {#if x.koltuk}
             <div class="kisi">
               <Avatar kisi={{ id: x.koltuk.kullanici ?? `k${i}`, ad: x.koltuk.ad, avatar: x.koltuk.avatar }} boy={34} nokta={false} />
-              <MasaHediye kisi={x.koltuk.kullanici} stil="position:absolute;top:50%;translate:0 -50%;left:calc(100% + 8px)" />
               <span class="kisi-tx"><b>{x.koltuk.ad}</b><small class:arti={net > 0} class:eksi={net < 0}>{o.asama === "bahis" && e ? (e.hazir ? "Hazır" : "Bahis koydu") : net ? `${net > 0 ? "+" : "−"}${sayi(Math.abs(net))}` : "Masada"}</small></span>
               {#if o.asama === "oyun" && o.sira === i && kalan >= 0}<span class="sure" style:width="{Math.min(100, (kalan / o.sure) * 100)}%"></span>{/if}
             </div>
@@ -269,7 +269,7 @@
   .cubuk i { display: block; height: 100%; background: var(--gold); transition: width 0.25s linear; }
 
   .koltuklar { position: relative; width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-  .koltuk { border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; }
+  .koltuk { position: relative; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; }
   .koltuk.k0, .koltuk.k3 { translate: 0 -44px; }
   .koltuk.sonuk { opacity: 0.6; }
   .alan { position: relative; display: grid; place-items: center; min-height: calc(var(--k) * 1.42); min-width: calc(var(--k) * 1.6); }

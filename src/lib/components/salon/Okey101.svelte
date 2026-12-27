@@ -83,6 +83,8 @@
   const ben = $derived(oda?.ben ?? null);
   const taban = $derived(ben ?? 0);
   // Göreli yer: 0 ben (alt), 1 sağ, 2 karşı, 3 sol.
+  /** Hediyeler köşedeki taş yığınlarının iç yanında, herkesin sol elinin tarafında durur (`--yan`: yan sütunun eni). */
+  const HEDIYE_YERI = ["left:calc(var(--yan) + 34px);bottom:16px", "right:calc(var(--yan) + 34px);bottom:16px", "right:calc(var(--yan) + 34px);top:16px", "left:calc(var(--yan) + 34px);top:16px"];
   const kim = (rel: number) => (oda ? oda.oyuncular[(taban + rel) % 4] : null);
   const suruyor = $derived(oda?.asama === "oyun" || oda?.asama === "ara");
   const siram = $derived(!!oda && oda.asama === "oyun" && ben !== null && oda.sira === ben);
@@ -199,7 +201,6 @@
   <div class="kisi r{rel}" data-koltuk={o?.koltuk?.kullanici ?? undefined} class:sira={oda?.asama === "oyun" && oda.sira === i} style:--kr={KOLTUK_RENK[i]}>
     {#if o?.koltuk}
       <span class="kisi-av">{#if o.koltuk.bot}<span class="bot">🤖</span>{:else}<Avatar kisi={{ id: o.koltuk.kullanici ?? `k${i}`, ad: o.koltuk.ad, avatar: o.koltuk.avatar }} boy={42} nokta={false} />{/if}</span>
-      <MasaHediye kisi={o.koltuk.kullanici} stil="position:absolute;top:50%;translate:0 -50%;{rel === 1 ? "right" : "left"}:calc(100% + 10px)" />
       <div class="kisi-tx">
         <b>{o.koltuk.ad}</b>
         {#if oda?.el_no}<span><strong title="Toplam puan (az olan kazanır)">{sayiYaz(o.toplam)}</strong> puan{#if oda.asama === "oyun" && rel !== 0}&nbsp;· {o.tas} taş{/if}</span>{/if}
@@ -378,6 +379,7 @@
     {@render yigin(3)}
     {@render koltukKarti(0)}
     {@render yigin(0)}
+    {#each HEDIYE_YERI as y, rel (rel)}{@const h = kim(rel)?.koltuk}{#if h}<MasaHediye kisi={h.kullanici} ad={h.ad} boy={52} stil="position:absolute;z-index:2;{y}" />{/if}{/each}
     {#if tabloAcik}{@render puanTablosu(o)}{/if}
   </section>
 
@@ -461,7 +463,7 @@
   .ust { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 
   .masa101 {
-    position: relative; display: grid; grid-template-columns: 132px minmax(0, 1fr) 132px; grid-template-rows: auto minmax(90px, 1fr) auto; gap: 10px;
+    position: relative; display: grid; --yan: 132px; grid-template-columns: var(--yan) minmax(0, 1fr) var(--yan); grid-template-rows: auto minmax(90px, 1fr) auto; gap: 10px;
     padding: 14px; border-radius: 28px; height: clamp(322px, calc(100vh - 318px), 760px);
     background: radial-gradient(ellipse at 50% 45%, #2a8656 0%, #1b6440 45%, #0f3d27 100%);
     border: 10px solid #5a3b1e;
@@ -578,7 +580,7 @@
     .kisi.r3, .kisi.r1 { gap: 3px; }
   }
   @media (max-width: 1000px) {
-    .masa101 { grid-template-columns: 96px minmax(0, 1fr) 96px; padding: 8px; }
+    .masa101 { --yan: 96px; padding: 8px; }
     .kisi.r3, .kisi.r1 { width: 94px; padding: 7px 4px; }
     .kisi-tx b { max-width: 84px; }
     .ust-orta { gap: 12px; }

@@ -24,14 +24,17 @@
   let { altin = $bindable(0), masaNo = null, git }: { altin: number; masaNo?: number | null; git: (oyun: OdaOyunu) => void } = $props();
 
   type Oyuncu = { koltuk: (NonNullable<LobiKoltuk> & { ben?: boolean }) | null; kart: number; tepe: number[]; yigin: number; puan: number; toplam: number };
+  /** Kazığın alındığı yer: ortadaki açık kartlar, ıskarta ya da bir oyuncunun önü (koltuk numarası). */
+  type Yer = "yer" | "iskarta" | number;
+  type Secenek = { nereden: Yer; hedef: number; puan: number };
   type Oda = {
     asama: "bekliyor" | "oyun" | "ara" | "bitti"; giris: number; el_sayisi: number; iskarta?: boolean; esli?: boolean; el_no: number; sira: number; kalan: number; sure: number; ben: number | null;
-    elim: number[]; eslesen: number[]; yer: number[]; yer_sayi?: number; deste: number; son: { no: number; kim: number; kart: number; hedef: number | null; kartlar: number[] } | null;
+    elim: number[]; eslesen: number[]; secenekler?: Record<string, Secenek[]>; yer: number[]; atik?: number[]; atik_sayi?: number; yedi?: boolean[]; deste: number; son: { no: number; kim: number; kart: number; hedef: number | null; kartlar: number[] } | null;
     oyuncular: Oyuncu[]; puanlar: number[][]; oyun_sonu: { kazananlar: number[]; kazanc: number } | null; olaylar: string[]; bot_var: boolean; bos_var: boolean; baslar: boolean;
   };
 
   const GIRISLER = [0, 50, 100, 250, 500, 1000];
-  const ELLER = [1, 3, 5, 7];
+  const ELLER = [1, 3, 5, 7, 9, 11];
   const sayi = (n: number) => n.toLocaleString("tr-TR");
   /** Kartın puanı (kazik.rs `puan` ile aynı). */
   const puan = (k: number) => [10, 2, 30, 4, 5, 6, 7, 8, 9, 10, 20, 10, 10][k % 13];
@@ -51,6 +54,8 @@
   const kalan = $derived(oda && oda.kalan >= 0 ? Math.max(0, oda.kalan - (m.zaman - m.alindi)) : -1);
 
   let secili = $state<number | null>(null);
+  /** Iskartalıda kartın eşi birkaç yerdeyse seçilen yer. */
+  let kaynak = $state<Yer | null>(null);
   let ustunde = $state<number | null>(null);
   let tablo = $state(false);
   /** El bitince tablo, son kart yerine varınca açılır. */
@@ -63,8 +68,13 @@
 
   const eslesen = $derived(new Set(siram ? oda!.eslesen : []));
   const parlayan = $derived(siram ? (secili ?? (ustunde !== null && eslesen.has(ustunde) ? ustunde : null)) : null);
-  const toplanir = (k: number) => parlayan !== null && k % 13 === parlayan % 13;
-  const kazik = $derived(parlayan === null || !oda ? 0 : puan(parlayan) * (1 + oda.yer.filter(toplanir).length + oda.oyuncular.reduce((t, o) => t + o.tepe.filter(toplanir).length, 0)));
+  const ayni = (k: number) => parlayan !== null && k % 13 === parlayan % 13;
+  const kazik = $derived(parlayan === null || !oda ? 0 : puan(parlayan) * (1 + oda.yer.filter(ayni).length + oda.oyuncular.reduce((t, o) => t + o.tepe.filter(ayni).length, 0)));
+  /** Iskartalıda seçili kartla yapılabilecekler: önce nereden alınacağı, sonra kime atılacağı seçilir. */
+  const secenek = $derived((secili !== null && siram && oda?.secenekler?.[secili]) || []);
+  const kaynaklar = $derived([...new Set(secenek.map((x) => x.nereden))]);
+  const yerSec = $derived(kaynak === null && kaynaklar.length > 1);
+  const hedefPuan = (i: number) => (oda?.secenekler ? (yerSec ? undefined : secenek.find((x) => x.hedef === i && x.nereden === kaynak)?.puan) : secili !== null && i !== ben && i !== esim ? kazik : undefined);
 
   /** Koltuklar benden başlayarak dizilir; oyunda boş koltuk gösterilmez. Yerler: alt, sağ, üst, sol. */
   const yerler = $derived.by(() => {
@@ -76,6 +86,12 @@
   /** Eşlide karşımda oturan takım arkadaşım. */
   const esim = $derived(oda?.esli && ben !== null ? (ben + 2) % 4 : null);
   const rakipler = $derived(yerler.filter((x) => x.i !== ben && x.i !== esim && oda!.oyuncular[x.i].koltuk));
+  /** Puanı en az olan rakip (o an önde olan). */
+  const onde = $derived.by(() => {
+    const p = (i: number) => (oda!.esli ? [i, (i + 2) % 4] : [i]).reduce((t, j) => t + oda!.oyuncular[j].toplam + oda!.oyuncular[j].puan, 0);
+    const l = rakipler.map((x) => [x.i, p(x.i)]).sort((a, b) => a[1] - b[1]);
+    return l.length > 1 && l[0][1] < l[1][1] ? l[0][0] : null;
+  });
 
   // Kart bir yerden ötekine uçar: yeni hâl gelince kartların ekrandaki eski yerleri not edilir, yeni yerine oradan gelir.
   const eskiYer = new Map<number, DOMRect>();
@@ -102,7 +118,7 @@
       altta = null;
       return;
     }
-    if ((y.yer_sayi ?? 0) !== (o.yer_sayi ?? 0)) altta = (y.yer_sayi ?? 0) > (o.yer_sayi ?? 0) && y.el_no === o.el_no ? (o.yer.at(-1) ?? null) : null;
+    if (y.atik_sayi !== o.atik_sayi) altta = (y.atik_sayi ?? 0) > (o.atik_sayi ?? 0) && y.el_no === o.el_no ? (o.atik?.at(-1) ?? null) : null;
     if (yeniSon) {
       ses("kart");
       if (yeniSon.hedef !== null) {
@@ -113,7 +129,7 @@
       }
     } else if (y.elim.length > o.elim.length) for (let i = 0; i < 4; i++) ses("kart", i * 80);
     if (y.asama === "oyun" && y.ben !== null && y.sira === y.ben && (o.sira !== o.ben || o.asama !== "oyun")) ses("sira", 450);
-    if (y.sira !== o.sira || y.asama !== "oyun") secili = null;
+    if (y.sira !== o.sira || y.asama !== "oyun") secili = kaynak = null;
     if (o.asama === "oyun" && y.asama !== "oyun") {
       tablo = tabloHazir = false;
       clearTimeout(bekle);
@@ -127,14 +143,27 @@
   function sec(k: number) {
     if (!siram || mesgul) return;
     if (!eslesen.has(k)) return void hamle("oyna", { kart: k });
+    if (oda?.secenekler) {
+      secili = secili === k ? null : k;
+      kaynak = null;
+      if (secili !== null && kaynaklar.length === 1) yerdenAl(kaynaklar[0]);
+      return;
+    }
     if (rakipler.length === 1) return void hamle("oyna", { kart: k, hedef: rakipler[0].i });
     secili = secili === k ? null : k;
+  }
+  /** Kazığın alınacağı yer seçildi; atılacak tek kişi varsa hemen oynanır. */
+  function yerdenAl(y: Yer) {
+    kaynak = y;
+    const l = secenek.filter((x) => x.nereden === y);
+    if (l.length === 1) at(l[0].hedef);
   }
   function at(i: number) {
     const k = secili;
     if (k === null || mesgul) return;
-    secili = null;
-    void hamle("oyna", { kart: k, hedef: i });
+    const nereden = kaynak;
+    secili = kaynak = null;
+    void hamle("oyna", { kart: k, hedef: i, ...(nereden === null ? {} : { nereden }) });
   }
   function kalk() {
     if (suruyor && !confirm("Oyun sürüyor: kalkarsan yerine bilgisayar oynar, girişin geri gelmez. Kalkılsın mı?")) return;
@@ -158,16 +187,23 @@
   });
 </script>
 
-<svelte:window onkeydown={(e) => e.key === "Escape" && secili !== null && (e.preventDefault(), e.stopPropagation(), (secili = null))} />
+<svelte:window onkeydowncapture={(e) => e.key === "Escape" && secili !== null && (e.preventDefault(), e.stopPropagation(), (secili = kaynak = null))} />
 
-{#snippet kart(k: number, i = 0)}
-  <span class="k" class:toplanir={toplanir(k)} data-k={k} in:uc={{ k, i }}><IskambilKart kart={k} /></span>
+{#snippet kart(k: number, i = 0, yer: Yer | null = null)}
+  <span class="k" class:toplanir={ayni(k) && (kaynak === null || kaynak === yer)} data-k={k} in:uc={{ k, i }}><IskambilKart kart={k} /></span>
 {/snippet}
 
-{#snippet yigin(o: Oyuncu)}
-  <div class="yigin" title={o.yigin ? `${o.yigin} kart, ${o.puan} puan` : ""}>
+{#snippet buradan(y: Yer)}
+  {#if yerSec && kaynaklar.includes(y)}<button class="buradan" disabled={mesgul} onclick={() => yerdenAl(y)}><span>Buradan al</span></button>{/if}
+{/snippet}
+
+{#snippet yigin(o: Oyuncu, i: number)}
+  {@const kilit = o.tepe.length === 4}
+  <div class="yigin" class:kilit title={kilit ? `Kilitli: dördü de burada, artık alınamaz · ${o.puan} puan` : o.yigin ? `${o.yigin} kart, ${o.puan} puan` : ""}>
     {#if o.yigin > o.tepe.length}<span class="alt-kart a2"></span><span class="alt-kart"></span>{/if}
-    {#each o.tepe as k (k)}{@render kart(k)}{:else}<span class="bos-yigin">Önü temiz</span>{/each}
+    {#each o.tepe as k (k)}{@render kart(k, 0, i)}{:else}<span class="bos-yigin">{#if oda!.yedi && oda!.iskarta && !oda!.yedi[i]}Temiz<b>−100</b>{:else}Önü temiz{/if}</span>{/each}
+    {#if kilit}<span class="kilit-im"><Icon name="lock" size={14} /></span>{/if}
+    {@render buradan(i)}
   </div>
 {/snippet}
 
@@ -177,7 +213,6 @@
     {#if o.koltuk}
       <span class="av">{#if o.koltuk.bot}{#if oda!.esli && ben !== null && !suruyor}<button class="bot" disabled={mesgul} title="Bu yere geç" aria-label="Bilgisayarın yerine geç" onclick={() => m.otur(i)}>🤖</button>{:else}<span class="bot">🤖</span>{/if}{:else}<Avatar kisi={{ id: o.koltuk.kullanici ?? `k${i}`, ad: o.koltuk.ad, avatar: o.koltuk.avatar }} boy={40} nokta={false} />{/if}</span>
       {#if i === esim}<em class="es-roz">Eşin</em>{/if}
-      <MasaHediye kisi={o.koltuk.kullanici} stil="position:absolute;top:50%;translate:0 -50%;{yerler.find((x) => x.i === i)?.yer === "sol" ? "left" : "right"}:calc(100% + 10px)" />
       <span class="kisi-tx"><b>{o.koltuk.ad}</b>{#if oda!.el_no}<span><strong>{sayi(o.puan)}</strong> puan{#if oda!.el_no > 1}&nbsp;· toplam {sayi(o.toplam + (oda!.asama === "oyun" ? o.puan : 0))}{/if}</span>{/if}</span>
       {#if oda!.asama === "oyun" && oda!.sira === i && kalan >= 0}<span class="sure" style:width="{Math.min(100, (kalan / oda!.sure) * 100)}%"></span>{/if}
     {:else}
@@ -190,7 +225,7 @@
 
 {#snippet ayarlar()}
   <div class="ayar">
-    <span class="ayar-ad">Ortadaki kartlar<Bilgi>Iskartalıda ortaya bırakılan kart öncekinin üstüne konur. Yalnız en üstteki görünür ve kazığa katılır, alttakiler kapanır.</Bilgi></span>
+    <span class="ayar-ad">Ortadaki kartlar<Bilgi>Iskartalıda ortada 4 açık kart durur, eşi olmayan kart ayrı yığına (ıskartaya) atılır. Kazığı tek yerden alırsın: ortadan, ıskartanın üstünden ya da birinin önünden. Elde hiç kazık yemeyen −100 alır.</Bilgi></span>
     <div class="secenekler" style:grid-template-columns="1fr 1fr"><button aria-pressed={!iskarta} onclick={() => (iskarta = false)}>Hepsi açık</button><button aria-pressed={iskarta} onclick={() => (iskarta = true)}>Iskartalı</button></div>
   </div>
   <div class="ayar">
@@ -199,7 +234,7 @@
   </div>
   <div class="ayar">
     <span class="ayar-ad">Kaç el</span>
-    <div class="secenekler" style:grid-template-columns="repeat(4, 1fr)">{#each ELLER as n (n)}<button aria-pressed={el === n} onclick={() => (el = n)}>{n}</button>{/each}</div>
+    <div class="secenekler" style:grid-template-columns="repeat({ELLER.length}, 1fr)">{#each ELLER as n (n)}<button aria-pressed={el === n} onclick={() => (el = n)}>{n}</button>{/each}</div>
   </div>
   <div class="ayar">
     <span class="ayar-ad">Oyun girişi<Bilgi>Oyunun başında bir kez alınır; bütün eller bitince puanı en az olan ortadakini alır.</Bilgi></span>
@@ -262,15 +297,16 @@
     </div>
   </div>
 
-  <section class="masa" bind:this={kutu}>
+  <section class="masa" class:takimli={o.esli && !!o.el_no && ben !== null} bind:this={kutu}>
     {#each yerler as { i, yer } (i)}
       {@const x = o.oyuncular[i]}
-      {@const hedef = secili !== null && i !== ben && i !== esim && !!x.koltuk}
+      {@const p = x.koltuk ? hedefPuan(i) : undefined}
+      {@const hedef = p !== undefined}
       <div class="oyuncu {yer}" data-koltuk={x.koltuk?.kullanici ?? undefined} class:sira={o.asama === "oyun" && o.sira === i} class:hedef>
         {@render kisi(i)}
         {#if o.el_no && x.koltuk}
           {#if i !== ben && x.kart}<span class="gizli" title="{x.kart} kartı var">{#each Array(x.kart) as _, j (j)}<IskambilKart kart={null} />{/each}</span>{/if}
-          {@render yigin(x)}
+          {@render yigin(x, i)}
           {#if i === ben}
             <div class="elim">
               {#each o.elim as k, j (k)}
@@ -283,8 +319,9 @@
             </div>
           {/if}
         {/if}
-        {#if hedef}<button class="at" disabled={mesgul} onclick={() => at(i)}><span>Buraya at · {kazik} puan</span></button>{/if}
+        {#if hedef}<button class="at" disabled={mesgul} onclick={() => at(i)}><span>{kaynak === i ? "Buraya işle" : "Buraya at"} · {p} puan</span>{#if i === onde}<em>Önde</em>{/if}</button>{/if}
       </div>
+      {#if x.koltuk}<div class="hediye-yer {yer}"><MasaHediye kisi={x.koltuk.kullanici} ad={x.koltuk.ad} boy={60} /></div>{/if}
     {/each}
 
     <div class="orta">
@@ -304,15 +341,18 @@
       {:else}
         <div class="deste" title="Destede {o.deste} kart">{#if o.deste}<IskambilKart kart={null} /><IskambilKart kart={null} /><IskambilKart kart={null} /><b>{o.deste}</b>{:else}<span class="son-el">Son kartlar</span>{/if}</div>
         {#if o.iskarta}
-          {@const alt = (o.yer_sayi ?? 0) - o.yer.length}
-          <div class="iskarta">
-            <div class="yigin" title="Iskartada {o.yer_sayi} kart, yalnız üstteki alınır">
+          {@const atik = o.atik ?? []}
+          {@const alt = (o.atik_sayi ?? 0) - atik.length}
+          {#if o.yer.length}<div class="yer acik">{#each o.yer as k, j (k)}{@render kart(k, j, "yer")}{/each}{@render buradan("yer")}</div>{/if}
+          {#if o.atik}<div class="iskarta">
+            <div class="yigin" title="Iskartada {o.atik_sayi} kart, yalnız üstteki alınır">
               {#if alt > 1}<span class="alt-kart a2"></span>{/if}{#if alt > 0}<span class="alt-kart"></span>{/if}
               {#if altta !== null && alt > 0}<span class="k onceki"><IskambilKart kart={altta} /></span>{/if}
-              {#each o.yer as k, j (k)}{@render kart(k, j)}{:else}<span class="bos-yigin">Ortası boş</span>{/each}
+              {#each atik as k, j (k)}{@render kart(k, j, "iskarta")}{:else}<span class="bos-yigin">Boş</span>{/each}
+              {@render buradan("iskarta")}
             </div>
-            <span>Iskarta{#if o.yer_sayi}&nbsp;· {o.yer_sayi} kart{/if}</span>
-          </div>
+            <span style:visibility={yerSec ? "hidden" : null}>Iskarta{#if o.atik_sayi}&nbsp;· {o.atik_sayi} kart{/if}</span>
+          </div>{/if}
         {:else}<div class="yer" class:cok={o.yer.length > 10}>{#each o.yer as k, j (k)}{@render kart(k, j)}{:else}<span class="bos-el">Ortada kart kalmadı</span>{/each}</div>{/if}
       {/if}
     </div>
@@ -330,7 +370,7 @@
   {#if o.asama === "oyun"}
     <p class="durum">
       {#if siram}<b class="sende">Sıra sende</b>
-        <span>{secili !== null ? "Kazığı kime atıyorsun?" : eslesen.size ? "Parlayan kartın aynısı masada: kazık atabilirsin" : `Aynısı olan kartın yok, birini ${oda.iskarta ? "ıskartaya" : "ortaya"} bırak`} · {Math.ceil(kalan / 1000)} sn</span>
+        <span>{yerSec ? "Aynısı birkaç yerde: hangisini alıyorsun?" : secili !== null ? "Kazığı kime atıyorsun?" : eslesen.size ? "Parlayan kartın aynısı masada: kazık atabilirsin" : `Aynısı olan kartın yok, birini ${oda.iskarta ? "ıskartaya" : "ortaya"} bırak`} · {Math.ceil(kalan / 1000)} sn</span>
       {:else}<span>Sırada {o.oyuncular[o.sira].koltuk?.ad ?? "…"}</span>{/if}
     </p>
   {/if}
@@ -399,11 +439,25 @@
   .alt-kart { position: absolute; width: var(--k); height: calc(var(--k) * 1.42); border-radius: calc(var(--k) * 0.12); background: linear-gradient(160deg, #e6dfcd, #cfc6b0); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4); transform: translate(-4px, 4px) rotate(-5deg); }
   .alt-kart.a2 { transform: translate(-8px, 7px) rotate(-11deg); }
   .bos-yigin { display: grid; place-items: center; width: var(--k); height: calc(var(--k) * 1.42); padding: 4px; border-radius: 9px; border: 2px dashed rgba(255, 255, 255, 0.2); font-size: 12px; line-height: 1.2; text-align: center; color: rgba(255, 255, 255, 0.55); }
+  .bos-yigin b { display: block; font-size: 13px; color: #8fe0b4; }
+  .yigin.kilit .k { filter: brightness(0.5); }
+  .kilit-im { position: absolute; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--gold-glow); background: rgba(20, 9, 12, 0.92); box-shadow: 0 0 0 1.5px var(--gold-dim); }
+  .buradan { position: absolute; inset: -8px -10px; z-index: 5; display: flex; align-items: flex-end; justify-content: center; padding: 0; border: 2px dashed var(--gold-glow); border-radius: 14px; background: rgba(240, 216, 120, 0.1); cursor: pointer; animation: cagir 1.2s ease-in-out infinite; }
+  .buradan:hover { background: rgba(240, 216, 120, 0.26); }
+  .buradan span { margin-bottom: -13px; padding: 3px 12px; border-radius: 999px; font: 800 13px var(--f-display); color: #1b1608; background: var(--gold-glow); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45); white-space: nowrap; }
+  /* Hediyeler masanın boş köşelerinde, herkesin sol elinin tarafında durur. */
+  .hediye-yer { position: absolute; z-index: 2; }
+  .hediye-yer.sol { left: 26px; top: 22px; }
+  .hediye-yer.ust { right: 26px; top: 22px; }
+  .hediye-yer.sag { right: 26px; bottom: 22px; }
+  .hediye-yer.alt { left: 26px; bottom: 22px; }
+  .takimli .hediye-yer.sol { left: 205px; }
   .k { position: relative; display: inline-flex; border-radius: calc(var(--k) * 0.12); }
   .k.toplanir { box-shadow: 0 0 0 3px var(--gold-glow), 0 0 22px rgba(240, 216, 120, 0.8); }
 
   .at { position: absolute; inset: -6px; z-index: 4; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 4px; border: 2px dashed var(--gold-glow); border-radius: 20px; background: rgba(240, 216, 120, 0.12); cursor: pointer; animation: cagir 1.2s ease-in-out infinite; }
   .at span { padding: 5px 16px; border-radius: 999px; font: 800 14px var(--f-display); color: #1b1608; background: var(--gold-glow); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45); white-space: nowrap; }
+  .at em { position: absolute; left: 50%; top: -11px; transform: translateX(-50%); padding: 2px 12px; border-radius: 999px; font: 800 12px var(--f-display); font-style: normal; color: var(--gold-glow); background: #1b1608; box-shadow: 0 0 0 1.5px var(--gold-dim); }
   .at:hover { background: rgba(240, 216, 120, 0.26); }
   .oyuncu.ust .at { align-items: center; justify-content: flex-end; padding: 0 12px; }
   .oyuncu.ust.hedef { padding: 0 200px; }
@@ -426,7 +480,8 @@
   .deste b { position: absolute; right: -8px; bottom: -8px; min-width: 26px; height: 24px; padding: 0 7px; display: grid; place-items: center; border-radius: 999px; font-size: 12.5px; background: #1b1012; color: var(--gold-glow); box-shadow: 0 0 0 2px var(--gold-dim); }
   .son-el { font-size: 12px; text-align: center; color: rgba(255, 255, 255, 0.6); }
   .yer { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 9px; min-width: 0; max-width: 620px; }
-  .iskarta { --k: clamp(52px, 10vh, 92px); display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; color: rgba(255, 255, 255, 0.72); }
+  .yer.acik { position: relative; flex-wrap: nowrap; }
+  .iskarta { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; color: rgba(255, 255, 255, 0.72); }
   .k.onceki { position: absolute; }
   .yer.cok { --k: clamp(36px, 5.8vh, 54px); gap: 6px; }
   .bekle { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #f6f1e4; text-align: center; }
@@ -458,6 +513,7 @@
   @keyframes patla { from { opacity: 0; transform: scale(0.3); } }
   @keyframes sars { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
   @keyframes duyur { 0% { opacity: 0; transform: scale(0.8); } 14%, 84% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+  @media (max-width: 1000px), (max-height: 660px) { .hediye-yer { --boy: 46px; } }
   @media (max-width: 1240px) { .genis { display: none; } }
   @media (max-width: 1000px) { .masa { grid-template-columns: 172px minmax(0, 1fr) 172px; padding: 10px; } .kisi { min-width: 0; max-width: 172px; } .oyuncu.alt { gap: 14px; } .orta { gap: 16px; } .elim { gap: 7px; } }
   @media (max-height: 700px) { .masa { height: clamp(400px, calc(100vh - 150px), 860px); gap: 4px; } .oyuncu.sol, .oyuncu.sag { gap: 8px; } }

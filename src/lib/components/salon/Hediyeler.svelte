@@ -86,7 +86,7 @@
   let ucan = $state<{ no: number; tur: IkramTuru; x: number; y: number; dx: number; dy: number }[]>([]);
   async function ucur(tur: IkramTuru, kimden: string, alan: string, vardi: () => void) {
     const a = (resmi(kimden) ?? kok)?.getBoundingClientRect();
-    const b = resmi(alan)?.getBoundingClientRect();
+    const b = (document.querySelector(`.sahne-tam [data-hediye="${CSS.escape(alan)}"]`) ?? resmi(alan))?.getBoundingClientRect();
     if (kimden === alan || !a || !b || !a.width || !b.width || document.hidden) return vardi();
     const n = ++no;
     const x = a.left + a.width / 2;

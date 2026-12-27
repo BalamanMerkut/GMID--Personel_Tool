@@ -86,7 +86,10 @@
     const n = hepsi.length;
     const a = Math.PI / 2 + ((i - Math.max(0, hepsi.findIndex((o) => o.ben)) + n) % n) * ((2 * Math.PI) / n);
     const [c, s] = [Math.cos(a), Math.sin(a)];
-    return { x: 50 + 39 * c, y: 47 + (s > 0 ? 39 : 36) * s, fx: 50 + 24 * c + (Math.abs(c) < 0.2 ? 11 : 0), fy: 46 + 20 * s };
+    // Hediye çuhanın üstünde, oyuncunun solunda durur (tepede fişin öbür yanında).
+    const h = a + (s < 0 && Math.abs(c) < 0.2 ? -0.36 : 0.36);
+    const [hc, hs] = [Math.cos(h), Math.sin(h)];
+    return { hx: 50 + 29 * hc, hy: 46 + 27 * hs, x: 50 + 39 * c, y: 47 + (s > 0 ? 39 : 36) * s, fx: 50 + 24 * c + (Math.abs(c) < 0.2 ? 11 : 0), fy: 46 + 20 * s };
   }
 
   function hataGoster(e: unknown) {
@@ -329,6 +332,7 @@
     <div class="cuha"></div>
     {#each m.oyuncular as o, i (i)}
       {@const y = yer(i, m.oyuncular)}
+      <MasaHediye kisi={o.kullanici} ad={o.ad} boy={48} stil="position:absolute;translate:-50% -50%;left:{y.hx}%;top:{y.hy}%" />
       {#if o.bu_tur > 0}<span class="fis" style:left="{y.fx}%" style:top="{y.fy}%"><i></i>{sayi(o.bu_tur)}</span>{/if}
       <div class="koltuk" data-koltuk={o.kullanici ?? undefined} class:sira={o.sira} class:cekildi={o.cekildi} class:ben={o.ben} class:kazandi={m.asama === 4 && m.sonuc.some((x) => x.ad === o.ad)} style:left="{y.x}%" style:top="{y.y}%">
         <div class="kk">{#each o.kartlar as k, j (j)}<Kart kart={k} boy={o.ben ? 54 : 36} soluk={o.cekildi} />{/each}</div>
@@ -338,7 +342,6 @@
             {#if o.dagitici}<span class="d" title="Dağıtıcı">D</span>{/if}
           </span>
           <div class="kim-tx"><b>{o.ad}</b><span class="tnum">{o.hepsi ? "Hepsi ortada" : `${sayi(o.yigin)} fiş`}</span></div>
-          <MasaHediye kisi={o.kullanici} stil="position:absolute;top:50%;translate:0 -50%;{y.x > 60 ? "right" : "left"}:calc(100% + 6px)" />
         </div>
         {#if o.son}<span class="balon">{o.son}</span>{/if}
       </div>

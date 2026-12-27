@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 386, tarih: "2026-12-27", baslik: "Dost Kazığı ıskartası düzeldi, hediyeler masaya kondu", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Iskartalı Dost Kazığı: ortada 4 açık kart yan yana durur, eşi olmayan kart ayrı ıskarta yığınına atılır.", git: "salon:kazik" },
+      { yazi: "Kartın aynısı birkaç yerdeyse önce hangisini alacağını, sonra kime atacağını seçersin. Hiç kazık yemeyen −100 alır.", git: "salon:kazik" },
+      { yazi: "Çay, kahve ve öteki hediyeler artık ismin yanında değil, masanın boş köşelerinde duruyor." },
+    ],
+  },
+  {
     v: 385, tarih: "2026-12-27", baslik: "Klipte ses ve görüntü aynı anda", nerede: "uygulama",
     maddeler: [
       { yazi: "Güncellemeden sonra eski klip kaydı arkada açık kalıp yenisiyle aynı klibe karışıyordu: ses saniyelerce kayıyor, görüntü ekranlar arasında atlıyordu." },
