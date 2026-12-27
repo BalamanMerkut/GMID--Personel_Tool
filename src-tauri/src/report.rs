@@ -156,7 +156,7 @@ pub fn create(
         for name in ["gmid.log", "gmid.old.log"] {
             if let Ok(log) = std::fs::read_to_string(root.join(name)) {
                 // Son ~2000 satır yeter.
-                let lines: Vec<&str> = log.lines().collect();
+                let lines: Vec<&str> = log.lines().filter(|l| !konusma(l)).collect();
                 let tail = lines[lines.len().saturating_sub(2000)..].join("\r\n");
                 z.start_file(name, opts).map_err(|e| e.to_string())?;
                 z.write_all(redact(&tail, home).as_bytes())
@@ -206,10 +206,25 @@ pub fn create(
     Ok((path.to_string_lossy().into_owned(), redact(&summary, home)))
 }
 
+/// Eski sürümler mikrofondan duyulan sözü günlüğe yazıyordu; o satırlar rapora girmez.
+fn konusma(satir: &str) -> bool {
+    satir.contains("Sesli komut duydu (")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::io::Read;
+
+    #[test]
+    fn duyulan_sozler_rapora_girmez() {
+        assert!(konusma(
+            "2026-12-24 22:03:01 Sesli komut duydu (eşleşmedi): yarın görüşürüz"
+        ));
+        assert!(!konusma(
+            "2026-12-27 18:25:36 Klip kaydı: NVIDIA olmadı: deneme kaydı yanıt vermedi"
+        ));
+    }
 
     #[test]
     fn home_is_redacted() {

@@ -1428,7 +1428,7 @@ fn dinle(
     let mut buf: Vec<i16> = Vec::new();
     let mut bakildi = Instant::now();
     let (mut son_paket, mut son_ses, mut acilis) = (bakildi, bakildi, bakildi);
-    let mut sessiz = false;
+    let (mut sessiz, mut sessiz_yazildi) = (false, false);
     // Sesle yazma ne zamandır sürüyor. Takılı kalırsa komutlar sonsuza dek susmasın.
     let mut yaziyor: Option<Instant> = None;
     let mut isitildi = false;
@@ -1456,7 +1456,10 @@ fn dinle(
                 acilis.elapsed(),
             ) {
                 mic = super::audio::Mic::open()?;
-                crate::log!("Sesli komut: {neden}, şimdi dinlenen: {}", mic.ad);
+                // Kapalı kulaklık saatlerce 30 sn'de bir yeniden denenir; günlüğe bir kez yazılır.
+                if !(sessiz && std::mem::replace(&mut sessiz_yazildi, true)) {
+                    crate::log!("Sesli komut: {neden}, şimdi dinlenen: {}", mic.ad);
+                }
                 acilis = Instant::now();
                 ayirici.birak();
             }
@@ -1471,6 +1474,7 @@ fn dinle(
         son_paket = Instant::now();
         if buf.iter().any(|v| v.unsigned_abs() > 2) {
             son_ses = Instant::now();
+            sessiz_yazildi = false;
             if std::mem::take(&mut sessiz) {
                 set(Some(dinliyor(mode, None)));
             }

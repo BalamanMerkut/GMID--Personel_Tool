@@ -992,3 +992,8 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 - [ ] Ses Paneli açıkken konuşup klip al: sesin bir kere mi duyuluyor?
 - [ ] Discord'da bütün ekranı yayınla, bir arkadaşın dinlesin: sesin bir kere mi gidiyor?
 - [ ] Birkaç saat açık kalan GMID'de klip al: dudak ve silah sesi görüntüyle aynı anda mı?
+
+## v0.384 · Klip kaydı
+
+- [ ] Oyun açıkken GMID'i güncelle: klip kaydı 15-20 sn içinde başlıyor mu?
+- [ ] Klipler'de NVIDIA mı yazıyor (İşlemci değil)?

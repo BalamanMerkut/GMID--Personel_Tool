@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 384, tarih: "2026-12-27", baslik: "Klip kaydı hemen başlıyor", nerede: "uygulama",
+    maddeler: [
+      { yazi: "GMID açılınca ya da güncellenince klip kaydı bir dakikaya kadar gecikebiliyordu; ekran yakalama takılırsa artık hemen öteki yönteme geçiyor." },
+      { yazi: "Ekran dururken ekran kartı “çalışmıyor” sayılıp kayıt 30 FPS'e düşmüyor." },
+      { yazi: "Sorun raporuna eski sürümlerin yazdığı konuşma satırları girmiyor." },
+    ],
+  },
+  {
     v: 383, tarih: "2026-12-27", baslik: "Klipte ve yayında sesin bir kere, yerinde", nerede: "uygulama",
     maddeler: [
       { yazi: "Ses Paneli açıkken konuşman kliplere iki kere giriyordu; artık bir kere giriyor.", git: "soundpad" },

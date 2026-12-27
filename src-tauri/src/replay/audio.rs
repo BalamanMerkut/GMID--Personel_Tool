@@ -771,7 +771,11 @@ mod tests {
             while uretilen < hazir {
                 let an = uretilen as f64 / (r * (1.0 + ppm / 1e6));
                 if !yok(an) {
-                    let v = if (an + 1e-7).fract() * r < 1.5 { 20000 } else { 0 };
+                    let v = if (an + 1e-7).fract() * r < 1.5 {
+                        20000
+                    } else {
+                        0
+                    };
                     q.extend([v, v]);
                 }
                 uretilen += 1;
