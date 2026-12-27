@@ -9,7 +9,8 @@
   import Avatar from "../social/Avatar.svelte";
   import Cagir from "./Cagir.svelte";
   import AltinAz from "./AltinAz.svelte";
-  import Ikram from "./Ikram.svelte";
+  import Hediyeler from "./Hediyeler.svelte";
+  import MasaHediye from "./MasaHediye.svelte";
   import Tepkiler from "./Tepkiler.svelte";
   import MasaYani from "./MasaYani.svelte";
   import NasilOynanir from "./NasilOynanir.svelte";
@@ -195,9 +196,10 @@
 {#snippet koltukKarti(rel: number)}
   {@const o = kim(rel)}
   {@const i = (taban + rel) % 4}
-  <div class="kisi r{rel}" class:sira={oda?.asama === "oyun" && oda.sira === i} style:--kr={KOLTUK_RENK[i]}>
+  <div class="kisi r{rel}" data-koltuk={o?.koltuk?.kullanici ?? undefined} class:sira={oda?.asama === "oyun" && oda.sira === i} style:--kr={KOLTUK_RENK[i]}>
     {#if o?.koltuk}
       <span class="kisi-av">{#if o.koltuk.bot}<span class="bot">🤖</span>{:else}<Avatar kisi={{ id: o.koltuk.kullanici ?? `k${i}`, ad: o.koltuk.ad, avatar: o.koltuk.avatar }} boy={42} nokta={false} />{/if}</span>
+      <MasaHediye kisi={o.koltuk.kullanici} stil="position:absolute;top:50%;translate:0 -50%;{rel === 1 ? "right" : "left"}:calc(100% + 10px)" />
       <div class="kisi-tx">
         <b>{o.koltuk.ad}</b>
         {#if oda?.el_no}<span><strong title="Toplam puan (az olan kazanır)">{sayiYaz(o.toplam)}</strong> puan{#if oda.asama === "oyun" && rel !== 0}&nbsp;· {o.tas} taş{/if}</span>{/if}
@@ -316,7 +318,7 @@
       {#if ben !== null}
         {#if m.odaId !== null && !suruyor && (o.bos_var || o.bot_var)}<Cagir oyun="okey101" id={m.odaId} oturan={o.oyuncular.map((x) => x.koltuk?.kullanici)} />{/if}
         {#if m.odaId !== null}
-          <Ikram oyun="okey101" id={m.odaId} oturan={o.oyuncular.map((x) => x.koltuk)} bind:altin />
+          <Hediyeler oyun="okey101" id={m.odaId} oturan={o.oyuncular.map((x) => x.koltuk)} bind:altin />
           <Tepkiler oyun="okey101" id={m.odaId} oturan={o.oyuncular.map((x) => x.koltuk?.kullanici)} />
         {/if}
         <button class="btn ghost sm" aria-pressed={m.listeAcik} onclick={() => (m.listeAcik = !m.listeAcik)}><Icon name="grid" size={14} />Masalar</button>

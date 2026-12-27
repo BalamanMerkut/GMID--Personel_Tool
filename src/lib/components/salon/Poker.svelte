@@ -11,7 +11,8 @@
   import Switch from "../Switch.svelte";
   import Cagir from "./Cagir.svelte";
   import AltinAz from "./AltinAz.svelte";
-  import Ikram from "./Ikram.svelte";
+  import Hediyeler from "./Hediyeler.svelte";
+  import MasaHediye from "./MasaHediye.svelte";
   import Tepkiler from "./Tepkiler.svelte";
   import MasaYani from "./MasaYani.svelte";
   import PokerOgretici from "./PokerOgretici.svelte";
@@ -316,7 +317,7 @@
       <button class="btn ghost sm" onclick={() => (ogretici = true)}><Icon name="book" size={14} />Kurallar</button>
       {#if ben}
         {#if masaId !== null && m.oyuncular.length < 6}<Cagir oyun="poker" id={masaId} oturan={m.oyuncular.map((x) => x.kullanici)} />{/if}
-        {#if masaId !== null}<Ikram oyun="poker" id={masaId} oturan={m.oyuncular} bind:altin />{/if}
+        {#if masaId !== null}<Hediyeler oyun="poker" id={masaId} oturan={m.oyuncular} bind:altin />{/if}
         {#if masaId !== null}<Tepkiler oyun="poker" id={masaId} oturan={m.oyuncular.map((x) => x.kullanici)} />{/if}
         <button class="btn ghost sm" aria-pressed={listeAcik} onclick={() => { listeAcik = !listeAcik; if (listeAcik) void listeYukle(); }}><Icon name="grid" size={14} />Masalar</button>
         <button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>
@@ -329,7 +330,7 @@
     {#each m.oyuncular as o, i (i)}
       {@const y = yer(i, m.oyuncular)}
       {#if o.bu_tur > 0}<span class="fis" style:left="{y.fx}%" style:top="{y.fy}%"><i></i>{sayi(o.bu_tur)}</span>{/if}
-      <div class="koltuk" class:sira={o.sira} class:cekildi={o.cekildi} class:ben={o.ben} class:kazandi={m.asama === 4 && m.sonuc.some((x) => x.ad === o.ad)} style:left="{y.x}%" style:top="{y.y}%">
+      <div class="koltuk" data-koltuk={o.kullanici ?? undefined} class:sira={o.sira} class:cekildi={o.cekildi} class:ben={o.ben} class:kazandi={m.asama === 4 && m.sonuc.some((x) => x.ad === o.ad)} style:left="{y.x}%" style:top="{y.y}%">
         <div class="kk">{#each o.kartlar as k, j (j)}<Kart kart={k} boy={o.ben ? 54 : 36} soluk={o.cekildi} />{/each}</div>
         <div class="kim">
           <span class="yuz" style:--p="{o.sira ? Math.min(100, (kalan / 30000) * 100) : 0}%">
@@ -337,6 +338,7 @@
             {#if o.dagitici}<span class="d" title="Dağıtıcı">D</span>{/if}
           </span>
           <div class="kim-tx"><b>{o.ad}</b><span class="tnum">{o.hepsi ? "Hepsi ortada" : `${sayi(o.yigin)} fiş`}</span></div>
+          <MasaHediye kisi={o.kullanici} stil="position:absolute;top:50%;translate:0 -50%;{y.x > 60 ? "right" : "left"}:calc(100% + 6px)" />
         </div>
         {#if o.son}<span class="balon">{o.son}</span>{/if}
       </div>

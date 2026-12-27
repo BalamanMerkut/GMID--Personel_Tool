@@ -1,5 +1,5 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-//! Masada ikram: çay, kahve, lokum… ısmarlayan kişi başı ücretini kasasından öder, bardak alanın resminin yanında
+//! Masada hediye: çay, kahve, lokum… gönderen kişi başı ücretini kasasından öder, bardak alanın yerinde
 //! masadaki herkeste 10 dakika durur. Altın kimseye geçmez (harcanır); ikramlar bellekte tutulur, saklanmaz.
 
 use crate::api::{hata, Sonuc};
@@ -18,12 +18,12 @@ use std::sync::{Arc, Mutex, OnceLock};
 const SURE_MS: i64 = 10 * 60_000;
 /// (anahtar, kişi başı altın, hareket yazısı). Uygulamadaki `ikram.svelte.ts` ile aynı.
 const IKRAMLAR: [(&str, i64, &str); 6] = [
-    ("cay", 10, "Çay ısmarladın"),
-    ("kahve", 25, "Kahve ısmarladın"),
-    ("simit", 30, "Simit ısmarladın"),
-    ("lokum", 50, "Lokum ısmarladın"),
-    ("limonata", 75, "Limonata ısmarladın"),
-    ("pasta", 250, "Pasta ısmarladın"),
+    ("cay", 10, "Çay gönderdin"),
+    ("kahve", 25, "Kahve gönderdin"),
+    ("simit", 30, "Simit gönderdin"),
+    ("lokum", 50, "Lokum gönderdin"),
+    ("limonata", 75, "Limonata gönderdin"),
+    ("pasta", 250, "Pasta gönderdin"),
 ];
 
 /// (oyun, masa, kişi)
@@ -88,7 +88,7 @@ pub async fn ismarla(State(s): State<Arc<Sunucu>>, h: HeaderMap, Json(i): Json<I
     let (kisiler, kime, altin) = {
         let db = s.db();
         if !db.masada_mi(&ben.id, &i.oyun, i.id).map_err(hata_cevir)? {
-            return red("Ismarlamak için masaya otur");
+            return red("Hediye göndermek için masaya otur");
         }
         let kisiler = db.masadakiler(&i.oyun, i.id).map_err(hata_cevir)?;
         let kime: Vec<String> = match &i.kime {
@@ -96,7 +96,7 @@ pub async fn ismarla(State(s): State<Arc<Sunucu>>, h: HeaderMap, Json(i): Json<I
             None => kisiler.iter().filter(|x| **x != ben.id).cloned().collect(),
         };
         if kime.is_empty() {
-            return red("Ismarlanacak kimse masada değil");
+            return red("Hediye gidecek kişi masada değil");
         }
         if !tepki_sirasi(&ben.id, simdi()) {
             return red("Garson yolda, bir saniye bekle");

@@ -13,7 +13,8 @@
   import NasilOynanir from "./NasilOynanir.svelte";
   import TavlaZar from "./TavlaZar.svelte";
   import AltinAz from "./AltinAz.svelte";
-  import Ikram from "./Ikram.svelte";
+  import Hediyeler from "./Hediyeler.svelte";
+  import MasaHediye from "./MasaHediye.svelte";
   import Tepkiler from "./Tepkiler.svelte";
   import type { LobiKoltuk, OdaOyunu } from "../../salon-oda";
   import { OdaMasasi, oturulur } from "../../salon-masa.svelte";
@@ -286,11 +287,12 @@
   {@const o = oda!}
   {@const k = o.oyuncular[i]}
   {@const sirada = o.asama === "oyun" && o.sira === i && o.faz !== "acilis"}
-  <section class="oyuncu" class:sirada>
+  <section class="oyuncu" data-koltuk={k?.kullanici ?? undefined} class:sirada>
     {#if k}
       <div class="kim">
         <span class="yuz r{i}">{#if k.bot}🤖{:else}<Avatar kisi={{ id: k.kullanici ?? `k${i}`, ad: k.ad, avatar: k.avatar }} boy={44} nokta={false} />{/if}</span>
         <div class="kim-tx"><b>{k.ad}{i === ben ? " (sen)" : ""}</b><span>{RENK[i]}{o.galibiyet[i] ? ` · ${o.galibiyet[i]} galibiyet` : ""}</span></div>
+        <MasaHediye kisi={k.kullanici} />
       </div>
       {#if o.hedef > 1}<div class="puanlar" title="{o.skor[i]} sayı">{#each Array(o.hedef) as _, j (j)}<i class:dolu={j < o.skor[i]}></i>{/each}</div>{/if}
       <div class="sayilar">
@@ -316,7 +318,7 @@
     <div class="acts">
       {#if ben !== null}
         {#if m.odaId !== null && (o.asama === "bekliyor" || o.asama === "bitti") && (o.bos_var || o.bot_var)}<Cagir oyun="tavla" id={m.odaId} oturan={o.oyuncular.map((x) => x?.kullanici)} />{/if}
-        {#if m.odaId !== null}<Ikram oyun="tavla" id={m.odaId} oturan={o.oyuncular} bind:altin />{/if}
+        {#if m.odaId !== null}<Hediyeler oyun="tavla" id={m.odaId} oturan={o.oyuncular} bind:altin />{/if}
         {#if m.odaId !== null}<Tepkiler oyun="tavla" id={m.odaId} oturan={o.oyuncular.map((x) => x?.kullanici)} />{/if}
         <button class="btn ghost sm" aria-pressed={m.listeAcik} onclick={() => (m.listeAcik = !m.listeAcik)}><Icon name="grid" size={14} />Masalar</button>
         <button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>

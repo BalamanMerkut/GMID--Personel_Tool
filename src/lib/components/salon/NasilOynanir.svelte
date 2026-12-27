@@ -64,10 +64,12 @@
     kazik: {
       ad: "Dost Kazığı",
       kartlar: [
-        ["Eşini bul, topla", "Elindeki kartın aynı sayısı ortada ya da birinin önünde en üstteyse kartın parlar. Oynayınca hepsini toplarsın."],
-        ["Kazığı rakibine at", "Topladıklarını kartınla birlikte seçtiğin rakibin önüne koyarsın. Eşin yoksa bir kartını ortaya bırakırsın."],
-        ["Önündekini başkasına geçir", "Önünde en üstte duran kazığın eşi elindeyse, üstüne ekleyip başkasına atarsın."],
+        ["Aynısını bul, topla", "Elindeki kartın aynı sayısı ortada ya da birinin önünde en üstteyse kartın parlar. Oynayınca hepsini toplarsın."],
+        ["Kazığı rakibine at", "Topladıklarını kartınla birlikte seçtiğin rakibin önüne koyarsın. Aynısı yoksa bir kartını ortaya bırakırsın."],
+        ["Önündekini başkasına geçir", "Önünde en üstte duran kazığın aynısı elindeyse, üstüne ekleyip başkasına atarsın."],
         ["En az puan kazanır", "Önünde kalan kartlar puan yazar: 3'lü 30, vale 20, as, kız ve papaz 10, ötekiler sayısı kadar."],
+        ["Iskartalı masa", "Ortaya bırakılan kart öncekinin üstüne konur. Yalnız en üstteki görünür ve toplanır, alttakiler kapalı kalır."],
+        ["Eşli masa", "Karşında oturan eşindir. Kazık yalnız rakiplere atılır, ikinizin puanı toplanır, az olan takım kazanır."],
       ],
     },
     satranc: {
@@ -212,6 +214,10 @@
       <Kart kart={kart("7D")} boy={50} /><Kart kart={kart("7S")} boy={50} /><b class="ok">→</b><span class="rakip">🙂<small>+14</small></span>
     {:else if i === 2}
       <span class="rakip">😅<small>−60</small></span><b class="ok">→</b><Kart kart={kart("3S")} boy={42} /><Kart kart={kart("3D")} boy={42} /><Kart kart={kart("3H")} boy={42} /><b class="ok">→</b><span class="rakip">😱<small>+90</small></span>
+    {:else if i === 4}
+      <span class="ust-uste"><Kart kart={null} boy={50} /><Kart kart={null} boy={50} /><Kart kart={kart("9S")} boy={50} /></span><b class="ok">←</b><span class="isikli"><Kart kart={kart("9H")} boy={54} /></span>
+    {:else if i === 5}
+      <span class="rakip">😎🤝😄<small>45</small></span><b class="ok">⚔</b><span class="rakip">😬🤝😰<small>+120</small></span>
     {:else}
       {#each [["3H", "30"], ["JS", "20"], ["KD", "10"], ["6C", "6"]] as [k, p] (k)}<span class="etk"><Kart kart={kart(k)} boy={44} /><small>{p}</small></span>{/each}
     {/if}
@@ -266,6 +272,11 @@
   .isikli { display: inline-flex; border-radius: 8px; box-shadow: 0 0 0 3px var(--gold-glow), 0 0 16px rgba(240, 216, 120, 0.7); }
   .rakip { display: flex; flex-direction: column; align-items: center; font-size: 36px; line-height: 1.15; }
   .rakip small { font: 800 15px var(--f-display); color: #ffe9a8; }
+  .ust-uste { display: grid; }
+  .ust-uste > :global(*) { grid-area: 1 / 1; }
+  .ust-uste > :global(:nth-child(3)) { position: relative; z-index: 1; }
+  .ust-uste > :global(:nth-child(1)) { transform: translate(-9px, 5px) rotate(-10deg); }
+  .ust-uste > :global(:nth-child(2)) { transform: translate(-4px, 3px) rotate(-5deg); }
   .r-tavla { background: radial-gradient(ellipse at 50% 30%, #6b3c22, #2c160b); }
   .r-satranc { background: radial-gradient(ellipse at 50% 30%, #44516b, #1a1f2c); }
   .r-dama { background: radial-gradient(ellipse at 50% 30%, #7d6a35, #2f240f); }

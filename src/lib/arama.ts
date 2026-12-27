@@ -25,7 +25,7 @@ const DERIN: Yer[] = [
   y("salon:rulet", "Rulet", "Altın Salonu", "coin", "roulette fiş çark kırmızı siyah"),
   y("salon:okey", "Okey", "Altın Salonu", "dice", "taş okey masası"),
   y("salon:bjmasa", "Blackjack Masası", "Altın Salonu", "heart", "blackjack 21 yirmibir online arkadaş 4 kişi krupiye"),
-  y("salon:kazik", "Dost Kazığı", "Altın Salonu", "users", "dost kazığı iskambil kart kazık atma pişti 4 kişi"),
+  y("salon:kazik", "Dost Kazığı", "Altın Salonu", "users", "dost kazığı iskambil kart kazık atma pişti 4 kişi eşli ıskarta"),
   y("salon:okey101", "101 Okey", "Altın Salonu", "dice", "yüzbir okey 101 katlamalı seri çift açma taş masası"),
   y("salon:poker", "Poker", "Altın Salonu", "dice", "texas holdem kart masası"),
   y("salon:satranc", "Satranç", "Altın Salonu", "board", "satranç chess şah mat vezir kale fil at piyon rok"),

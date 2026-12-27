@@ -9,7 +9,8 @@
   import Avatar from "../social/Avatar.svelte";
   import Cagir from "./Cagir.svelte";
   import AltinAz from "./AltinAz.svelte";
-  import Ikram from "./Ikram.svelte";
+  import Hediyeler from "./Hediyeler.svelte";
+  import MasaHediye from "./MasaHediye.svelte";
   import Tepkiler from "./Tepkiler.svelte";
   import MasaYani from "./MasaYani.svelte";
   import NasilOynanir from "./NasilOynanir.svelte";
@@ -113,9 +114,10 @@
 {#snippet koltukKarti(rel: number)}
   {@const o = kim(rel)}
   {@const i = (taban + rel) % 4}
-  <div class="kisi r{rel}" class:sira={oda?.asama === "oyun" && oda.sira === i}>
+  <div class="kisi r{rel}" data-koltuk={o?.koltuk?.kullanici ?? undefined} class:sira={oda?.asama === "oyun" && oda.sira === i}>
     {#if o?.koltuk}
       <span class="kisi-av">{#if o.koltuk.bot}<span class="bot">🤖</span>{:else}<Avatar kisi={{ id: o.koltuk.kullanici ?? `k${i}`, ad: o.koltuk.ad, avatar: o.koltuk.avatar }} boy={42} nokta={false} />{/if}</span>
+      <MasaHediye kisi={o.koltuk.kullanici} stil="position:absolute;top:50%;translate:0 -50%;{rel === 1 ? "right" : "left"}:calc(100% + 10px)" />
       <div class="kisi-tx">
         <b>{o.koltuk.ad}</b>
         <span>{#if oda?.giris}<span class:arti={o.net > 0} class:eksi={o.net < 0}>{o.net > 0 ? "+" : ""}{sayiYaz(o.net)}</span>{/if}{#if oda?.asama === "oyun" && rel !== 0}{oda?.giris ? " · " : ""}{o.tas} taş{/if}</span>
@@ -186,7 +188,7 @@
       {/if}
       {#if ben !== null}
         {#if m.odaId !== null && o.asama !== "oyun" && (o.bos_var || o.bot_var)}<Cagir oyun="okey" id={m.odaId} oturan={o.oyuncular.map((x) => x.koltuk?.kullanici)} />{/if}
-        {#if m.odaId !== null}<Ikram oyun="okey" id={m.odaId} oturan={o.oyuncular.map((x) => x.koltuk)} bind:altin />{/if}
+        {#if m.odaId !== null}<Hediyeler oyun="okey" id={m.odaId} oturan={o.oyuncular.map((x) => x.koltuk)} bind:altin />{/if}
         {#if m.odaId !== null}<Tepkiler oyun="okey" id={m.odaId} oturan={o.oyuncular.map((x) => x.koltuk?.kullanici)} />{/if}
         <button class="btn ghost sm" aria-pressed={m.listeAcik} onclick={() => (m.listeAcik = !m.listeAcik)}><Icon name="grid" size={14} />Masalar</button>
         <button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>
@@ -365,7 +367,7 @@
     background-image: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.25) 0 1px, transparent 1px 4px);
   }
   .kisi {
-    position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 16px; overflow: hidden;
+    position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 16px;
     background: rgba(0, 0, 0, 0.28); border: 2px solid transparent; align-self: center; justify-self: center; min-width: 170px;
   }
   .kisi.r3, .kisi.r1 { flex-direction: column; text-align: center; min-width: 0; width: 140px; }
@@ -382,7 +384,7 @@
   .eksi { color: #f0a0a0; }
   .sirt { display: flex; height: 22px; padding-left: 6px; }
   .sirt span { width: 15px; height: 22px; margin-left: -6px; border-radius: 3px; background: linear-gradient(180deg, #e8dcbc, #cfbf94); box-shadow: 0 2px 0 #b09d6c, 0 2px 4px rgba(0, 0, 0, 0.4); }
-  .sure { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold); transition: width 0.25s linear; }
+  .sure { position: absolute; left: 12px; bottom: 0; max-width: calc(100% - 24px); height: 3px; border-radius: 3px; background: var(--gold); transition: width 0.25s linear; }
 
   .yigin {
     position: relative; display: grid; place-items: center; width: 78px; height: 92px; border-radius: 14px; align-self: center; justify-self: center;

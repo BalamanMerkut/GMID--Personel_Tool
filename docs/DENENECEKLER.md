@@ -981,3 +981,8 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 
 - [ ] Gün boyu, oyundayken de aralıklı Ctrl+Alt'a bas: "Model yükleniyor" yalnız GMID yeni açıldığında (ilk yarım dakika) mı çıkıyor?
 - [ ] Çıkarsa Ayarlar, Ses ve mikrofon, Sesle yazma: "Hep hazır tut" altındaki "Son bekleme" satırında ne yazıyor?
+
+## v0.382 · Hediyeler ve yeni Dost Kazığı (v0.382)
+
+- [ ] Bir masada Hediyeler → Çay → arkadaşının yerine tıkla: bardak uçup yanına konuyor, "… çay gönderdi" ikinizde de yazıyor mu?
+- [ ] Dost Kazığı'nda Iskartalı + Eşli masa aç: ortada yalnız üstteki kart görünüyor, karşındaki eşin olarak yazıyor mu?

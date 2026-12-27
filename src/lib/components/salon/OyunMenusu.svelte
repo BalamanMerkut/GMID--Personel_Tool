@@ -49,7 +49,7 @@
     ["satranc", "2 kişi · bilgisayara karşı da olur"],
     ["dama", "Türk daması · 2 kişi"],
     ["bjmasa", "Ortak krupiye · 4 kişi"],
-    ["kazik", "Kazığı rakibine at · 2-4 kişi"],
+    ["kazik", "Tek ya da eşli · 2-4 kişi"],
     ["rulet", "Ortak çark · 8 kişi"],
     ["emlak", "Mülk oyunu · 2-6 kişi"],
   ];

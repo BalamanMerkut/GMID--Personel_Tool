@@ -2,6 +2,8 @@
 //! Dost Kazığı: 52'lik desteyle oynanan geleneksel oyun, 2-4 kişi. Kart toplamaktan kaçılır, puanı en az olan kazanır.
 //!
 //! - Ortaya 4 açık, herkese 4 kart; eller bitince 4'er daha, deste bitene kadar.
+//! - Iskartalı türde ortadakiler tek yığındır: bırakılan kart üste konur, yalnız en üstteki görünür ve toplanabilir.
+//! - Eşlide karşılıklı oturanlar takımdır: kazık yalnız rakip takıma atılır, iki eşin puanı toplanır.
 //! - Sırası gelen bir kart oynar. Aynı sayıdan ortada ya da birinin yığınının tepesinde kart varsa hepsini toplar, kendi
 //!   kartını üstüne ekler ve seçtiği rakibin önüne koyar: kazık. Eşi yoksa kart ortaya açık bırakılır.
 //! - Yığının tepesindeki kazık, aynı sayının kalan kartı elinde olanca oradan alınıp başkasına atılabilir (kendi önündeki de).
@@ -77,6 +79,11 @@ pub struct Masa {
     pub giris: i64,
     pub otomatik_bot: bool,
     pub el_sayisi: u32,
+    /// Ortadaki kartlar üst üste (ıskarta).
+    #[serde(default)]
+    pub iskarta: bool,
+    #[serde(default)]
+    pub esli: bool,
     pub asama: Asama,
     pub eller: Vec<Vec<u8>>,
     pub yiginlar: Vec<Vec<u8>>,
@@ -111,6 +118,8 @@ impl Masa {
             giris,
             otomatik_bot: ayar["bot"].as_bool().unwrap_or(true),
             el_sayisi,
+            iskarta: ayar["iskarta"].as_bool().unwrap_or(false),
+            esli: ayar["esli"].as_bool().unwrap_or(false),
             asama: Asama::Bekliyor,
             eller: vec![Vec::new(); KOLTUK],
             yiginlar: vec![Vec::new(); KOLTUK],
@@ -170,6 +179,29 @@ impl Masa {
     fn genel(&self, i: usize) -> i64 {
         self.puanlar.iter().map(|p| p[i]).sum()
     }
+    /// Eşlide karşı koltuk.
+    fn es(&self, i: usize) -> Option<usize> {
+        self.esli.then_some((i + 2) % KOLTUK)
+    }
+    /// Yarışılan puan: eşlide iki eşin toplamı.
+    fn skor(&self, i: usize) -> i64 {
+        self.genel(i) + self.es(i).map_or(0, |e| self.genel(e))
+    }
+    fn en_az_kisi(&self) -> usize {
+        if self.esli {
+            KOLTUK
+        } else {
+            2
+        }
+    }
+    /// Bu sayıyla ortadan alınacak kart sayısı.
+    fn ortadan(&self, sayi: u8) -> usize {
+        if self.iskarta {
+            tepe(&self.yer, sayi)
+        } else {
+            self.yer.iter().filter(|&&k| k % 13 == sayi).count()
+        }
+    }
     fn sira_ver(&mut self, i: usize, x: i64) {
         self.sira = i;
         let bot = self.koltuklar[i].as_ref().is_none_or(|k| k.bot);
@@ -188,7 +220,7 @@ impl Masa {
             }
         }
         let insan = self.koltuklar.iter().flatten().any(|k| !k.bot);
-        if self.oynayan().len() < 2 || !insan {
+        if self.oynayan().len() < self.en_az_kisi() || !insan {
             self.asama = Asama::Bekliyor;
             return vec![];
         }
@@ -242,7 +274,7 @@ impl Masa {
     /// Bu kart oynanınca toplanacaklar var mı.
     fn eslesir(&self, kart: u8) -> bool {
         let s = kart % 13;
-        self.yer.iter().any(|k| k % 13 == s) || self.yiginlar.iter().any(|y| tepe(y, s) > 0)
+        self.ortadan(s) > 0 || self.yiginlar.iter().any(|y| tepe(y, s) > 0)
     }
 
     fn oyna(&mut self, i: usize, kart: u8, hedef: Option<usize>, x: i64) -> Sonucu {
@@ -263,14 +295,21 @@ impl Masa {
             if h == i || h >= KOLTUK || self.koltuklar[h].is_none() {
                 return Err("Kazık bir rakibe atılır");
             }
+            if self.es(i) == Some(h) {
+                return Err("Eşine kazık atılmaz");
+            }
             let mut l: Vec<u8> = Vec::new();
-            self.yer.retain(|&k| {
-                let al = k % 13 == s;
-                if al {
-                    l.push(k);
-                }
-                !al
-            });
+            if self.iskarta {
+                l = self.yer.split_off(self.yer.len() - self.ortadan(s));
+            } else {
+                self.yer.retain(|&k| {
+                    let al = k % 13 == s;
+                    if al {
+                        l.push(k);
+                    }
+                    !al
+                });
+            }
             for y in &mut self.yiginlar {
                 let n = tepe(y, s);
                 l.extend(y.split_off(y.len() - n));
@@ -306,11 +345,11 @@ impl Masa {
         self.asama = Asama::Bitti;
         self.bitis = 0;
         let l = self.oynayan();
-        let en_az = l.iter().map(|&i| self.genel(i)).min().unwrap_or(0);
+        let en_az = l.iter().map(|&i| self.skor(i)).min().unwrap_or(0);
         let kazananlar: Vec<usize> = l
             .iter()
             .copied()
-            .filter(|&i| self.genel(i) == en_az)
+            .filter(|&i| self.skor(i) == en_az)
             .collect();
         let kazanc = self.giris * l.len() as i64 / kazananlar.len().max(1) as i64;
         let mut odeme = Vec::new();
@@ -344,7 +383,18 @@ impl Masa {
     /// bırakır ne kazık atar (geri dönebilir). Ağırlıklar rastgele oynayanlara karşı ölçülerek seçildi.
     fn sec(&self, i: usize) -> (u8, Option<usize>) {
         let durum = |j: usize| self.genel(j) + toplam(&self.yiginlar[j]);
-        let rakip: Vec<usize> = self.oynayan().into_iter().filter(|&j| j != i).collect();
+        let es = self.es(i);
+        let rakip: Vec<usize> = self
+            .oynayan()
+            .into_iter()
+            .filter(|&j| j != i && es != Some(j))
+            .collect();
+        // Iskartada baştan altta kalan üç kartı kimse görmedi; hesaba katılmaz.
+        let yer = if self.iskarta {
+            &self.yer[3.min(self.yer.len())..]
+        } else {
+            &self.yer[..]
+        };
         let en_iyi = rakip.iter().map(|&j| durum(j)).min().unwrap_or(0);
         let mut secim = (i64::MIN, self.eller[i][0], None);
         for &kart in &self.eller[i] {
@@ -354,7 +404,7 @@ impl Masa {
             let elimde = say(&self.eller[i]);
             // Aynı sayıdan başkalarının elinde ya da destede kalan: atılan geri dönebilir.
             let disarida =
-                4 - elimde - say(&self.yer) - self.yiginlar.iter().map(|y| say(y)).sum::<i64>();
+                4 - elimde - say(yer) - self.yiginlar.iter().map(|y| say(y)).sum::<i64>();
             if !self.eslesir(kart) {
                 // Eşi elimdeyse sonraki sıramda kendim toplayıp atabilirim.
                 let d = -p * disarida * 4 + p * (elimde - 1) * 3 - 200;
@@ -368,12 +418,13 @@ impl Masa {
                 .iter()
                 .map(|y| tepe(y, s) as i64 * p)
                 .collect();
-            let gelen = p * (1 + say(&self.yer)) + tepeler.iter().sum::<i64>();
+            let gelen = p * (1 + self.ortadan(s) as i64) + tepeler.iter().sum::<i64>();
             for &h in &rakip {
                 let net = gelen - tepeler[h];
-                let mut deger = tepeler[i] * 10 + net * 5 - gelen * disarida * 8;
+                let bizim = tepeler[i] + es.map_or(0, |e| tepeler[e]);
+                let mut deger = bizim * 10 + net * 5 - gelen * disarida * 8;
                 // Başkasının önünü boşaltmak ona yarar.
-                deger -= (tepeler.iter().sum::<i64>() - tepeler[i] - tepeler[h]) * 4;
+                deger -= (tepeler.iter().sum::<i64>() - bizim - tepeler[h]) * 4;
                 // Eşit değerdeyse kazık en öndekine gider.
                 deger = deger * 4 + if durum(h) == en_iyi { 2 } else { 0 } + zar(2) as i64;
                 if deger > secim.0 {
@@ -411,7 +462,11 @@ impl Masa {
                 if bakiye < self.giris {
                     return Err("Altının girişe yetmiyor");
                 }
-                if !self.otomatik_bot && self.oynayan().len() < 2 {
+                let kisi = self.oynayan().len();
+                if !self.otomatik_bot && kisi < self.en_az_kisi() {
+                    if self.esli {
+                        return Err("Eşli oyun 4 kişiyle başlar (bilgisayar ekleyebilirsin)");
+                    }
                     return Err("Başlamak için en az 2 oyuncu gerekli (bilgisayar ekleyebilirsin)");
                 }
                 self.asama = Asama::Bitti;
@@ -437,7 +492,20 @@ impl Oyun for Masa {
     }
 
     fn otur(&mut self, ben: &Kullanici, yer: Option<usize>, bakiye: i64, t: i64) -> Sonucu {
-        if koltugu(&self.koltuklar, &ben.id).is_some() {
+        if let Some(i) = koltugu(&self.koltuklar, &ben.id) {
+            // Oturan, oyun başlamadan boş ya da bilgisayarın yerine geçebilir (eşini seçer).
+            if let Some(j) = yer.filter(|&j| j < KOLTUK && j != i && !self.suruyor()) {
+                if self.koltuklar[j].as_ref().is_some_and(|k| !k.bot) {
+                    return Err("Bu koltuk dolu");
+                }
+                self.koltuklar.swap(i, j);
+                // Önceki oyunun puanları koltuğa bağlı: yer değişince silinir.
+                self.puanlar.clear();
+                self.oyun_sonu = None;
+                self.el_no = 0;
+                self.asama = Asama::Bekliyor;
+                self.bitis = 0;
+            }
             return Ok(vec![]);
         }
         if self.suruyor() {
@@ -570,11 +638,18 @@ impl Oyun for Masa {
                 })
             })
             .collect();
+        // Iskartada alttakiler kimseye gönderilmez.
+        let gorunen = match self.yer.last() {
+            Some(k) if self.iskarta => self.ortadan(k % 13),
+            _ => self.yer.len(),
+        };
         let elim = me.map(|i| self.eller[i].clone()).unwrap_or_default();
         json!({
             "asama": self.asama,
             "giris": self.giris,
             "el_sayisi": self.el_sayisi,
+            "iskarta": self.iskarta,
+            "esli": self.esli,
             "el_no": self.el_no,
             "sira": self.sira,
             "kalan": if self.suruyor() { (self.bitis - t).max(0) } else { -1 },
@@ -582,7 +657,8 @@ impl Oyun for Masa {
             "ben": me,
             "eslesen": elim.iter().filter(|&&k| self.eslesir(k)).collect::<Vec<_>>(),
             "elim": elim,
-            "yer": self.yer,
+            "yer": &self.yer[self.yer.len() - gorunen..],
+            "yer_sayi": self.yer.len(),
             "deste": self.deste.len(),
             "son": self.son,
             "oyuncular": oyuncular,
@@ -591,7 +667,7 @@ impl Oyun for Masa {
             "olaylar": self.olaylar.iter().rev().take(6).collect::<Vec<_>>(),
             "bot_var": self.koltuklar.iter().flatten().any(|k| k.bot),
             "bos_var": self.koltuklar.iter().any(Option::is_none),
-            "baslar": self.otomatik_bot || self.oynayan().len() >= 2,
+            "baslar": self.otomatik_bot || self.oynayan().len() >= self.en_az_kisi(),
         })
     }
 
@@ -606,7 +682,9 @@ impl Oyun for Masa {
         } else {
             "altınsız".to_string()
         };
-        json!({ "alt": format!("{} el · {giris}", self.el_sayisi), "durum": durum, "oynaniyor": self.suruyor() })
+        let tur = [(self.esli, "eşli · "), (self.iskarta, "ıskartalı · ")];
+        let tur: String = tur.iter().filter(|x| x.0).map(|x| x.1).collect();
+        json!({ "alt": format!("{tur}{} el · {giris}", self.el_sayisi), "durum": durum, "oynaniyor": self.suruyor() })
     }
 }
 
@@ -696,9 +774,101 @@ mod testler {
     }
 
     #[test]
+    fn iskarta_ust_uste() {
+        let mut m = masa(json!({"giris":0,"el":1,"bot":false,"iskarta":true}), 2);
+        m.sira = 0;
+        m.yer = vec![k(0, 5), k(0, 9), k(1, 9)];
+        m.eller = vec![
+            vec![k(1, 5), k(2, 9)],
+            vec![k(3, 4), k(2, 5)],
+            vec![],
+            vec![],
+        ];
+        // Yalnız en üstteki aynı sayılılar görünür ve toplanır; alttaki 5 kimsede eşleşmez.
+        let g = m.gorunum(Some("a"), 1);
+        assert_eq!(
+            (&g["yer"], &g["yer_sayi"], &g["eslesen"]),
+            (&json!([k(0, 9), k(1, 9)]), &json!(3), &json!([k(2, 9)]))
+        );
+        oyna(&mut m, "a", k(2, 9), Some(1)).unwrap();
+        assert_eq!(m.yiginlar[1], [k(0, 9), k(1, 9), k(2, 9)]);
+        // Üsttekiler gidince alttaki kart açığa çıkar, üstüne bırakılınca yine kapanır.
+        assert!(m.eslesir(k(1, 5)));
+        oyna(&mut m, "b", k(3, 4), None).unwrap();
+        assert!(!m.eslesir(k(1, 5)));
+        assert_eq!(m.gorunum(None, 1)["yer"], json!([k(3, 4)]));
+        assert_eq!(m.ozet()["alt"], "ıskartalı · 1 el · altınsız");
+    }
+
+    #[test]
+    fn esli_takim_kazanir() {
+        let mut m = masa(json!({"giris":100,"el":1,"bot":false,"esli":true}), 4);
+        m.sira = 0;
+        m.yer = vec![k(0, 3)];
+        m.eller = vec![vec![k(1, 3)], vec![], vec![], vec![]];
+        m.deste.clear();
+        assert_eq!(
+            oyna(&mut m, "a", k(1, 3), Some(2)),
+            Err("Eşine kazık atılmaz")
+        );
+        // c en az puanlı değil ama eşiyle toplamı daha az: takım birlikte kazanır.
+        m.yiginlar = vec![vec![], vec![], vec![k(0, 11)], vec![]];
+        let o = oyna(&mut m, "a", k(1, 3), Some(1)).unwrap();
+        assert_eq!(m.puanlar, [[0, 60, 20, 0]]);
+        let son = m.oyun_sonu.as_ref().unwrap();
+        assert_eq!((&son.kazananlar, son.kazanc), (&vec![0, 2], 200));
+        for x in ["a", "c"] {
+            assert!(o.contains(&Odeme::yeni(x, 200, "Dost Kazığı kazancı")));
+        }
+        assert!(o.contains(&Odeme::sonuc("d", "kazik", -100, Bitis::Kaybetti)));
+    }
+
+    #[test]
+    fn esli_dort_kisiyle_baslar_yer_degisir() {
+        let ayar = json!({"giris":0,"el":1,"bot":false,"esli":true});
+        let mut m = Masa::yeni("a", &ayar, 0).unwrap();
+        m.otur(&kisi("a"), None, 0, 0).unwrap();
+        m.otur(&kisi("b"), None, 0, 0).unwrap();
+        let basla = json!({"eylem":"basla"});
+        assert!(m.hamle("a", &basla, 0, 0).is_err());
+        // b, a'nın karşısına geçip eşi olur; dolu yere geçilemez.
+        assert!(m.otur(&kisi("b"), Some(0), 0, 0).is_err());
+        m.otur(&kisi("b"), Some(2), 0, 0).unwrap();
+        assert_eq!(koltugu(&m.koltuklar, "b"), Some(2));
+        assert!(m.koltuklar[1].is_none());
+        for _ in 0..2 {
+            m.hamle("a", &json!({"eylem":"bot_ekle"}), 0, 0).unwrap();
+        }
+        // Bilgisayarla yer değiştirilir; oyun sürerken değiştirilemez.
+        m.otur(&kisi("b"), Some(3), 0, 0).unwrap();
+        assert!(m.koltuklar[2].as_ref().unwrap().bot);
+        m.hamle("a", &basla, 0, 0).unwrap();
+        m.zaman(1, &|_| 0);
+        assert_eq!(m.asama, Asama::Oyun);
+        m.otur(&kisi("b"), Some(1), 0, 0).unwrap();
+        assert_eq!(koltugu(&m.koltuklar, "b"), Some(3));
+    }
+
+    /// Sunucu güncellenirken açık kalan eski masa, yeni alanlar olmadan da açılır.
+    #[test]
+    fn eski_kayit_acilir() {
+        let m = Masa::yeni("a", &json!({}), 0).unwrap();
+        let mut v = serde_json::to_value(&m).unwrap();
+        let o = v.as_object_mut().unwrap();
+        assert!(o.remove("iskarta").is_some() && o.remove("esli").is_some());
+        let m: Masa = serde_json::from_value(v).unwrap();
+        assert!(!m.iskarta && !m.esli);
+    }
+
+    #[test]
     fn bilgisayarla_oyun_biter() {
-        for n in 1..=4 {
-            let mut m = masa(json!({"giris":100,"el":3,"bot":n == 1}), n);
+        for (n, tur) in (1..=4).flat_map(|n| (0..4).map(move |t| (n, t))) {
+            let (iskarta, esli) = (tur & 1 > 0, tur & 2 > 0);
+            let bot = n == 1 || esli;
+            let mut m = masa(
+                json!({"giris":100,"el":3,"bot":bot,"iskarta":iskarta,"esli":esli}),
+                n,
+            );
             let kisi_sayisi = m.oynayan().len() as i64;
             let mut odeme = Vec::new();
             let mut t = 1;
@@ -744,10 +914,16 @@ mod testler {
     /// Bilgisayar, rastgele oynayan üç kişinin arasında ortalamada belirgin az puan toplar.
     #[test]
     fn bilgisayar_akilli() {
+        for iskarta in [false, true] {
+            akilli(iskarta);
+        }
+    }
+
+    fn akilli(iskarta: bool) {
         const N: i64 = 1_500;
         let (mut ben, mut oteki) = (0, 0);
         for _ in 0..N {
-            let mut m = masa(json!({"giris":0,"el":1,"bot":false}), 4);
+            let mut m = masa(json!({"giris":0,"el":1,"bot":false,"iskarta":iskarta}), 4);
             while m.asama == Asama::Oyun {
                 let i = m.sira;
                 let (kart, h) = if i == 0 {
@@ -763,7 +939,7 @@ mod testler {
             oteki += m.puanlar[0][1..].iter().sum::<i64>();
         }
         let (ben, oteki) = (ben / N, oteki / N / 3);
-        println!("bilgisayar {ben}, rastgele {oteki}");
+        println!("ıskarta {iskarta}: bilgisayar {ben}, rastgele {oteki}");
         assert!(ben * 10 < oteki * 9, "{ben} / {oteki}");
     }
 }

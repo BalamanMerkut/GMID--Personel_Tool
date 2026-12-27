@@ -12,7 +12,8 @@
   import MasaYani from "./MasaYani.svelte";
   import NasilOynanir from "./NasilOynanir.svelte";
   import AltinAz from "./AltinAz.svelte";
-  import Ikram from "./Ikram.svelte";
+  import Hediyeler from "./Hediyeler.svelte";
+  import MasaHediye from "./MasaHediye.svelte";
   import TahtaBoya from "./TahtaBoya.svelte";
   import TahtaTas from "./TahtaTas.svelte";
   import Tepkiler from "./Tepkiler.svelte";
@@ -355,7 +356,7 @@
   {@const beyaz = i === o.beyaz}
   {@const sirada = o.asama === "oyun" && o.sira === i}
   {@const st = saati(i)}
-  <section class="oyuncu" class:sirada>
+  <section class="oyuncu" data-koltuk={k?.kullanici ?? undefined} class:sirada>
     {#if k}
       <div class="kim">
         <span class="yuz" class:koyu={!beyaz}>{#if k.bot}🤖{:else}<Avatar kisi={{ id: k.kullanici ?? `k${i}`, ad: k.ad, avatar: k.avatar }} boy={38} nokta={false} />{/if}</span>
@@ -370,6 +371,7 @@
         {@const d = o.tahta.split(beyaz ? "D" : "d").length - 1}
         <div class="sayilar"><span><b>{t}</b> taş</span><span class:var={d > 0}><b>{d}</b> dama</span></div>
       {/if}
+      <MasaHediye kisi={k.kullanici} boy={42} stil="position:absolute;right:8px;bottom:6px" />
     {:else}
       <button class="bos" disabled={mesgul || ben !== null} onclick={() => m.otur(i)}><Icon name="plus" size={18} />{ben === null ? "Bu tarafa otur" : "Rakip bekleniyor"}</button>
     {/if}
@@ -388,7 +390,7 @@
     <div class="acts">
       {#if ben !== null}
         {#if m.odaId !== null && o.asama !== "oyun" && (o.bos_var || o.bot_var)}<Cagir {oyun} id={m.odaId} oturan={o.oyuncular.map((x) => x?.kullanici)} />{/if}
-        {#if m.odaId !== null}<Ikram {oyun} id={m.odaId} oturan={o.oyuncular} bind:altin />{/if}
+        {#if m.odaId !== null}<Hediyeler {oyun} id={m.odaId} oturan={o.oyuncular} bind:altin />{/if}
         {#if m.odaId !== null}<Tepkiler {oyun} id={m.odaId} oturan={o.oyuncular.map((x) => x?.kullanici)} />{/if}
         <button class="btn ghost sm" aria-pressed={m.listeAcik} onclick={() => (m.listeAcik = !m.listeAcik)}><Icon name="grid" size={14} />Masalar</button>
         <button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>
@@ -568,7 +570,7 @@
   .terfiler svg { width: 66px; height: 66px; }
 
   .yan { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
-  .oyuncu { display: flex; flex-direction: column; gap: 9px; padding: 12px; border-radius: 18px; border: 1.5px solid rgba(227, 194, 112, 0.22); background: rgba(16, 11, 7, 0.78); transition: border-color 0.2s, box-shadow 0.2s; }
+  .oyuncu { position: relative; display: flex; flex-direction: column; gap: 9px; padding: 12px; border-radius: 18px; border: 1.5px solid rgba(227, 194, 112, 0.22); background: rgba(16, 11, 7, 0.78); transition: border-color 0.2s, box-shadow 0.2s; }
   .oyuncu.sirada { border-color: var(--gold); box-shadow: 0 0 22px rgba(227, 194, 112, 0.3); }
   .kim { display: flex; align-items: center; gap: 10px; }
   .yuz { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; font-size: 23px; border: 4px solid #f0e2bf; }
@@ -580,6 +582,7 @@
   .sirada .saat { color: #1b1608; background: linear-gradient(180deg, #f3dc9a, var(--gold)); }
   .saat.az { animation: nabiz 0.5s ease-in-out infinite alternate; }
   .aldi { display: flex; align-items: center; gap: 6px; height: 26px; }
+  .oyuncu:has(:global(.hediye)) .aldi { margin-right: 46px; }
   .aldi svg { height: 26px; min-width: 0; flex: 0 1 auto; }
   .aldi em { font: 800 13px var(--f-display); color: var(--gold-glow); }
   .aldi small { font-size: 12px; color: rgba(255, 255, 255, 0.45); }

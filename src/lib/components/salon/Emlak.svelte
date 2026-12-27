@@ -10,7 +10,8 @@
   import EmlakResim from "./EmlakResim.svelte";
   import Cagir from "./Cagir.svelte";
   import AltinAz from "./AltinAz.svelte";
-  import Ikram from "./Ikram.svelte";
+  import Hediyeler from "./Hediyeler.svelte";
+  import MasaHediye from "./MasaHediye.svelte";
   import Tepkiler from "./Tepkiler.svelte";
   import EmlakTakas, { type Takas } from "./EmlakTakas.svelte";
   import MasaYani from "./MasaYani.svelte";
@@ -250,7 +251,7 @@
       {/if}
       {#if ben !== null}
         {#if m.odaId !== null && o.asama !== "oyun" && o.bos_var}<Cagir oyun="emlak" id={m.odaId} oturan={o.oyuncular.map((x) => x.koltuk?.kullanici)} />{/if}
-        {#if m.odaId !== null}<Ikram oyun="emlak" id={m.odaId} oturan={o.oyuncular.map((x) => x.koltuk)} bind:altin />{/if}
+        {#if m.odaId !== null}<Hediyeler oyun="emlak" id={m.odaId} oturan={o.oyuncular.map((x) => x.koltuk)} bind:altin />{/if}
         {#if m.odaId !== null}<Tepkiler oyun="emlak" id={m.odaId} oturan={o.oyuncular.map((x) => x.koltuk?.kullanici)} />{/if}
         <button class="btn ghost sm" aria-pressed={m.listeAcik} onclick={() => (m.listeAcik = !m.listeAcik)}><Icon name="grid" size={14} />Masalar</button>
         <button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>
@@ -401,13 +402,14 @@
       <section class="panel oyuncular">
         {#each o.oyuncular as x, i (i)}
           {#if x.koltuk && (x.oyunda || o.asama !== "oyun")}
-            <div class="oyuncu" class:sirada={o.asama === "oyun" && o.sira === i} class:iflas={x.iflas} style:--renk={RENK[i]}>
+            <div class="oyuncu" data-koltuk={x.koltuk.kullanici ?? undefined} class:sirada={o.asama === "oyun" && o.sira === i} class:iflas={x.iflas} style:--renk={RENK[i]}>
               <div class="o-ust">
                 <span class="o-yuz">{@render yuz(x.koltuk, i, 34)}</span>
                 <div class="o-tx">
                   <b>{x.koltuk.ad}{x.koltuk.ben ? " (sen)" : ""}</b>
                   <span>{#if x.iflas}İflas etti{:else if o.asama === "bekliyor"}Hazır{:else}{x.mahzen ? "Mahzen'de · " : ""}{x.anahtar ? "🗝️ · " : ""}servet {sayi(x.servet)}{/if}</span>
                 </div>
+                <MasaHediye kisi={x.koltuk.kullanici} boy={38} />
                 {#if o.asama !== "bekliyor" && !x.iflas}<b class="para" title="Eldeki para (akçe)">{sayi(x.para)}</b>{/if}
               </div>
               {#if x.mulk}<div class="mulkler">{#each mulkleri(i) as k (k.i)}<button style:--g={GRUP[k.grup]?.[0]} class:secili={tapuNo === k.i} onclick={() => (secKare = k.i)} title="{k.ad} · kira {sayi(k.kira)}" aria-label={k.ad}>{#if k.seviye}{k.seviye === 4 ? "★" : k.seviye}{/if}</button>{/each}</div>{/if}

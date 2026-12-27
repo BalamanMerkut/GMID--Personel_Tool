@@ -8,7 +8,8 @@
   import Icon from "../../Icon.svelte";
   import Avatar from "../social/Avatar.svelte";
   import Cagir from "./Cagir.svelte";
-  import Ikram from "./Ikram.svelte";
+  import Hediyeler from "./Hediyeler.svelte";
+  import MasaHediye from "./MasaHediye.svelte";
   import Tepkiler from "./Tepkiler.svelte";
   import MasaYani from "./MasaYani.svelte";
   import NasilOynanir from "./NasilOynanir.svelte";
@@ -280,7 +281,7 @@
   <div class="ust">
     <div class="oyuncular">
       {#each o.koltuklar as k, i (i)}
-        {#if k}<span class="oyuncu" class:ben={k.ben} title={k.ad}><Avatar kisi={{ id: k.kullanici ?? `k${i}`, ad: k.ad, avatar: k.avatar }} boy={30} nokta={false} /></span>
+        {#if k}<span class="oyuncu" data-koltuk={k.kullanici ?? undefined} class:ben={k.ben} title={k.ad}><Avatar kisi={{ id: k.kullanici ?? `k${i}`, ad: k.ad, avatar: k.avatar }} boy={30} nokta={false} /></span><MasaHediye kisi={k.kullanici} boy={34} />
         {:else}<button class="oyuncu bos" disabled={mesgul || o.oturdum} onclick={() => m.otur(i)} title={o.oturdum ? "Boş koltuk: arkadaşın masayı açıp oturabilir" : "Bu koltuğa otur"} aria-label="Boş koltuk"><Icon name="plus" size={12} /></button>{/if}
       {/each}
     </div>
@@ -288,7 +289,7 @@
     {#if m.oturuyor}
       <div class="acts">
         {#if m.odaId !== null && o.koltuklar.some((x) => !x)}<Cagir oyun="rulet" id={m.odaId} oturan={o.koltuklar.map((x) => x?.kullanici)} />{/if}
-        {#if m.odaId !== null}<Ikram oyun="rulet" id={m.odaId} oturan={o.koltuklar} bind:altin />{/if}
+        {#if m.odaId !== null}<Hediyeler oyun="rulet" id={m.odaId} oturan={o.koltuklar} bind:altin />{/if}
         {#if m.odaId !== null}<Tepkiler oyun="rulet" id={m.odaId} oturan={o.koltuklar.map((x) => x?.kullanici)} />{/if}
         <button class="btn ghost sm" aria-pressed={m.listeAcik} onclick={() => (m.listeAcik = !m.listeAcik)}><Icon name="grid" size={14} />Masalar</button>
         <span class="sub small">Tur {o.tur} · masadaki bahsin <b class="altin-yazi">{sayi(o.benim_toplam)}</b></span>

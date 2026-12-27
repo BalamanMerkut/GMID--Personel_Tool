@@ -17,6 +17,15 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 382, tarih: "2026-12-27", baslik: "Hediyeler, ıskartalı ve eşli Dost Kazığı", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Masadaki \"Çay ısmarla\" artık Hediyeler: çayı seç, oyuncunun yerine tıkla; bardak masanın üstünden uçup yanına konur.", git: "salon" },
+      { yazi: "Kimin kime ne gönderdiği masadaki herkese yazılır: \"Ali, Veli'ye çay gönderdi\" gibi." },
+      { yazi: "Dost Kazığı'na Iskartalı oyun geldi: ortaya bırakılan kartlar üst üste konur, yalnız en üstteki oynanır.", git: "salon" },
+      { yazi: "Dost Kazığı eşli de oynanır: karşında oturan eşindir, puanınız birlikte sayılır.", git: "salon" },
+    ],
+  },
+  {
     v: 381, tarih: "2026-12-27", baslik: "Model hep yüklü bekler", nerede: "uygulama",
     maddeler: [
       { yazi: "Sesle yazma modeli artık boşta kalınca da oyunda da atılmaz; hazır değilse tuşa basmanı beklemeden yüklenir", git: "settings/dikte" },
