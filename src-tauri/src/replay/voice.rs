@@ -400,7 +400,7 @@ pub fn normalize(s: &str) -> String {
         .join(" ")
 }
 
-/// Kayıtlı komutlardan dinlenecek olanlar: açık, en az iki kelime, hedefi dolu.
+/// Kayıtlı komutlardan dinlenecek olanlar: açık, cümlesi ve hedefi dolu.
 fn custom_commands(db: &crate::db::Db) -> Vec<Custom> {
     db.setting_json::<Vec<Custom>>("dictation.voiceCommands")
         .unwrap_or_default()
@@ -411,7 +411,7 @@ fn custom_commands(db: &crate::db::Db) -> Vec<Custom> {
             soz: c.phrase.trim().to_string(),
             ..c
         })
-        .filter(|c| c.phrase.split(' ').count() >= 2)
+        .filter(|c| c.phrase.split(' ').any(|w| w.chars().count() > 1))
         .take(30)
         .collect()
 }
@@ -533,6 +533,15 @@ struct Bekleyen {
     geri_sayim: bool,
 }
 
+/// Tek kelimelik komut (kesme işaretli tek harf ek sayılmaz).
+fn tek(c: &Custom) -> bool {
+    c.phrase
+        .split(' ')
+        .filter(|w| w.chars().count() > 1)
+        .count()
+        < 2
+}
+
 /// Önce uşağın adı aranır, yoksa öteki komutlar. Uşağın bilmediği ya da bir şey açıp kapattığı sözde
 /// kullanıcının kendi cümlesi önce gelir ("Edgar, müzik listemi aç").
 fn anla(yazi: &str, mode: &Mode, b: Bekleyen, uzun: bool) -> Option<Is> {
@@ -542,7 +551,11 @@ fn anla(yazi: &str, mode: &Mode, b: Bekleyen, uzun: bool) -> Option<Is> {
         .usak
         .as_deref()
         .is_some_and(|ad| !b.usak && !usak::adla_baslar(yazi, ad));
-    let is = || coz(yazi, mode, b.hesap, uzun).filter(|i| !(sessiz && matches!(i, Is::Ozel(_))));
+    let soz = match mode.usak.as_deref() {
+        Some(ad) => usak::adsiz(yazi, ad),
+        None => yazi.to_string(),
+    };
+    let is = || coz(&soz, mode, b.hesap, uzun).filter(|i| !(sessiz && matches!(i, Is::Ozel(_))));
     let emir = mode
         .usak
         .as_deref()
@@ -552,7 +565,11 @@ fn anla(yazi: &str, mode: &Mode, b: Bekleyen, uzun: bool) -> Option<Is> {
         Some(
             e @ (Emir::Ac(_) | Emir::Kapat(_) | Emir::Ara(..) | Emir::Medya(_) | Emir::Anlasilmadi),
         ) => is().or(Some(Is::Usak(e))),
-        Some(e) => Some(Is::Usak(e)),
+        Some(e @ (Emir::Not(_) | Emir::Vazgec)) => Some(Is::Usak(e)),
+        // Tek kelimelik komut sözün tamamıdır: uşağın aynı sözcükle bildiği işten önce gelir.
+        Some(e) => is()
+            .filter(|i| matches!(i, Is::Ozel(n) if tek(&mode.custom[*n])))
+            .or(Some(Is::Usak(e))),
     }
 }
 
@@ -567,7 +584,14 @@ pub fn coz(yazi: &str, mode: &Mode, bekleyen: bool, uzun: bool) -> Option<Is> {
         .custom
         .iter()
         .enumerate()
-        .map(|(i, c)| (i, uyum(yazi, &c.phrase), c.phrase.len()))
+        .map(|(i, c)| {
+            let u = if tek(c) {
+                f64::from(u8::from(usak::tek_kelime(yazi, &c.phrase)))
+            } else {
+                uyum(yazi, &c.phrase)
+            };
+            (i, u, c.phrase.len())
+        })
         .filter(|(_, u, _)| *u >= gereken)
         .max_by(|a, b| a.1.total_cmp(&b.1).then(a.2.cmp(&b.2)));
     if let Some((i, _, _)) = ozel {
@@ -1171,7 +1195,7 @@ fn tusla_coz(yazi: &str, ad: &str, mode: &Mode, bekleyen: bool, geri_sayim: bool
     use usak::Emir;
     let ozel = || {
         (bekleyen || usak::adla_baslar(yazi, ad))
-            .then(|| coz(yazi, mode, false, false))
+            .then(|| coz(&usak::adsiz(yazi, ad), mode, false, false))
             .flatten()
     };
     match usak::tusla(yazi, ad, bekleyen, geri_sayim) {
@@ -1576,6 +1600,61 @@ mod tests {
         assert_eq!(t("Müzik listemi aç."), None);
         assert_eq!(t("Bana haset getir, sana kaset getirdim."), None);
         assert_eq!(t("Edgar, çizim tahtası"), Some(Is::Usak(usak::Emir::Cizim)));
+    }
+
+    #[test]
+    fn tek_kelimelik_komut_yalniz_soylenince_acilir() {
+        use usak::Emir;
+        let m = Mode {
+            usak: Some("Edgar".into()),
+            ..ozel(&["Müzik", "Spotify", "müzik listemi aç", "uyku", "CS"])
+        };
+        let tus = Mode {
+            usak: None,
+            ..m.clone()
+        };
+        let a = |s: &str| anla(s, &m, Bekleyen::default(), false);
+        let t = |s: &str| tusla_coz(s, "Edgar", &tus, false, false);
+        for (s, i) in [
+            ("Edgar, müzik.", 0),
+            ("Edgar müzik", 0),
+            ("Hey Edgar, müziği açar mısın?", 0),
+            ("Ed Gar, müzik aç", 0),
+            ("Edgar, Spotify'ı aç.", 1),
+            ("Edgar, spotfy", 1),
+            ("Edgar, spoti fy", 1),
+            ("Edgar, müzik listemi aç", 2),
+            ("Edgar, uyku.", 3),
+            ("Edgar, CS aç", 4),
+        ] {
+            assert_eq!(a(s), Some(Is::Ozel(i)), "tuşsuz: {s}");
+            assert_eq!(t(s), Some(Is::Ozel(i)), "tuşla: {s}");
+        }
+        // Yalnız adı söylendi, sonra komut.
+        let b = Bekleyen {
+            usak: true,
+            ..Bekleyen::default()
+        };
+        assert_eq!(anla("Müzik.", &m, b, false), Some(Is::Ozel(0)));
+        assert_eq!(
+            tusla_coz("Müzik.", "Edgar", &tus, true, false),
+            Some(Is::Ozel(0))
+        );
+        // Adı söylenmeden ya da başka sözün içinde açılmaz.
+        for s in [
+            "Müzik.",
+            "Spotify aç",
+            "Edgar, dün müzik dinledim",
+            "Edgar, bu müzik çok güzel",
+            "Edgar, Spotify'ı sildim",
+            "Edgar, uykum var",
+            "Edgar",
+        ] {
+            assert!(!matches!(a(s), Some(Is::Ozel(_))), "tuşsuz: {s}");
+            assert!(!matches!(t(s), Some(Is::Ozel(_))), "tuşla: {s}");
+        }
+        assert_eq!(a("Edgar, müziği kapat"), Some(Is::Usak(Emir::Medya("dur"))));
+        assert_eq!(a("Edgar, vazgeç"), Some(Is::Usak(Emir::Vazgec)));
     }
 
     #[test]

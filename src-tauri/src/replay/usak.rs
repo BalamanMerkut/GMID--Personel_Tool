@@ -125,6 +125,42 @@ pub fn adla_baslar(yazi: &str, ad: &str) -> bool {
         || w.get(i..i + 2).is_some_and(|p| ayri(&p[0], &p[1]))
 }
 
+/// Sözün uşağın adından sonrası ("Hey Edgar, müzik aç" → "müzik aç"); adıyla başlamıyorsa kendisi.
+pub fn adsiz(yazi: &str, ad: &str) -> String {
+    if !adla_baslar(yazi, ad) {
+        return yazi.to_string();
+    }
+    let ham: Vec<&str> = yazi.split_whitespace().collect();
+    let (w, ad) = (ayir(&ham), sade(ad));
+    let i = usize::from(w[0].s == "hey");
+    let son = if adi_mi(&w[i].s, &ad) { i } else { i + 1 };
+    ham[w[son].yer + 1..].join(" ")
+}
+
+/// Kullanıcının tek kelimelik komutu mu söylendi? Adından sonra başka iş geçmemeli: "Edgar, müzik" ve "Edgar,
+/// müziği açar mısın" olur, "Edgar, müziği kapat" ve "Edgar, dün müzik dinledim" olmaz.
+pub(super) fn tek_kelime(yazi: &str, komut: &str) -> bool {
+    let (y, komut) = (sade(yazi), sade(komut));
+    let Some(k) = komut.split(' ').find(|x| x.len() > 1) else {
+        return false;
+    };
+    let n = k.chars().count();
+    let ayni = |s: &str| {
+        let fark = s.chars().count() as i32 - n as i32;
+        s == k
+            || (n >= 4 && s.starts_with(k) && fark <= 3)
+            // "müzik" → "müziği": son harf yumuşar.
+            || (n >= 5 && s.starts_with(&k[..k.len() - 1]) && (0..=2).contains(&fark))
+            || (n >= 5 && benzerlik(s, k) >= 0.8)
+    };
+    // Tek harfler kesme işaretli ekler ("Spotify'ı").
+    let w: Vec<&str> = y
+        .split(' ')
+        .filter(|s| s.len() > 1 && (ayni(s) || !(DOLGU.contains(s) || AC.contains(s))))
+        .collect();
+    !w.is_empty() && (w.iter().all(|s| ayni(s)) || (w.len() == 2 && ayni(&w.concat())))
+}
+
 /// Sesle yazma tuşuyla söylenen uşağa mı? Değilse yazı her zamanki gibi yazılır. Söz adıyla başlamalı ya da az
 /// önce yalnız adı söylenmiş olmalı; "vazgeç" geri sayımda tek başına geçer. Uşağın bilmediği iş ve sohbet
 /// yazılır: Discord'daki uşağa yazılıyor olabilir.

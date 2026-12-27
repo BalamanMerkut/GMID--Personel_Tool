@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 380, tarih: "2026-12-27", baslik: "Tek kelimelik sesli komut ve düzenleme", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Kendi sesli komutun tek kelime olabilir: \"Edgar, müzik\" demen yeter", git: "settings/usak" },
+      { yazi: "Eklediğin komutu silmeden değiştirebilirsin: yanındaki kaleme bas", git: "settings/usak" },
+    ],
+  },
+  {
     v: 379, tarih: "2026-12-27", baslik: "Sesle yazma hep hazır", nerede: "uygulama",
     maddeler: [
       { yazi: "Ctrl+Alt'a basınca sık sık \"Model yükleniyor\" yazmıyor: model, bellekte yer olduğu sürece boştayken de oyunda da hazır bekler", git: "settings/ses" },

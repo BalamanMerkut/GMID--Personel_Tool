@@ -971,3 +971,8 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 
 - [ ] Bilgisayarı yarım saatten uzun kullanıp hiç dikte yapmadan Ctrl+Alt'a bas: "Model yükleniyor" demeden dinliyor mu?
 - [ ] Oyundayken birkaç kez aralıklı sesle yaz: her seferinde yeniden yüklenmeden çalışıyor mu, FPS aynı mı?
+
+## v0.380 · Tek kelimelik sesli komut (v0.380; uygulama)
+
+- [ ] Ayarlar, Ses ve mikrofon, Edgar: tek kelimelik bir komut ekle, Ctrl+Alt ile "Edgar, (kelime)" de: açılıyor mu?
+- [ ] Kalem düğmesiyle komutun sözünü değiştir: yenisi çalışıyor, eskisi çalışmıyor mu?
