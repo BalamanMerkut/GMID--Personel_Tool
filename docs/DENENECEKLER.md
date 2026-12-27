@@ -997,3 +997,8 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 
 - [ ] Oyun açıkken GMID'i güncelle: klip kaydı 15-20 sn içinde başlıyor mu?
 - [ ] Klipler'de NVIDIA mı yazıyor (İşlemci değil)?
+
+## v0.385 · Klipte ses ve görüntü
+
+- [ ] GMID'i güncelledikten sonra 1-2 dk bekle, konuşurken klip al: ses görüntüyle aynı anda mı?
+- [ ] Klip baştan sona aynı ekranı mı gösteriyor?

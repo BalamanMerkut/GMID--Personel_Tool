@@ -112,6 +112,89 @@ pub fn bizimle_kapansin(child: &std::process::Child) {
     let _ = child;
 }
 
+/// `ad` adlı süreçlerden sahibi (başlatan süreç) artık yaşamayanlar. Numara başka bir programa yeniden verilmiş
+/// olabilir: "sahibi" çocuğundan sonra doğmuşsa o da sahip değildir. `dogum`: sürecin başladığı an.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn sahipsizler(
+    surecler: &[(u32, u32, String)],
+    ad: &str,
+    dogum: impl Fn(u32) -> Option<u64>,
+) -> Vec<u32> {
+    surecler
+        .iter()
+        .filter(|(_, _, a)| a.eq_ignore_ascii_case(ad))
+        .filter(|(pid, sahip, _)| {
+            !surecler.iter().any(|(p, _, _)| p == sahip)
+                || matches!((dogum(*sahip), dogum(*pid)), (Some(s), Some(c)) if s > c)
+        })
+        .map(|(pid, _, _)| *pid)
+        .collect()
+}
+
+/// GMID'in `exe` programının (ffmpeg), başlatanı kapanmış ama kendisi açık kalmış süreçlerini kapatır; dönüş: kaç
+/// tane. Yalnız tam bu dosyadan çalışanlara dokunur: kullanıcının başka ffmpeg'i, OBS vb. etkilenmez.
+pub fn sahipsizleri_kapat(exe: &std::path::Path) -> usize {
+    #[cfg(windows)]
+    unsafe {
+        use windows::Win32::Foundation::{CloseHandle, FILETIME};
+        use windows::Win32::System::Threading::{
+            GetProcessTimes, OpenProcess, QueryFullProcessImageNameW, TerminateProcess,
+            WaitForSingleObject, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+            PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
+        };
+        let Some(ad) = exe.file_name().map(|n| n.to_string_lossy().into_owned()) else {
+            return 0;
+        };
+        let duz = |s: &str| s.replace('/', "\\").to_lowercase();
+        // Belgeler klasörü başka yere yönlendirilmişse Windows gerçek yolu söyler: ikisi de kabul.
+        let gercek = std::fs::canonicalize(exe).unwrap_or_else(|_| exe.to_path_buf());
+        let hedef = [exe, gercek.as_path()].map(|p| {
+            duz(&p.to_string_lossy())
+                .trim_start_matches("\\\\?\\")
+                .to_string()
+        });
+        let dogum = |pid: u32| {
+            let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+            let mut t = [FILETIME::default(); 4];
+            let [a, b, c, d] = &mut t;
+            let ok = GetProcessTimes(h, a, b, c, d).is_ok();
+            let _ = CloseHandle(h);
+            ok.then(|| ((t[0].dwHighDateTime as u64) << 32) | t[0].dwLowDateTime as u64)
+        };
+        let mut n = 0;
+        for pid in sahipsizler(&crate::oncelik::surecler(), &ad, dogum) {
+            let Ok(h) = OpenProcess(
+                PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE | PROCESS_SYNCHRONIZE,
+                false,
+                pid,
+            ) else {
+                continue;
+            };
+            let mut buf = [0u16; 1024];
+            let mut boy = buf.len() as u32;
+            let yol = QueryFullProcessImageNameW(
+                h,
+                PROCESS_NAME_WIN32,
+                windows::core::PWSTR(buf.as_mut_ptr()),
+                &mut boy,
+            )
+            .map(|_| duz(&String::from_utf16_lossy(&buf[..boy as usize])));
+            if yol.is_ok_and(|y| hedef.contains(&y)) && TerminateProcess(h, 1).is_ok() {
+                // Dosyalarını bırakmasını bekle: klasör ondan sonra silinebilir.
+                let _ = WaitForSingleObject(h, 3000);
+                n += 1;
+            }
+            let _ = CloseHandle(h);
+        }
+        n
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = exe;
+        0
+    }
+}
+
 /// Bir programı ve başlattığı alt programları (yt-dlp → ffmpeg) kapatır.
 pub fn kill_tree(pid: u32) {
     #[cfg(windows)]
@@ -278,5 +361,34 @@ mod script_tests {
         assert_eq!(args[3], "RemoteSigned");
         assert_eq!(args[5], p.as_os_str());
         let _ = std::fs::remove_file(p);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sahipsiz_kalan_surecler_bulunur() {
+        let s = |p: u32, sahip: u32, ad: &str| (p, sahip, ad.to_string());
+        let l = vec![
+            s(10, 1, "gmid-tool.exe"),
+            // Bizim kayıt.
+            s(11, 10, "ffmpeg.exe"),
+            // Sahibi kapanmış.
+            s(12, 99, "FFmpeg.exe"),
+            // Sahibinin numarası sonradan açılan başka programa verilmiş.
+            s(13, 20, "ffmpeg.exe"),
+            s(20, 1, "chrome.exe"),
+            s(14, 99, "obs64.exe"),
+        ];
+        let dogum = |p: u32| match p {
+            10 => Some(100),
+            11 => Some(200),
+            13 => Some(50),
+            20 => Some(300),
+            _ => None,
+        };
+        assert_eq!(sahipsizler(&l, "ffmpeg.exe", dogum), vec![12, 13]);
     }
 }

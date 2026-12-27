@@ -276,9 +276,41 @@ fn grab(monitor: u32, fps: u32, enc: &Enc, boy: Option<(u32, u32)>) -> String {
         );
     }
     format!(
-        "ddagrab=output_idx={monitor}:framerate={fps}:draw_mouse=1{}",
+        "ddagrab=output_idx={}:framerate={fps}:draw_mouse=1{}",
+        dxgi_sirasi(monitor),
         enc.filter
     )
+}
+
+/// ddagrab ekranları ekran kartının sırasıyla, gfxcapture ise Windows'un sırasıyla sayar; ikisi farklı olunca
+/// eski yakalama başka ekranı kaydediyordu. Aynı ekranın karttaki sırası (bulunamazsa verilen sıra).
+#[cfg(windows)]
+fn dxgi_sirasi(monitor: u32) -> u32 {
+    use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1};
+    let Some(kol) = ekranlar().get(monitor as usize).map(|e| e.kol) else {
+        return monitor;
+    };
+    let bul = || -> windows::core::Result<Option<u32>> {
+        unsafe {
+            let fabrika: IDXGIFactory1 = CreateDXGIFactory1()?;
+            let kart = fabrika.EnumAdapters1(0)?;
+            for i in 0..16 {
+                let Ok(cikis) = kart.EnumOutputs(i) else {
+                    break;
+                };
+                if cikis.GetDesc()?.Monitor.0 as isize == kol {
+                    return Ok(Some(i));
+                }
+            }
+            Ok(None)
+        }
+    };
+    bul().ok().flatten().unwrap_or(monitor)
+}
+
+#[cfg(not(windows))]
+fn dxgi_sirasi(monitor: u32) -> u32 {
+    monitor
 }
 
 /// "Otomatik" kare hızı: ekranın Hz'inin `tavan`ı geçmeyen tam böleni (90'da 144 → 72, 240 → 80, 120 → 60). Kaydın
@@ -587,6 +619,10 @@ struct Inner {
     oyun_son: Option<Instant>,
     /// FPS testi kaydı kısa süre durdurdu: bekçi yeniden başlatmasın.
     askida: bool,
+    /// GMID kapanıyor: bekçi, durdurulan kaydı yeniden başlatmasın (sahipsiz kalırdı).
+    kapaniyor: bool,
+    /// Süren kaydın parça halkası; her kayıt kendi klasöründe (iki kayıt asla aynı dosyalara yazmasın).
+    halka: Option<PathBuf>,
 }
 
 /// Ses kaydı: ffmpeg ve ona ses yazan izler.
@@ -622,6 +658,7 @@ fn spawn_audio(ff: &Path, s: &Settings, dir: &Path) -> Result<AudioRec, String> 
             .stderr(log);
         above_normal(&mut cmd);
         let mut child = cmd.spawn().map_err(|e| format!("ffmpeg açılamadı: {e}"))?;
+        crate::util::bizimle_kapansin(&child);
         std::thread::sleep(Duration::from_millis(2000));
         if let Ok(Some(_)) = child.try_wait() {
             return Err(last_line(
@@ -647,8 +684,20 @@ pub struct Replay {
     inner: Mutex<Inner>,
 }
 
-fn buffer_dir(app: &AppHandle) -> PathBuf {
+/// Parça halkalarının kökü; her kayıt içinde kendi klasörünü açar (`Inner::halka`).
+fn halka_koku(app: &AppHandle) -> PathBuf {
     app.state::<DataDir>().root().join("Tekrar")
+}
+
+/// Yeni kaydın klasör adı: başka bir GMID'in ya da önceki kaydın klasörüyle aynı olamaz.
+fn halka_adi() -> String {
+    static SIRA: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    format!(
+        "{}-{}-{}",
+        crate::util::now_ms(),
+        std::process::id(),
+        SIRA.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    )
 }
 
 fn ffmpeg(app: &AppHandle) -> Option<PathBuf> {
@@ -716,6 +765,7 @@ fn probe(ff: &Path, s: &Settings, enc: &Enc) -> Result<(), String> {
     .stderr(Stdio::piped());
     crate::util::hide_console(&mut cmd);
     let mut child = cmd.spawn().map_err(|e| format!("ffmpeg açılamadı: {e}"))?;
+    crate::util::bizimle_kapansin(&child);
     let started = Instant::now();
     loop {
         match child.try_wait() {
@@ -890,15 +940,14 @@ impl Replay {
                 })
                 .unwrap_or(s.fps),
             since: g.since,
-            buffer_bytes: if running {
-                segments(&buffer_dir(app))
+            buffer_bytes: match g.halka.as_ref().filter(|_| running) {
+                Some(d) => segments(d)
                     .into_iter()
-                    .chain(segments(&buffer_dir(app).join("ses")))
+                    .chain(segments(&d.join("ses")))
                     .filter_map(|(p, _)| p.metadata().ok())
                     .map(|m| m.len())
-                    .sum()
-            } else {
-                0
+                    .sum(),
+                None => 0,
             },
             error: g.error.clone(),
             audio: g.has_audio,
@@ -922,7 +971,7 @@ impl Replay {
         }
         {
             let mut g = self.lock();
-            if g.starting {
+            if g.starting || g.kapaniyor {
                 return Ok(());
             }
             g.starting = true;
@@ -932,9 +981,13 @@ impl Replay {
         self.changed(app);
         let r = self.spawn(app);
         match r {
-            Ok(child) => {
+            Ok(mut child) => {
                 let mut g = self.lock();
                 g.starting = false;
+                if g.kapaniyor {
+                    let _ = child.kill();
+                    return Ok(());
+                }
                 g.child = Some(child);
                 g.since = Some(crate::util::now_ms());
                 g.retry_at = None;
@@ -1006,9 +1059,11 @@ impl Replay {
                 e
             }
         };
-        let dir = buffer_dir(app);
-        let _ = std::fs::remove_dir_all(&dir);
+        let kok = halka_koku(app);
+        let _ = std::fs::remove_dir_all(&kok);
+        let dir = kok.join(halka_adi());
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        self.lock().halka = Some(dir.clone());
         let hz: Vec<u32> = ekranlar.iter().map(|e| e.hz).collect();
         let mut boy = ekranlar
             .get(s.monitor as usize)
@@ -1038,6 +1093,7 @@ impl Replay {
                 above_normal(&mut cmd);
             }
             let mut child = cmd.spawn().map_err(|e| format!("ffmpeg açılamadı: {e}"))?;
+            crate::util::bizimle_kapansin(&child);
             sync::read(l, progress.clone());
             // Hemen kapanıyorsa (ekran bulunamadı vb.) hata olarak bildir.
             std::thread::sleep(Duration::from_millis(2000));
@@ -1129,12 +1185,14 @@ impl Replay {
 
     pub fn stop(&self, app: &AppHandle) {
         self.kill();
-        let _ = std::fs::remove_dir_all(buffer_dir(app));
+        let _ = std::fs::remove_dir_all(halka_koku(app));
         crate::log!("Klip kaydı durdu");
         self.changed(app);
     }
 
+    /// GMID kapanıyor: kayıt durur ve bir daha başlamaz.
     pub fn shutdown(&self) {
+        self.lock().kapaniyor = true;
         self.kill();
     }
 
@@ -1205,7 +1263,11 @@ impl Replay {
     fn save_inner(&self, app: &AppHandle) -> Result<PathBuf, String> {
         let ff = ffmpeg(app).ok_or("ffmpeg bulunamadı")?;
         let s = settings(app);
-        let dir = buffer_dir(app);
+        let dir = self
+            .lock()
+            .halka
+            .clone()
+            .ok_or("Klip kaydı kapalı (Klipler'den başlat).")?;
         let (parts, v_start) = last_parts(&dir, s.seconds);
         if parts.is_empty() {
             return Err("Henüz kaydedilecek görüntü yok (birkaç saniye bekle).".into());
@@ -1307,6 +1369,7 @@ impl Replay {
 
     /// Arka plan: ffmpeg beklenmedik kapanırsa bildirir; "oyun açılınca başlat" açıksa oyunu izler.
     fn tick(&self, app: &AppHandle) {
+        let halka = self.lock().halka.clone().unwrap_or_default();
         // Beklenmedik kapanma.
         let died = {
             let mut g = self.lock();
@@ -1331,16 +1394,15 @@ impl Replay {
             }
         };
         if audio_died && !died {
-            let err = std::fs::read_to_string(buffer_dir(app).join("ses").join("ffmpeg.log"))
-                .unwrap_or_default();
+            let err =
+                std::fs::read_to_string(halka.join("ses").join("ffmpeg.log")).unwrap_or_default();
             crate::log!("Klip kaydı: ses durdu: {}", last_line(&err));
             self.lock().error = Some("Ses kaydı durdu; yalnız görüntü kaydediliyor.".into());
             self.changed(app);
         }
         if died {
             self.kill();
-            let err =
-                std::fs::read_to_string(buffer_dir(app).join("ffmpeg.log")).unwrap_or_default();
+            let err = std::fs::read_to_string(halka.join("ffmpeg.log")).unwrap_or_default();
             let line = last_line(&err);
             crate::log!("Klip kaydı beklenmedik durdu: {line}");
             self.lock().error = Some(if crate::util::disk_dolu(&err) {
@@ -1466,9 +1528,19 @@ pub fn start_watch(app: &AppHandle) {
     let app = app.clone();
     std::thread::Builder::new()
         .name("klip-kaydi".into())
-        .spawn(move || loop {
-            std::thread::sleep(Duration::from_secs(4));
-            app.state::<Replay>().tick(&app);
+        .spawn(move || {
+            // Önceki GMID'den açık kalan kayıt: ekran kartını boşuna meşgul eder, eski sürümlerde aynı klasöre
+            // yazıp klibi bozardı.
+            if let Some(ff) = ffmpeg(&app) {
+                let n = crate::util::sahipsizleri_kapat(&ff);
+                if n > 0 {
+                    crate::log!("Klip kaydı: önceki GMID'den açık kalan {n} kayıt kapatıldı");
+                }
+            }
+            loop {
+                std::thread::sleep(Duration::from_secs(4));
+                app.state::<Replay>().tick(&app);
+            }
         })
         .ok();
 }
@@ -1476,6 +1548,18 @@ pub fn start_watch(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn her_kayit_kendi_klasorunde() {
+        assert_ne!(halka_adi(), halka_adi());
+    }
+
+    #[test]
+    fn kapanirken_kayit_yeniden_baslamaz() {
+        let r = Replay::default();
+        r.shutdown();
+        assert!(r.lock().kapaniyor);
+    }
 
     #[test]
     fn yarim_klip_temizlenir_baska_dosya_kalir() {

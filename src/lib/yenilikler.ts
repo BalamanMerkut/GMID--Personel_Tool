@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 385, tarih: "2026-12-27", baslik: "Klipte ses ve görüntü aynı anda", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Güncellemeden sonra eski klip kaydı arkada açık kalıp yenisiyle aynı klibe karışıyordu: ses saniyelerce kayıyor, görüntü ekranlar arasında atlıyordu." },
+      { yazi: "Arkada kalan eski kayıtlar açılışta kapatılıyor; bilgisayarı da boşuna yormuyorlar." },
+      { yazi: "Yedek yakalama yöntemi artık yanlış ekranı değil, seçtiğin ekranı kaydediyor." },
+    ],
+  },
+  {
     v: 384, tarih: "2026-12-27", baslik: "Klip kaydı hemen başlıyor", nerede: "uygulama",
     maddeler: [
       { yazi: "GMID açılınca ya da güncellenince klip kaydı bir dakikaya kadar gecikebiliyordu; ekran yakalama takılırsa artık hemen öteki yönteme geçiyor." },
