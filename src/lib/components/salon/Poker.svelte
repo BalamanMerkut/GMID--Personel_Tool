@@ -10,6 +10,8 @@
   import Bilgi from "../Bilgi.svelte";
   import Switch from "../Switch.svelte";
   import Cagir from "./Cagir.svelte";
+  import AltinAz from "./AltinAz.svelte";
+  import Ikram from "./Ikram.svelte";
   import Tepkiler from "./Tepkiler.svelte";
   import MasaYani from "./MasaYani.svelte";
   import PokerOgretici from "./PokerOgretici.svelte";
@@ -254,7 +256,7 @@
     </div>
     <input class="kaydirac" type="range" min={enAz} max={ust} step={adim} value={deger} disabled={altin < enAz} oninput={(e) => degis(Number(e.currentTarget.value))} aria-label="Masaya getireceğin fiş" />
     <span class="uclar"><span>{sayi(enAz)}</span><span>{sayi(ust)}</span></span>
-    {#if altin < enAz}<span class="uyari">Bu masa için en az {sayi(enAz)} altın gerekli</span>{/if}
+    {#if altin < enAz}<AltinAz gerek={enAz} {altin} />{/if}
   </div>
 {/snippet}
 
@@ -314,6 +316,7 @@
       <button class="btn ghost sm" onclick={() => (ogretici = true)}><Icon name="book" size={14} />Kurallar</button>
       {#if ben}
         {#if masaId !== null && m.oyuncular.length < 6}<Cagir oyun="poker" id={masaId} oturan={m.oyuncular.map((x) => x.kullanici)} />{/if}
+        {#if masaId !== null}<Ikram oyun="poker" id={masaId} oturan={m.oyuncular} bind:altin />{/if}
         {#if masaId !== null}<Tepkiler oyun="poker" id={masaId} oturan={m.oyuncular.map((x) => x.kullanici)} />{/if}
         <button class="btn ghost sm" aria-pressed={listeAcik} onclick={() => { listeAcik = !listeAcik; if (listeAcik) void listeYukle(); }}><Icon name="grid" size={14} />Masalar</button>
         <button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>
@@ -453,7 +456,6 @@
   .fis-tx small { font-size: 12px; color: rgba(255, 255, 255, 0.7); }
   .kaydirac { width: 100%; accent-color: var(--gold); }
   .uclar { display: flex; justify-content: space-between; font-size: 12px; color: rgba(255, 255, 255, 0.55); margin-top: -4px; }
-  .uyari { font-size: 12.5px; color: #f0a0a0; }
   .ipucu-yok { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: rgba(255, 255, 255, 0.72); }
   .bos-yazi { padding: 5px 16px; border-radius: 999px; font-size: 13.5px; color: rgba(255, 255, 255, 0.85); background: rgba(0, 0, 0, 0.32); }
   .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }

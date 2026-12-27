@@ -2,7 +2,7 @@
 // Salon oyunlarının sesleri: dosya yok, hepsi o anda üretilir (Web Audio). Oyun menüsündeki anahtarla kapanır.
 import { getJson } from "./settings.svelte";
 
-export type OyunSesi = "kart" | "fis" | "tas" | "zar" | "para" | "tik" | "dur" | "sira" | "kazan" | "buyuk" | "kaybet";
+export type OyunSesi = "kart" | "fis" | "tas" | "zar" | "para" | "tik" | "dur" | "sira" | "kazan" | "buyuk" | "kaybet" | "bardak";
 
 export const SES_AYARI = "salon.ses";
 export const sesAcik = () => getJson(SES_AYARI, true);
@@ -87,6 +87,9 @@ const CAL: Record<OyunSesi, (c: AudioContext, t: number) => void> = {
   sira: (c, t) => {
     nota(c, t, 784, 0.18, 0.25);
     nota(c, t + 0.11, 1175, 0.28, 0.25);
+  },
+  bardak: (c, t) => {
+    for (const [d, hz] of [[0, 2093], [0.13, 2489], [0.21, 2217]]) nota(c, t + d, hz, 0.22, 0.2, "sine");
   },
   kazan: (c, t) => [659, 831, 988, 1319].forEach((hz, i) => nota(c, t + i * 0.085, hz, 0.35, 0.3, "triangle")),
   buyuk: (c, t) => {

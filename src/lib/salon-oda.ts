@@ -1,8 +1,8 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-// Salon oyun odaları (Rulet, Okey, Tavla, Emlak) için ortak sunucu çağrıları.
+// Salon oyun odaları (Rulet, Okey, 101 Okey, Tavla, Emlak) için ortak sunucu çağrıları.
 import { istek } from "./social.svelte";
 
-export type OdaOyunu = "rulet" | "okey" | "tavla" | "emlak";
+export type OdaOyunu = "rulet" | "okey" | "okey101" | "tavla" | "emlak";
 export type LobiKoltuk = { ad: string; avatar: string | null; bot: boolean; kullanici?: string | null } | null;
 /** Açık masalar listesinin bir satırı. */
 export type LobiOda = { id: number; sahip: string; alt: string; durum: string; oynaniyor: boolean; koltuklar: LobiKoltuk[]; not?: string };

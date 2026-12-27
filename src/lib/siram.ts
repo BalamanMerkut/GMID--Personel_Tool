@@ -1,7 +1,7 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // "Sıra sende" haberi: masadan başka ekrana ya da başka pencereye geçene sırası söylenir. Masaya dönene kadar bir kez
 // söylenir, her elde tekrarlanmaz; masaya bakana hiç söylenmez (masanın kendisi zaten gösterir ve ses çıkarır).
-const OYUNDA: Record<string, string> = { okey: "Okeyde", tavla: "Tavlada", emlak: "Malikâne Emlak'ta", poker: "Pokerde" };
+const OYUNDA: Record<string, string> = { okey: "Okeyde", okey101: "101 Okeyde", tavla: "Tavlada", emlak: "Malikâne Emlak'ta", poker: "Pokerde" };
 
 /** Ekranda açık olan masa ("okey-12"). */
 let bakilan: string | null = null;

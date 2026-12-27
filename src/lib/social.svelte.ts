@@ -196,7 +196,7 @@ export function davetCoz(metin: string): Davet | null {
     const kod = p.get("k");
     if (!adresUygun(adres) || (kod !== null && !/^[0-9a-f]{64}$/.test(kod))) return null;
     const m = p.get("m") ?? "";
-    return { adres, kod, masa: /^(okey|tavla|rulet|emlak|poker)-\d{1,9}$/.test(m) ? m : null };
+    return { adres, kod, masa: /^(okey(?:101)?|tavla|rulet|emlak|poker)-\d{1,9}$/.test(m) ? m : null };
   } catch {
     return null;
   }
@@ -621,6 +621,7 @@ function baglan() {
       case "dinle":
       case "oda":
       case "tepki":
+      case "ikram":
       case "masa":
         for (const f of wsEk) f(v);
         break;

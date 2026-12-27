@@ -1,5 +1,5 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-//! Salon oyun odaları: Rulet, Okey, Emlak, Tavla. Hepsi aynı kalıpta çalışır: oda açılır, koltuklara oturulur
+//! Salon oyun odaları: Rulet, Okey, 101 Okey, Emlak, Tavla. Hepsi aynı kalıpta çalışır: oda açılır, koltuklara oturulur
 //! (sunucu listesi gibi lobide boş koltuk "+" olarak görünür), oyun kuralları kendi modülünde saf kod
 //! olarak durur; altın hareketleri (`Odeme`) burada cüzdana işlenir. Poker kendi masa düzeninde kalır.
 //!
@@ -10,7 +10,7 @@ use crate::api::{hata, Sonuc};
 use crate::db::{simdi, Db, Kullanici};
 use crate::istatistik::Bitis;
 use crate::salon::{hata_cevir, oyuncu, Hata, R};
-use crate::{emlak, okey, rulet, tavla, Sunucu};
+use crate::{emlak, okey, okey101, rulet, tavla, Sunucu};
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
@@ -159,6 +159,7 @@ pub trait Oyun {
 pub enum Oda {
     Rulet(rulet::Masa),
     Okey(okey::Masa),
+    Okey101(okey101::Masa),
     Emlak(emlak::Masa),
     Tavla(tavla::Masa),
 }
@@ -168,6 +169,7 @@ impl Oda {
         Ok(match oyun {
             "rulet" => Oda::Rulet(rulet::Masa::yeni(&ben.id, ayar, t)?),
             "okey" => Oda::Okey(okey::Masa::yeni(&ben.id, ayar, t)?),
+            "okey101" => Oda::Okey101(okey101::Masa::yeni(&ben.id, ayar, t)?),
             "emlak" => Oda::Emlak(emlak::Masa::yeni(&ben.id, ayar, t)?),
             "tavla" => Oda::Tavla(tavla::Masa::yeni(&ben.id, ayar, t)?),
             _ => return Err("Böyle bir oyun yok"),
@@ -177,6 +179,7 @@ impl Oda {
         match self {
             Oda::Rulet(_) => "rulet",
             Oda::Okey(_) => "okey",
+            Oda::Okey101(_) => "okey101",
             Oda::Emlak(_) => "emlak",
             Oda::Tavla(_) => "tavla",
         }
@@ -185,6 +188,7 @@ impl Oda {
         match self {
             Oda::Rulet(m) => m,
             Oda::Okey(m) => m,
+            Oda::Okey101(m) => m,
             Oda::Emlak(m) => m,
             Oda::Tavla(m) => m,
         }
@@ -193,6 +197,7 @@ impl Oda {
         match self {
             Oda::Rulet(m) => m,
             Oda::Okey(m) => m,
+            Oda::Okey101(m) => m,
             Oda::Emlak(m) => m,
             Oda::Tavla(m) => m,
         }

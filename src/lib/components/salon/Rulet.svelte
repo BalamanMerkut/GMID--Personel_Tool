@@ -8,6 +8,7 @@
   import Icon from "../../Icon.svelte";
   import Avatar from "../social/Avatar.svelte";
   import Cagir from "./Cagir.svelte";
+  import Ikram from "./Ikram.svelte";
   import Tepkiler from "./Tepkiler.svelte";
   import MasaYani from "./MasaYani.svelte";
   import NasilOynanir from "./NasilOynanir.svelte";
@@ -84,20 +85,27 @@
     carkAyarla(yeni, onceki === null);
   }
 
-  // Çark dönüşü: sonuç belli olunca (dönüş aşaması) çarkı o cebe, topu tepeye getirir.
+  // Çark dönüşü: dönüş aşaması görülünce (masaya o sırada girilse de) çarkı çıkan cebe, topu tepeye getirir. Bahis açıkken `sonuc`
+  // hâlâ bir önceki turundur: tur yalnız gerçekten dönünce "döndü" sayılır.
   function carkAyarla(o: Oda, ilk: boolean) {
     if (o.sonuc === null) return;
-    const i = SIRA.indexOf(o.sonuc);
-    const hedefAci = -i * ACI;
-    if (o.asama === "donuyor" && donenTur !== o.tur && !ilk) {
+    const hedefAci = -SIRA.indexOf(o.sonuc) * ACI;
+    if (o.asama === "donuyor") {
+      if (donenTur === o.tur) return;
       donenTur = o.tur;
-      const sure = Math.max(1500, o.kalan - 400);
-      gecis = sure;
-      tikirti(sure, 45, 420);
-      cark = cark + 360 * 4 + ((((hedefAci - cark) % 360) + 360) % 360);
-      top = top - 360 * 7 - (((top % 360) + 360) % 360);
-    } else if (ilk || donenTur !== o.tur) {
-      donenTur = o.tur;
+      const dondur = () => {
+        const sure = Math.max(1500, o.kalan - 400);
+        gecis = sure;
+        tikirti(sure, 45, 420);
+        cark = cark + 360 * 4 + ((((hedefAci - cark) % 360) + 360) % 360);
+        top = top - 360 * 7 - (((top % 360) + 360) % 360);
+      };
+      // Masa yeni açıldıysa çark daha çizilmedi: çizilmeden verilen dönüş görünmez, doğrudan sonuca atlar.
+      if (ilk) requestAnimationFrame(() => requestAnimationFrame(dondur));
+      else dondur();
+    } else if (ilk || (o.asama === "sonuc" && donenTur !== o.tur)) {
+      // Dönüşü kaçıran (pencere kapalıydı, internet koptu) doğrudan sonucu görür.
+      if (o.asama === "sonuc") donenTur = o.tur;
       gecis = 0;
       cark = hedefAci;
       top = 0;
@@ -280,6 +288,7 @@
     {#if m.oturuyor}
       <div class="acts">
         {#if m.odaId !== null && o.koltuklar.some((x) => !x)}<Cagir oyun="rulet" id={m.odaId} oturan={o.koltuklar.map((x) => x?.kullanici)} />{/if}
+        {#if m.odaId !== null}<Ikram oyun="rulet" id={m.odaId} oturan={o.koltuklar} bind:altin />{/if}
         {#if m.odaId !== null}<Tepkiler oyun="rulet" id={m.odaId} oturan={o.koltuklar.map((x) => x?.kullanici)} />{/if}
         <button class="btn ghost sm" aria-pressed={m.listeAcik} onclick={() => (m.listeAcik = !m.listeAcik)}><Icon name="grid" size={14} />Masalar</button>
         <span class="sub small">Tur {o.tur} · masadaki bahsin <b class="altin-yazi">{sayi(o.benim_toplam)}</b></span>
@@ -301,7 +310,7 @@
           </defs>
           <circle r="158" fill="url(#rt-ahsap)" />
           <circle r="147" fill="#1a120a" stroke="url(#rt-altin)" stroke-width="3" />
-          <g class="donen" style:transform="rotate({cark}deg)" style:transition-duration="{gecis}ms">
+          <g class="donen" style:transform="rotate({cark}deg)" style:transition-duration|important="{gecis}ms">
             {#each SIRA as n, i (n)}
               <path d={dilim(i, 92, 142)} class="cep {renk(n)}" class:kazanan={o.asama === "sonuc" && son === n} />
               <text
@@ -317,7 +326,7 @@
             {/each}
             <circle r="16" fill="url(#rt-altin)" stroke="#5b4214" stroke-width="1.5" />
           </g>
-          <g class="donen top" style:transform="rotate({top}deg)" style:transition-duration="{gecis}ms">
+          <g class="donen top" style:transform="rotate({top}deg)" style:transition-duration|important="{gecis}ms">
             <circle cy="-101" r="6" fill="#fbfaf6" stroke="#9c9a92" stroke-width="0.8" />
             <circle cy="-102.5" cx="-1.8" r="1.8" fill="#fff" />
           </g>
@@ -445,6 +454,7 @@
   }
   .cark-cerceve { position: relative; width: 100%; max-width: 300px; aspect-ratio: 1; filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.55)); }
   .cark-svg { width: 100%; height: 100%; display: block; }
+  /* Süre satırda !important: Windows'ta animasyonlar kapalıyken de çark döner (süs değil, oyunun kendisi). */
   .donen { transform-box: view-box; transform-origin: 0 0; transition-property: transform; transition-timing-function: cubic-bezier(0.12, 0.62, 0.16, 1); }
   .cep { stroke: #c9a24e; stroke-width: 0.8; }
   .cep.kirmizi { fill: #b3202b; }

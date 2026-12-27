@@ -9,7 +9,7 @@
   import OkeyTas from "./OkeyTas.svelte";
   import TavlaZar from "./TavlaZar.svelte";
 
-  type Oyun = "okey" | "tavla" | "rulet" | "emlak" | "blackjack";
+  type Oyun = "okey" | "okey101" | "tavla" | "rulet" | "emlak" | "blackjack";
   let { oyun }: { oyun: Oyun } = $props();
   let acik = $state(false);
 
@@ -21,6 +21,15 @@
         ["Bir taş çek, bir taş at", "Sıran gelince ortadan ya da solundakinin attığından çek, işine yaramayanı at."],
         ["Okey her taşın yerine geçer", "Göstergenin bir üstü okeydir, köşesinde ★ durur. ♣ ise okeyin kendi sayısıdır."],
         ["14 taşı tamamla, bitir", "Hepsi per ya da 7 çift olunca son taşını atıp bitirirsin. Çiftten ya da okey atarak bitirmek iki kat öder."],
+      ],
+    },
+    okey101: {
+      ad: "101 Okey",
+      kartlar: [
+        ["Perlerini topla, 101'i geç", "Elin kendiliğinden dizilir, toplamı yazar. Perlerin 101 sayıyı ya da 5 çifti bulunca elini açarsın."],
+        ["Açınca taşlarını işle", "Yeni per indir ya da taşlarını herkesin perine sürükle. Perdeki okeyi, yerine geçtiği taşı koyup alabilirsin."],
+        ["Son taşını atan bitirir", "Bitiren −101 alır. Açanlara elinde kalan taşlar, açamayana 202 yazılır; okey atarak, çiftten ya da elden bitmek iki kattır."],
+        ["Cezaya dikkat", "Masaya işlenen (＋ işaretli) taşı ya da okeyi atarsan 101 ceza yazılır. Eller bitince puanı en az olan kazanır."],
       ],
     },
     tavla: {
@@ -102,6 +111,16 @@
     {:else}
       <span class="istaka cok">{#each [[tas(1, 5), tas(1, 6), tas(1, 7)], [tas(0, 9), tas(2, 9), tas(3, 9), tas(1, 9)], [tas(3, 11), tas(3, 12), tas(3, 13), tas(3, 1)], [tas(2, 2), tas(2, 3), tas(2, 4)]] as per, j (j)}<span class="tas-dizi">{#each per as t (t)}<OkeyTas tas={t} boy={40} />{/each}</span>{/each}</span>
     {/if}
+  {:else if oyun === "okey101"}
+    {#if i === 0}
+      <span class="etk"><span class="tas-dizi">{#each [10, 11, 12, 13] as n (n)}<OkeyTas tas={tas(0, n)} boy={42} />{/each}</span><small>46</small></span><span class="etk"><span class="tas-dizi">{#each [0, 1, 2, 3] as r (r)}<OkeyTas tas={tas(r, 8)} boy={42} />{/each}</span><small>32</small></span><b class="ok iyi">…101</b>
+    {:else if i === 1}
+      <OkeyTas tas={tas(2, 7)} boy={50} /><b class="ok">→</b><span class="istaka yere"><OkeyTas tas={tas(2, 4)} boy={46} /><OkeyTas tas={tas(2, 5)} boy={46} /><OkeyTas tas={tas(2, 6)} boy={46} /></span>
+    {:else if i === 2}
+      <span class="puanlar"><u class="iyi">−101</u><u>37</u><u>12</u><u class="kotu">202</u></span>
+    {:else}
+      <span class="etk"><OkeyTas tas={tas(1, 9)} okey={48} boy={54} /><small>İşlek taş</small></span><span class="etk"><OkeyTas tas={tas(3, 5)} okey={43} boy={54} /><small>Okey</small></span><b class="ok">atarsan +101</b>
+    {/if}
   {:else if oyun === "tavla"}
     <svg viewBox="0 0 228 104">
       {#if i === 0}
@@ -182,7 +201,7 @@
   .btn { padding: 11px 38px; }
 
   .resim { height: 124px; display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: 12px; overflow: hidden; box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.4); }
-  .r-okey, .r-blackjack, .r-rulet { background: radial-gradient(ellipse at 50% 30%, #2f7d54, #14402a); }
+  .r-okey, .r-okey101, .r-blackjack, .r-rulet { background: radial-gradient(ellipse at 50% 30%, #2f7d54, #14402a); }
   .r-tavla { background: radial-gradient(ellipse at 50% 30%, #6b3c22, #2c160b); }
   .r-emlak { background: radial-gradient(ellipse at 50% 30%, #36568c, #15233f); }
   .resim > svg { height: 104px; }
@@ -191,6 +210,11 @@
   .ok.iyi { color: #a4f2c3; }
   .tas-dizi, .istaka, .fisler { display: flex; gap: 4px; }
   .istaka { padding: 7px 9px 9px; border-radius: 9px; background: linear-gradient(180deg, #9a6535, #5e3a1b); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45); }
+  .istaka.yere { background: rgba(0, 0, 0, 0.28); box-shadow: 0 0 0 2px var(--gold-glow); }
+  .puanlar { display: flex; gap: 8px; }
+  .puanlar u { width: 72px; height: 62px; border-radius: 12px; border: 0; font-size: 22px; background: rgba(0, 0, 0, 0.35); }
+  .puanlar .iyi { color: #a4f2c3; outline: 2px solid var(--gold-glow); }
+  .puanlar .kotu { color: #ffb0a6; }
   .istaka.cok { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 9px 14px; padding: 9px 12px 11px; }
   .istaka.cok .tas-dizi { gap: 2px; }
   .r-okey > .tas-dizi + .tas-dizi { margin-left: 14px; }

@@ -20,12 +20,14 @@ mod emlak;
 mod gece;
 mod guncelle;
 mod hafta;
+mod ikram;
 mod istatistik;
 mod klip;
 mod malikane;
 mod oda;
 mod odul;
 mod okey;
+mod okey101;
 mod oyna;
 mod poker;
 mod puanlar;
@@ -232,6 +234,7 @@ pub fn uygulama(s: Arc<Sunucu>) -> Router {
         .route("/api/salon/masalar", get(cagir::masalar))
         .route("/api/salon/cagir", post(cagir::cagir))
         .route("/api/salon/tepki", post(cagir::tepki))
+        .route("/api/salon/ikram", get(ikram::liste).post(ikram::ismarla))
         .route(
             "/api/salon/duyur",
             get(cagir::duyuru_hali).post(cagir::duyur),

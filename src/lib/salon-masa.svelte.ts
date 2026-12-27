@@ -10,7 +10,7 @@ import { notify } from "./toast.svelte";
 /** Şu an oturulabilir mi: boş koltuk var ve (rulet dışında) oyun sürmüyor. Okeyde ve tavlada bilgisayarın yerine de oturulur. */
 export function oturulur(oyun: OdaOyunu, o: LobiOda): boolean {
   if (oyun !== "rulet" && o.oynaniyor) return false;
-  return o.koltuklar.some((k) => !k || ((oyun === "okey" || oyun === "tavla") && k.bot));
+  return o.koltuklar.some((k) => !k || ((oyun === "okey" || oyun === "okey101" || oyun === "tavla") && k.bot));
 }
 
 type Secenek<T> = {
@@ -45,6 +45,9 @@ export class OdaMasasi<T extends object> {
   #sayac = 0;
   #ekranda = false;
   #istenen: number | null = null;
+  /** İsteklerin sırası: yavaş internette sonradan gelen eski cevap yenisinin üstüne yazmasın. */
+  #istek = 0;
+  #yazilan = 0;
 
   constructor(
     readonly oyun: OdaOyunu,
@@ -139,9 +142,10 @@ export class OdaMasasi<T extends object> {
   async getir() {
     const id = this.odaId;
     if (id === null) return;
+    const no = ++this.#istek;
     try {
       const v = await odaGetir<T>(id);
-      if (this.odaId === id && !this.mesgul) this.#yaz(v);
+      if (this.odaId === id && !this.mesgul && no > this.#yazilan) this.#yaz(v, no);
     } catch (e) {
       // Kısa kopmada masa ekranda kalır, bağlantı gelince kaldığı yerden sürer.
       if (this.odaId !== id || (e instanceof BaglantiYok && this.oda)) return;
@@ -154,7 +158,8 @@ export class OdaMasasi<T extends object> {
     }
   }
 
-  #yaz(v: OdaCevap<T>) {
+  #yaz(v: OdaCevap<T>, no: number) {
+    this.#yazilan = no;
     this.s.altin(v.altin);
     if (!v.oda) {
       this.odaId = null;
@@ -185,7 +190,7 @@ export class OdaMasasi<T extends object> {
     } finally {
       this.mesgul = false;
     }
-    this.#yaz(v);
+    this.#yaz(v, ++this.#istek);
     return true;
   }
 

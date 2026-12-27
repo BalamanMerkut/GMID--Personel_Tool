@@ -25,6 +25,7 @@ static KILIT: Mutex<()> = Mutex::new(());
 fn oyun_adi(oyun: &str) -> &'static str {
     match oyun {
         "okey" => "Okey",
+        "okey101" => "101 Okey",
         "tavla" => "Tavla",
         "rulet" => "Rulet",
         "emlak" => "Malikâne Emlak",
@@ -35,7 +36,7 @@ fn oyun_adi(oyun: &str) -> &'static str {
 /// Şimdi oturulabilir mi (uygulamadaki `masaAcik` ile aynı kural).
 fn acik_mi(m: &Value) -> bool {
     let oyun = m["oyun"].as_str().unwrap_or("");
-    let botlu = matches!(oyun, "okey" | "tavla");
+    let botlu = matches!(oyun, "okey" | "okey101" | "tavla");
     if m["oynaniyor"] == true && !matches!(oyun, "rulet" | "poker") {
         return false;
     }

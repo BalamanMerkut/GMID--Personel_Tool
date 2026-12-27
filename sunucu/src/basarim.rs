@@ -262,7 +262,7 @@ impl Db {
             }
             "Düello kazancı" => ("duello", 1),
             "Rulet kazancı" => ("rulet", 1),
-            "Okey eli kazancı" => ("okey", 1),
+            "Okey eli kazancı" | "101 Okey kazancı" => ("okey", 1),
             "Tavla kazancı" => ("tavla", 1),
             "Emlak oyunu kazancı" => ("emlak", 1),
             "Poker masasına oturdun" => ("poker", 1),

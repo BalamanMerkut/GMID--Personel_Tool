@@ -9,6 +9,8 @@
   import Avatar from "../social/Avatar.svelte";
   import EmlakResim from "./EmlakResim.svelte";
   import Cagir from "./Cagir.svelte";
+  import AltinAz from "./AltinAz.svelte";
+  import Ikram from "./Ikram.svelte";
   import Tepkiler from "./Tepkiler.svelte";
   import EmlakTakas, { type Takas } from "./EmlakTakas.svelte";
   import MasaYani from "./MasaYani.svelte";
@@ -224,6 +226,7 @@
   <div class="ayar">
     <span class="ayar-ad">Masaya giriş<Bilgi>Kazanan bütün girişleri alır. Vergiler Şömine Başı'ndaki kumbarada birikir; oraya gelen hepsini alır.</Bilgi></span>
     <div class="secenekler">{#each GIRISLER as g (g)}<button aria-pressed={giris === g} onclick={() => (giris = g)}>{g === 0 ? "Altınsız" : sayi(g)}</button>{/each}</div>
+    {#if giris > altin}<AltinAz gerek={giris} {altin} />{/if}
   </div>
   <div class="ayar">
     <span class="ayar-ad">Oyun uzunluğu<Bilgi>Tur sınırı dolunca en zengin kazanır.</Bilgi></span>
@@ -247,6 +250,7 @@
       {/if}
       {#if ben !== null}
         {#if m.odaId !== null && o.asama !== "oyun" && o.bos_var}<Cagir oyun="emlak" id={m.odaId} oturan={o.oyuncular.map((x) => x.koltuk?.kullanici)} />{/if}
+        {#if m.odaId !== null}<Ikram oyun="emlak" id={m.odaId} oturan={o.oyuncular.map((x) => x.koltuk)} bind:altin />{/if}
         {#if m.odaId !== null}<Tepkiler oyun="emlak" id={m.odaId} oturan={o.oyuncular.map((x) => x.koltuk?.kullanici)} />{/if}
         <button class="btn ghost sm" aria-pressed={m.listeAcik} onclick={() => (m.listeAcik = !m.listeAcik)}><Icon name="grid" size={14} />Masalar</button>
         <button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>

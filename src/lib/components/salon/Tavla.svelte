@@ -12,6 +12,8 @@
   import MasaYani from "./MasaYani.svelte";
   import NasilOynanir from "./NasilOynanir.svelte";
   import TavlaZar from "./TavlaZar.svelte";
+  import AltinAz from "./AltinAz.svelte";
+  import Ikram from "./Ikram.svelte";
   import Tepkiler from "./Tepkiler.svelte";
   import type { LobiKoltuk, OdaOyunu } from "../../salon-oda";
   import { OdaMasasi, oturulur } from "../../salon-masa.svelte";
@@ -275,6 +277,7 @@
   <div class="ayar">
     <span class="ayar-ad">Masaya giriş<Bilgi>İki oyuncu da girişi oyun başında öder, kazanan ikisini de alır.</Bilgi></span>
     <div class="secenekler">{#each GIRISLER as g (g)}<button aria-pressed={giris === g} onclick={() => (giris = g)}>{g === 0 ? "Altınsız" : sayi(g)}</button>{/each}</div>
+    {#if giris > altin}<AltinAz gerek={giris} {altin} />{/if}
   </div>
 {/snippet}
 {#snippet ek()}<button class="btn ghost" disabled={mesgul} onclick={bilgisayarla}>🤖 Bilgisayara karşı oyna</button>{/snippet}
@@ -313,6 +316,7 @@
     <div class="acts">
       {#if ben !== null}
         {#if m.odaId !== null && (o.asama === "bekliyor" || o.asama === "bitti") && (o.bos_var || o.bot_var)}<Cagir oyun="tavla" id={m.odaId} oturan={o.oyuncular.map((x) => x?.kullanici)} />{/if}
+        {#if m.odaId !== null}<Ikram oyun="tavla" id={m.odaId} oturan={o.oyuncular} bind:altin />{/if}
         {#if m.odaId !== null}<Tepkiler oyun="tavla" id={m.odaId} oturan={o.oyuncular.map((x) => x?.kullanici)} />{/if}
         <button class="btn ghost sm" aria-pressed={m.listeAcik} onclick={() => (m.listeAcik = !m.listeAcik)}><Icon name="grid" size={14} />Masalar</button>
         <button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>

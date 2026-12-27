@@ -21,6 +21,12 @@
     <text x="12" y="13.5" text-anchor="middle" font-size="10" font-weight="800" fill="#c0392b" font-family="Montserrat, sans-serif">7</text>
     <circle cx="12" cy="18" r="1.6" fill="#c0392b" />
   </svg>
+{:else if ad === "okey101"}
+  <svg width={boy} height={boy} viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="1.500" y="4.500" width="11" height="16" rx="2" fill="#e6d9b6" stroke="#b9a77a" stroke-width="0.800" transform="rotate(-10 7 12)" /><rect x="11.500" y="4.500" width="11" height="16" rx="2" fill="#e6d9b6" stroke="#b9a77a" stroke-width="0.800" transform="rotate(10 17 12)" />
+    <rect x="5" y="2.500" width="14" height="19" rx="2.400" fill="#fbf4e1" stroke="#b9a77a" stroke-width="0.800" />
+    <text x="12" y="13" text-anchor="middle" font-size="7.500" font-weight="800" fill="#1d5bc4" font-family="Montserrat, sans-serif">101</text><circle cx="12" cy="17.500" r="1.500" fill="#1d5bc4" />
+  </svg>
 {:else if ad === "tavla"}
   <svg width={boy} height={boy} viewBox="0 0 24 24" aria-hidden="true">
     <rect x="1.5" y="3" width="21" height="18" rx="2.5" fill="#2e1b0e" stroke="#c98f4e" stroke-width="1.8" />

@@ -8,6 +8,8 @@
   import Icon from "../../Icon.svelte";
   import Avatar from "../social/Avatar.svelte";
   import Cagir from "./Cagir.svelte";
+  import AltinAz from "./AltinAz.svelte";
+  import Ikram from "./Ikram.svelte";
   import Tepkiler from "./Tepkiler.svelte";
   import MasaYani from "./MasaYani.svelte";
   import NasilOynanir from "./NasilOynanir.svelte";
@@ -15,6 +17,7 @@
   import OkeyTas from "./OkeyTas.svelte";
   import OyunSimge from "./OyunSimge.svelte";
   import type { LobiKoltuk, OdaOyunu } from "../../salon-oda";
+  import { Istaka } from "../../istaka.svelte";
   import { OdaMasasi, oturulur } from "../../salon-masa.svelte";
   import { seriDiz, ciftDiz, istakayaYerlestir, yerlesen, bitisAtisi, tur, sayi as tasSayi, renk, RENK_ADI } from "../../okey";
   import { notify } from "../../toast.svelte";
@@ -45,18 +48,16 @@
   const oda = $derived(m.oda);
   const sahip = $derived(m.sahip);
   const mesgul = $derived(m.mesgul);
-  let yuva = $state<(number | null)[]>(Array(EN * 2).fill(null));
   let yuvaEl = -1;
-  let secili = $state<number | null>(null);
-  /** Fareyle tutulan taş. `tas` null: ortadan çekiliyor (kapalı). HTML5 sürükleme uygulama penceresinde çalışmadığı
-      için işaretçi olaylarıyla yapılır. */
-  let elde = $state<{ tas: number | null; kaynak: "istaka" | "deste" | "sol"; x: number; y: number; bx: number; by: number; tasindi: boolean } | null>(null);
-  /** Bırakılınca ne olacağı: ıstakada yuva numarası, taş atma yeri ya da orta (bitirme). */
-  let hedef = $state<"at" | "bitir" | number | null>(null);
-  let istaka = $state<HTMLDivElement>();
-  /** Çekilen taşın konacağı yuva (sürükleyip bıraktığın yer). */
-  let gelecekYuva: number | null = null;
-  let tikYut = false;
+  const ist = new Istaka(EN, {
+    kilitli: () => mesgul,
+    birakildi: (t, yer) => {
+      if (!atabilir) notify(siram ? "Önce bir taş çek" : "Sıra sende değil", "info");
+      else if (yer === "at") at(t);
+      else bitir(t);
+    },
+    cekildi: (kaynak) => hamle(kaynak === "deste" ? "cek" : "al"),
+  });
 
   const ben = $derived(oda?.ben ?? null);
   const taban = $derived(ben ?? 0);
@@ -70,32 +71,12 @@
   const bitisTasi = $derived(atabilir && oda?.okey != null ? bitisAtisi(oda.elim, oda.okey) : null);
   const kazananDizi = $derived(oda?.sonuc?.el.length && oda.okey != null ? seriDiz(oda.sonuc.el, oda.okey) : null);
 
-  // Istakayı sunucudaki elle eşitler: giden taşlar kalkar, gelen taş sağ uca konur; yeni elde otomatik seri diz.
+  // Istakayı sunucudaki elle eşitler; yeni elde otomatik seri diz.
   function esitle(o: Oda) {
     if (o.okey === null || !o.elim.length) return;
-    if (o.el_no !== yuvaEl) {
-      yuva = istakayaYerlestir(seriDiz(o.elim, o.okey), EN);
-      yuvaEl = o.el_no;
-      secili = null;
-      return;
-    }
-    const var_ = new Set(o.elim);
-    const y = yuva.map((t) => (t !== null && var_.has(t) ? t : null));
-    const yerde = new Set(y);
-    for (const t of o.elim) {
-      if (yerde.has(t)) continue;
-      let i = -1;
-      if (gelecekYuva !== null) {
-        yerAc(y, gelecekYuva);
-        if (y[gelecekYuva] === null) i = gelecekYuva;
-        gelecekYuva = null;
-      }
-      for (let j = EN - 1; j >= 0 && i < 0; j--) if (y[j] === null) i = j;
-      for (let j = EN * 2 - 1; j >= EN && i < 0; j--) if (y[j] === null) i = j;
-      if (i >= 0) y[i] = t;
-    }
-    if (secili !== null && !var_.has(secili)) secili = null;
-    yuva = y;
+    if (o.el_no === yuvaEl) return ist.esitle(o.elim);
+    ist.yerlestir(istakayaYerlestir(seriDiz(o.elim, o.okey), EN));
+    yuvaEl = o.el_no;
   }
 
   function geldi(y: Oda, o: Oda | null) {
@@ -109,11 +90,11 @@
 
   const hamle = m.hamle;
   const at = (t: number) => {
-    secili = null;
+    ist.secili = null;
     void hamle("at", { tas: t });
   };
   const bitir = (t: number) => {
-    secili = null;
+    ist.secili = null;
     void hamle("bitir", { tas: t });
   };
   function kalk() {
@@ -123,85 +104,7 @@
 
   function diz(tip: "seri" | "cift") {
     if (!oda || oda.okey === null) return;
-    yuva = istakayaYerlestir(tip === "seri" ? seriDiz(oda.elim, oda.okey) : ciftDiz(oda.elim, oda.okey), EN);
-    secili = null;
-  }
-
-  /** Dolu yuvayı boşaltır: aynı raftaki taşları en yakın boşluğa doğru birer kaydırır (gerçek ıstakadaki gibi). */
-  function yerAc(y: (number | null)[], i: number) {
-    if (y[i] === null) return;
-    const [bas, son] = i < EN ? [0, EN - 1] : [EN, EN * 2 - 1];
-    let [sag, sol] = [i, i];
-    while (sag <= son && y[sag] !== null) sag++;
-    while (sol >= bas && y[sol] !== null) sol--;
-    if (sag <= son && (sol < bas || sag - i <= i - sol)) for (let j = sag; j > i; j--) [y[j], y[j - 1]] = [y[j - 1], null];
-    else if (sol >= bas) for (let j = sol; j < i; j++) [y[j], y[j + 1]] = [y[j + 1], null];
-  }
-  // Istakada taşı yuvaya taşı; yuva doluysa araya girer.
-  function tasi(t: number, i: number) {
-    const j = yuva.indexOf(t);
-    if (j < 0 || j === i) return;
-    const y = [...yuva];
-    y[j] = null;
-    yerAc(y, i);
-    if (y[i] !== null) y[j] = y[i];
-    y[i] = t;
-    yuva = y;
-    ses("tas");
-  }
-  function yuvaTik(i: number) {
-    if (tikYut) return;
-    const t = yuva[i];
-    if (t === null) {
-      if (secili !== null) {
-        tasi(secili, i);
-        secili = null;
-      }
-      return;
-    }
-    secili = secili === t ? null : t;
-  }
-  function tut(e: PointerEvent, kaynak: "istaka" | "deste" | "sol", tas: number | null) {
-    if (e.button !== 0 || mesgul) return;
-    (e.target as HTMLElement).releasePointerCapture?.(e.pointerId);
-    elde = { tas, kaynak, x: e.clientX, y: e.clientY, bx: e.clientX, by: e.clientY, tasindi: false };
-  }
-  /** Noktanın altındaki bırakma yeri; ıstakada en yakın yuva. */
-  function yerBul(x: number, y: number): "at" | "bitir" | number | null {
-    const k = istaka?.getBoundingClientRect();
-    if (k && x > k.left - 12 && x < k.right + 12 && y > k.top - 24 && y < k.bottom + 12) {
-      let [en, uzak] = [0, Infinity];
-      istaka!.querySelectorAll(".yuva").forEach((el, i) => {
-        const r = el.getBoundingClientRect();
-        const d = Math.hypot(x - (r.left + r.right) / 2, y - (r.top + r.bottom) / 2);
-        if (d < uzak) [en, uzak] = [i, d];
-      });
-      return en;
-    }
-    if (elde?.kaynak !== "istaka") return null;
-    return (document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-birak]")?.dataset.birak as "at" | "bitir" | undefined) ?? null;
-  }
-  function kaydir(e: PointerEvent) {
-    if (!elde || (!elde.tasindi && Math.hypot(e.clientX - elde.bx, e.clientY - elde.by) < 6)) return;
-    elde = { ...elde, x: e.clientX, y: e.clientY, tasindi: true };
-    hedef = yerBul(e.clientX, e.clientY);
-  }
-  function birak(e: PointerEvent) {
-    const f = elde;
-    const ne = f?.tasindi ? yerBul(e.clientX, e.clientY) : null;
-    elde = hedef = null;
-    if (!f?.tasindi) return;
-    tikYut = true;
-    setTimeout(() => (tikYut = false));
-    if (ne === null) return;
-    if (f.kaynak !== "istaka") {
-      if (typeof ne !== "number") return;
-      gelecekYuva = ne;
-      void hamle(f.kaynak === "deste" ? "cek" : "al").then((oldu) => !oldu && (gelecekYuva = null));
-    } else if (typeof ne === "number") tasi(f.tas!, ne);
-    else if (!atabilir) notify(siram ? "Önce bir taş çek" : "Sıra sende değil", "info");
-    else if (ne === "at") at(f.tas!);
-    else bitir(f.tas!);
+    ist.yerlestir(istakayaYerlestir(tip === "seri" ? seriDiz(oda.elim, oda.okey) : ciftDiz(oda.elim, oda.okey), EN));
   }
 
   onMount(() => m.baslat());
@@ -236,13 +139,13 @@
     class="yigin {kose}"
     class:alinir
     class:atilir
-    class:ustunde={atilir && hedef === "at"}
-    class:tutuldu={rel === 3 && elde?.tasindi && elde.kaynak === "sol"}
+    class:ustunde={atilir && ist.hedef === "at"}
+    class:tutuldu={rel === 3 && ist.elde?.tasindi && ist.elde.kaynak === "sol"}
     data-birak={rel === 0 ? "at" : undefined}
     role="button"
     tabindex="-1"
-    onpointerdown={(e) => alinir && tut(e, "sol", o!.yer)}
-    onclick={() => (tikYut ? undefined : alinir ? void hamle("al") : atilir && secili !== null ? at(secili) : undefined)}
+    onpointerdown={(e) => alinir && ist.tut(e, "sol", o!.yer)}
+    onclick={() => (ist.tikYut ? undefined : alinir ? void hamle("al") : atilir && ist.secili !== null ? at(ist.secili) : undefined)}
     onkeydown={() => {}}
     title={alinir ? "Bu taşı al: tıkla ya da ıstakana sürükle" : atilir ? "Atmak için taşı buraya bırak" : ""}
   >
@@ -261,6 +164,7 @@
   <div class="ayar">
     <span class="ayar-ad">El başına giriş<Bilgi>El başında herkesten alınır, biten hepsini alır; çiftten ya da okey atarak bitirmek iki kat öder.</Bilgi></span>
     <div class="secenekler">{#each GIRISLER as g (g)}<button aria-pressed={giris === g} onclick={() => (giris = g)}>{g === 0 ? "Altınsız" : sayiYaz(g)}</button>{/each}</div>
+    {#if giris > altin}<AltinAz gerek={giris} {altin} />{/if}
   </div>
   <div class="ayar satir"><span class="ayar-ad">Boş yerlere bilgisayar otursun</span><Switch checked={botlu} label="Boş yerlere bilgisayar otursun" onchange={(v) => (botlu = v)} /></div>
 {/snippet}
@@ -282,6 +186,7 @@
       {/if}
       {#if ben !== null}
         {#if m.odaId !== null && o.asama !== "oyun" && (o.bos_var || o.bot_var)}<Cagir oyun="okey" id={m.odaId} oturan={o.oyuncular.map((x) => x.koltuk?.kullanici)} />{/if}
+        {#if m.odaId !== null}<Ikram oyun="okey" id={m.odaId} oturan={o.oyuncular.map((x) => x.koltuk)} bind:altin />{/if}
         {#if m.odaId !== null}<Tepkiler oyun="okey" id={m.odaId} oturan={o.oyuncular.map((x) => x.koltuk?.kullanici)} />{/if}
         <button class="btn ghost sm" aria-pressed={m.listeAcik} onclick={() => (m.listeAcik = !m.listeAcik)}><Icon name="grid" size={14} />Masalar</button>
         <button class="btn ghost sm" disabled={mesgul} onclick={kalk}>Masadan kalk</button>
@@ -297,13 +202,13 @@
 
     <div
       class="orta"
-      class:ustunde={hedef === "bitir"}
+      class:ustunde={ist.hedef === "bitir"}
       role="region"
       aria-label="Orta"
       data-birak="bitir"
     >
       {#if o.asama === "oyun" || (o.asama === "bitti" && o.gosterge !== null)}
-        <button class="deste" class:cekilir={cekebilir} disabled={!cekebilir || mesgul} onpointerdown={(e) => cekebilir && tut(e, "deste", null)} onclick={() => !tikYut && hamle("cek")} title={cekebilir ? "Ortadan taş çek: tıkla ya da ıstakana sürükle" : `Ortada ${o.deste} taş`}>
+        <button class="deste" class:cekilir={cekebilir} disabled={!cekebilir || mesgul} onpointerdown={(e) => cekebilir && ist.tut(e, "deste", null)} onclick={() => !ist.tikYut && hamle("cek")} title={cekebilir ? "Ortadan taş çek: tıkla ya da ıstakana sürükle" : `Ortada ${o.deste} taş`}>
           <span class="katman k3"></span><span class="katman k2"></span>
           <OkeyTas tas={null} boy={54} />
           <span class="adet">{o.deste}</span>
@@ -319,7 +224,7 @@
             <b>{RENK_ADI[renk(o.okey)]} {tasSayi(o.okey)}</b>
           </div>
         {/if}
-        {#if atabilir}<span class="orta-ipucu">{hedef === "bitir" ? "Bırak: eli bitir" : "Bitirmek için son taşı buraya sürükle"}</span>{/if}
+        {#if atabilir}<span class="orta-ipucu">{ist.hedef === "bitir" ? "Bırak: eli bitir" : "Bitirmek için son taşı buraya sürükle"}</span>{/if}
       {:else if ben === null}
         <div class="bekle"><OyunSimge ad="okey" boy={46} /><b>{m.onizleme ? "Masa boş" : `${m.bakilan?.sahip ?? "Arkadaş"} masası`}</b><span class="sub">Boş bir koltuğa bas ya da açık bir masa seç</span></div>
       {:else}
@@ -366,30 +271,30 @@
 
   {#if ben !== null && o.elim.length}
     <section class="istaka-alan">
-      <div class="istaka" class:tasiniyor={elde?.tasindi} bind:this={istaka}>
+      <div class="istaka" class:tasiniyor={ist.elde?.tasindi} bind:this={ist.kutu}>
         {#each [0, 1] as satir (satir)}
           <div class="raf">
-            {#each yuva.slice(satir * EN, satir * EN + EN) as t, j (j)}
+            {#each ist.yuva.slice(satir * EN, satir * EN + EN) as t, j (j)}
               {@const i = satir * EN + j}
               <div
                 class="yuva"
-                class:ustunde={hedef === i}
+                class:ustunde={ist.hedef === i}
                 role="button"
                 tabindex="-1"
-                onclick={() => yuvaTik(i)}
+                onclick={() => ist.tik(i)}
                 onkeydown={() => {}}
               >
                 {#if t !== null}
                   <span
                     class="tutamak"
                     class:bitiren={bitisTasi === t}
-                    class:tutuldu={elde?.tasindi && elde.tas === t}
+                    class:tutuldu={ist.elde?.tasindi && ist.elde.tas === t}
                     role="button"
                     tabindex="-1"
-                    onpointerdown={(e) => tut(e, "istaka", t)}
+                    onpointerdown={(e) => ist.tut(e, "istaka", t)}
                     ondblclick={() => atabilir && at(t)}
                     onkeydown={() => {}}
-                  ><OkeyTas tas={t} okey={o.okey} boy={48} secili={secili === t} /></span>
+                  ><OkeyTas tas={t} okey={o.okey} boy={48} secili={ist.secili === t} /></span>
                 {/if}
               </div>
             {/each}
@@ -412,8 +317,8 @@
         </span>
         <div class="acts">
           {#if atabilir}
-            <button class="btn ghost sm" disabled={mesgul || secili === null} onclick={() => secili !== null && at(secili)}>Seçili taşı at</button>
-            <button class="btn sm" class:parla={bitisTasi !== null} disabled={mesgul || (secili === null && bitisTasi === null)} onclick={() => bitir(secili ?? bitisTasi!)} title={bitisTasi !== null ? "Bu elle bitirebilirsin" : "Seçili taşı atıp bitir"}>
+            <button class="btn ghost sm" disabled={mesgul || ist.secili === null} onclick={() => ist.secili !== null && at(ist.secili)}>Seçili taşı at</button>
+            <button class="btn sm" class:parla={bitisTasi !== null} disabled={mesgul || (ist.secili === null && bitisTasi === null)} onclick={() => bitir(ist.secili ?? bitisTasi!)} title={bitisTasi !== null ? "Bu elle bitirebilirsin" : "Seçili taşı atıp bitir"}>
               <Icon name="trophy" size={14} />Bitir
             </button>
           {/if}
@@ -438,8 +343,8 @@
 </div>
 {/if}
 
-<svelte:window onpointermove={kaydir} onpointerup={birak} onpointercancel={() => (elde = hedef = null)} />
-{#if elde?.tasindi}<span class="eldeki" style:left="{elde.x}px" style:top="{elde.y}px" aria-hidden="true"><OkeyTas tas={elde.tas} okey={oda?.okey ?? null} boy={58} /></span>{/if}
+<svelte:window onpointermove={ist.kaydir} onpointerup={ist.birak} onpointercancel={ist.vazgec} />
+{#if ist.elde?.tasindi}<span class="eldeki" style:left="{ist.elde.x}px" style:top="{ist.elde.y}px" aria-hidden="true"><OkeyTas tas={ist.elde.tas} okey={oda?.okey ?? null} boy={58} /></span>{/if}
 
 <style>
   .yukleniyor { align-self: center; }

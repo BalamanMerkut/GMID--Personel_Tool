@@ -17,6 +17,15 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 375, tarih: "2026-12-27", baslik: "101 Okey, masaya çay ısmarlama ve hep dönen rulet", nerede: "uygulama",
+    maddeler: [
+      { yazi: "101 Okey geldi: el kendiliğinden dizilir, açma sayın ve bütün puanlar otomatik hesaplanır, katlamalı da oynanır", git: "salon:okey101" },
+      { yazi: "Masadaki arkadaşına altınınla çay, kahve, simit, lokum, limonata ya da pasta ısmarla", git: "salon:okey101" },
+      { yazi: "Rulet çarkı artık her turda ve herkeste dönüyor", git: "salon:rulet" },
+      { yazi: "Altının masaya yetmiyorsa ne kadar gerektiği yazar, hazır ödülünü oradan alırsın", git: "salon:poker" },
+    ],
+  },
+  {
     v: 374, tarih: "2026-12-26", baslik: "Ctrl + Alt GMID'in içinde de çalışır", nerede: "uygulama",
     maddeler: [
       { yazi: "GMID penceresi öndeyken Ctrl + Alt algılanmayabiliyordu; sesle yazma ve \"Edgar, …\" artık uygulamanın içinde de çalışır.", git: "settings/usak" },

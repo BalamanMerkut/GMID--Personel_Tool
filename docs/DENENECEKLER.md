@@ -944,3 +944,10 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 
 - [ ] GMID açık ve öndeyken Ctrl + Alt'a basılı tut, "Edgar, saat kaç" de, bırak. Dinleme göstergesi çıkıyor, Edgar yanıt veriyor mu?
 - [ ] GMID'de bir not aç, Ctrl + Alt ile bir cümle söyle: nota yazılıyor mu?
+
+## v0.375 · 101 Okey ve ikram
+
+- [ ] Altın Salonu > 101 Okey: masa aç, el dizilsin, sayı yetince "… ile aç" düğmesine bas
+- [ ] Açtıktan sonra bir taşı masadaki pere sürükle
+- [ ] Arkadaşınla aynı masada "Çay ısmarla": bardak ikinizde de onun resminin yanında görünsün
+- [ ] Rulette iki kişi üç tur oynayın: çark her turda ikinizde de dönsün

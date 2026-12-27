@@ -30,7 +30,7 @@ pub const ARA_MS: i64 = 10_000;
 /// Masa girişleri (el başına); 0 = altınsız.
 pub const GIRISLER: [i64; 6] = [0, 50, 100, 250, 500, 1_000];
 pub const SAHTE: u8 = 52;
-const BOT_ADLARI: [&str; 8] = [
+pub(crate) const BOT_ADLARI: [&str; 8] = [
     "Hacı Bey",
     "Nuri Usta",
     "Fadime",

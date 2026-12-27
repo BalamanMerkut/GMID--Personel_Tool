@@ -23,10 +23,11 @@ const TEPKILER: [&str; 12] = [
     "bidaha",
 ];
 
-fn oyun_adi(oyun: &str) -> Option<&'static str> {
+pub(crate) fn oyun_adi(oyun: &str) -> Option<&'static str> {
     Some(match oyun {
         "poker" => "poker",
         "okey" => "okey",
+        "okey101" => "101 okey",
         "rulet" => "rulet",
         "tavla" => "tavla",
         "emlak" => "Malikâne Emlak",
@@ -53,7 +54,7 @@ fn sira_geldi(c: Cagri, t: i64) -> bool {
 }
 
 /// Kişi şimdi tepki gönderebilir mi (gönderecekse zamanını yazar).
-fn tepki_sirasi(kim: &str, t: i64) -> bool {
+pub(crate) fn tepki_sirasi(kim: &str, t: i64) -> bool {
     static S: OnceLock<Mutex<HashMap<String, i64>>> = OnceLock::new();
     let mut m = S
         .get_or_init(Default::default)
@@ -82,7 +83,7 @@ impl Db {
     /// Bütün oyunların açık masaları: `{oyun, id, sahip, alt, durum, oynaniyor, koltuklar}`.
     pub fn butun_masalar(&self) -> R<Vec<Value>> {
         let mut v = Vec::new();
-        for oyun in ["okey", "tavla", "rulet", "emlak"] {
+        for oyun in ["okey", "okey101", "tavla", "rulet", "emlak"] {
             for mut o in self.odalar(oyun)? {
                 o["oyun"] = json!(oyun);
                 v.push(o);
@@ -103,7 +104,7 @@ impl Db {
     }
 
     /// Kişi bu masada oturuyor mu.
-    fn masada_mi(&self, kisi: &str, oyun: &str, id: i64) -> R<bool> {
+    pub(crate) fn masada_mi(&self, kisi: &str, oyun: &str, id: i64) -> R<bool> {
         if oyun == "poker" {
             return Ok(self.oturdugu(kisi)? == Some(id));
         }
