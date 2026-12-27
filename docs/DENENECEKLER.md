@@ -992,3 +992,9 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 - [ ] Ses Paneli açıkken konuşup klip al: sesin bir kere mi duyuluyor?
 - [ ] Discord'da bütün ekranı yayınla, bir arkadaşın dinlesin: sesin bir kere mi gidiyor?
 - [ ] Birkaç saat açık kalan GMID'de klip al: dudak ve silah sesi görüntüyle aynı anda mı?
+
+## v0.384 · Klip kaydı çabuk başlıyor
+
+- [ ] Oyun açıkken GMID'i güncelle ya da kapatıp aç: klip kaydı en geç 15-20 sn içinde başlıyor mu?
+- [ ] Masaüstünde hiçbir şeye dokunmadan GMID'i aç: Klipler'de sıkıştırıcı "NVIDIA" yazıyor mu ("İşlemci" değil)?
+- [ ] Kayıt "NVIDIA (eski yakalama)" ile başladıysa oyunu kapat, 5-6 dk sonra bak: "NVIDIA"ya döndü mü?

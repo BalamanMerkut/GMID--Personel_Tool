@@ -178,6 +178,9 @@ const CPU_MAX_FPS: u32 = 60;
 const CPU_AUTO_FPS: u32 = 30;
 /// İşlemciye düşüldüyse ekran kartı en erken bu kadar sonra yeniden denenir.
 const CPU_RETRY: Duration = Duration::from_secs(5 * 60);
+/// Deneme kaydı bu sürede bitmezse yanıt vermedi sayılır.
+const DENEME_SURE: Duration = Duration::from_secs(8);
+const YANIT_YOK: &str = "deneme kaydı yanıt vermedi";
 
 fn quality_q(q: &str) -> u32 {
     match q {
@@ -224,6 +227,34 @@ fn candidates() -> Vec<Enc> {
         .map(|e| Enc { wgc: true, ..*e })
         .chain(ENCODERS.iter().copied())
         .collect()
+}
+
+/// Çalışan ilk sıkıştırıcı ve Windows yakalaması takıldığı için mi eski yakalamaya düşüldüğü. Yakalama hiç kare
+/// vermiyorsa sorun sıkıştırıcıda değildir: kalan yakalama denemeleri (her biri `DENEME_SURE` bekletirdi) en sona
+/// kalır, hemen ddagrab denenir.
+fn kodlayici_sec(mut dene: impl FnMut(&Enc) -> Result<(), String>) -> Result<(Enc, bool), String> {
+    let mut sira = std::collections::VecDeque::from(candidates());
+    let mut takildi = false;
+    let mut last = String::new();
+    while let Some(e) = sira.pop_front() {
+        match dene(&e) {
+            Ok(()) => return Ok((e, takildi && !e.wgc)),
+            Err(err) => {
+                if e.wgc && !takildi && err == YANIT_YOK {
+                    takildi = true;
+                    sira.make_contiguous().sort_by_key(|e| e.wgc);
+                }
+                last = err;
+            }
+        }
+    }
+    Err(last)
+}
+
+/// Önceki seçim yine kullanılsın mı? İşlemciye düşmüş seçim kalıcı olmaz: kart o an başka bir kayıtla meşgul
+/// olabilir. Takılan Windows yakalaması da yeniden denenir, ama oyunda değil: deneme kaydı saniyelerce geciktirir.
+fn secim_gecerli(e: &Enc, wgc_takildi: bool, taze: bool, oyun: bool) -> bool {
+    taze || (e.codec != "libx264" && (!wgc_takildi || oyun))
 }
 
 /// Ekranın 1080p'ye sığan boyu (oran korunur, çift sayı); zaten sığıyorsa `None`.
@@ -532,6 +563,8 @@ struct Inner {
     enc: Option<Enc>,
     /// Sıkıştırıcının seçildiği an.
     enc_at: Option<Instant>,
+    /// Windows yakalaması takıldığı için ddagrab seçildi.
+    wgc_takildi: bool,
     since: Option<i64>,
     starting: bool,
     error: Option<String>,
@@ -661,7 +694,8 @@ fn last_line(s: &str) -> String {
         .collect()
 }
 
-/// Kısa bir deneme kaydı: kodlayıcı bu bilgisayarda çalışıyor mu?
+/// Kısa bir deneme kaydı: kodlayıcı bu bilgisayarda çalışıyor mu? Tek kare yeter: Windows yakalaması yalnız ekran
+/// değişince kare verir, duran ekranda 10 kare beklemek sağlam kodlayıcıyı "yanıt vermedi" sayıyordu.
 fn probe(ff: &Path, s: &Settings, enc: &Enc) -> Result<(), String> {
     let mut cmd = Command::new(ff);
     cmd.args([
@@ -674,7 +708,7 @@ fn probe(ff: &Path, s: &Settings, enc: &Enc) -> Result<(), String> {
         "-i",
     ])
     .arg(grab(s.monitor, 30, enc, None))
-    .args(["-frames:v", "10"])
+    .args(["-frames:v", "1"])
     .args(encoder_args(enc, 30, &s.quality))
     .args(["-f", "null", "-"])
     .stdin(Stdio::null())
@@ -697,10 +731,10 @@ fn probe(ff: &Path, s: &Settings, enc: &Enc) -> Result<(), String> {
                     Err(last_line(&err))
                 };
             }
-            Ok(None) if started.elapsed() > Duration::from_secs(8) => {
+            Ok(None) if started.elapsed() > DENEME_SURE => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err("deneme kaydı yanıt vermedi".into());
+                return Err(YANIT_YOK.into());
             }
             Ok(None) => std::thread::sleep(Duration::from_millis(100)),
             Err(e) => return Err(e.to_string()),
@@ -936,30 +970,26 @@ impl Replay {
         }
         // Kilit ayrı satırda bırakılır: `match self.lock()…` kilidi eşleşme boyunca tutar, içerideki
         // `self.lock()` kendini bekleyip donuyordu (Klipler ekranı da durum sorarken takılıyordu).
-        // İşlemciye düşmüş bir seçim kalıcı olmaz: kart o an başka bir kayıtla meşgul olabilir.
         let cached = {
             let g = self.lock();
             let taze = g.enc_at.is_some_and(|t| t.elapsed() < CPU_RETRY);
-            g.enc.filter(|e| e.codec != "libx264" || taze)
+            g.enc
+                .filter(|e| secim_gecerli(e, g.wgc_takildi, taze, oyun))
         };
         let enc = match cached {
             Some(e) => e,
             None => {
-                let mut last = String::new();
-                let found = candidates().into_iter().find(|e| match probe(&ff, &s, e) {
-                    Ok(()) => true,
-                    Err(err) => {
+                let (e, wgc_takildi) = kodlayici_sec(|e| {
+                    probe(&ff, &s, e).inspect_err(|err| {
                         crate::log!(
                             "Klip kaydı: {} ({}, wgc: {}) olmadı: {err}",
                             e.label,
                             e.codec,
                             e.wgc
-                        );
-                        last = err;
-                        false
-                    }
-                });
-                let e = found.ok_or_else(|| {
+                        )
+                    })
+                })
+                .map_err(|last| {
                     format!("Ekran kaydı başlatılamadı ({last}). Ekran sırasını değiştirmeyi dene.")
                 })?;
                 crate::log!(
@@ -972,6 +1002,7 @@ impl Replay {
                 let mut g = self.lock();
                 g.enc = Some(e);
                 g.enc_at = Some(Instant::now());
+                g.wgc_takildi = wgc_takildi;
                 e
             }
         };
@@ -1553,6 +1584,68 @@ mod tests {
         };
         let a = record_args(&s, &c[0], Path::new("buf"), &[], &[], None, "p").join(" ");
         assert!(a.contains("gfxcapture=monitor_idx=1:max_framerate=144:capture_cursor=1 "));
+    }
+
+    #[test]
+    fn stuck_capture_goes_straight_to_ddagrab() {
+        // Yakalama takılıysa tek bekleme: ardından ddagrab.
+        let mut denenen = Vec::new();
+        let r = kodlayici_sec(|e| {
+            denenen.push(*e);
+            if e.wgc {
+                Err(YANIT_YOK.into())
+            } else {
+                Ok(())
+            }
+        });
+        assert_eq!(r, Ok((ENCODERS[0], true)));
+        assert_eq!(denenen.len(), 2);
+        // Sıkıştırıcı yoksa (yanıt var, hata var) sıradaki yine Windows yakalamasıyla denenir.
+        let r = kodlayici_sec(|e| {
+            if e.codec == "h264_nvenc" {
+                Err("yok".into())
+            } else {
+                Ok(())
+            }
+        });
+        assert_eq!(
+            r,
+            Ok((
+                Enc {
+                    wgc: true,
+                    ..ENCODERS[1]
+                },
+                false
+            ))
+        );
+        // ddagrab da olmazsa kalan yakalamalar atlanmaz.
+        let mut n = 0;
+        let r = kodlayici_sec(|e| {
+            n += 1;
+            if e.wgc && e.codec == "libx264" {
+                Ok(())
+            } else {
+                Err(YANIT_YOK.into())
+            }
+        });
+        assert!(matches!(r, Ok((e, false)) if e.wgc && e.codec == "libx264"));
+        assert_eq!(n, ENCODERS.len() * 2);
+        assert_eq!(kodlayici_sec(|_| Err("son".into())), Err("son".into()));
+    }
+
+    #[test]
+    fn fallback_choice_is_not_forever() {
+        let nv = &ENCODERS[0];
+        let cpu = ENCODERS.last().unwrap();
+        // Takılmadan seçilen kalıcı.
+        assert!(secim_gecerli(nv, false, false, false));
+        // Takıldığı için ddagrab: 5 dk ve oyun boyunca kalır, sonra yeniden denenir.
+        assert!(secim_gecerli(nv, true, true, false));
+        assert!(secim_gecerli(nv, true, false, true));
+        assert!(!secim_gecerli(nv, true, false, false));
+        // İşlemci her durumda 5 dk sonra yeniden denenir.
+        assert!(secim_gecerli(cpu, false, true, true));
+        assert!(!secim_gecerli(cpu, false, false, true));
     }
 
     #[test]
