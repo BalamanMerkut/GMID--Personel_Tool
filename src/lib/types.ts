@@ -1416,6 +1416,8 @@ export interface SoundpadStatus {
   };
   running: boolean;
   error: string | null;
+  /** Discord bütün ekranı yayınlarken konuşma iki kere gider (kablo özel kullanımda açılamadı). */
+  karisiyor?: boolean;
   playing: string[];
   missing: string[];
   /** Ses kimliği ("stop": durdurma tuşu) → neden kaydedilemedi. */

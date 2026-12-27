@@ -7,7 +7,7 @@
 //! masaüstü = "Discord'un süreç ağacı hariç her şey", Discord = "yalnızca Discord". Bu yoksa masaüstü
 //! eskisi gibi tüm sesi alır (Discord dahil) ve Discord izi sessiz kalır.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 pub const RATE: u32 = 48_000;
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -52,27 +52,114 @@ pub fn discord_root(procs: &[(u32, String)], parents: &HashMap<u32, u32>) -> Opt
     roots.first().copied()
 }
 
-/// Bu turda ne yazılacağı (çerçeve = stereo örnek çifti). `deficit`: duvar saatine göre yazılması gereken
-/// ile yazılan arasındaki fark. Gelen ses olduğu gibi yazılır (paket gecikmelerinde araya sessizlik
-/// konmaz: "blip" patlamaları buradan geliyordu); sessizlik yalnız ses gerçekten yokken (kaynak sustu,
-/// Discord kapalı) eklenir. Ses saati duvar saatinden hızlı giderse fazlası atılır.
-/// Dönüş: (kuyruktan alınacak, atılacak, eklenecek sessizlik).
+/// Bir izin yazma hızı: gelen ses, dosyadaki yeri duvar saatini gösterecek kadar (en çok %0,3, duyulmaz)
+/// uzatılır ya da kısaltılır. Ses kartının saati bilgisayarınkinden hep biraz farklıdır; düzeltilmezse iz
+/// saatler içinde görüntüden 0,2-0,3 sn kayıyordu. Paket gecikmesi kayma sayılmaz: pencerenin en küçük farkına
+/// bakılır (gecikme farkı yalnız büyütür). Ses gerçekten yokken sessizlik yazılır.
 #[cfg_attr(not(windows), allow(dead_code))]
-pub fn pace(queued: usize, deficit: i64) -> (usize, usize, usize) {
-    const R: i64 = RATE as i64;
-    let gap = R / 5; // 0,2 sn
-    let ahead = R / 4; // 0,25 sn
-    if queued == 0 {
-        let pad = if deficit > gap { deficit - R / 20 } else { 0 };
-        return (0, 0, pad.max(0) as usize);
+#[derive(Default)]
+pub struct Akort {
+    /// Son dört giriş karesi (kübik ara değer için) ve bir sonraki çıkışın aralarındaki yeri.
+    son: [[f32; 2]; 4],
+    yer: f64,
+    /// Giriş karesi başına çıkıştaki değişim (0: olduğu gibi).
+    oran: f64,
+    /// Son ses paketinin geldiği an ve pencerenin başı (kare).
+    son_paket: i64,
+    pencere: i64,
+    en_az: Option<i64>,
+    atilacak: i64,
+    bosta: bool,
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+impl Akort {
+    /// Bu kadar gecikme olağan (paket boyu).
+    const HEDEF: i64 = RATE as i64 / 200;
+    const PENCERE: i64 = RATE as i64;
+    /// Paket bu kadar gelmezse ses yok sayılır.
+    const BOSLUK: i64 = RATE as i64 / 5;
+    /// Fark bundan büyükse (bilgisayar takıldı, ses kayboldu) yavaş yavaş değil hemen düzeltilir.
+    const SERT: i64 = RATE as i64 * 6 / 100;
+    const EN_COK: f64 = 0.003;
+
+    /// `kuyruk`: gelen ses (stereo). `simdi`: duvar saatine göre yazılmış olması gereken kare. `yazilan`:
+    /// şimdiye kadar yazılan. Yazılacaklar `cikti`ya eklenir; dönüş eklenen kare sayısı.
+    pub fn yaz(
+        &mut self,
+        kuyruk: &mut VecDeque<i16>,
+        simdi: i64,
+        yazilan: i64,
+        cikti: &mut Vec<i16>,
+    ) -> i64 {
+        let bas = cikti.len();
+        let gelen = kuyruk.len() / 2;
+        if gelen == 0 {
+            if simdi - self.son_paket > Self::BOSLUK {
+                self.bosta = true;
+                let n = (simdi - yazilan - Self::HEDEF).max(0);
+                cikti.resize(bas + n as usize * 2, 0);
+                return n;
+            }
+            return 0;
+        }
+        if std::mem::take(&mut self.bosta) {
+            self.pencere_ac(simdi);
+        }
+        self.son_paket = simdi;
+        let at = self.atilacak.min(gelen as i64);
+        self.atilacak -= at;
+        kuyruk.drain(..at as usize * 2);
+        let adim = 1.0 / (1.0 + self.oran);
+        let mut it = kuyruk.drain(..(gelen - at as usize) * 2);
+        while let (Some(l), Some(r)) = (it.next(), it.next()) {
+            self.son.rotate_left(1);
+            self.son[3] = [l as f32, r as f32];
+            while self.yer < 1.0 {
+                cikti.extend(self.ara());
+                self.yer += adim;
+            }
+            self.yer -= 1.0;
+        }
+        drop(it);
+        let mut n = ((cikti.len() - bas) / 2) as i64;
+        let fark = simdi - yazilan - n;
+        self.en_az = Some(self.en_az.map_or(fark, |e| e.min(fark)));
+        if simdi - self.pencere >= Self::PENCERE {
+            let kayma = self.en_az.unwrap_or(fark) - Self::HEDEF;
+            if kayma > Self::SERT {
+                cikti.resize(cikti.len() + kayma as usize * 2, 0);
+                n += kayma;
+                self.oran = 0.0;
+            } else if kayma < -Self::SERT {
+                self.atilacak = -kayma;
+                self.oran = 0.0;
+            } else {
+                // Kalan fark yaklaşık 10 sn'de kapanır.
+                self.oran =
+                    (kayma as f64 / (10.0 * RATE as f64)).clamp(-Self::EN_COK, Self::EN_COK);
+            }
+            self.pencere_ac(simdi);
+        }
+        n
     }
-    let after = deficit - queued as i64;
-    let drop = if after < -ahead {
-        ((-after) - R / 10).min(queued as i64)
-    } else {
-        0
-    };
-    (queued - drop as usize, drop as usize, 0)
+
+    fn pencere_ac(&mut self, simdi: i64) {
+        self.pencere = simdi;
+        self.en_az = None;
+    }
+
+    /// Dört kare arasından kübik (Catmull-Rom) ara değer; `yer` 0 iken ikinci karenin kendisi.
+    fn ara(&self) -> [i16; 2] {
+        let t = self.yer as f32;
+        std::array::from_fn(|k| {
+            let [a, b, c, d] = self.son.map(|x| x[k]);
+            let v = b + 0.5
+                * t
+                * (c - a + t * (2.0 * a - 5.0 * b + 4.0 * c - d + t * (3.0 * (b - c) + d - a)));
+            v.round().clamp(-32768.0, 32767.0) as i16
+        })
+    }
 }
 
 /// ffmpeg'in bağlanacağı adres.
@@ -109,17 +196,16 @@ pub fn accept(
 }
 
 #[cfg(windows)]
-pub use win::{Mic, Tracks};
+pub use win::{kendi_dongusu, Mic, Tracks};
 
 #[cfg(windows)]
 mod win {
     use super::*;
-    use std::collections::VecDeque;
     use std::io::Write;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{mpsc, Arc, Mutex};
     use std::time::{Duration, Instant};
-    use windows::core::{implement, Interface, Ref};
+    use windows::core::{implement, Interface, Ref, HSTRING};
     use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
     use windows::Win32::Media::Audio::{
         eCapture, eConsole, eRender, ActivateAudioInterfaceAsync,
@@ -146,6 +232,9 @@ mod win {
     const FRAME: usize = CHANNELS as usize;
     /// Kuyrukta en çok bu kadar ses birikir (ffmpeg takılırsa); fazlası atılır.
     const MAX_QUEUE: usize = (RATE as usize) * FRAME * 2;
+
+    /// Windows'un bizim için tuttuğu ses (100 ns): bilgisayar 1 sn takılsa da kayıp olmasın.
+    const TAMPON: i64 = 10_000_000;
 
     fn format() -> WAVEFORMATEX {
         WAVEFORMATEX {
@@ -239,7 +328,7 @@ mod win {
             .Initialize(
                 AUDCLNT_SHAREMODE_SHARED,
                 AUDCLNT_STREAMFLAGS_LOOPBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM,
-                2_000_000,
+                TAMPON,
                 0,
                 &format(),
                 None,
@@ -248,13 +337,29 @@ mod win {
         Ok(client)
     }
 
+    /// GMID'in (ve alt süreçlerinin) çaldığı her şey, stereo 16 bit.
+    pub fn kendi_dongusu() -> Result<(IAudioClient, IAudioCaptureClient), String> {
+        unsafe {
+            let c = process_loopback(
+                std::process::id(),
+                PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE,
+            )?;
+            let cap = c.GetService().map_err(|e| e.to_string())?;
+            c.Start().map_err(|e| e.to_string())?;
+            Ok((c, cap))
+        }
+    }
+
     /// Klasik geri döngü: varsayılan çıkışın tamamı (Discord dahil).
     unsafe fn endpoint(capture: bool) -> Result<IAudioClient, String> {
         let en: IMMDeviceEnumerator =
             CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).map_err(|e| e.to_string())?;
-        let dev = en
-            .GetDefaultAudioEndpoint(if capture { eCapture } else { eRender }, eConsole)
-            .map_err(|e| e.to_string())?;
+        let dev = if capture {
+            kayit_mikrofonu(&en).ok_or("mikrofon yok")?.0
+        } else {
+            en.GetDefaultAudioEndpoint(eRender, eConsole)
+                .map_err(|e| e.to_string())?
+        };
         let client: IAudioClient = dev.Activate(CLSCTX_ALL, None).map_err(|e| e.to_string())?;
         let flags = AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM
             | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY
@@ -264,14 +369,7 @@ mod win {
                 AUDCLNT_STREAMFLAGS_LOOPBACK
             };
         client
-            .Initialize(
-                AUDCLNT_SHAREMODE_SHARED,
-                flags,
-                2_000_000,
-                0,
-                &format(),
-                None,
-            )
+            .Initialize(AUDCLNT_SHAREMODE_SHARED, flags, TAMPON, 0, &format(), None)
             .map_err(|e| e.to_string())?;
         Ok(client)
     }
@@ -317,13 +415,34 @@ mod win {
         Some((dev, id))
     }
 
-    /// Varsayılan mikrofonun kimliğinden sayı: kullanıcı başka mikrofona geçince değişir (0: mikrofon yok).
+    unsafe fn ad(dev: &IMMDevice) -> String {
+        dev.OpenPropertyStore(STGM_READ)
+            .and_then(|s| s.GetValue(&PKEY_Device_FriendlyName))
+            .map(|v| v.to_string())
+            .unwrap_or_default()
+    }
+
+    /// Klibin mikrofonu: Windows'un varsayılanı; o sanal kabloysa Ses Paneli'nin açtığı gerçek mikrofon
+    /// (kabloda çalan sesler de var, onlar masaüstü izinde zaten duyuluyor).
+    unsafe fn kayit_mikrofonu(en: &IMMDeviceEnumerator) -> Option<(IMMDevice, String)> {
+        let v = varsayilan(en)?;
+        if crate::soundpad::is_virtual(&ad(&v.0)) {
+            if let Some(id) = crate::soundpad::acik_mikrofon() {
+                if let Ok(d) = en.GetDevice(&HSTRING::from(id.as_str())) {
+                    return Some((d, id));
+                }
+            }
+        }
+        Some(v)
+    }
+
+    /// Klip mikrofonunun kimliğinden sayı: kullanıcı başka mikrofona geçince değişir (0: mikrofon yok).
     fn mikrofon_no() -> u32 {
         use std::hash::{Hash, Hasher};
         unsafe {
             CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
                 .ok()
-                .and_then(|en| varsayilan(&en))
+                .and_then(|en| kayit_mikrofonu(&en))
                 .map_or(0, |(_, id)| {
                     let mut h = std::collections::hash_map::DefaultHasher::new();
                     id.hash(&mut h);
@@ -373,11 +492,7 @@ mod win {
                 let en: IMMDeviceEnumerator =
                     CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).map_err(hata)?;
                 let (dev, kimlik) = varsayilan(&en).ok_or("Mikrofon bulunamadı")?;
-                let ad = dev
-                    .OpenPropertyStore(STGM_READ)
-                    .and_then(|s| s.GetValue(&PKEY_Device_FriendlyName))
-                    .map(|v| v.to_string())
-                    .unwrap_or_default();
+                let ad = ad(&dev);
                 let client: IAudioClient = dev.Activate(CLSCTX_ALL, None).map_err(hata)?;
                 let fmt = WAVEFORMATEX {
                     wFormatTag: WAVE_FORMAT_PCM as u16,
@@ -529,6 +644,8 @@ mod win {
                 return;
             }
             let mut written: i64 = late as i64;
+            let mut akort = Akort::default();
+            let mut ses: Vec<i16> = Vec::new();
             let mut bytes: Vec<u8> = Vec::new();
             while !shared.stop.load(Ordering::Relaxed) {
                 // Mikrofon kopunca ya da değişince, Discord açılıp kapanınca 5 sn içinde yeniden bağlanır.
@@ -546,20 +663,24 @@ mod win {
                         cap = None;
                     }
                 }
+                // Ses Paneli'nin kabloya yazdığı konuşma masaüstü sesine de karışıyorsa mikrofon izi susar:
+                // yoksa ses klipte iki kere duyulur.
+                if s == Source::Mic
+                    && shared.split.load(Ordering::Relaxed)
+                    && crate::soundpad::sesim_masaustunde()
+                {
+                    q.clear();
+                }
                 let due = (t0.elapsed().as_secs_f64() * RATE as f64) as i64;
-                let (take, drop, pad) = pace(q.len() / FRAME, due - written);
-                q.drain(..drop * FRAME);
-                let frames = take + pad;
-                if frames > 0 {
+                ses.clear();
+                let n = akort.yaz(&mut q, due, written, &mut ses);
+                if n > 0 {
                     bytes.clear();
-                    for v in q.drain(..take * FRAME) {
-                        bytes.extend_from_slice(&v.to_le_bytes());
-                    }
-                    bytes.resize(frames * FRAME * 2, 0);
+                    bytes.extend(ses.iter().flat_map(|v| v.to_le_bytes()));
                     if out.write_all(&bytes).is_err() {
                         break;
                     }
-                    written += frames as i64;
+                    written += n;
                 }
                 std::thread::sleep(Duration::from_millis(10));
             }
@@ -630,19 +751,97 @@ mod win {
 mod tests {
     use super::*;
 
+    /// Sahte ses kartı: saati `ppm` kadar farklı, her gerçek saniyenin başında bir vuruş. `yok(t)`: o an ses
+    /// akmıyor. Dönüş: her vuruş için (gerçek an, dosyadaki yerinin ondan farkı ms; eksi: erken).
+    fn dene(
+        sure: f64,
+        ppm: f64,
+        gec: impl Fn(f64) -> f64,
+        yok: impl Fn(f64) -> bool,
+    ) -> Vec<(f64, f64)> {
+        let r = RATE as f64;
+        let (mut akort, mut q, mut cikti) = (Akort::default(), VecDeque::new(), Vec::new());
+        let (mut t, mut yazilan, mut uretilen, mut tur) = (0.0f64, 0i64, 0i64, 0u32);
+        let mut vuruslar = Vec::new();
+        while t < sure {
+            tur += 1;
+            t += [0.0101, 0.0156, 0.0163][tur as usize % 3];
+            // 10 ms'lik paketler; en son biten paketin sesi gelir.
+            let hazir = ((t - gec(t)) * r * (1.0 + ppm / 1e6) / 480.0).floor() as i64 * 480;
+            while uretilen < hazir {
+                let an = uretilen as f64 / (r * (1.0 + ppm / 1e6));
+                if !yok(an) {
+                    let v = if (an + 1e-7).fract() * r < 1.5 { 20000 } else { 0 };
+                    q.extend([v, v]);
+                }
+                uretilen += 1;
+            }
+            cikti.clear();
+            let n = akort.yaz(&mut q, (t * r) as i64, yazilan, &mut cikti);
+            assert_eq!(n as usize * 2, cikti.len());
+            for (i, k) in cikti.chunks(2).enumerate() {
+                if k[0] > 9000 {
+                    let an = (yazilan + i as i64) as f64 / r;
+                    let fark = (an - an.round()) * 1000.0;
+                    if vuruslar
+                        .last()
+                        .map_or(true, |(b, _): &(f64, f64)| an - b > 0.5)
+                    {
+                        vuruslar.push((an, fark));
+                    }
+                }
+            }
+            yazilan += n;
+        }
+        vuruslar
+    }
+
     #[test]
-    fn pacing_keeps_real_sound_and_fills_only_real_gaps() {
-        let r = RATE as i64;
-        // Paket biraz geç geldi: araya sessizlik konmaz, gelen yazılır.
-        assert_eq!(pace(0, r / 20), (0, 0, 0));
-        assert_eq!(pace(480, r / 20), (480, 0, 0));
-        // Ses hiç yok (kaynak sustu): sessizlik eklenir.
-        assert_eq!(pace(0, r / 2), (0, 0, (r / 2 - r / 20) as usize));
-        // Ses saati hızlı: fazlası atılır, 0,1 sn önde kalır.
-        let (take, drop, pad) = pace(r as usize, r / 2);
-        assert_eq!(pad, 0);
-        assert_eq!(take + drop, r as usize);
-        assert_eq!(r / 2 - take as i64, -r / 10);
+    fn ses_saatler_sonra_da_kaymaz() {
+        for ppm in [-400.0, -80.0, 80.0, 400.0] {
+            let v = dene(400.0, ppm, |_| 0.0, |_| false);
+            assert!(v.len() >= 398, "{ppm}: {} vuruş", v.len());
+            let en = v.iter().skip(5).map(|x| x.1.abs()).fold(0.0, f64::max);
+            assert!(en < 15.0, "{ppm} ppm: {en} ms");
+        }
+    }
+
+    #[test]
+    fn geciken_paket_kayma_sayilmaz_kaybolan_ses_hemen_duzelir() {
+        // Her 3 sn'de bir paketler 120 ms geç gelir: yeri değişmez.
+        let v = dene(
+            120.0,
+            50.0,
+            |t| if t % 3.0 < 0.2 { 0.12 } else { 0.0 },
+            |_| false,
+        );
+        assert!(v.iter().skip(5).all(|x| x.1.abs() < 15.0), "{v:?}");
+        // 20. saniyede 0,15 sn ses kayboldu (bilgisayar takıldı): 2 sn sonra yeniden yerinde.
+        let v = dene(60.0, 0.0, |_| 0.0, |t| (20.3..20.45).contains(&t));
+        assert!(
+            v.iter().filter(|x| x.0 > 22.5).all(|x| x.1.abs() < 15.0),
+            "{v:?}"
+        );
+    }
+
+    #[test]
+    fn susup_baslayan_ses_yerinde_baslar() {
+        // Oyun sesi 7,3 sn'de bir 2,1 sn hiç akmaz.
+        let v = dene(300.0, 80.0, |_| 0.0, |t| t % 7.3 < 2.1);
+        assert!(v.len() > 200);
+        let en = v.iter().map(|x| x.1.abs()).fold(0.0, f64::max);
+        assert!(en < 25.0, "{en} ms");
+    }
+
+    #[test]
+    fn duzgun_ses_oldugu_gibi_gecer() {
+        let mut a = Akort::default();
+        let giris: Vec<i16> = (0..4800).map(|i| (i * 7 % 20011) as i16 - 10000).collect();
+        let mut q: VecDeque<i16> = giris.iter().copied().collect();
+        let mut c = Vec::new();
+        assert_eq!(a.yaz(&mut q, 2400, 0, &mut c), 2400);
+        // Ara değer için iki kare gecikme.
+        assert_eq!(c[4..], giris[..4796]);
     }
 
     #[test]

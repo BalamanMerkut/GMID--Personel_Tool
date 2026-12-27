@@ -3,24 +3,31 @@
 //! Bütün ses nesneleri bu iş parçacığında yaşar; dışarıyla yalnız komut kanalıyla konuşulur.
 #![allow(non_snake_case)]
 
-use super::{is_virtual, to_i16, Cmd, Devices, Endpoint, Levels, Voice, RATE};
+use super::sizinti;
+use super::{
+    is_virtual, konusma_yaz, to_i16, Cmd, Devices, Endpoint, Konusma, Levels, Voice, ACIK_MIKROFON,
+    RATE,
+};
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter};
-use windows::core::{Result as WinResult, HSTRING};
+use windows::core::{w, Result as WinResult, GUID, HSTRING};
 use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
 use windows::Win32::Media::Audio::{
     eCapture, eConsole, eRender, EDataFlow, IAudioCaptureClient, IAudioClient, IAudioRenderClient,
     IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator, AUDCLNT_BUFFERFLAGS_SILENT,
+    AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED, AUDCLNT_E_UNSUPPORTED_FORMAT, AUDCLNT_SHAREMODE_EXCLUSIVE,
     AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM,
-    AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, DEVICE_STATE_ACTIVE, WAVEFORMATEX, WAVE_FORMAT_PCM,
+    AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, DEVICE_STATE_ACTIVE, WAVEFORMATEX,
+    WAVEFORMATEXTENSIBLE, WAVEFORMATEXTENSIBLE_0, WAVE_FORMAT_PCM,
 };
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_MULTITHREADED, STGM_READ,
 };
+use windows::Win32::System::Threading::AvSetMmThreadCharacteristicsW;
 
 /// Motorla dış dünya arasında paylaşılanlar.
 pub struct Shared {
@@ -122,10 +129,14 @@ pub fn devices() -> WinResult<Devices> {
     })
 }
 
-/// Paylaşımlı kipte açılmış bir akış.
+/// Açılmış bir akış.
 struct Stream {
     client: IAudioClient,
     size: u32,
+    /// Örnek başına bayt (paylaşımlı kipte hep 2).
+    bayt: usize,
+    /// Aygıt yalnız GMID'in: başka hiçbir kayda karışmaz.
+    ozel: bool,
 }
 
 unsafe fn open(dev: &IMMDevice, channels: u16) -> WinResult<Stream> {
@@ -140,7 +151,214 @@ unsafe fn open(dev: &IMMDevice, channels: u16) -> WinResult<Stream> {
         None,
     )?;
     let size = client.GetBufferSize()?;
-    Ok(Stream { client, size })
+    Ok(Stream {
+        client,
+        size,
+        bayt: 2,
+        ozel: false,
+    })
+}
+
+/// Aygıtı özel kullanımda açar: ses Windows'un karıştırıcısından geçmez, bu yüzden klibin ve Discord yayınının
+/// topladığı masaüstü sesine girmez. Biçim aygıtın kabul ettiği olmalı (dönüştürme yok).
+unsafe fn open_ozel(dev: &IMMDevice) -> WinResult<Stream> {
+    const PCM: GUID = GUID::from_u128(0x00000001_0000_0010_8000_00aa00389b71);
+    let ac = || dev.Activate::<IAudioClient>(CLSCTX_ALL, None);
+    let mut client = ac()?;
+    let bicim = |kap: u16, dolu: u16| WAVEFORMATEXTENSIBLE {
+        Format: WAVEFORMATEX {
+            wFormatTag: 0xFFFE,
+            nChannels: 2,
+            nSamplesPerSec: RATE,
+            nAvgBytesPerSec: RATE * 2 * kap as u32 / 8,
+            nBlockAlign: 2 * kap / 8,
+            wBitsPerSample: kap,
+            cbSize: 22,
+        },
+        Samples: WAVEFORMATEXTENSIBLE_0 {
+            wValidBitsPerSample: dolu,
+        },
+        dwChannelMask: 3,
+        SubFormat: PCM,
+    };
+    let (kap, f) = [(16, 16), (32, 24), (32, 32), (24, 24)]
+        .into_iter()
+        .map(|(kap, dolu)| (kap, bicim(kap, dolu)))
+        .find(|(_, f)| {
+            client
+                .IsFormatSupported(
+                    AUDCLNT_SHAREMODE_EXCLUSIVE,
+                    (f as *const WAVEFORMATEXTENSIBLE).cast(),
+                    None,
+                )
+                .is_ok()
+        })
+        .ok_or_else(|| windows::core::Error::from(AUDCLNT_E_UNSUPPORTED_FORMAT))?;
+    let mut sure = 1_000_000i64;
+    for son in [false, true] {
+        match client.Initialize(
+            AUDCLNT_SHAREMODE_EXCLUSIVE,
+            0,
+            sure,
+            0,
+            (&f as *const WAVEFORMATEXTENSIBLE).cast(),
+            None,
+        ) {
+            Ok(()) => break,
+            // Aygıt tamponu belli bir kat ister: söylediği boyla yeniden açılır.
+            Err(e) if !son && e.code() == AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED => {
+                let n = client.GetBufferSize()? as i64;
+                sure = (n * 10_000_000 + RATE as i64 / 2) / RATE as i64;
+                client = ac()?;
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    let size = client.GetBufferSize()?;
+    Ok(Stream {
+        client,
+        size,
+        bayt: kap as usize / 8,
+        ozel: true,
+    })
+}
+
+/// Özel kullanımın denemesi: motor kabloya yazdığını buraya da koyar, ölçüm karşılaştırır.
+#[derive(Default)]
+struct Olcum {
+    yazilan: Mutex<VecDeque<f32>>,
+    /// Ölçüm sonucu (`Konusma`; `Yok`: daha belli değil).
+    sonuc: AtomicU8,
+    /// Özel kullanımda ses kablonun öbür ucuna ulaşmıyor: paylaşımlıya dönülmeli.
+    ulasmiyor: AtomicBool,
+    dur: AtomicBool,
+}
+
+/// Bırakılınca ölçüm de durur.
+struct Olcen(Arc<Olcum>);
+
+impl Drop for Olcen {
+    fn drop(&mut self) {
+        self.0.dur.store(true, Ordering::Relaxed);
+    }
+}
+
+fn ekle(q: &mut VecDeque<f32>, s: impl Iterator<Item = f32>) {
+    q.extend(s);
+    let en_cok = RATE as usize * sizinti::SURE * 5 / 4;
+    if q.len() > en_cok {
+        q.drain(..q.len() - en_cok);
+    }
+}
+
+unsafe fn topla(cap: &IAudioCaptureClient, kanal: usize, q: &mut VecDeque<f32>) -> WinResult<()> {
+    while cap.GetNextPacketSize()? > 0 {
+        let mut data: *mut u8 = std::ptr::null_mut();
+        let (mut n, mut flags) = (0u32, 0u32);
+        cap.GetBuffer(&mut data, &mut n, &mut flags, None, None)?;
+        if flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32 != 0 || data.is_null() {
+            ekle(q, std::iter::repeat(0.0).take(n as usize));
+        } else {
+            let s = std::slice::from_raw_parts(data as *const i16, n as usize * kanal);
+            ekle(q, s.chunks_exact(kanal).map(|c| c[0] as f32 / 32768.0));
+        }
+        cap.ReleaseBuffer(n)?;
+    }
+    Ok(())
+}
+
+/// İlk konuşmada iki şeye bakar, sonra biter: ses kablonun öbür ucuna ulaşıyor mu, masaüstü sesine karışıyor mu.
+unsafe fn olc(o: &Olcum, ozel: bool, app: &AppHandle) -> Result<(), String> {
+    let yazi = |e: windows::core::Error| e.to_string();
+    let en = enumerator().map_err(yazi)?;
+    let uc = list(&en, eCapture)
+        .map_err(yazi)?
+        .into_iter()
+        .find(|d| d.name.to_lowercase().contains("cable output"))
+        .and_then(|d| en.GetDevice(&HSTRING::from(d.id.as_str())).ok())
+        .and_then(|d| {
+            let s = open(&d, 1).ok()?;
+            let c: IAudioCaptureClient = s.client.GetService().ok()?;
+            s.client.Start().ok()?;
+            Some((s, c))
+        });
+    let dongu = crate::replay::audio::kendi_dongusu();
+    if let Err(e) = &dongu {
+        crate::log!("Ses Paneli: masaüstü sesi denetlenemedi ({e})");
+    }
+    let (mut ucta, mut masaustu) = (VecDeque::new(), VecDeque::new());
+    let (mut var, mut yok, mut karisan, mut temiz) = (0, 0, 0, 0);
+    // Karşılaştırma iki yakalama da açıkken yazılanla yapılır.
+    o.yazilan.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    let mut bakis = std::time::Instant::now();
+    while !o.dur.load(Ordering::Relaxed) {
+        std::thread::sleep(Duration::from_millis(25));
+        if let Some((_, c)) = &uc {
+            topla(c, 1, &mut ucta).map_err(yazi)?;
+        }
+        if let Ok((_, c)) = &dongu {
+            topla(c, 2, &mut masaustu).map_err(yazi)?;
+        }
+        if bakis.elapsed() < Duration::from_millis(500) {
+            continue;
+        }
+        bakis = std::time::Instant::now();
+        let yazilan: Vec<f32> = {
+            let mut y = o.yazilan.lock().unwrap_or_else(|e| e.into_inner());
+            if y.len() < RATE as usize * sizinti::SURE * 11 / 10 {
+                continue;
+            }
+            let v: Vec<f32> = y.iter().copied().collect();
+            if sizinti::seviye(&v) < 0.004 {
+                continue;
+            }
+            // Bir dahaki bakış başka bir konuşmayla olsun.
+            y.clear();
+            v
+        };
+        if uc.is_some() {
+            let u: Vec<f32> = ucta.iter().copied().collect();
+            if sizinti::seviye(&u) > sizinti::seviye(&yazilan) * 0.05 {
+                var += 1;
+            } else {
+                yok += 1;
+            }
+        } else {
+            var += 1;
+        }
+        let m: Vec<f32> = masaustu.iter().copied().collect();
+        if sizinti::benzerlik(&yazilan, &m) > 0.5 {
+            karisan += 1;
+        } else {
+            temiz += 1;
+        }
+        if ozel && yok >= 3 && var == 0 {
+            crate::log!(
+                "Ses Paneli: özel kullanımda ses kablodan geçmiyor; paylaşımlıya dönülüyor"
+            );
+            o.ulasmiyor.store(true, Ordering::Relaxed);
+            return Ok(());
+        }
+        let k = if karisan >= 2 {
+            Konusma::Karisiyor
+        } else if temiz >= 3 && (var > 0 || !ozel) {
+            Konusma::Temiz
+        } else {
+            continue;
+        };
+        crate::log!("Ses Paneli: konuşma masaüstü sesine karışıyor mu: {k:?} (özel kullanım: {ozel}, ulaşan: {var}/{})", var + yok);
+        o.sonuc.store(k as u8, Ordering::Relaxed);
+        let _ = app.emit("soundpad-changed", ());
+        return Ok(());
+    }
+    Ok(())
+}
+
+/// Kablonun özel kullanımda açılabilirliği (motor yeniden kurulsa da hatırlanır).
+struct Ozel {
+    olur: bool,
+    acildi: Option<std::time::Instant>,
+    kopma: u8,
 }
 
 /// Bir çıkışa yazılacak kare sayısı: arabellek hedefe kadar doldurulur.
@@ -150,17 +368,19 @@ unsafe fn room(s: &Stream) -> WinResult<usize> {
     Ok(target.saturating_sub(pad) as usize)
 }
 
-unsafe fn write(render: &IAudioRenderClient, mono: &[f32]) -> WinResult<()> {
+unsafe fn write(s: &Stream, render: &IAudioRenderClient, mono: &[f32]) -> WinResult<()> {
     if mono.is_empty() {
         return Ok(());
     }
     let n = mono.len();
     let data = render.GetBuffer(n as u32)?;
-    let out = std::slice::from_raw_parts_mut(data as *mut i16, n * 2);
-    for (i, v) in mono.iter().enumerate() {
-        let s = to_i16(*v);
-        out[i * 2] = s;
-        out[i * 2 + 1] = s;
+    let out = std::slice::from_raw_parts_mut(data, n * 2 * s.bayt);
+    for (o, v) in out.chunks_exact_mut(2 * s.bayt).zip(mono) {
+        // Küçük uçlu: 16 bitlik örnek üst baytlara, altı sıfır.
+        let b = ((to_i16(*v) as i32) << 16).to_le_bytes();
+        let (sol, sag) = o.split_at_mut(s.bayt);
+        sol.copy_from_slice(&b[4 - s.bayt..]);
+        sag.copy_from_slice(&b[4 - s.bayt..]);
     }
     render.ReleaseBuffer(n as u32, 0)
 }
@@ -184,8 +404,18 @@ pub fn run(
 ) {
     let mut ready = Some(ready);
     let mut voices: Vec<Voice> = Vec::new();
+    let mut ozel = Ozel {
+        olur: true,
+        acildi: None,
+        kopma: 0,
+    };
+    // Oyun işlemciyi doldururken konuşma kesilmesin.
+    let mut gorev = 0;
+    if let Err(e) = unsafe { AvSetMmThreadCharacteristicsW(w!("Pro Audio"), &mut gorev) } {
+        crate::log!("Ses Paneli: ses önceliği alınamadı: {e}");
+    }
     loop {
-        match unsafe {
+        let sonuc = unsafe {
             engine(
                 &mut secili,
                 &mut levels,
@@ -193,11 +423,24 @@ pub fn run(
                 &shared,
                 &mut ready,
                 &mut voices,
+                &mut ozel,
             )
-        } {
+        };
+        konusma_yaz(Konusma::Yok);
+        *ACIK_MIKROFON.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        match sonuc {
             Ok(Bitis::Kapat) => break,
             Ok(Bitis::Yenile) => continue,
             Err(e) => {
+                // Özel kullanım açılır açılmaz iki kez koptuysa bırakılır.
+                if ozel
+                    .acildi
+                    .take()
+                    .is_some_and(|t| t.elapsed() < Duration::from_secs(10))
+                {
+                    ozel.kopma += 1;
+                    ozel.olur = ozel.kopma < 2;
+                }
                 let hata = |m: String| {
                     *shared.error.lock().unwrap_or_else(|e| e.into_inner()) = Some(m);
                 };
@@ -273,6 +516,7 @@ unsafe fn engine(
     shared: &Shared,
     ready: &mut Option<Sender<Result<(), String>>>,
     voices: &mut Vec<Voice>,
+    ozel: &mut Ozel,
 ) -> WinResult<Bitis> {
     let devs = devices()?;
     let kablo = devs
@@ -285,7 +529,21 @@ unsafe fn engine(
     let en = enumerator()?;
     let varsayilan = varsayilanlar(&en);
     let cable_dev = en.GetDevice(&HSTRING::from(cable_id))?;
-    let cable = open(&cable_dev, 2)?;
+    // Kablo Windows'un varsayılan hoparlörüyse özel kullanım diğer programların sesini keserdi.
+    let cable = if ozel.olur && varsayilan[0].as_deref() != Some(cable_id) {
+        match open_ozel(&cable_dev) {
+            Ok(s) => s,
+            Err(e) => {
+                crate::log!(
+                    "Ses Paneli: kablo özel kullanımda açılamadı ({e}); paylaşımlı açılıyor"
+                );
+                open(&cable_dev, 2)?
+            }
+        }
+    } else {
+        open(&cable_dev, 2)?
+    };
+    ozel.acildi = cable.ozel.then(std::time::Instant::now);
     let cable_out: IAudioRenderClient = cable.client.GetService()?;
 
     // Kulaklık: Windows'un varsayılan çıkışı (kablonun kendisi değilse).
@@ -318,6 +576,10 @@ unsafe fn engine(
             }
         });
 
+    if cable.ozel {
+        // Özel kullanımda boş tampon eski sesi yineler: sessizlikle başlanır.
+        write(&cable, &cable_out, &vec![0.0; room(&cable)?])?;
+    }
     cable.client.Start()?;
     if let Some((s, _)) = &monitor {
         s.client.Start()?;
@@ -340,6 +602,21 @@ unsafe fn engine(
         let _ = shared.app.emit("soundpad-changed", ());
     }
     let mut bakis = std::time::Instant::now();
+    if mic.is_some() {
+        *ACIK_MIKROFON.lock().unwrap_or_else(|e| e.into_inner()) = mic_id.clone();
+    }
+    let olcum = Olcen(Arc::new(Olcum::default()));
+    if mic.is_some() {
+        let (o, app, ozel) = (olcum.0.clone(), shared.app.clone(), cable.ozel);
+        let _ = std::thread::Builder::new()
+            .name("ses-paneli-olcum".into())
+            .spawn(move || {
+                if let Err(e) = unsafe { olc(&o, ozel, &app) } {
+                    crate::log!("Ses Paneli: ölçüm yarım kaldı: {e}");
+                }
+                o.dur.store(true, Ordering::Relaxed);
+            });
+    }
 
     let mut mic_q: VecDeque<f32> = VecDeque::with_capacity(frames(MIC_MAX_MS) * 2);
     let mut last_playing: Vec<String> = Vec::new();
@@ -407,6 +684,21 @@ unsafe fn engine(
             }
         }
 
+        if olcum.0.ulasmiyor.load(Ordering::Relaxed) {
+            ozel.olur = false;
+            return Ok(Bitis::Yenile);
+        }
+        konusma_yaz(if !levels.passthrough || mic.is_none() {
+            Konusma::Yok
+        } else {
+            match olcum.0.sonuc.load(Ordering::Relaxed) {
+                x if x == Konusma::Temiz as u8 => Konusma::Temiz,
+                x if x == Konusma::Karisiyor as u8 => Konusma::Karisiyor,
+                _ if cable.ozel => Konusma::Temiz,
+                _ => Konusma::Karisiyor,
+            }
+        });
+
         // Mikrofondan gelenler kuyruğa.
         if let Some((_, cap)) = &mic {
             while cap.GetNextPacketSize()? > 0 {
@@ -454,7 +746,16 @@ unsafe fn engine(
             for v in voices.iter_mut() {
                 v.mix_into(0, &mut buf, levels.sound);
             }
-            write(&cable_out, &buf)?;
+            write(&cable, &cable_out, &buf)?;
+            // Kulaklıktan da çalınan ses masaüstünde zaten var: yalnız düz konuşma ölçülür.
+            if !olcum.0.dur.load(Ordering::Relaxed) {
+                let mut y = olcum.0.yazilan.lock().unwrap_or_else(|e| e.into_inner());
+                if voices.is_empty() && !levels.hear_self {
+                    ekle(&mut y, buf.iter().copied());
+                } else {
+                    y.clear();
+                }
+            }
         }
 
         // Kulaklık: yalnız sesler.
@@ -476,7 +777,7 @@ unsafe fn engine(
                 for (o, x) in buf.iter_mut().zip(self_q.drain(..take)) {
                     *o += x * levels.monitor_volume;
                 }
-                write(r, &buf)?;
+                write(s, r, &buf)?;
             }
         }
 

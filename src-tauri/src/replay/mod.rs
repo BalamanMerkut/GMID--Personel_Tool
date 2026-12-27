@@ -7,7 +7,7 @@
 //! yazılır). "Kaydet" son N dakikanın parçalarını yeniden sıkıştırmadan klibin kendi klasöründe tek MP4'te birleştirir (sesler yanında ayrı dosya) (~1 sn).
 //! Klip `Videolar\GMID\<oyun>` klasörüne gider, Klipler'de görünür.
 
-mod audio;
+pub mod audio;
 mod sync;
 pub mod tani;
 pub mod usak;

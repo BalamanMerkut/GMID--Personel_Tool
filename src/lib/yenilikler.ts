@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 383, tarih: "2026-12-27", baslik: "Klipte ve yayında sesin bir kere, yerinde", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Ses Paneli açıkken konuşman kliplere iki kere giriyordu; artık bir kere giriyor.", git: "soundpad" },
+      { yazi: "Discord'da bütün ekranı yayınlayınca da sesin iki kere gitmesin diye GMID sanal kabloyu yalnız kendine ayırıyor. Panel açıkken başka program kabloya ses gönderemez.", git: "soundpad" },
+      { yazi: "Kliplerde ses görüntüden kaymıyor: uzun kayıtta ses kartının saatine göre sürekli ayarlanıyor." },
+    ],
+  },
+  {
     v: 382, tarih: "2026-12-27", baslik: "Hediyeler, ıskartalı ve eşli Dost Kazığı", nerede: "uygulama",
     maddeler: [
       { yazi: "Masadaki \"Çay ısmarla\" artık Hediyeler: çayı seç, oyuncunun yerine tıkla; bardak masanın üstünden uçup yanına konur.", git: "salon" },

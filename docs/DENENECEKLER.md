@@ -986,3 +986,9 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 
 - [ ] Bir masada Hediyeler → Çay → arkadaşının yerine tıkla: bardak uçup yanına konuyor, "… çay gönderdi" ikinizde de yazıyor mu?
 - [ ] Dost Kazığı'nda Iskartalı + Eşli masa aç: ortada yalnız üstteki kart görünüyor, karşındaki eşin olarak yazıyor mu?
+
+## v0.383 · Klip ve yayın sesi
+
+- [ ] Ses Paneli açıkken konuşup klip al: sesin bir kere mi duyuluyor?
+- [ ] Discord'da bütün ekranı yayınla, bir arkadaşın dinlesin: sesin bir kere mi gidiyor?
+- [ ] Birkaç saat açık kalan GMID'de klip al: dudak ve silah sesi görüntüyle aynı anda mı?

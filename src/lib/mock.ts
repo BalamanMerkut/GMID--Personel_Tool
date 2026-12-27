@@ -562,7 +562,7 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
         for (const p of a.paths as string[])
           soundpad.config.pads.push({ id: String(Date.now()), key: "Numpad5", path: p, name: p.split(/[\\/]/).pop() ?? p, volume: 1 });
       return {
-        supported: true, config: structuredClone(soundpad.config), running: soundpad.config.enabled, error: null, playing: [...soundpad.playing],
+        supported: true, config: structuredClone(soundpad.config), running: soundpad.config.enabled, error: null, karisiyor: false, playing: [...soundpad.playing],
         missing: ["p4"], keyErrors: {}, ffmpeg: true,
         voices: [
           ["off", "Kendi sesim", "Değiştirmeden", false], ["deep", "Kalın", "Daha tok, derin bir ses", true], ["high", "İnce", "Daha genç, ince bir ses", true],

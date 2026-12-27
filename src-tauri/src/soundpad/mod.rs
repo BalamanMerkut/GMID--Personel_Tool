@@ -15,15 +15,46 @@ use std::collections::HashMap;
 use std::io::Read;
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 
 pub mod kablo;
+mod sizinti;
 #[cfg(windows)]
 mod win;
+
+/// Kabloya konuşma gidiyor mu, gidiyorsa masaüstü sesine de karışıyor mu.
+#[derive(Clone, Copy, PartialEq, Debug)]
+#[repr(u8)]
+enum Konusma {
+    Yok,
+    Temiz,
+    Karisiyor,
+}
+
+static KONUSMA: AtomicU8 = AtomicU8::new(Konusma::Yok as u8);
+/// Motorun açtığı gerçek mikrofon.
+static ACIK_MIKROFON: Mutex<Option<String>> = Mutex::new(None);
+
+fn konusma_yaz(k: Konusma) {
+    KONUSMA.store(k as u8, Ordering::Relaxed);
+}
+
+/// Konuşma kablodan masaüstü sesine de karışıyor: klip mikrofonu ayrıca eklerse ses iki kere duyulur.
+pub fn sesim_masaustunde() -> bool {
+    KONUSMA.load(Ordering::Relaxed) == Konusma::Karisiyor as u8
+}
+
+/// Ses Paneli açıkken kabloya verilen gerçek mikrofon.
+pub fn acik_mikrofon() -> Option<String> {
+    ACIK_MIKROFON
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+}
 
 /// Motorun çalıştığı örnekleme hızı (Windows gerekirse dönüştürür).
 pub const RATE: u32 = 48_000;
@@ -251,6 +282,8 @@ pub struct Status {
     pub devices: Devices,
     pub running: bool,
     pub error: Option<String>,
+    /// Kablo paylaşımlı açılabildi: Discord'da bütün ekran yayınlanınca konuşma iki kere gider.
+    pub karisiyor: bool,
     /// Çalan seslerin kimlikleri.
     pub playing: Vec<String>,
     /// Bulunamayan dosyalar (silinmiş, taşınmış).
@@ -407,6 +440,7 @@ impl Soundpad {
             devices,
             running,
             error,
+            karisiyor: running && sesim_masaustunde(),
             playing,
         }
     }

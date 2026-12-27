@@ -258,6 +258,12 @@
       <button class="btn ghost" onclick={() => onnavigate("settings/ses")}>Ses ve mikrofon</button>
     </section>
   {/if}
+  {#if st?.karisiyor && !devices?.defaultOutputIsCable}
+    <section class="panel wide note">
+      <Icon name="info" />
+      <span>Discord'da yayın açarken ekranı değil <b>oyunun penceresini</b> seç.<Bilgi>Bu bilgisayarda sanal kablo yalnız GMID'e ayrılamadı. Bütün ekran yayınlanınca Discord kabloya giden sesini de topluyor ve izleyenler seni iki kere duyuyor. Pencere seçince yalnız oyunun sesi gider. Klipleri GMID kendisi düzeltiyor.</Bilgi></span>
+    </section>
+  {/if}
   {#if devices?.defaultInputIsCable}
     <section class="panel wide note">
       <Icon name="info" />
