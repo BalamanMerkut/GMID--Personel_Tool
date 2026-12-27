@@ -223,12 +223,16 @@
     </div>
     <div class="line">
       <div>
-        <b>Açılışta hazırla</b>
+        <b>Hep hazır tut</b>
         <span class="sub small">
-          GMID açıldıktan biraz sonra model arka planda yüklenir; ilk dikte beklemez.<Bilgi>Model bellekte birkaç GB yer tutar ama boştayken bilgisayarı yormaz: yer
-          olduğu sürece hazır bekler. Yalnız bellek daralırsa (çoğunlukla ağır bir oyunda) atılır, oyun bitince kendiliğinden geri yüklenir.</Bilgi></span>
+          Model yüklü bekler, tuşa basınca hemen dinler.<Bilgi>Bellekte birkaç GB yer tutar ama boştayken bilgisayarı yormaz. Oyunda da yüklü kalır;
+          yalnız Oyun Modu'nda “En hafif” seçiliyken ve bellek darken atılır, oyun bitince geri yüklenir. Kapatırsan bellek daraldığında atılır, sonraki
+          basışta birkaç saniye beklersin.</Bilgi></span>
+        {#if status.bekleme}
+          <span class="sub small">Son bekleme {new Date(status.bekleme[0]).toLocaleTimeString("tr", { hour: "2-digit", minute: "2-digit" })}: {status.bekleme[1]}.</span>
+        {/if}
       </div>
-      <Switch label="Açılışta hazırla" checked={preload} onchange={(v) => ((preload = v), void setJson("dictation.preload", v))} />
+      <Switch label="Hep hazır tut" checked={preload} onchange={(v) => ((preload = v), void setOpt("dictation.preload", v))} />
     </div>
     <p class="sub small">
       Türkçe klavyede <b>AltGr</b> (@, €, {"{"}…) dikteyi başlatmaz.<Bilgi>Ctrl+Alt+N gibi kısayollar da çalışmaya devam eder:

@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 381, tarih: "2026-12-27", baslik: "Model hep yüklü bekler", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Sesle yazma modeli artık boşta kalınca da oyunda da atılmaz; hazır değilse tuşa basmanı beklemeden yüklenir", git: "settings/dikte" },
+      { yazi: "\"Model yükleniyor\" yazdıysa ne zaman ve neden yazdığı ayarlarda görünür", git: "settings/dikte" },
+    ],
+  },
+  {
     v: 380, tarih: "2026-12-27", baslik: "Tek kelimelik sesli komut ve düzenleme", nerede: "uygulama",
     maddeler: [
       { yazi: "Kendi sesli komutun tek kelime olabilir: \"Edgar, müzik\" demen yeter", git: "settings/usak" },

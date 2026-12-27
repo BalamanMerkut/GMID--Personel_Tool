@@ -976,3 +976,8 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 
 - [ ] Ayarlar, Ses ve mikrofon, Edgar: tek kelimelik bir komut ekle, Ctrl+Alt ile "Edgar, (kelime)" de: açılıyor mu?
 - [ ] Kalem düğmesiyle komutun sözünü değiştir: yenisi çalışıyor, eskisi çalışmıyor mu?
+
+## v0.381 · Model hep yüklü (v0.381; uygulama)
+
+- [ ] Gün boyu, oyundayken de aralıklı Ctrl+Alt'a bas: "Model yükleniyor" yalnız GMID yeni açıldığında (ilk yarım dakika) mı çıkıyor?
+- [ ] Çıkarsa Ayarlar, Ses ve mikrofon, Sesle yazma: "Hep hazır tut" altındaki "Son bekleme" satırında ne yazıyor?

@@ -341,7 +341,7 @@ const userPlaylists: UserPlaylist[] = [];
 // ---- Sesle yazma ----
 const dictation: DictationStatus = {
   supported: true, enabled: false, whisperReady: true, gpuInstalled: true, gpuActive: true, gpuError: null, gpuPreparing: false, ready: true, gpuName: "NVIDIA GeForce RTX 4060", activeModel: "En doğru",
-  llmInstalled: false, phase: "idle", lastError: null,
+  llmInstalled: false, phase: "idle", lastError: null, bekleme: [now() - 3_600_000, "GMID yeni açılmıştı"],
   history: [
     { text: "Yarın akşam 9'da Valorant turnuvası var, herkes Discord'da olsun.\n\nKazanan takıma Steam kartı veriyoruz.", raw: "yarın akşam dokuzda valorant turnuvası var herkes discordda olsun ee kazanan takıma steam kartı veriyoruz", at: now() - 120_000, ms: 1840, tidied: true, engine: "En doğru · NVIDIA GeForce RTX 4060" },
     { text: "Toplantı cuma günü saat 3'te.", raw: "toplantı perşembe yok yok cuma günü saat üçte", at: now() - 600_000, ms: 2210, tidied: true, engine: "En doğru · NVIDIA GeForce RTX 4060" },

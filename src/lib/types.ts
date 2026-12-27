@@ -444,6 +444,8 @@ export interface DictationStatus {
   /** Model bellekte: tuşa basınca hemen yazılır. */
   ready?: boolean;
   llmInstalled: boolean;
+  /** "Model yükleniyor" en son ne zaman (ms) ve neden yazdı. */
+  bekleme?: [number, string] | null;
   phase: "idle" | "listening" | "transcribing" | "tidying";
   lastError: string | null;
   history: DictationEntry[];

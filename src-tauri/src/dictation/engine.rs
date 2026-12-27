@@ -23,11 +23,13 @@ const LLAMA_RELEASES: &str = "https://api.github.com/repos/ggml-org/llama.cpp/re
 pub const LLM_FILE: &str = "google_gemma-3-4b-it-Q4_K_M.gguf";
 const LLM_URL: &str =
     "https://huggingface.co/bartowski/google_gemma-3-4b-it-GGUF/resolve/main/google_gemma-3-4b-it-Q4_K_M.gguf";
-/// Oyun açıkken ve bellek darken kullanılmayan sunucular bu süreden sonra kapanır (ekran kartı belleği oyuna kalsın).
+/// Oyun açıkken ve bellek darken kullanılmayan sunucular bu süreden sonra kapanır. Whisper'ın kendisi yalnız "En
+/// hafif" kipinde ya da "Hep hazır tut" kapalıyken; öteki hallerde yalnız toparlayıcı (`stop_if_idle`).
 pub const IDLE_STOP_GAME: Duration = Duration::from_secs(5 * 60);
-/// Oyun yokken bellek darsa bu kadar kullanılmayınca atılır. Yer varsa model hep hazır durur (`yer_bol`): her
-/// atılış, sonraki tuşta "Model yükleniyor" demektir.
+/// Oyun yokken bellek darsa bu kadar kullanılmayınca.
 pub const IDLE_STOP: Duration = Duration::from_secs(30 * 60);
+/// Yüklenemeyen model kendiliğinden en sık bu kadar arayla yeniden denenir.
+const YENIDEN_DENE: Duration = Duration::from_secs(3 * 60);
 /// Belleğe en sık bu kadar arayla bakılır (oyunda da çalışır, yük olmasın).
 const BELLEK_ARASI: Duration = Duration::from_secs(60);
 
@@ -115,6 +117,32 @@ fn kapanmali(bos: Duration, oyun: Option<Duration>) -> bool {
     }
 }
 
+/// Bakım turunda modelin hâli (`yuklenmeli`).
+#[derive(Clone, Copy, Default)]
+pub struct Hal {
+    /// Sesle yazma açık, "Hep hazır tut" seçili, model kurulu.
+    pub istenir: bool,
+    pub hazir: bool,
+    /// O an yükleniyor.
+    pub yukleniyor: bool,
+    /// Kişi o an oyunun içinde: yükleme oyunu bir an takıltır, tuşa basılmadıkça beklenir.
+    pub oyunun_icinde: bool,
+    /// Oyun açık ve "En hafif" seçili.
+    pub en_hafif: bool,
+    /// Son başarısız denemeden beri geçen süre.
+    pub son_deneme: Option<Duration>,
+}
+
+/// Model tuşa basılmadan yüklensin mi? Neden bellekte olmadığına bakılmaz: hazır değilse yüklenir.
+pub fn yuklenmeli(h: Hal) -> bool {
+    h.istenir
+        && !h.hazir
+        && !h.yukleniyor
+        && !h.oyunun_icinde
+        && !h.en_hafif
+        && !h.son_deneme.is_some_and(|t| t <= YENIDEN_DENE)
+}
+
 /// Boştaki model yerinde kalabilir mi? Boştaki sunucu işlem yapmaz, yalnız bellek tutar: başkasına yetecek kadar
 /// yer varken atmak bir şey kazandırmaz. `kartta`: ekran kartında duran bir model var. `ram` ve `kart`: boş ve
 /// toplam MB; okunamayan bellek dar sayılır.
@@ -138,6 +166,8 @@ pub struct Ic {
     komut: Mutex<Option<Server>>,
     komut_son: Mutex<Option<Instant>>,
     last_used: Mutex<Option<Instant>>,
+    /// Model en son neden bellekten çıktı; "Model yükleniyor" yazınca kişiye söylenir.
+    atilma: Mutex<Option<&'static str>>,
     /// Belleğe en son ne zaman bakıldı ve yer vardı.
     yer_vardi: Mutex<Option<Instant>>,
     /// NVIDIA sürümü çalışmadıysa nedeni (işlemciye geçildi).
@@ -548,32 +578,55 @@ impl Ic {
     }
 
     /// Uzun süre kullanılmadıysa ve bellek darsa sunucuları kapatır (arka plan zamanlayıcısı çağırır). `oyun`:
-    /// oyun ne zamandır açık. `hep`: belleğe bakmadan kapat ("En hafif" kipi). Bir şey kapandıysa `true`.
-    pub fn stop_if_idle(&self, oyun: Option<Duration>, hep: bool) -> bool {
+    /// oyun ne zamandır açık. `whisper_kalsin`: yalnız toparlayıcı kapanır; tuşa basınca Whisper hep hazır olmalı.
+    /// Bir şey kapandıysa `true`.
+    pub fn stop_if_idle(&self, oyun: Option<Duration>, whisper_kalsin: bool) -> bool {
         let bos = kilit(&self.last_used).map(|t| t.elapsed());
-        if !self.acik_sunucu() || !bos.is_some_and(|b| kapanmali(b, oyun)) {
+        let var = if whisper_kalsin {
+            self.llama.try_lock().is_ok_and(|g| g.is_some())
+        } else {
+            self.acik_sunucu()
+        };
+        if !var
+            || !bos.is_some_and(|b| kapanmali(b, oyun))
+            || kilit(&self.yer_vardi).is_some_and(|t| t.elapsed() < BELLEK_ARASI)
+        {
             return false;
         }
-        if !hep {
-            if kilit(&self.yer_vardi).is_some_and(|t| t.elapsed() < BELLEK_ARASI) {
-                return false;
-            }
-            let kartta = [&self.kart, &self.llama]
-                .iter()
-                .any(|m| kisa_kilit(m).is_some_and(|g| g.is_some()));
-            let ram = ana_bellek();
-            let kart = kartta.then(crate::perf::ekran_bellegi).flatten();
-            if yer_bol(kartta, oyun.is_some(), ram, kart) {
-                *kilit(&self.yer_vardi) = Some(Instant::now());
-                return false;
-            }
-            crate::log!(
-                "Sesle yazma: bellek dar (boş/toplam MB: ana {ram:?}, ekran kartı {kart:?}), boştaki model atılıyor"
-            );
+        let kartta = [&self.kart, &self.llama]
+            .iter()
+            .any(|m| kisa_kilit(m).is_some_and(|g| g.is_some()));
+        let ram = ana_bellek();
+        let kart = kartta.then(crate::perf::ekran_bellegi).flatten();
+        if yer_bol(kartta, oyun.is_some(), ram, kart) {
+            *kilit(&self.yer_vardi) = Some(Instant::now());
+            return false;
         }
         *kilit(&self.yer_vardi) = None;
-        self.shutdown();
+        crate::log!(
+            "Sesle yazma: bellek dar (boş/toplam MB: ana {ram:?}, ekran kartı {kart:?}), {} atılıyor",
+            if whisper_kalsin { "toparlayıcı" } else { "boştaki model" }
+        );
+        if whisper_kalsin {
+            let s = self.llama.try_lock().ok().and_then(|mut g| g.take());
+            if let Some(s) = s {
+                s.stop();
+            }
+        } else {
+            self.at("bellek darken boşta kalmıştı");
+        }
         true
+    }
+
+    /// Hepsini nedenini hatırlayarak kapatır.
+    pub fn at(&self, neden: &'static str) {
+        self.shutdown();
+        *kilit(&self.atilma) = Some(neden);
+    }
+
+    /// Son kullanımdan beri geçen süre (hiç kullanılmadıysa `None`).
+    pub fn bosta(&self) -> Option<Duration> {
+        kilit(&self.last_used).map(|t| t.elapsed())
     }
 
     /// Yazacak sunucu kendi kendine kapanmış mı (çökme, sürücü yenilenmesi, uyku)? Biz kapattıysak `false`.
@@ -585,19 +638,20 @@ impl Ic {
         }
     }
 
-    /// "Model yükleniyor" neden gösterildi (günlük için).
+    /// "Model yükleniyor" neden gösterildi (günlük ve ayarlar ekranı için).
     pub fn neden_hazir_degil(&self, cfg: &WhisperCfg) -> String {
-        if self.kart_hazirlaniyor() {
-            return "ekran kartında yükleniyor".into();
-        }
         if self.cokmus() {
-            return "Whisper sunucusu kendiliğinden kapanmış".into();
+            return "Whisper kendiliğinden kapanmıştı".into();
+        }
+        let neden = kilit(&self.atilma).unwrap_or("GMID yeni açılmıştı");
+        if self.kart_hazirlaniyor() {
+            return format!("{neden}, yüklenmesi sürüyordu");
         }
         match kisa_kilit(&self.kart) {
-            None => "yer meşgul".into(),
+            None => "yer meşguldü".into(),
             Some(g) => match g.as_ref() {
                 Some(s) => format!("yüklü olan {}, istenen {}", s.key, kart_anahtari(cfg)),
-                None => "bellekte model yok".into(),
+                None => neden.into(),
             },
         }
     }
@@ -1033,6 +1087,7 @@ impl Ic {
         };
         if g.as_ref().is_some_and(|s| s.port == port) {
             if let Some(s) = g.take() {
+                *kilit(&self.atilma) = Some("Whisper son yazıda yanıt vermemişti");
                 s.stop();
             }
         }
@@ -1852,7 +1907,70 @@ mod tests {
         assert!(e.neden_hazir_degil(&cfg).contains("kendiliğinden"));
         kilit(&e.kart).take();
         assert!(!e.cokmus());
-        assert_eq!(e.neden_hazir_degil(&cfg), "bellekte model yok");
+        assert_eq!(e.neden_hazir_degil(&cfg), "GMID yeni açılmıştı");
+        e.at("oyun bitmişti");
+        assert_eq!(e.neden_hazir_degil(&cfg), "oyun bitmişti");
+    }
+
+    #[test]
+    fn hazir_olmayan_model_tusa_basilmadan_yuklenir() {
+        let yok = Hal {
+            istenir: true,
+            ..Hal::default()
+        };
+        assert!(yuklenmeli(yok));
+        assert!(!yuklenmeli(Hal { hazir: true, ..yok }));
+        assert!(!yuklenmeli(Hal {
+            yukleniyor: true,
+            ..yok
+        }));
+        assert!(!yuklenmeli(Hal {
+            oyunun_icinde: true,
+            ..yok
+        }));
+        assert!(!yuklenmeli(Hal {
+            en_hafif: true,
+            ..yok
+        }));
+        assert!(!yuklenmeli(Hal::default()));
+        // Yüklenemiyorsa bilgisayar sürekli uğraşmaz.
+        let d = |sn| Hal {
+            son_deneme: Some(Duration::from_secs(sn)),
+            ..yok
+        };
+        assert!(!yuklenmeli(d(30)) && yuklenmeli(d(200)));
+    }
+
+    /// Bellek okunamazken (burada hep öyle: "dar" sayılır) saatlerce boşta kalan, oyun açılan bilgisayarda bile
+    /// Whisper yerinde durur; yalnız toparlayıcı kapanır.
+    #[test]
+    #[cfg(unix)]
+    fn whisper_bosta_atilmaz() {
+        let e = Engine::default();
+        let sahte = || Server {
+            child: Command::new("sleep").arg("60").spawn().unwrap(),
+            port: 1,
+            key: "turbo|tr".into(),
+            bilgi: Running::default(),
+            hafif: false,
+        };
+        *kilit(&e.kart) = Some(sahte());
+        *kilit(&e.llama) = Some(sahte());
+        // "Uzun süre boşta": oyun açıldığından beri kullanılmadı.
+        *kilit(&e.last_used) = Some(Instant::now());
+        std::thread::sleep(Duration::from_millis(20));
+        let oyun = Some(OYUN_OTURMA);
+        *kilit(&e.last_used) = Instant::now().checked_sub(Duration::from_secs(400));
+        if e.bosta().is_none() {
+            return; // Bilgisayar yeni açılmış: geriye gidilemedi.
+        }
+        assert!(e.stop_if_idle(oyun, true), "toparlayıcı kapandı");
+        assert!(kilit(&e.llama).is_none() && kilit(&e.kart).is_some());
+        assert!(!e.stop_if_idle(oyun, true));
+        assert!(kilit(&e.kart).is_some());
+        // "En hafif" kipinde ya da "Hep hazır tut" kapalıyken o da kapanır.
+        assert!(e.stop_if_idle(oyun, false));
+        assert!(kilit(&e.kart).is_none());
     }
 
     #[test]
