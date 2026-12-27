@@ -23,6 +23,7 @@ mod guncelle;
 mod hafta;
 mod ikram;
 mod istatistik;
+mod kazik;
 mod klip;
 mod malikane;
 mod oda;

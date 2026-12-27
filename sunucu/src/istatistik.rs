@@ -16,7 +16,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 /// (kimlik, görünen ad), ekranda bu sırayla.
-pub const OYUNLAR: [(&str, &str); 10] = [
+pub const OYUNLAR: [(&str, &str); 11] = [
     ("duello", "Düello"),
     ("blackjack", "Blackjack"),
     ("slot", "Slot"),
@@ -25,6 +25,7 @@ pub const OYUNLAR: [(&str, &str); 10] = [
     ("poker", "Poker"),
     ("okey", "Okey"),
     ("okey101", "101 Okey"),
+    ("kazik", "Dost Kazığı"),
     ("tavla", "Tavla"),
     ("emlak", "Emlak"),
 ];

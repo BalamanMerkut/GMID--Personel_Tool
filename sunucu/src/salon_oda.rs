@@ -1,5 +1,5 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
-//! Salon oyun odaları: Rulet, Okey, 101 Okey, Emlak, Tavla, Blackjack Masası. Hepsi aynı kalıpta çalışır: oda açılır, koltuklara oturulur
+//! Salon oyun odaları: Rulet, Okey, 101 Okey, Emlak, Tavla, Blackjack Masası, Dost Kazığı. Hepsi aynı kalıpta çalışır: oda açılır, koltuklara oturulur
 //! (sunucu listesi gibi lobide boş koltuk "+" olarak görünür), oyun kuralları kendi modülünde saf kod
 //! olarak durur; altın hareketleri (`Odeme`) burada cüzdana işlenir. Poker kendi masa düzeninde kalır.
 //!
@@ -10,7 +10,7 @@ use crate::api::{hata, Sonuc};
 use crate::db::{simdi, Db, Kullanici};
 use crate::istatistik::Bitis;
 use crate::salon::{hata_cevir, oyuncu, Hata, R};
-use crate::{bjmasa, emlak, okey, okey101, rulet, tavla, Sunucu};
+use crate::{bjmasa, emlak, kazik, okey, okey101, rulet, tavla, Sunucu};
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
@@ -163,6 +163,7 @@ pub enum Oda {
     Emlak(emlak::Masa),
     Tavla(tavla::Masa),
     Bjmasa(bjmasa::Masa),
+    Kazik(kazik::Masa),
 }
 
 impl Oda {
@@ -174,6 +175,7 @@ impl Oda {
             "emlak" => Oda::Emlak(emlak::Masa::yeni(&ben.id, ayar, t)?),
             "tavla" => Oda::Tavla(tavla::Masa::yeni(&ben.id, ayar, t)?),
             "bjmasa" => Oda::Bjmasa(bjmasa::Masa::yeni(&ben.id, ayar, t)?),
+            "kazik" => Oda::Kazik(kazik::Masa::yeni(&ben.id, ayar, t)?),
             _ => return Err("Böyle bir oyun yok"),
         })
     }
@@ -185,6 +187,7 @@ impl Oda {
             Oda::Emlak(_) => "emlak",
             Oda::Tavla(_) => "tavla",
             Oda::Bjmasa(_) => "bjmasa",
+            Oda::Kazik(_) => "kazik",
         }
     }
     pub fn o(&self) -> &dyn Oyun {
@@ -195,6 +198,7 @@ impl Oda {
             Oda::Emlak(m) => m,
             Oda::Tavla(m) => m,
             Oda::Bjmasa(m) => m,
+            Oda::Kazik(m) => m,
         }
     }
     pub fn o_mut(&mut self) -> &mut dyn Oyun {
@@ -205,6 +209,7 @@ impl Oda {
             Oda::Emlak(m) => m,
             Oda::Tavla(m) => m,
             Oda::Bjmasa(m) => m,
+            Oda::Kazik(m) => m,
         }
     }
     fn insan_var(&self) -> bool {

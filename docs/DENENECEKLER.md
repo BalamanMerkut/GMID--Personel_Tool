@@ -956,3 +956,7 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 
 - [ ] Altın Salonu > Blackjack Masası: arkadaşınla aynı masaya otur, ikiniz de bahis koyup "Hazırım" deyin
 - [ ] Sıra birinden öbürüne geçsin, sonda krupiyenin kartları ikinizde de tek tek açılsın
+
+## v0.377 · Dost Kazığı (v0.377)
+
+- [ ] Altın Salonu → Dost Kazığı: bir arkadaşınla ya da bilgisayarlarla bir oyun bitirin; bildiğiniz kuraldan farklı bir yer varsa söyleyin

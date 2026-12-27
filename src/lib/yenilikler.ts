@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 377, tarih: "2026-12-27", baslik: "Dost Kazığı", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Dost Kazığı geldi: eşini bulan kartları toplar, kazığı istediği rakibine atar; 2-4 kişi, boş yerlere bilgisayar oturur", git: "salon:kazik" },
+      { yazi: "Yeni başarım: altınlı Dost Kazığı'nda 3 oyun kazanana 1.500 altın", git: "salon:kazik" },
+    ],
+  },
+  {
     v: 376, tarih: "2026-12-27", baslik: "Arkadaşlarla Blackjack masası", nerede: "uygulama",
     maddeler: [
       { yazi: "Blackjack artık online: bir masada 4 kişi, aynı krupiyeye karşı, herkes kendi bahsiyle", git: "salon:bjmasa" },

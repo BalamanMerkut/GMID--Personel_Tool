@@ -29,6 +29,7 @@ pub(crate) fn oyun_adi(oyun: &str) -> Option<&'static str> {
         "okey" => "okey",
         "okey101" => "101 okey",
         "bjmasa" => "blackjack",
+        "kazik" => "Dost Kazığı",
         "rulet" => "rulet",
         "tavla" => "tavla",
         "emlak" => "Malikâne Emlak",
@@ -84,7 +85,9 @@ impl Db {
     /// Bütün oyunların açık masaları: `{oyun, id, sahip, alt, durum, oynaniyor, koltuklar}`.
     pub fn butun_masalar(&self) -> R<Vec<Value>> {
         let mut v = Vec::new();
-        for oyun in ["okey", "okey101", "tavla", "rulet", "emlak", "bjmasa"] {
+        for oyun in [
+            "okey", "okey101", "tavla", "rulet", "emlak", "bjmasa", "kazik",
+        ] {
             for mut o in self.odalar(oyun)? {
                 o["oyun"] = json!(oyun);
                 v.push(o);

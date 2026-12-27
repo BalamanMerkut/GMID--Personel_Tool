@@ -27,6 +27,13 @@
     <rect x="5" y="2.500" width="14" height="19" rx="2.400" fill="#fbf4e1" stroke="#b9a77a" stroke-width="0.800" />
     <text x="12" y="13" text-anchor="middle" font-size="7.500" font-weight="800" fill="#1d5bc4" font-family="Montserrat, sans-serif">101</text><circle cx="12" cy="17.500" r="1.500" fill="#1d5bc4" />
   </svg>
+{:else if ad === "kazik"}
+  <svg width={boy} height={boy} viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="3" y="4" width="12" height="17" rx="2" fill="#e6d9b6" stroke="#b9a77a" stroke-width="0.8" transform="rotate(-9 9 12)" />
+    <rect x="7.500" y="3" width="12.500" height="17.500" rx="2" fill="#fbf4e1" stroke="#b9a77a" stroke-width="0.8" transform="rotate(6 14 12)" />
+    <text x="13.600" y="13.800" text-anchor="middle" font-size="10" font-weight="800" fill="#c0392b" font-family="Montserrat, sans-serif">3</text>
+    <path d="M15.500 13.500h7l-1.600 3.200v6h-3.800v-6Z" fill="#e3c270" stroke="#5a3b1e" stroke-width="0.8" stroke-linejoin="round" transform="rotate(24 19 18)" />
+  </svg>
 {:else if ad === "tavla"}
   <svg width={boy} height={boy} viewBox="0 0 24 24" aria-hidden="true">
     <rect x="1.5" y="3" width="21" height="18" rx="2.5" fill="#2e1b0e" stroke="#c98f4e" stroke-width="1.8" />

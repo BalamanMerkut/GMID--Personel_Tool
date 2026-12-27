@@ -1,6 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts" module>
-  export type OyunId = "slot" | "yazitura" | "blackjack" | "poker" | "okey" | "okey101" | "bjmasa" | "tavla" | "rulet" | "emlak";
+  export type OyunId = "slot" | "yazitura" | "blackjack" | "poker" | "okey" | "okey101" | "bjmasa" | "kazik" | "tavla" | "rulet" | "emlak";
   export const OYUN_ADI: Record<OyunId, string> = {
     slot: "Malikâne Slotu",
     yazitura: "Yazı Tura",
@@ -9,6 +9,7 @@
     okey: "Okey",
     okey101: "101 Okey",
     bjmasa: "Blackjack Masası",
+    kazik: "Dost Kazığı",
     tavla: "Tavla",
     rulet: "Rulet",
     emlak: "Malikâne Emlak",
@@ -42,6 +43,7 @@
     ["okey101", "Katlamalı da olur · 4 kişi"],
     ["tavla", "2 kişi · bilgisayara karşı da olur"],
     ["bjmasa", "Ortak krupiye · 4 kişi"],
+    ["kazik", "Kazığı rakibine at · 2-4 kişi"],
     ["rulet", "Ortak çark · 8 kişi"],
     ["emlak", "Mülk oyunu · 2-6 kişi"],
   ];
@@ -58,6 +60,8 @@
         <span class="kagit k1"><i>A<br />♠</i><b>♠</b></span><span class="kagit k2 kir"><i>K<br />♥</i><b>♥</b></span>
       {:else if id === "bjmasa"}
         <span class="kagit k0"><i>A<br />♠</i><b>♠</b></span><span class="kagit k1 kir"><i>10<br />♥</i><b>♥</b></span><span class="kagit k2"><i>J<br />♣</i><b>♣</b></span><span class="yirmibir">21</span>
+      {:else if id === "kazik"}
+        <span class="kagit k0"><i>3<br />♠</i><b>♠</b></span><span class="kagit k1 kir"><i>3<br />♦</i><b>♦</b></span><span class="kagit k2 kir"><i>3<br />♥</i><b>♥</b></span><span class="kazik-puan">+90</span>
       {:else if id === "poker"}
         <span class="kagit k0"><i>10<br />♠</i><b>♠</b></span><span class="kagit k1 kir"><i>J<br />♦</i><b>♦</b></span><span class="kagit k2"><i>Q<br />♣</i><b>♣</b></span>
         <span class="fisler"><i></i><i></i><i></i></span>
@@ -113,6 +117,14 @@
   .okey { --z: radial-gradient(ellipse at 50% 20%, #a06c35, #462a11 78%); }
   .bjmasa { --z: radial-gradient(ellipse at 50% 20%, #2c7f7a, #0f3a3c 78%); }
   .yirmibir { position: absolute; bottom: 20%; padding: 2px 14px; border-radius: 999px; font: 800 20px var(--f-display); color: #1b1608; background: var(--gold-glow); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5); }
+  .kazik { --z: radial-gradient(ellipse at 50% 20%, #a23c52, #3b111b 78%); }
+  .kazik-puan { position: absolute; bottom: 18%; padding: 2px 15px; border-radius: 999px; font: 800 21px var(--f-display); color: #fff; background: #b8433c; box-shadow: 0 0 0 2px var(--gold), 0 6px 14px rgba(0, 0, 0, 0.5); }
+  .kazik .kagit { transform-origin: 50% 100%; margin-top: -20px; }
+  .kazik .k0 { transform: translateX(-34px) rotate(-12deg); }
+  .kazik .k2 { transform: translateX(34px) rotate(12deg); }
+  .kazik:hover .k0 { transform: translate(-8px, 2px) rotate(-4deg); }
+  .kazik:hover .k2 { transform: translate(8px, 2px) rotate(4deg); }
+  .kazik:hover .kazik-puan { transform: scale(1.18); }
   .okey101 { --z: radial-gradient(ellipse at 50% 20%, #2f8a5d, #10402a 78%); }
   .tavla { --z: radial-gradient(ellipse at 50% 20%, #8a4a2a, #351809 78%); }
   .rulet { --z: radial-gradient(ellipse at 50% 30%, #6d1f2a, #22080d 78%); }

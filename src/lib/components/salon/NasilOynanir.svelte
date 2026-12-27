@@ -9,7 +9,7 @@
   import OkeyTas from "./OkeyTas.svelte";
   import TavlaZar from "./TavlaZar.svelte";
 
-  type Oyun = "okey" | "okey101" | "tavla" | "rulet" | "emlak" | "blackjack";
+  type Oyun = "okey" | "okey101" | "tavla" | "rulet" | "emlak" | "blackjack" | "kazik";
   let { oyun }: { oyun: Oyun } = $props();
   let acik = $state(false);
 
@@ -57,6 +57,15 @@
         ["Aynı rengin ikisini topla", "Grup tamamlanınca kira iki katına çıkar ve köşk dikebilirsin; üç köşkten sonrası konak."],
         ["Eksik semti takasla iste", "Sıran gelince mülk ve para karşılığında takas teklif edebilirsin."],
         ["En zengin kazanır", "Turlar bitince parası ve mülkü en değerli olan kazanır. Kapıdan her geçiş 200 kazandırır."],
+      ],
+    },
+    kazik: {
+      ad: "Dost Kazığı",
+      kartlar: [
+        ["Eşini bul, topla", "Elindeki kartın aynı sayısı ortada ya da birinin önünde en üstteyse kartın parlar. Oynayınca hepsini toplarsın."],
+        ["Kazığı rakibine at", "Topladıklarını kartınla birlikte seçtiğin rakibin önüne koyarsın. Eşin yoksa bir kartını ortaya bırakırsın."],
+        ["Önündekini başkasına geçir", "Önünde en üstte duran kazığın eşi elindeyse, üstüne ekleyip başkasına atarsın."],
+        ["En az puan kazanır", "Önünde kalan kartlar puan yazar: 3'lü 30, vale 20, as, kız ve papaz 10, ötekiler sayısı kadar."],
       ],
     },
     blackjack: {
@@ -155,6 +164,16 @@
     {:else}
       <span class="kupa">👑</span><span class="birik"><i>💰 Para</i><i>📜 Mülkler</i><i>🏠 Köşkler</i></span>
     {/if}
+  {:else if oyun === "kazik"}
+    {#if i === 0}
+      <Kart kart={kart("9S")} boy={46} /><span class="isikli"><Kart kart={kart("7D")} boy={46} /></span><Kart kart={kart("QC")} boy={46} /><b class="ok">←</b><span class="isikli"><Kart kart={kart("7S")} boy={54} /></span>
+    {:else if i === 1}
+      <Kart kart={kart("7D")} boy={50} /><Kart kart={kart("7S")} boy={50} /><b class="ok">→</b><span class="rakip">🙂<small>+14</small></span>
+    {:else if i === 2}
+      <span class="rakip">😅<small>−60</small></span><b class="ok">→</b><Kart kart={kart("3S")} boy={42} /><Kart kart={kart("3D")} boy={42} /><Kart kart={kart("3H")} boy={42} /><b class="ok">→</b><span class="rakip">😱<small>+90</small></span>
+    {:else}
+      {#each [["3H", "30"], ["JS", "20"], ["KD", "10"], ["6C", "6"]] as [k, p] (k)}<span class="etk"><Kart kart={kart(k)} boy={44} /><small>{p}</small></span>{/each}
+    {/if}
   {:else if i === 0}
     <Kart kart={kart("KS")} boy={54} /><Kart kart={kart("8H")} boy={54} /><b class="ok">= 18</b>
   {:else if i === 1}
@@ -202,6 +221,10 @@
 
   .resim { height: 124px; display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: 12px; overflow: hidden; box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.4); }
   .r-okey, .r-okey101, .r-blackjack, .r-rulet { background: radial-gradient(ellipse at 50% 30%, #2f7d54, #14402a); }
+  .r-kazik { background: radial-gradient(ellipse at 50% 30%, #94354a, #41131f); }
+  .isikli { display: inline-flex; border-radius: 8px; box-shadow: 0 0 0 3px var(--gold-glow), 0 0 16px rgba(240, 216, 120, 0.7); }
+  .rakip { display: flex; flex-direction: column; align-items: center; font-size: 36px; line-height: 1.15; }
+  .rakip small { font: 800 15px var(--f-display); color: #ffe9a8; }
   .r-tavla { background: radial-gradient(ellipse at 50% 30%, #6b3c22, #2c160b); }
   .r-emlak { background: radial-gradient(ellipse at 50% 30%, #36568c, #15233f); }
   .resim > svg { height: 104px; }

@@ -66,7 +66,7 @@ const BAGLAN: &str = r##"<!doctype html>
 </main>
 <script>
   const kod = /[#&]k=([0-9a-f]{64})/.exec(location.hash)?.[1];
-  const masa = /[#&]m=((?:okey(?:101)?|tavla|rulet|emlak|bjmasa|poker)-\d{1,9})(?:&|$)/.exec(location.hash)?.[1];
+  const masa = /[#&]m=((?:okey(?:101)?|tavla|rulet|emlak|bjmasa|kazik|poker)-\d{1,9})(?:&|$)/.exec(location.hash)?.[1];
   // Hesap kodu taşımayan bağlantı (yöneticinin paylaştığı): herkes kendi Discord hesabıyla girer.
   const acik = !kod && /[#&]d=1(?:&|$)/.test(location.hash);
   document.getElementById(kod || acik ? "var" : "yok").hidden = false;

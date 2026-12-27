@@ -13,6 +13,7 @@
   import Emlak from "../components/salon/Emlak.svelte";
   import Okey from "../components/salon/Okey.svelte";
   import Okey101 from "../components/salon/Okey101.svelte";
+  import DostKazigi from "../components/salon/DostKazigi.svelte";
   import BlackjackMasasi from "../components/salon/BlackjackMasasi.svelte";
   import Tavla from "../components/salon/Tavla.svelte";
   import OyunMenusu, { OYUN_ADI, type OyunId } from "../components/salon/OyunMenusu.svelte";
@@ -224,6 +225,7 @@
         {:else if oyun === "poker"}<Poker bind:altin={o.altin} {masaNo} />
         {:else if oyun === "okey"}<Okey bind:altin={o.altin} {masaNo} git={ac} />
         {:else if oyun === "bjmasa"}<BlackjackMasasi bind:altin={o.altin} {masaNo} git={ac} />
+        {:else if oyun === "kazik"}<DostKazigi bind:altin={o.altin} {masaNo} git={ac} />
         {:else if oyun === "okey101"}<Okey101 bind:altin={o.altin} {masaNo} git={ac} />
         {:else if oyun === "tavla"}<Tavla bind:altin={o.altin} {masaNo} git={ac} />
         {:else if oyun === "rulet"}<Rulet bind:altin={o.altin} {masaNo} git={ac} />
