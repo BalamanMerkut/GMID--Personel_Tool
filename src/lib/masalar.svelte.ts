@@ -7,7 +7,7 @@ import { istek, sosyal } from "./social.svelte";
 export type MasaOyunu = OdaOyunu | "poker";
 export type AcikMasa = LobiOda & { oyun: MasaOyunu };
 
-export const MASA_ADI: Record<MasaOyunu, string> = { poker: "Poker", okey: "Okey", okey101: "101 Okey", tavla: "Tavla", rulet: "Rulet", emlak: "Emlak" };
+export const MASA_ADI: Record<MasaOyunu, string> = { poker: "Poker", okey: "Okey", okey101: "101 Okey", tavla: "Tavla", rulet: "Rulet", emlak: "Emlak", bjmasa: "Blackjack" };
 
 export const masalar = $state<{ liste: AcikMasa[] }>({ liste: [] });
 

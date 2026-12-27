@@ -206,7 +206,7 @@ impl El {
         self.bitir();
     }
 
-    fn bitir(&mut self) {
+    pub(crate) fn bitir(&mut self) {
         let (o, k) = (el_degeri(&self.oyuncu), el_degeri(&self.kurpiyer));
         let (obj, kbj) = (blackjack_mi(&self.oyuncu), blackjack_mi(&self.kurpiyer));
         let (sonuc, odeme) = if obj && kbj {

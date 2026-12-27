@@ -17,6 +17,13 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 376, tarih: "2026-12-27", baslik: "Arkadaşlarla Blackjack masası", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Blackjack artık online: bir masada 4 kişi, aynı krupiyeye karşı, herkes kendi bahsiyle", git: "salon:bjmasa" },
+      { yazi: "Fişe basman yeter: masaya oturur, bahsini koyarsın; herkes \"Hazırım\" deyince beklenmeden dağıtılır", git: "salon:bjmasa" },
+    ],
+  },
+  {
     v: 375, tarih: "2026-12-27", baslik: "101 Okey, masaya çay ısmarlama ve hep dönen rulet", nerede: "uygulama",
     maddeler: [
       { yazi: "101 Okey geldi: el kendiliğinden dizilir, açma sayın ve bütün puanlar otomatik hesaplanır, katlamalı da oynanır", git: "salon:okey101" },

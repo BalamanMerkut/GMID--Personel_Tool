@@ -1,6 +1,6 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts" module>
-  export type OyunId = "slot" | "yazitura" | "blackjack" | "poker" | "okey" | "okey101" | "tavla" | "rulet" | "emlak";
+  export type OyunId = "slot" | "yazitura" | "blackjack" | "poker" | "okey" | "okey101" | "bjmasa" | "tavla" | "rulet" | "emlak";
   export const OYUN_ADI: Record<OyunId, string> = {
     slot: "Malikâne Slotu",
     yazitura: "Yazı Tura",
@@ -8,6 +8,7 @@
     poker: "Poker",
     okey: "Okey",
     okey101: "101 Okey",
+    bjmasa: "Blackjack Masası",
     tavla: "Tavla",
     rulet: "Rulet",
     emlak: "Malikâne Emlak",
@@ -40,6 +41,7 @@
     ["okey", "4 kişi · bilgisayar eşli"],
     ["okey101", "Katlamalı da olur · 4 kişi"],
     ["tavla", "2 kişi · bilgisayara karşı da olur"],
+    ["bjmasa", "Ortak krupiye · 4 kişi"],
     ["rulet", "Ortak çark · 8 kişi"],
     ["emlak", "Mülk oyunu · 2-6 kişi"],
   ];
@@ -54,6 +56,8 @@
         <span class="paralar"><b class="p2"><svg viewBox="0 0 240 120"><path d="M10 118V62h14V50h10v12h12V34h10V22h10v12h10v28h12V50h10v12h12V26l14-16 14 16v36h12V50h10v12h12V34h10V22h10v12h10v28h12V50h10v12h14v56Z" /></svg></b><b class="p1">1</b></span>
       {:else if id === "blackjack"}
         <span class="kagit k1"><i>A<br />♠</i><b>♠</b></span><span class="kagit k2 kir"><i>K<br />♥</i><b>♥</b></span>
+      {:else if id === "bjmasa"}
+        <span class="kagit k0"><i>A<br />♠</i><b>♠</b></span><span class="kagit k1 kir"><i>10<br />♥</i><b>♥</b></span><span class="kagit k2"><i>J<br />♣</i><b>♣</b></span><span class="yirmibir">21</span>
       {:else if id === "poker"}
         <span class="kagit k0"><i>10<br />♠</i><b>♠</b></span><span class="kagit k1 kir"><i>J<br />♦</i><b>♦</b></span><span class="kagit k2"><i>Q<br />♣</i><b>♣</b></span>
         <span class="fisler"><i></i><i></i><i></i></span>
@@ -107,6 +111,8 @@
   .blackjack { --z: radial-gradient(ellipse at 50% 20%, #35905e, #14402a 75%); }
   .poker { --z: radial-gradient(ellipse at 50% 20%, #26694a, #0f2f22 75%); }
   .okey { --z: radial-gradient(ellipse at 50% 20%, #a06c35, #462a11 78%); }
+  .bjmasa { --z: radial-gradient(ellipse at 50% 20%, #2c7f7a, #0f3a3c 78%); }
+  .yirmibir { position: absolute; bottom: 20%; padding: 2px 14px; border-radius: 999px; font: 800 20px var(--f-display); color: #1b1608; background: var(--gold-glow); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5); }
   .okey101 { --z: radial-gradient(ellipse at 50% 20%, #2f8a5d, #10402a 78%); }
   .tavla { --z: radial-gradient(ellipse at 50% 20%, #8a4a2a, #351809 78%); }
   .rulet { --z: radial-gradient(ellipse at 50% 30%, #6d1f2a, #22080d 78%); }
@@ -130,11 +136,11 @@
   .blackjack .k2 { transform: translateX(30px) rotate(8deg); }
   .blackjack:hover .k1 { transform: translate(-46px, -4px) rotate(-14deg); }
   .blackjack:hover .k2 { transform: translate(46px, -4px) rotate(13deg); }
-  .poker .kagit { transform-origin: 50% 130%; margin-top: -14px; }
-  .poker .k0 { transform: rotate(-18deg); }
-  .poker .k2 { transform: rotate(18deg); }
-  .poker:hover .k0 { transform: rotate(-25deg); }
-  .poker:hover .k2 { transform: rotate(25deg); }
+  .poker .kagit, .bjmasa .kagit { transform-origin: 50% 130%; margin-top: -14px; }
+  .poker .k0, .bjmasa .k0 { transform: rotate(-18deg); }
+  .poker .k2, .bjmasa .k2 { transform: rotate(18deg); }
+  .poker:hover .k0, .bjmasa:hover .k0 { transform: rotate(-25deg); }
+  .poker:hover .k2, .bjmasa:hover .k2 { transform: rotate(25deg); }
   .fisler { position: absolute; bottom: 8px; display: flex; }
   .fisler i { width: 42px; height: 42px; margin: 0 -5px; border-radius: 50%; background: radial-gradient(circle, #b8322f 0 54%, transparent 55%), repeating-conic-gradient(#fff 0 12deg, #b8322f 12deg 36deg); box-shadow: 0 5px 10px rgba(0, 0, 0, 0.5); }
   .fisler i:nth-child(2) { background: radial-gradient(circle, #2f5fa8 0 54%, transparent 55%), repeating-conic-gradient(#fff 0 12deg, #2f5fa8 12deg 36deg); transform: translateY(6px); }

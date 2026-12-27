@@ -26,6 +26,7 @@ fn oyun_adi(oyun: &str) -> &'static str {
     match oyun {
         "okey" => "Okey",
         "okey101" => "101 Okey",
+        "bjmasa" => "Blackjack",
         "tavla" => "Tavla",
         "rulet" => "Rulet",
         "emlak" => "Malikâne Emlak",

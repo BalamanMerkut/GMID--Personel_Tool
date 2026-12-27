@@ -30,7 +30,7 @@
   <div class="zemin" aria-hidden="true">
     {#if tema === "slot"}<i class="perde sol"></i><i class="perde sag"></i><i class="sacak"></i>{/if}
     {#if tema === "yazitura"}<i class="ates"></i>{/if}
-    {#if tema === "okey" || tema === "okey101" || tema === "tavla" || tema === "blackjack" || tema === "poker"}<i class="lamba"></i>{/if}
+    {#if tema === "okey" || tema === "okey101" || tema === "tavla" || tema === "blackjack" || tema === "bjmasa" || tema === "poker"}<i class="lamba"></i>{/if}
     {#if tema === "emlak"}
       <svg viewBox="0 0 1200 240" preserveAspectRatio="xMidYMax slice"><path d="M0 240V170h60v-22h14v22h30v-60l26-34 26 34v60h70v-90h12v-16h12v16h16V74h12v16h16V74h12v16h12v90h90v-40h18v-14h14v14h20v-14h14v14h18v40h120V96l40-48 40 48v84h60v-30h14v-14h12v14h18v-14h12v14h14v30h90V84h12V68h12v16h16V68h12v16h16V68h12v16h12v86H1200V240Z" /></svg>
     {/if}
@@ -49,7 +49,7 @@
   .ic :global(.panel) { background: rgba(14, 15, 18, 0.78); }
   .t-emlak .ic { width: min(1760px, 100%); }
   /* Bilgi satırı geri düğmesiyle aynı hizada: masaya daha çok yer kalır. */
-  .t-okey .ic, .t-okey101 .ic, .t-tavla .ic, .t-poker .ic, .t-rulet .ic { width: min(1560px, 100%); }
+  .t-okey .ic, .t-okey101 .ic, .t-bjmasa .ic, .t-tavla .ic, .t-poker .ic, .t-rulet .ic { width: min(1560px, 100%); }
   .ic:has(:global(.ust)) { justify-content: flex-start; padding-top: 16px; padding-bottom: 16px; gap: 12px; }
   .ic :global(.ust) { padding-left: 122px; min-height: 42px; }
   /* Masa + yanındaki panel (yeni masa ayarları, açık masalar). Panel masanın üstüne hiç binmez. */
@@ -80,7 +80,7 @@
   .ates { position: absolute; left: 50%; bottom: -34vh; width: 120vw; height: 70vh; margin-left: -60vw; background: radial-gradient(ellipse, rgba(255, 132, 40, 0.34), rgba(255, 90, 20, 0.12) 45%, transparent 68%); animation: titres 3.2s steps(5) infinite alternate; }
   @keyframes titres { 0% { opacity: 0.7; } 40% { opacity: 1; } 70% { opacity: 0.8; } 100% { opacity: 0.95; } }
 
-  .t-blackjack { --z: radial-gradient(ellipse 80% 70% at 50% 45%, #1c5a3a, #0f3021 60%, #071710); }
+  .t-blackjack, .t-bjmasa { --z: radial-gradient(ellipse 80% 70% at 50% 45%, #1c5a3a, #0f3021 60%, #071710); }
   .t-poker { --z: radial-gradient(ellipse 80% 70% at 50% 40%, #1a4a35, #0e2a20 60%, #07140f); }
   .t-okey, .t-okey101 { --z: radial-gradient(ellipse 70% 60% at 50% 38%, #6b4524, #38220f 60%, #1a0f07); }
   .t-tavla { --z: radial-gradient(ellipse 70% 60% at 50% 40%, #5c2f1c, #2d150b 60%, #140905); }

@@ -951,3 +951,8 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 - [ ] Açtıktan sonra bir taşı masadaki pere sürükle
 - [ ] Arkadaşınla aynı masada "Çay ısmarla": bardak ikinizde de onun resminin yanında görünsün
 - [ ] Rulette iki kişi üç tur oynayın: çark her turda ikinizde de dönsün
+
+## v0.376 · Blackjack Masası
+
+- [ ] Altın Salonu > Blackjack Masası: arkadaşınla aynı masaya otur, ikiniz de bahis koyup "Hazırım" deyin
+- [ ] Sıra birinden öbürüne geçsin, sonda krupiyenin kartları ikinizde de tek tek açılsın

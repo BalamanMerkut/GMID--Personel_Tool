@@ -7,9 +7,9 @@ import { masadayim } from "./siram";
 import { BaglantiYok, wsEk } from "./social.svelte";
 import { notify } from "./toast.svelte";
 
-/** Şu an oturulabilir mi: boş koltuk var ve (rulet dışında) oyun sürmüyor. Okeyde ve tavlada bilgisayarın yerine de oturulur. */
+/** Şu an oturulabilir mi: boş koltuk var ve (rulet ve blackjack dışında) oyun sürmüyor. Okeyde ve tavlada bilgisayarın yerine de oturulur. */
 export function oturulur(oyun: OdaOyunu, o: LobiOda): boolean {
-  if (oyun !== "rulet" && o.oynaniyor) return false;
+  if (oyun !== "rulet" && oyun !== "bjmasa" && o.oynaniyor) return false;
   return o.koltuklar.some((k) => !k || ((oyun === "okey" || oyun === "okey101" || oyun === "tavla") && k.bot));
 }
 

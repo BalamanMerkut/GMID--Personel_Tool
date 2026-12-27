@@ -22,6 +22,7 @@
   import { ses } from "../../oyunSes";
   import { getJson, setJson } from "../../settings.svelte";
   import BahisCubugu from "./BahisCubugu.svelte";
+  import IskambilKart from "./IskambilKart.svelte";
   import NasilOynanir from "./NasilOynanir.svelte";
 
   let { altin = $bindable(0), bahis = $bindable(100), el = $bindable(null) }: { altin: number; bahis: number; el: El | null } = $props();
@@ -34,9 +35,6 @@
     kaybetti: ["Kaybettin", "kotu"],
     batti: ["21'i geçtin", "kotu"],
   };
-  const TAKIM = ["♠", "♥", "♦", "♣"];
-  const DEGER = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
-  const kirmizi = (k: number) => Math.floor(k / 13) === 1 || Math.floor(k / 13) === 2;
   const yaz = (n: number) => n.toLocaleString("tr-TR");
   let mesgul = $state(false);
   let ipucu = $state(getJson("bj.ipucu", true));
@@ -78,18 +76,13 @@
 
 <svelte:window onkeydown={tus} />
 
-{#snippet kart(k: number | null, i: number)}
-  {#if k === null}<span class="kart arka" style:--i={i}></span>
-  {:else}<span class="kart" class:kirmizi={kirmizi(k)} style:--i={i}><i>{DEGER[k % 13]}<br />{TAKIM[Math.floor(k / 13)]}</i><b>{TAKIM[Math.floor(k / 13)]}</b><i class="ters">{DEGER[k % 13]}<br />{TAKIM[Math.floor(k / 13)]}</i></span>{/if}
-{/snippet}
-
 <div class="masa">
   <div class="tabla" aria-hidden="true"></div>
-  <div class="deste" aria-hidden="true"><span class="kart arka"></span><span class="kart arka"></span><span class="kart arka"></span></div>
+  <div class="deste" aria-hidden="true"><IskambilKart kart={null} /><IskambilKart kart={null} /><IskambilKart kart={null} /></div>
   <div class="taraf">
     {#if el}<span class="etiket">Krupiye <b class="tnum">{el.kurpiyer_deger}{el.sonuc ? "" : "+"}</b></span>{:else}<span class="etiket">Krupiye</span>{/if}
     <div class="kartlar">
-      {#if el}{#each el.kurpiyer as k, i (i + ":" + k)}{@render kart(k, i)}{/each}{:else}<span class="yer"></span><span class="yer"></span>{/if}
+      {#if el}{#each el.kurpiyer as k, i (i + ":" + k)}<IskambilKart kart={k} {i} />{/each}{:else}<span class="yer"></span><span class="yer"></span>{/if}
     </div>
   </div>
   <div class="yazilar" class:sonuclu={!!el?.sonuc} aria-live="polite">
@@ -102,7 +95,7 @@
   </div>
   <div class="taraf">
     <div class="kartlar">
-      {#if el}{#each el.oyuncu as k, i (i + ":" + k)}{@render kart(k, i)}{/each}{:else}<span class="yer"></span><span class="yer"></span>{/if}
+      {#if el}{#each el.oyuncu as k, i (i + ":" + k)}<IskambilKart kart={k} {i} />{/each}{:else}<span class="yer"></span><span class="yer"></span>{/if}
     </div>
     {#if el}<span class="etiket sen" class:kotu={el.oyuncu_deger > 21}>Sen <b class="tnum">{el.oyuncu_deger}</b></span>{:else}<span class="etiket sen">21'e en yakın ol, geçme</span>{/if}
   </div>
@@ -134,21 +127,14 @@
   .etiket b { margin-left: 6px; font-family: var(--f-display); font-size: 17px; color: var(--gold-glow); }
   .etiket.kotu b { color: #ffa3a3; }
   .kartlar { display: flex; justify-content: center; min-height: calc(var(--k) * 1.42); }
-  .kart, .yer { position: relative; width: var(--k); height: calc(var(--k) * 1.42); border-radius: 10px; flex: none; }
-  .kart + .kart { margin-left: calc(var(--k) * -0.3); }
+  .yer { position: relative; width: var(--k); height: calc(var(--k) * 1.42); border-radius: 10px; flex: none; }
+  .kartlar :global(.kart + .kart) { margin-left: calc(var(--k) * -0.3); }
   .yer { border: 2px dashed rgba(255, 255, 255, 0.2); }
   .yer + .yer { margin-left: 12px; }
-  .kart { background: linear-gradient(160deg, #fffdf7, #efe9da); color: #1d1f22; display: grid; place-items: center; box-shadow: -3px 5px 14px rgba(0, 0, 0, 0.45); animation: dagit 0.42s calc(min(var(--i, 0), 2) * 90ms) cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
-  .kart i { position: absolute; top: 7px; left: 8px; font-style: normal; font-weight: 800; font-size: calc(var(--k) * 0.2); line-height: 1.02; text-align: center; }
-  .kart i.ters { top: auto; left: auto; right: 8px; bottom: 7px; transform: rotate(180deg); }
-  .kart b { font-size: calc(var(--k) * 0.52); font-weight: 400; }
-  .kart.kirmizi { color: #c0392b; }
-  .kart.arka { background: radial-gradient(circle, rgba(227, 194, 112, 0.4) 0 16%, transparent 17%), repeating-linear-gradient(45deg, #5b1f2a 0 6px, #7a2a38 6px 12px); box-shadow: inset 0 0 0 4px #f3ecda, -3px 5px 14px rgba(0, 0, 0, 0.45); }
-  @keyframes dagit { from { transform: translate(38vw, -26vh) rotate(24deg); opacity: 0; } }
   .deste { position: absolute; right: 7%; top: 9%; width: var(--k); height: calc(var(--k) * 1.42); transform: rotate(9deg); }
-  .deste .kart { position: absolute; inset: 0; margin: 0; animation: none; }
-  .deste .kart:nth-child(2) { transform: translate(-3px, -3px); }
-  .deste .kart:nth-child(3) { transform: translate(-6px, -6px); }
+  .deste :global(.kart) { position: absolute; inset: 0; margin: 0; animation: none; }
+  .deste :global(.kart:nth-child(2)) { transform: translate(-3px, -3px); }
+  .deste :global(.kart:nth-child(3)) { transform: translate(-6px, -6px); }
   .yazilar { gap: 2px; min-height: 58px; justify-content: center; font-family: var(--f-display); font-weight: 800; letter-spacing: 0.2em; color: rgba(227, 194, 112, 0.5); }
   .yazilar small { font-size: 12px; letter-spacing: 0.12em; }
   .yazilar strong { display: flex; align-items: baseline; gap: 14px; padding: 8px 26px; border-radius: 16px; font-size: clamp(22px, 3.4vh, 32px); letter-spacing: 0.02em; background: rgba(0, 0, 0, 0.55); animation: bel 0.35s cubic-bezier(0.2, 1.4, 0.4, 1); }

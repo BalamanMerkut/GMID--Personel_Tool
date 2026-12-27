@@ -9,6 +9,7 @@ mod api;
 mod ayar;
 mod basarim;
 mod bildirim;
+mod bjmasa;
 mod bot;
 mod cagir;
 mod db;
