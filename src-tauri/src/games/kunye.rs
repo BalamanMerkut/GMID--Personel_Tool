@@ -32,6 +32,9 @@ fn ekle(liste: &mut Vec<String>, ad: &str) {
 /// Vikimedya'ya sorar. "Çok istek" (429) derse söylediği kadar bekleyip yeniden dener; olmazsa `Err`: oyun
 /// "bulunamadı" sayılmaz, sonraki açılışta yeniden sorulur.
 fn sor(url: &str) -> Result<Value, String> {
+    if let Some(v) = crate::ortak::json(url) {
+        return Ok(v);
+    }
     let agent = crate::net::agent(Duration::from_secs(10), Duration::from_secs(30));
     for deneme in 1..=5u64 {
         let mut r = agent

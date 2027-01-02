@@ -1021,3 +1021,10 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 - [ ] Hiç girmemiş bir arkadaşın kursun: sol alttaki Giriş yap yetiyor mu?
 - [ ] Discord'da /davet artık yok mu; eski karttaki Bağlan'a basınca kart siliniyor mu?
 - [ ] Bir masayı Discord'da duyur, arkadaşın Masaya otur'a bassın: GMID Tool'u masaya gidiyor mu?
+
+## v0.389 · Bilgiler sunucudan
+
+- [ ] Futbol, Fırsatlar ve Oyun Haberleri açılıyor mu, skorlar güncel mi?
+- [ ] Film ve Dizi'ye yeni bir film ekle: bilgiler ve afiş geliyor mu?
+- [ ] Bir şarkının sözleri çıkıyor mu?
+- [ ] Discord futbol kanalına yalnız Süper Lig maçları düşüyor mu?

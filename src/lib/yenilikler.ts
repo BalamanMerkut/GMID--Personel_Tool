@@ -17,6 +17,15 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 389, tarih: "2027-01-02", baslik: "Bilgiler sunucudan", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Futbol, fırsatlar, oyun haberleri, film, dizi ve oyun bilgileri ile şarkı sözleri artık GMID sunucusundan geliyor: birinin açtığı, herkese hazır. Aradığın ad sunucuya gider, kimin aradığı kaydedilmez" },
+      { yazi: "Topluluk oyun sunucularının kaç kişi olduğu da oradan geliyor; gecikme yine senin bilgisayarından ölçülüyor", git: "servers" },
+      { yazi: "GMID sunucusuna ulaşılamazsa bilgiler eskisi gibi doğrudan kaynağından alınır" },
+      { yazi: "Discord'daki futbol kanalına yalnız Süper Lig maçları düşüyor; Avrupa ve milli maçlar paylaşılmıyor" },
+    ],
+  },
+  {
     v: 388, tarih: "2027-01-02", baslik: "Açar açmaz bağlı", nerede: "uygulama",
     maddeler: [
       { yazi: "GMID Tool açılınca sunucuya kendiliğinden bağlanıyor. İlk sefer sol alttaki Giriş yap'a basıp Discord'da onaylaman yeterli, hesabın o anda açılıyor" },

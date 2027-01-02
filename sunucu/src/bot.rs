@@ -32,7 +32,7 @@ mod duello;
 mod duello_oda;
 mod duyuru;
 mod duzen;
-mod futbol;
+pub mod futbol;
 mod giris;
 mod istatistik;
 mod karsilama;

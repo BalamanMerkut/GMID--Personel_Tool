@@ -749,6 +749,10 @@ pub(super) fn ajan() -> ureq::Agent {
 }
 
 pub(super) fn al(url: &str) -> Result<Value, String> {
+    // Uygulamayla ortak kaynaklar depodan: aynı şey iki kez çekilmez.
+    if let Some(r) = crate::veri::getir(url) {
+        return r.and_then(|m| serde_json::from_str(&m).map_err(|e| e.to_string()));
+    }
     let mut r = ajan()
         .get(url)
         .header("User-Agent", "gmid-sunucu")
@@ -767,6 +771,9 @@ pub(super) fn al(url: &str) -> Result<Value, String> {
 
 /// Sayfa / RSS metni (YouTube için tarayıcı gibi görünür, çerez onayı geçilir).
 pub(super) fn al_metin(url: &str) -> Result<String, String> {
+    if let Some(r) = crate::veri::getir(url) {
+        return r;
+    }
     let mut r = ajan()
         .get(url)
         .header(

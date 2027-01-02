@@ -117,19 +117,14 @@ pub fn find(title: &str, uploader: &str, duration: Option<f64>) -> Result<Option
     let mut last_err = None;
     let mut plain: Option<Vec<String>> = None;
     for q in queries {
-        let mut req = agent.get(API).header("User-Agent", USER_AGENT);
-        for (k, v) in &q {
-            req = req.query(*k, v);
-        }
-        let body = match req.call() {
-            Ok(mut r) if r.status() == 200 => r
-                .body_mut()
-                .with_config()
-                .limit(4 * 1024 * 1024)
-                .read_to_string()
-                .map_err(|e| e.to_string()),
-            Ok(r) => Err(format!("LRCLIB {} döndü", r.status())),
-            Err(e) => Err(e.to_string()),
+        let soru: Vec<String> = q
+            .iter()
+            .map(|(k, v)| format!("{k}={}", crate::titles::enc(v)))
+            .collect();
+        let url = format!("{API}?{}", soru.join("&"));
+        let body = match crate::ortak::metin(&url) {
+            Some(m) => Ok(m),
+            None => kaynaktan(&agent, &url),
         };
         let body = match body {
             Ok(b) => b,
@@ -152,6 +147,19 @@ pub fn find(title: &str, uploader: &str, duration: Option<f64>) -> Result<Option
     match last_err {
         Some(e) => Err(format!("Şarkı sözü veritabanına ulaşılamadı ({e})")),
         None => Ok(None),
+    }
+}
+
+fn kaynaktan(agent: &ureq::Agent, url: &str) -> Result<String, String> {
+    match agent.get(url).header("User-Agent", USER_AGENT).call() {
+        Ok(mut r) if r.status() == 200 => r
+            .body_mut()
+            .with_config()
+            .limit(4 * 1024 * 1024)
+            .read_to_string()
+            .map_err(|e| e.to_string()),
+        Ok(r) => Err(format!("LRCLIB {} döndü", r.status())),
+        Err(e) => Err(e.to_string()),
     }
 }
 

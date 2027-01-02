@@ -45,6 +45,9 @@ fn agent() -> ureq::Agent {
 }
 
 fn get_json(url: &str) -> Result<serde_json::Value, String> {
+    if let Some(v) = crate::ortak::json(url) {
+        return Ok(v);
+    }
     let mut r = agent()
         .get(url)
         .header("Accept-Language", "tr-TR,tr;q=0.9")
@@ -139,10 +142,12 @@ pub fn search(name: &str) -> Result<Option<i64>, String> {
 /// Yaş doğrulaması çerezle geçilir. Sayfa okunamazsa boş liste: etiketsiz de olur.
 pub fn store_tags(appid: i64) -> Vec<String> {
     let html = (|| -> Result<String, String> {
+        let url = format!("https://store.steampowered.com/app/{appid}/?l=english");
+        if let Some(m) = crate::ortak::metin(&url) {
+            return Ok(m);
+        }
         let mut r = agent()
-            .get(&format!(
-                "https://store.steampowered.com/app/{appid}/?l=english"
-            ))
+            .get(&url)
             .header(
                 "Cookie",
                 "birthtime=0; lastagecheckage=1-0-1990; wants_mature_content=1",
@@ -470,6 +475,9 @@ pub fn wiki_image(name: &str) -> Result<Option<String>, String> {
         } else {
             url.push_str(&format!("%{b:02X}"));
         }
+    }
+    if let Some(v) = crate::ortak::json(&url) {
+        return Ok(pick_wiki_image(&v, name));
     }
     let mut r = agent()
         .get(&url)

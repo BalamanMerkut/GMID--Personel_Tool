@@ -180,7 +180,7 @@
     <div>
       <b>Şarkı sözü veritabanı (LRCLIB)</b>
       <span class="sub small">
-        Sözler önce lrclib.net'te aranır; siteye yalnız şarkının adı, sanatçısı ve süresi gönderilir.</span>
+        Sözler GMID sunucusu üzerinden lrclib.net'te aranır; yalnız şarkının adı ve sanatçısı gönderilir.</span>
     </div>
     <div class="seg">
       {#each [[true, "Açık"], [false, "Kapalı"]] as const as [v, l] (l)}

@@ -3,14 +3,14 @@
 //! Her oyun ailesinin kendi dili var; hepsi aynı [`Info`] özetine çevrilir.
 
 use super::games::Proto;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
 use std::time::{Duration, Instant};
 
 const TIMEOUT: Duration = Duration::from_secs(2);
 
-#[derive(Serialize, Clone, Default, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Player {
     pub name: String,
@@ -18,7 +18,7 @@ pub struct Player {
     pub ping: Option<u32>,
 }
 
-#[derive(Serialize, Clone, Default, Debug)]
+#[derive(Serialize, Deserialize, Clone, Default, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Info {
     /// Sunucunun kendine verdiği ad (Minecraft'ta açıklama yazısı).

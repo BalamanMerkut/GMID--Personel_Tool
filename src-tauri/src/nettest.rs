@@ -285,6 +285,11 @@ fn resolve(host: &str) -> Option<Ipv4Addr> {
         })
 }
 
+/// Bu bilgisayardan adrese tek ping (ms); yanıt yoksa `None`.
+pub fn gecikme(host: &str) -> Option<u32> {
+    measure(resolve(host)?, 1, Duration::ZERO, 1000).pop()?
+}
+
 /// Bir hedefe `count` ping, aralarında `gap` bekleyerek.
 fn measure(ip: Ipv4Addr, count: usize, gap: Duration, timeout_ms: u32) -> Vec<Option<u32>> {
     let pinger = win::Pinger::new();

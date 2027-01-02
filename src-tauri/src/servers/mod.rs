@@ -634,14 +634,42 @@ pub struct Servers {
     last_sync: Mutex<Option<Instant>>,
 }
 
+/// GMID sunucusunun sorduğu topluluk sunucusu; `info` boşsa orada yanıt vermedi.
+#[derive(Deserialize)]
+struct HazirHal {
+    id: String,
+    host: String,
+    port: u16,
+    info: Option<query::Info>,
+}
+
+fn hazir_haller(servers: &[Server]) -> HashMap<String, query::Info> {
+    if !servers.iter().any(|s| s.remote) {
+        return HashMap::new();
+    }
+    let gelen: Vec<HazirHal> = crate::ortak::oyun_sunuculari().unwrap_or_default();
+    gelen
+        .into_iter()
+        .filter(|g| {
+            servers
+                .iter()
+                .any(|s| s.remote && s.id == g.id && s.host == g.host && s.port == g.port)
+        })
+        .filter_map(|g| Some((g.id, g.info?)))
+        .collect()
+}
+
 impl Servers {
     pub fn cached(&self) -> Vec<Status> {
         let cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
         cache.values().map(|c| c.status.clone()).collect()
     }
 
-    /// Sunucuları aynı anda sorgular. Tek bir kaçırılan yanıt "kapalı" saydırmaz.
+    /// Sunucuları aynı anda sorgular. Tek bir kaçırılan yanıt "kapalı" saydırmaz. Topluluk sunucularının hali
+    /// GMID sunucusundan gelir; orada yanıt vermeyeni ve kişinin kendi eklediklerini bu bilgisayar sorar.
     pub fn query(&self, servers: &[Server]) -> Vec<Status> {
+        let hazir = hazir_haller(servers);
+        let hazir = &hazir;
         let results: Vec<(String, Result<query::Info, String>, bool)> = std::thread::scope(|s| {
             let handles: Vec<_> = servers
                 .iter()
@@ -651,6 +679,12 @@ impl Servers {
                         let Some(game) = game.filter(|g| g.proto != Proto::None) else {
                             return (srv.id.clone(), Err(String::new()), false);
                         };
+                        if let Some(info) = hazir.get(&srv.id) {
+                            let mut info = info.clone();
+                            // Oradan ölçülen gecikme bu bilgisayarınki değildir.
+                            info.ping_ms = crate::nettest::gecikme(&srv.host).unwrap_or(0);
+                            return (srv.id.clone(), Ok(info), true);
+                        }
                         let port = srv.query_port.unwrap_or(srv.port + game.query_offset);
                         (
                             srv.id.clone(),

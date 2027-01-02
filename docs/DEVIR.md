@@ -1,6 +1,6 @@
 # Devir notu: yeni sohbet buradan başlar
 
-Son güncelleme: 2027-01-02, v0.388 (derleme 435). Bu depo herkese açıktır: buraya şifre, anahtar, IP adresi, kişi adı ya
+Son güncelleme: 2027-01-02, v0.389. Bu depo herkese açıktır: buraya şifre, anahtar, IP adresi, kişi adı ya
 da başka özel bilgi yazılmaz.
 
 ## 1. Proje ne?
@@ -21,9 +21,11 @@ da başka özel bilgi yazılmaz.
   depoda yazmaz; GitHub sırrı `GMID_SUNUCU`dan derlemeye girer (sunucu değişirse o sır güncellenip yeniden derlenir).
 - Altınlar ve malikâneler 2027-01-02'de sıfırlandı; öncesi `altin-sifirlamadan-once-2027-01-02.db` (sunucu ve bilgisayardaki
   yedek klasörleri).
-- Sunucu 0.89.0'da. Sunucudan GitHub'ın bazı adreslerine (raw.githubusercontent.com) ulaşılamıyor; `guncelle.sh` artık 8 sn'de
+- Sunucudan GitHub'ın bazı adreslerine (raw.githubusercontent.com) ulaşılamıyor; `guncelle.sh` artık 8 sn'de
   vazgeçip yeniden dener.
-- Kullanıcı hafif araçların sunucuda çalışmasını istiyor; liste sohbette verildi, hangilerinin yapılacağını kullanıcı seçecek.
+- v0.389 (sunucu 0.90.0): futbol, fırsatlar, oyun haberleri, film/dizi/oyun bilgisi, şarkı sözleri ve topluluk oyun sunucularının
+  hali sunucudan gelir (`sunucu/src/veri.rs`, `oyun_sunucu.rs`; uygulamada `src-tauri/src/ortak.rs`). Yeni bir kaynak eklenirse
+  `veri.rs` `KAYNAKLAR` listesine de yazılır. Discord futbol kanalı yalnız Süper Lig (kullanıcı istedi).
 - Kullanıcının uygulamadan henüz doğrulamadıkları açık işlerde.
 
 ### Açık işler
@@ -31,6 +33,7 @@ da başka özel bilgi yazılmaz.
 | İş | Durum |
 |----|-------|
 | Günlük yedeğin bilgisayara inmesi | Görev kurulu; ilk kez 2027-01-03 13:20'de çalışacak, indi mi bakılacak |
+| Topluluk oyun sunucuları | 2027-01-02'de beşi de yanıtsızdı (makine açık, oyun kapıları kapalı); `gmid.molayazilim.com.tr` adı çözülmüyor, Minecraft ve Valheim bu adı kullanıyor. Kullanıcıya söylendi |
 | `/p` ile YouTube müziği | YouTube kiralık sunucu adreslerini engelleyebilir; denenmedi |
 | Klipte ve Discord yayınında sesin iki kere gitmesi (VB-CABLE, v0.383) | Ses kaymasının düzeldiği doğrulandı; çift ses için açık onay gelmedi |
 | Canlı ses dönüştürme | Kullanıcının NVIDIA ekran kartlı bilgisayarında deneme bekliyor |
@@ -85,8 +88,8 @@ Varsayılan ve tek dal: `claude/pensive-ptolemy-h3upjc`. Başka dala gönderilme
    - Yeni Tauri olayı `src/lib/bus.ts` içindeki `AppEvent`'e de eklenir.
    - Sunucu adresinin biçimi değişirse GitHub sırrı `GMID_SUNUCU` ve `tauri.conf.json` CSP birlikte değişir.
 2. **Belgele:** her sürümde `src/lib/yenilikler.ts` en üstüne kayıt, `docs/TASARIM.md` sürüm tablosuna satır,
-   `docs/DENENECEKLER.md` sonuna maddeler. Son sürüm 388, sıradaki **389**. Sunucu değiştiyse `sunucu/Cargo.toml` sürümü artar
-   (şu an 0.89.0).
+   `docs/DENENECEKLER.md` sonuna maddeler. Son sürüm 389, sıradaki **390**. Sunucu değiştiyse `sunucu/Cargo.toml` sürümü artar
+   (şu an 0.90.0).
 3. **Gönder:** başlık `v0.N: kısa Türkçe başlık`. Her gönderim yaklaşık 15 dakikalık derleme başlatır, `build-N` sürümü
    yayınlar; uygulama ve sunucu kendilerini bundan günceller. Yalnız belge değiştiyse mesaja `[skip ci]` eklenir.
 4. **Bekle:** derleme yeşilse ve sürüm yayınlandıysa kullanıcıya haber ver. Derleme sürerken `.github/` değiştirilmez.

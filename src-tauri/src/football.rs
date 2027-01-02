@@ -747,6 +747,9 @@ fn izlenir(league: &str) -> bool {
 }
 
 fn fetch(url: &str) -> Result<Value, String> {
+    if let Some(v) = crate::ortak::json(url) {
+        return Ok(v);
+    }
     let mut r = crate::net::agent(Duration::from_secs(8), Duration::from_secs(20))
         .get(url)
         .header("Accept", "application/json")

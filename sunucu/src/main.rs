@@ -33,6 +33,7 @@ mod odul;
 mod okey;
 mod okey101;
 mod oyna;
+mod oyun_sunucu;
 mod poker;
 mod puanlar;
 mod rapor;
@@ -51,6 +52,7 @@ mod tercih;
 mod topluluk;
 mod tunel;
 mod turnuva;
+mod veri;
 mod ws;
 mod yedek;
 mod yilbasi;
@@ -114,6 +116,8 @@ pub fn uygulama(s: Arc<Sunucu>) -> Router {
         .route("/", get(sayfa::ana))
         .route("/indir", get(sayfa::indir))
         .route("/saglik", get(api::saglik))
+        .route("/api/veri", get(veri::ver))
+        .route("/api/oyun-sunuculari", get(oyun_sunucu::ver))
         .route("/api/tunel", get(tunel::durum).post(tunel::ayarla))
         .route("/api/guncelle", post(guncelle::iste))
         .route("/api/acilis", get(acilis::durum).post(acilis::ayarla))
@@ -368,6 +372,7 @@ async fn main() {
             }
         }
     };
+    veri::baslat(&s);
     // Kapalı kalınan süre oyunculardan sayılmasın: masalar kapı açılmadan, bot konuşmadan önce toparlanır.
     s.db().salon_bak(true);
     if !bot::baslat(s.clone()) {
@@ -755,6 +760,25 @@ mod tests {
         iste(&s, ist("DELETE", "/api/rapor/1", &a, "")).await;
         let (_, l) = iste(&s, ist("GET", "/api/raporlar", &a, "")).await;
         assert_eq!(l["raporlar"].as_array().unwrap().len(), 0);
+    }
+
+    #[tokio::test]
+    async fn veri_yalniz_uyeye_ve_listeden() {
+        let s = sunucu();
+        let yol = "/api/veri?u=https://kotu.site/";
+        let (d, _) = iste(&s, Request::get(yol).body(Body::empty()).unwrap()).await;
+        assert_eq!(d, StatusCode::UNAUTHORIZED);
+        let ali = db::Kullanici {
+            id: "1".into(),
+            ad: "Ali".into(),
+            avatar: None,
+        };
+        let anahtar = s.db().giris(&ali).unwrap();
+        let r = Request::get(yol)
+            .header("authorization", format!("Bearer {anahtar}"))
+            .body(Body::empty())
+            .unwrap();
+        assert_eq!(iste(&s, r).await.0, StatusCode::FORBIDDEN);
     }
 
     #[tokio::test]

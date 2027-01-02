@@ -49,6 +49,9 @@ pub fn get_settings(db: State<'_, Db>) -> CmdResult<HashMap<String, String>> {
 
 #[tauri::command]
 pub fn set_setting(db: State<'_, Db>, key: String, value: String) -> CmdResult<()> {
+    if key == crate::ortak::AYAR {
+        crate::ortak::anahtar_yaz(Some(&value));
+    }
     db.set_setting(&key, &value).map_err(|e| e.to_string())
 }
 

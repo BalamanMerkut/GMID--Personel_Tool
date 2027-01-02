@@ -296,6 +296,9 @@ fn fetch(appid: i64) -> Result<Vec<Update>, String> {
 }
 
 fn indir(url: &str) -> Result<String, String> {
+    if let Some(m) = crate::ortak::metin(url) {
+        return Ok(m);
+    }
     let mut r = crate::net::agent(Duration::from_secs(10), Duration::from_secs(30))
         .get(url)
         .call()

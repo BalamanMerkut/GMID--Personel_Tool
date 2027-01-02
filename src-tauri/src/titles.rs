@@ -58,6 +58,9 @@ fn agent() -> ureq::Agent {
 }
 
 fn get_json(url: &str) -> Result<Value, String> {
+    if let Some(v) = crate::ortak::json(url) {
+        return Ok(v);
+    }
     let mut r = agent()
         .get(url)
         .header("User-Agent", UA)

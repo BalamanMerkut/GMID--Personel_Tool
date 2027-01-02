@@ -38,6 +38,7 @@ mod net;
 mod nettest;
 mod notes;
 mod oncelik;
+mod ortak;
 mod overlay;
 mod oyunda;
 mod panel;
@@ -188,6 +189,8 @@ pub fn run() {
             }
 
             downloader::recover(&db);
+            let oturum = db.setting(ortak::AYAR).ok().flatten();
+            ortak::anahtar_yaz(oturum.as_deref());
             app.manage(db);
             app.manage(dir);
             app.manage(overlay::Overlay::default());
