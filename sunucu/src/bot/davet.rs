@@ -38,6 +38,8 @@ mod testler {
     #[test]
     fn yalniz_eski_kart() {
         assert!(dugme_mi(&json!({ "data": { "custom_id": "davet:al" } })));
-        assert!(!dugme_mi(&json!({ "data": { "custom_id": "masa:git:tavla-5" } })));
+        assert!(!dugme_mi(
+            &json!({ "data": { "custom_id": "masa:git:tavla-5" } })
+        ));
     }
 }
