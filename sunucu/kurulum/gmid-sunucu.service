@@ -7,6 +7,8 @@ Wants=network-online.target
 User=gmid
 Group=gmid
 EnvironmentFile=/etc/gmid/sunucu.env
+# Şarkı indirme aracı (yt-dlp) Deno'yu PATH'te arar; önbelleği veri klasöründe durur.
+Environment=PATH=/opt/gmid/araclar:/usr/local/bin:/usr/bin:/bin HOME=/var/lib/gmid
 ExecStart=/opt/gmid/gmid-sunucu
 Restart=always
 RestartSec=3
@@ -23,8 +25,8 @@ ProtectKernelModules=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
 LockPersonality=true
-MemoryDenyWriteExecute=true
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# MemoryDenyWriteExecute kullanılmaz: yt-dlp'nin çalıştırdığı Deno (JavaScript) onsuz açılmıyor.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 SystemCallArchitectures=native
 CapabilityBoundingSet=
 

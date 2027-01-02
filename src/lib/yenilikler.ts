@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 387, tarih: "2027-01-02", baslik: "Sunucuyu internete taşıma", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Sunucu kiralık bir sunucuya tek satırla taşınabiliyor: altınlar, masalar, puanlar ve bot ayarları birlikte gidiyor" },
+      { yazi: "Taşınınca bağlantı adresi bir daha değişmiyor; Discord'daki karttan bir kez Bağlan'a basmak yetiyor" },
+      { yazi: "Yönetici sunucunun sürümünü görüyor ve Şimdi güncelle diyebiliyor", git: "settings/topluluk" },
+    ],
+  },
+  {
     v: 386, tarih: "2026-12-27", baslik: "Dost Kazığı ıskartası düzeldi, hediyeler masaya kondu", nerede: "uygulama",
     maddeler: [
       { yazi: "Iskartalı Dost Kazığı: ortada 4 açık kart yan yana durur, eşi olmayan kart ayrı ıskarta yığınına atılır.", git: "salon:kazik" },

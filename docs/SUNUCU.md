@@ -11,63 +11,44 @@ durur, notların, oyunların, ayarların hep senin bilgisayarında kalır.
 
 ---
 
-## 0. Senin sunucun (2026-11-01)
+## 1. Kiralık sunucuya taşıma (Windows'taki sunucudan)
 
-- IP: `31.57.187.132`, Ubuntu. Üzerinde başka bir proje ve `molayazilim.com.tr` çalışıyor: kurulum ona dokunmaz
-  (web sunucusunu algılar, yalnız GMID'in alt alan adı için ayrı bölüm ekler, önce denetler).
-- Alan adı: `gmid.molayazilim.com.tr` → alan adı panelinde **A kaydı**: ad `gmid`, değer `31.57.187.132`
-  (Cloudflare kullanıyorsan bulut simgesi gri "DNS only" olsun). DuckDNS gerekmez (§1'i atla).
+Gereken: Türkiye'de en küçük VDS (1 GB RAM yeter), **Ubuntu 24.04 LTS**, root şifresi ve IP adresi. Alan adı gerekmez.
 
-## 1. Ücretsiz alan adı (DuckDNS, 2 dakika)
-
-Sunucuyla GMID arasındaki bağlantı şifreli (https) olsun diye bir ad gerekiyor. DuckDNS sunucunda çalışan bir
-program değil, yalnız bir isim kaydı: "gmid.duckdns.org" → sunucunun IP adresi.
-
-1. <https://www.duckdns.org> → sağ üstten Google ya da GitHub ile giriş.
-2. **sub domain** kutusuna bir ad yaz (ör. `gmid`) → **add domain**.
-3. Satırdaki **current ip** kutusuna sunucunun IP adresini yaz (sunucuyu aldığın sitenin panelinde yazar) →
-   **update ip**.
-
-Bundan sonra adın `gmid.duckdns.org` olur (seçtiğin ada göre).
-
-## 2. Sunucuya bağlan
-
-Windows'ta **Terminal** (ya da PowerShell) aç:
+Sunucunun şu an çalıştığı bilgisayarda PowerShell aç, tek satır yapıştır:
 
 ```
-ssh root@SUNUCU_IP
+irm https://raw.githubusercontent.com/BalamanMerkut/GMID--Personel_Tool/HEAD/sunucu/kurulum/tasi.ps1 | iex
 ```
 
-İlk bağlantıda "yes" yaz, sonra sunucu sitesinin verdiği şifreyi gir (yazarken görünmez, normal).
-Kullanıcı adın root değilse (ör. `ubuntu`) `ssh ubuntu@SUNUCU_IP` yaz.
+IP adresini, sonra bir kez root şifresini sorar (şifre yalnız `ssh`e yazılır). Sırası:
 
-## 3. Tek komutla kurulum
+1. Kiralık sunucuya GMID'i kurar ve dışarıdan adresini dener. Bu sırada bilgisayardaki sunucu çalışmaya devam eder.
+2. Bilgisayardaki sunucuyu durdurur; veritabanı, resimler, klipler ve `gmid-sunucu.env` ayarları gönderilir.
+3. Yeni sunucu denetlenir. Tutmazsa yenisi susturulur, bilgisayardaki sunucu yeniden açılır.
+4. Bilgisayardaki klasöre `TASINDI.txt` bırakılır (oradaki program bunu görünce açılmaz; dosyalar silinmez), Windows'la
+   açılma kaydı kalkar, her gün 13:20'de en yeni yedek `Belgeler\GMID Sunucu Yedek`e iner (son 14).
 
-Önce yalnız kontrol (hiçbir şey değiştirmez; ne bulduğunu yazar):
+Sonra herkes bir kez Discord'daki **Malikâneye bağlan** kartından **Bağlan**'a basar; adres bir daha değişmez.
+
+**Adres:** IP'den ücretsiz ad kullanılır (`1-2-3-4.sslip.io`; sertifika alamazsa `1-2-3-4.nip.io`; o da olmazsa
+Cloudflare'in geçici adresi). GMID Tool yalnız bu biçimleri kabul eder (`social.svelte.ts` `adresUygun`, `tauri.conf.json`
+CSP). Kendi alan adın varsa: `kur.sh alan.adi` ve iki dosyaya o ad eklenir.
+
+Betiği gerçek Windows PowerShell 5.1'de sahte `ssh` ile `tasi-deneme.ps1` dener (her derlemede).
+
+## 2. Sıfırdan kurulum (taşınacak veri yoksa)
 
 ```
-curl -fsSL https://raw.githubusercontent.com/BalamanMerkut/GMID--Personel_Tool/HEAD/sunucu/kurulum/kur.sh | sudo bash -s -- --kontrol gmid.molayazilim.com.tr
+curl -fsSL https://raw.githubusercontent.com/BalamanMerkut/GMID--Personel_Tool/HEAD/sunucu/kurulum/kur.sh | sudo bash
 ```
 
-"Kontrol tamam" yazınca kurulum (`gmid.molayazilim.com.tr` yerine kendi adını yaz):
+- GMID `gmid` adlı ayrı bir kullanıcıyla arka planda çalışır; çökerse ya da sunucu yeniden açılırsa kendiliğinden açılır.
+- https: **nginx** varsa ona yalnız GMID için ayrı bölüm ekler (önce `nginx -t`), **Caddy** varsa dosyasının sonuna
+  ekler (yedekler, denetler), hiçbiri yoksa Caddy kurar. Apache ya da tanımadığı bir program 80/443'teyse durur.
+- Başka projelerin dosyalarına dokunmaz. Yalnız bakmak için: `… | sudo bash -s -- --kontrol`.
 
-```
-curl -fsSL https://raw.githubusercontent.com/BalamanMerkut/GMID--Personel_Tool/HEAD/sunucu/kurulum/kur.sh | sudo bash -s -- gmid.molayazilim.com.tr
-```
-
-Ne yapar:
-- GMID sunucu programını indirir, `gmid` adlı ayrı bir kullanıcıyla arka planda çalıştırır (çökerse kendiliğinden
-  yeniden başlar, sunucu yeniden açılınca kendiliğinden açılır).
-- https: sunucuda **nginx** varsa ona yalnız GMID için ayrı bir bölüm ekler (`nginx -t` ile denetler, hata varsa geri
-  alır) ve certbot ile yalnız bu alt alan adına sertifika alır; **Caddy** varsa Caddyfile'ın sonuna bölüm ekler (yedekler,
-  denetler); hiçbiri yoksa Caddy kurar. Apache ya da tanımadığı bir program 80/443'teyse hiçbir şey yapmaz, söyler.
-- Güvenlik duvarı kapalıysa açmaz (başka projenin portlarını kesmesin); açıksa yalnız 80/443 izni ekler.
-- Her gece veritabanını yedekler (`/var/lib/gmid/yedek`, son 14 gün).
-
-Sonunda "Tamam. GMID sunucusu çalışıyor" yazar. Tarayıcıda `https://gmid.duckdns.org/saglik` açınca
-`{"durum":"ok", …}` görmelisin.
-
-## 4. Discord ile giriş (bot birleştirilirken)
+## 3. Discord ile giriş (bot birleştirilirken)
 
 Herkes Discord hesabıyla girer (şifre yok); yalnız GMID Discord sunucusunun üyeleri. Birleşik bot için açılacak
 Discord uygulaması bunun için de kullanılır:
@@ -85,25 +66,26 @@ Discord uygulaması bunun için de kullanılır:
    ```
    sudo systemctl restart gmid-sunucu
    ```
-   `https://gmid.duckdns.org/saglik` artık `"giris": true` gösterir.
+   Adresin sonuna `/saglik` yazınca `"giris": true` gösterir.
 
 > Client Secret bir şifredir: kimseyle paylaşma, ekran görüntüsüne çıkmasın. Yalnız bu dosyada durur
 > (yalnız root okuyabilir).
 
-## 5. Günlük işler
+## 4. Günlük işler
 
-| Ne | Komut |
+| Ne | Nasıl |
 |----|-------|
-| Güncelleme | **Kendiliğinden:** her gece ~04:30 GitHub'a bakar, yeni sürüm varsa kurar (yoksa dokunmaz) |
-| Hemen güncelle (açılmazsa eskisine döner) | `sudo gmid-guncelle` |
-| Gece güncellemesi ne zaman çalıştı? | `systemctl list-timers gmid-guncelle` · `journalctl -u gmid-guncelle -n 20` |
-| Gece güncellemesini kapat | `sudo systemctl disable --now gmid-guncelle.timer` |
+| Güncelleme | **Kendiliğinden**, günde dört kez; müzik çalıyorsa bitmesini bekler |
+| Hemen güncelle | GMID Tool → Ayarlar → Hesap ve paylaşım → **Sunucun internette** → Şimdi güncelle (ya da `sudo gmid-guncelle`) |
 | Çalışıyor mu? | `systemctl status gmid-sunucu` |
 | Günlük (son 50 satır) | `journalctl -u gmid-sunucu -n 50` |
 | Yeniden başlat | `sudo systemctl restart gmid-sunucu` |
-| Yedekler | `ls /var/lib/gmid/yedek` |
+| Yedekler | sunucuda `/var/lib/gmid/yedek` (son 7), bilgisayarda `Belgeler\GMID Sunucu Yedek` (son 14) |
 
-## 6. Teknik özet
+`/p`: YouTube kiralık sunucuların adreslerini sık sık engeller ("YouTube şu an indirmeye izin vermiyor"); bu sunucudan
+düzeltilemeyebilir.
+
+## 5. Teknik özet
 
 - Program yalnız `127.0.0.1:8780`'den dinler; dışarıya Caddy (https) açar.
 - Veritabanı: SQLite, `/var/lib/gmid/gmid.db`. Oturum anahtarlarının kendisi değil özeti (SHA-256) saklanır;

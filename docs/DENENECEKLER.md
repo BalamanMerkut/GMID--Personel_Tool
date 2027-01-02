@@ -1008,3 +1008,9 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 - [ ] Iskartalı masada 4 açık kart ve yanında ayrı ıskarta yığını var mı, kurallar arkadaşlarının bildiği gibi mi?
 - [ ] Aynı kart birkaç yerdeyken önce yer, sonra kişi seçiliyor mu?
 - [ ] Hediye gönderince bardak masanın köşesine konuyor mu?
+
+## v0.387 · Sunucuyu taşıma
+
+- [ ] Kiralık sunucu hazır olunca taşıma satırını çalıştır; sonunda BİTTİ yazmalı
+- [ ] Discord'daki karttan Bağlan'a bas: altınların ve profilin yerinde olmalı
+- [ ] Taşındıktan sonra /p ile bir şarkı iste (YouTube sunucuyu engelleyebilir)

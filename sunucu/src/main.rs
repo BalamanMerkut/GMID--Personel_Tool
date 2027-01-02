@@ -118,6 +118,7 @@ pub fn uygulama(s: Arc<Sunucu>) -> Router {
         .route("/api/davet", post(tunel::davet))
         .route("/api/davet/kim", post(tunel::davet_kimin))
         .route("/api/tunel", get(tunel::durum).post(tunel::ayarla))
+        .route("/api/guncelle", post(guncelle::iste))
         .route("/api/acilis", get(acilis::durum).post(acilis::ayarla))
         .route("/api/giris", post(api::giris))
         .route("/api/ben", get(api::ben))
@@ -300,8 +301,19 @@ fn cik(kod: i32) -> ! {
     std::process::exit(kod)
 }
 
+/// Sunucu kiralık bir sunucuya taşındıysa (`kurulum/tasi.ps1` bu notu bırakır) bu bilgisayarda yanlışlıkla
+/// açılmasın: aynı bot iki yerden cevap verir, altınlar iki ayrı dosyada birikirdi.
+fn tasindi() -> Option<String> {
+    let k = std::env::current_exe().ok()?.parent()?.to_path_buf();
+    std::fs::read_to_string(k.join("TASINDI.txt")).ok()
+}
+
 #[tokio::main]
 async fn main() {
+    if let Some(not) = tasindi() {
+        eprintln!("{}", not.trim_start_matches('\u{feff}').trim());
+        cik(0);
+    }
     guncelle::artiklari_sil();
     let yenilendi = std::env::var_os(guncelle::YENILENDI).is_some();
     if yenilendi {
@@ -330,6 +342,7 @@ async fn main() {
     if ayar.discord.is_none() {
         eprintln!("Uyarı: Discord uygulaması ayarlanmadı; giriş kapalı (DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET)");
     }
+    let tunel = tunel::Tunel::sabit(ayar.dis_adres.clone());
     let s = Arc::new(Sunucu {
         ayar,
         db: Mutex::new(db),
@@ -338,7 +351,7 @@ async fn main() {
         dinleme: dinle::Odalar::default(),
         odalar: oda::Odalar::default(),
         secimler: sec::Secimler::default(),
-        tunel: tunel::Tunel::default(),
+        tunel,
     });
     // Kapı bottan önce alınır: yanlışlıkla ikinci kez açılan kopya bota bağlanıp komutlara ikinci cevabı vermesin.
     let mut deneme = 0;
@@ -462,6 +475,7 @@ mod tests {
                     .join("gmid.db"),
                 discord: None,
                 yoneticiler: Vec::new(),
+                dis_adres: None,
             },
             db: Mutex::new(db::Db::bellekte()),
             durum: durum::Durum::default(),

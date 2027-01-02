@@ -38,6 +38,8 @@ pub async fn saglik(State(s): State<Arc<Sunucu>>) -> Json<Value> {
         // Masaüstü uygulama Discord giriş sayfasını bununla açar (gizli değildir; gizli anahtar burada kalır).
         "discord": s.ayar.discord.as_ref().map(|d| d.client_id.clone()),
         "cevrimici": s.durum.liste().len(),
+        // Kendiliğinden güncelleme müziği kesmesin (kurulum/guncelle.sh bakar).
+        "muzik": crate::bot::muzik_caliyor(),
     }))
 }
 

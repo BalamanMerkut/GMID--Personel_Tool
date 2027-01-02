@@ -1,6 +1,7 @@
 <!-- Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE. -->
 <script lang="ts">
-  // Yönetici: sunucusunu arkadaşlarına açar (port açmadan, Cloudflare'in geçici adresiyle).
+  // Yönetici: sunucusunu arkadaşlarına açar (port açmadan, Cloudflare'in geçici adresiyle). Kiralık sunucuda adres
+  // kalıcıdır, açma kapama yoktur: sürümü ve "Şimdi güncelle" görünür.
   import Bilgi from "../Bilgi.svelte";
   import { onMount } from "svelte";
   import Icon from "../../Icon.svelte";
@@ -15,6 +16,11 @@
     hata: string | null;
     /** Discord botu açık mı (davet kartı için). */
     bot: boolean;
+    /** Kiralık sunucu: adresi değişmez, hep açık. */
+    sabit?: boolean;
+    surum?: string;
+    /** Son güncelleme denetimi: "02.01 18:30:07 · Zaten en son sürüm". */
+    guncelleme?: string | null;
   }
   let d = $state<Durum | null>(null);
   let eski = $state(false);
@@ -45,6 +51,22 @@
     }
   }
 
+  /** "Şimdi güncelle"ye basıldığı andaki sonuç satırı; yenisi gelene kadar beklenir. */
+  let beklenen = $state<string | null | undefined>(undefined);
+  const guncelleniyor = $derived(beklenen !== undefined && (d?.guncelleme ?? null) === beklenen);
+  async function guncelle() {
+    if (!d) return;
+    beklenen = d.guncelleme ?? null;
+    try {
+      await istek("POST", "/api/guncelle");
+      // Sunucu yanıt vermezse düğme kilitli kalmasın.
+      setTimeout(() => (beklenen = undefined), 120_000);
+    } catch (e) {
+      beklenen = undefined;
+      notify(String(e instanceof Error ? e.message : e), "info");
+    }
+  }
+
   async function kopyala() {
     if (!d?.adres) return;
     await navigator.clipboard.writeText(d.adres).then(
@@ -57,6 +79,16 @@
 </script>
 
 <section class="panel" class:acik={d?.asama === "acik"}>
+  {#if d?.sabit}
+    <h3 class="h2"><Icon name="server" />Sunucun internette</h3>
+    <p class="durum acik" role="status"><i></i>Hep açık: bilgisayarın kapalıyken de çalışır</p>
+    {@render adim(d.bot)}
+    <div class="adres"><code>{d.adres?.replace("https://", "")}</code><button class="btn ghost sm" onclick={kopyala}><Icon name="copy" size={14} />Adresi kopyala</button></div>
+    <div class="adres">
+      <button class="btn ghost sm" disabled={guncelleniyor} onclick={guncelle}><Icon name="refresh" size={14} />{guncelleniyor ? "Bakılıyor…" : "Şimdi güncelle"}</button>
+      <span class="sub small">{d.guncelleme ? `Sürüm ${d.surum} · son bakış ${d.guncelleme}` : `Sürüm ${d.surum}`}<Bilgi>Sunucu günde dört kez kendiliğinden güncellenir; müzik çalıyorsa bitmesini bekler.</Bilgi></span>
+    </div>
+  {:else}
   <div class="ust">
     <div>
       <h3 class="h2"><Icon name="server" />Sunucunu arkadaşlarına aç</h3>
@@ -69,15 +101,20 @@
   {:else if d}
     <p class="durum {d.asama}" role="status"><i></i>{YAZI[d.asama]}{#if d.asama === "hata" && d.hata}<span class="sub small">{d.hata}</span>{/if}</p>
     {#if d.asama === "acik" && d.adres}
-      <ol>
-        <li>{#if d.bot}Discord'da arkadaşlarının olduğu kanala <kbd>/davet</kbd> yaz. Kart bir kez atılır, hep geçerli kalır.{:else}Discord botu kapalı görünüyor. Bot açılınca Discord'da <kbd>/davet</kbd> yazıp kartı atabilirsin.{/if}</li>
-        <li>Arkadaşın karttaki <b>Bağlan</b>'a <b>kendisi</b> basar, GMID Tool açılır ve onay ister.<Bilgi>Karttan çıkan bağlantı basan kişinin hesabını açar; başkasına verilirse o kişi onun hesabıyla girer. Yalnız yöneticinin bağlantısı hesap taşımaz.</Bilgi></li>
-      </ol>
+      {@render adim(d.bot)}
       <div class="adres"><code>{d.adres.replace("https://", "")}</code><button class="btn ghost sm" onclick={kopyala}><Icon name="copy" size={14} />Adresi kopyala</button></div>
     {/if}
     {#if d.acik}<p class="sub small">Bilgisayarın ve sunucu penceresi açık olduğu sürece çalışır.<Bilgi>Arkadaşların bağlıyken bilgisayar kendiliğinden uykuya geçmez (ekran kapanabilir). Bilgisayarı kapatıp açınca adres değişir; arkadaşların aynı karttan yeniden Bağlan'a basar.</Bilgi> Yalnız Discord sunucunun üyeleri girebilir; bağlantı Cloudflare üzerinden geçer.</p>{/if}
   {/if}
+  {/if}
 </section>
+
+{#snippet adim(bot: boolean)}
+  <ol>
+    <li>{#if bot}Discord'da arkadaşlarının olduğu kanala <kbd>/davet</kbd> yaz. Kart bir kez atılır, hep geçerli kalır.{:else}Discord botu kapalı görünüyor. Bot açılınca Discord'da <kbd>/davet</kbd> yazıp kartı atabilirsin.{/if}</li>
+    <li>Arkadaşın karttaki <b>Bağlan</b>'a <b>kendisi</b> basar, GMID Tool açılır ve onay ister.<Bilgi>Karttan çıkan bağlantı basan kişinin hesabını açar; başkasına verilirse o kişi onun hesabıyla girer. Yalnız yöneticinin bağlantısı hesap taşımaz.</Bilgi></li>
+  </ol>
+{/snippet}
 
 <style>
   .panel { display: flex; flex-direction: column; gap: 12px; transition: border-color 0.3s; }

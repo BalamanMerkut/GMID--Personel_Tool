@@ -3,7 +3,8 @@
 //! Spotify şarkı bağlantısında önce sayfadan "şarkı - sanatçı" okunur, YouTube'da o aranır.
 //!
 //! yt-dlp sırasıyla: `GMID_YTDLP`, sunucu .exe'sinin yanı, GMID Tool'un `Belgeler\GMID Tool\Araclar`
-//! klasörü (oradaki Deno da kullanılır), PATH. Hiçbiri yoksa resmi GitHub sürümü .exe'nin yanına indirilir.
+//! klasörü (oradaki Deno da kullanılır), PATH. Hiçbiri yoksa resmi GitHub sürümü .exe'nin yanına (oraya
+//! yazılamıyorsa veri klasörüne) indirilir.
 //!
 //! Aynı anda en çok `ESZAMANLI` indirme çalışır (sunucu oyun oynanan bilgisayarda), biri `SURE` içinde
 //! bitmezse durdurulur. Ev ağındaki adresler açılmaz.
@@ -192,6 +193,17 @@ fn exe_klasoru() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
+/// yt-dlp'nin ineceği yer: programın yanı; oraya yazılamıyorsa (kiralık sunucuda program salt okunur) veri klasörü.
+fn arac_klasoru() -> PathBuf {
+    let yan = exe_klasoru();
+    let dene = yan.join(format!(".yaz-{}", std::process::id()));
+    if std::fs::write(&dene, "").is_ok() {
+        let _ = std::fs::remove_file(dene);
+        return yan;
+    }
+    std::env::current_dir().unwrap_or(yan)
+}
+
 const AD: &str = if cfg!(windows) {
     "yt-dlp.exe"
 } else {
@@ -210,9 +222,12 @@ fn bul() -> Option<(PathBuf, Option<PathBuf>, bool)> {
             return Some((p, None, false));
         }
     }
-    let yan = exe_klasoru().join(AD);
-    if yan.is_file() {
-        return Some((yan, None, true));
+    let veri = std::env::current_dir().unwrap_or_default();
+    for k in [exe_klasoru(), veri] {
+        let yan = k.join(AD);
+        if yan.is_file() {
+            return Some((yan, None, true));
+        }
     }
     if let Some(ev) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")) {
         let ev = PathBuf::from(ev);
@@ -236,7 +251,7 @@ fn bul() -> Option<(PathBuf, Option<PathBuf>, bool)> {
 }
 
 fn indir_ytdlp() -> Result<PathBuf, String> {
-    let hedef = exe_klasoru().join(AD);
+    let hedef = arac_klasoru().join(AD);
     eprintln!("[bot] yt-dlp bulunamadı; resmi sürümü indiriliyor: {INDIR}");
     let yanit = ureq::get(INDIR)
         .config()

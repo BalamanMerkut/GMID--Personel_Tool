@@ -2,9 +2,10 @@
 # Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 # GMID sunucusunu GitHub'daki en son sürüme günceller; ayarlar ve veritabanı korunur.
 #   sudo gmid-guncelle             → şimdi güncelle (yeni sürüm yoksa bir şey yapmaz)
-#   gmid-guncelle --otomatik       → gece zamanlayıcısının çağırdığı hali (aynısı, sessiz)
-#   sudo gmid-guncelle --kur       → yalnız bu betiği ve gece zamanlayıcısını kur/tazele
-# Her çalışmada önce kendini ve gece zamanlayıcısını (her gece ~04:30) tazeler. Yeni program indirilince
+#   gmid-guncelle --otomatik       → zamanlayıcının çağırdığı hali (aynısı, sessiz; müzik çalıyorsa bitmesini bekler)
+#   gmid-guncelle --istek          → GMID Tool'daki "Şimdi güncelle" (sunucu istek dosyası bırakır)
+#   sudo gmid-guncelle --kur       → yalnız bu betiği, araçları ve zamanlayıcıyı kur/tazele
+# Her çalışmada önce kendini ve zamanlayıcıyı (günde dört kez) tazeler. Yeni program indirilince
 # SHA-256 özeti denetlenir; yeni sürüm açılmazsa eskisine dönülür.
 set -euo pipefail
 
@@ -18,6 +19,9 @@ PROGRAM=/opt/gmid/gmid-sunucu
 gecici=$(mktemp -d)
 trap 'rm -rf "$gecici"' EXIT
 yaz() { [ "$KIP" = "--otomatik" ] || echo "$@"; }
+# Son denetimin tek satırı: GMID Tool'da yöneticiye görünür.
+sonuc() { echo "$*"; printf '%s · %s\n' "$(TZ=Europe/Istanbul date '+%d.%m %H:%M:%S')" "$*" > /run/gmid-guncelle.sonuc; }
+rm -f /var/lib/gmid/guncelle-iste
 
 # ---------- kendini ve zamanlayıcıyı tazele ----------
 if [ -z "${GMID_YENI:-}" ] && curl -fsSL "$HAM/guncelle.sh" -o "$gecici/guncelle.sh" && bash -n "$gecici/guncelle.sh"; then
@@ -30,7 +34,17 @@ if [ -z "${GMID_YENI:-}" ] && curl -fsSL "$HAM/guncelle.sh" -o "$gecici/guncelle
     GMID_YENI=1 exec /usr/local/bin/gmid-guncelle "$@"
   fi
 fi
-if [ ! -f /etc/systemd/system/gmid-guncelle.timer ]; then
+# Şarkı indirme aracı YouTube için Deno ister (yt-dlp'yi sunucu kendisi indirir).
+if [ ! -x /opt/gmid/araclar/deno ] && [ -d /opt/gmid ]; then
+  install -d -m 755 /opt/gmid/araclar
+  if curl -fsSL https://github.com/denoland/deno/releases/latest/download/deno-x86_64-unknown-linux-gnu.zip -o "$gecici/deno.zip" \
+    && python3 -m zipfile -e "$gecici/deno.zip" "$gecici/deno"; then
+    install -m 755 "$gecici/deno/deno" /opt/gmid/araclar/deno
+  else
+    yaz "Deno indirilemedi; /p bazı şarkıları bulamayabilir (sonraki güncellemede yeniden denenir)."
+  fi
+fi
+if ! grep -qs "00/6" /etc/systemd/system/gmid-guncelle.timer || [ ! -f /etc/systemd/system/gmid-guncelle.path ]; then
   cat > /etc/systemd/system/gmid-guncelle.service <<'UNIT'
 [Unit]
 Description=GMID sunucusu: yeni sürüm varsa güncelle
@@ -43,19 +57,44 @@ ExecStart=/usr/local/bin/gmid-guncelle --otomatik
 UNIT
   cat > /etc/systemd/system/gmid-guncelle.timer <<'UNIT'
 [Unit]
-Description=GMID sunucusu: gece güncelleme denetimi
+Description=GMID sunucusu: günde dört kez güncelleme denetimi
 
 [Timer]
-OnCalendar=*-*-* 04:30
+OnCalendar=*-*-* 00/6:30
 RandomizedDelaySec=20m
 Persistent=true
 
 [Install]
 WantedBy=timers.target
 UNIT
+  # GMID Tool → "Şimdi güncelle": sunucu bu dosyayı bırakır, güncelleme yönetici olarak çalışır.
+  cat > /etc/systemd/system/gmid-guncelle.path <<'UNIT'
+[Unit]
+Description=GMID sunucusu: uygulamadan istenen güncelleme
+
+[Path]
+PathExists=/var/lib/gmid/guncelle-iste
+Unit=gmid-guncelle-istek.service
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  cat > /etc/systemd/system/gmid-guncelle-istek.service <<'UNIT'
+[Unit]
+Description=GMID sunucusu: uygulamadan istenen güncelleme
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/gmid-guncelle --istek
+UNIT
   systemctl daemon-reload
-  systemctl enable --now gmid-guncelle.timer >/dev/null 2>&1
-  yaz "Gece otomatik güncelleme açıldı (her gece ~04:30, yalnız yeni sürüm varsa)."
+  KIP_AC=1
+  yaz "Otomatik güncelleme açıldı (günde dört kez, yalnız yeni sürüm varsa)."
+fi
+# Yarım kalan bir taşıma zamanlayıcıyı kapatmış olabilir: kurulumda yeniden açılır.
+if [ -n "${KIP_AC:-}" ] || [ "$KIP" = "--kur" ]; then
+  systemctl enable gmid-guncelle.timer gmid-guncelle.path >/dev/null 2>&1
+  systemctl restart gmid-guncelle.timer gmid-guncelle.path
 fi
 
 # ---------- nginx: klip yükleme sınırı (eski kurulumlarda yoktu; yalnız GMID'in kendi dosyası) ----------
@@ -75,17 +114,24 @@ done
 [ "$KIP" = "--kur" ] && exit 0
 
 # ---------- yeni sürüm var mı? ----------
-curl -fsSL "$URL.sha256" -o "$gecici/ozet" || { echo "GitHub'a ulaşılamadı"; exit 1; }
+curl -fsSL "$URL.sha256" -o "$gecici/ozet" || { sonuc "GitHub'a ulaşılamadı"; exit 1; }
 yeni=$(cut -d' ' -f1 "$gecici/ozet")
 eski=$(sha256sum "$PROGRAM" 2>/dev/null | cut -d' ' -f1 || true)
 if [ -n "$yeni" ] && [ "$yeni" = "$eski" ]; then
-  yaz "Zaten en son sürüm."
+  sonuc "Zaten en son sürüm"
   exit 0
+fi
+# Kendiliğinden güncelleme çalan müziği kesmez; en çok 3 saat beklenir.
+if [ "$KIP" = "--otomatik" ]; then
+  for _ in $(seq 1 36); do
+    curl -fsS http://127.0.0.1:8780/saglik 2>/dev/null | grep -q '"muzik":true' || break
+    sleep 300
+  done
 fi
 
 curl -fsSL "$URL" -o "$gecici/gmid-sunucu"
 gercek=$(sha256sum "$gecici/gmid-sunucu" | cut -d' ' -f1)
-[ "$gercek" = "$yeni" ] || { echo "İndirilen program bozuk (özet tutmadı); güncellenmedi."; exit 1; }
+[ "$gercek" = "$yeni" ] || { sonuc "İndirilen program bozuk; güncellenmedi"; exit 1; }
 install -m 755 "$gecici/gmid-sunucu" "$PROGRAM.yeni"
 cp -f "$PROGRAM" "$PROGRAM.onceki" 2>/dev/null || true
 mv -f "$PROGRAM.yeni" "$PROGRAM"
@@ -95,11 +141,11 @@ if curl -fsSL "$HAM/gmid-sunucu.service" -o "$gecici/gmid-sunucu.service"; then
   systemctl daemon-reload
 fi
 systemctl restart gmid-sunucu
-sleep 2
+for _ in $(seq 1 20); do curl -fsS http://127.0.0.1:8780/saglik >/dev/null 2>&1 && break; sleep 1; done
 if curl -fsS http://127.0.0.1:8780/saglik >/dev/null; then
-  echo "GMID sunucusu güncellendi: $(curl -fsS http://127.0.0.1:8780/saglik)"
+  sonuc "Güncellendi: sürüm $(curl -fsS http://127.0.0.1:8780/saglik | sed -n 's/.*"surum":"\([^"]*\)".*/\1/p')"
 else
-  echo "Yeni sürüm açılmadı, eskisine dönülüyor."
+  sonuc "Yeni sürüm açılmadı, eskisine dönüldü"
   mv -f "$PROGRAM.onceki" "$PROGRAM"
   systemctl restart gmid-sunucu
   exit 1

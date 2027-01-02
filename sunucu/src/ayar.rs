@@ -20,6 +20,19 @@ pub struct Ayar {
     pub discord: Option<DiscordAyar>,
     /// Yöneticilerin Discord kimlikleri (`GMID_YONETICILER=123,456`). Boşsa ilk giriş yapan kişi yöneticidir.
     pub yoneticiler: Vec<String>,
+    /// Kiralık sunucuda değişmeyen dış adres (`GMID_DIS_ADRES=https://…`): Cloudflare tüneli hiç açılmaz.
+    pub dis_adres: Option<String>,
+}
+
+/// Dış adres yalnız `https://ad` biçiminde olabilir (yol, kapı ve boşluk olmadan).
+fn dis_adres_oku(a: &str) -> Option<String> {
+    let a = a.trim().trim_end_matches('/');
+    let ad = a.strip_prefix("https://")?;
+    (ad.contains('.')
+        && ad
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-')))
+    .then(|| a.to_string())
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -147,12 +160,31 @@ impl Ayar {
                         .collect()
                 })
                 .unwrap_or_default(),
+            dis_adres: oku("GMID_DIS_ADRES").and_then(|a| dis_adres_oku(&a)),
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn dis_adres_yalniz_https() {
+        let d = super::dis_adres_oku;
+        assert_eq!(
+            d(" https://1-2-3-4.sslip.io/ ").as_deref(),
+            Some("https://1-2-3-4.sslip.io")
+        );
+        for k in [
+            "http://a.b",
+            "https://",
+            "https://a",
+            "https://a.b/c",
+            "a.b",
+        ] {
+            assert_eq!(d(k), None, "{k}");
+        }
+    }
+
     #[test]
     fn sonradan_gelen_satirlar_bir_kez_eklenir() {
         let ek = super::eksik_ekler("GMID_BOT_TOKEN=a");

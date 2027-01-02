@@ -12,7 +12,7 @@
 </script>
 
 <form onsubmit={(e) => (e.preventDefault(), ac())}>
-  <input bind:value={davet} placeholder="https://….trycloudflare.com/baglan#k=…" aria-label="Davet bağlantısı" spellcheck="false" autocomplete="off" />
+  <input bind:value={davet} placeholder="https://…/baglan#k=…" aria-label="Davet bağlantısı" spellcheck="false" autocomplete="off" />
   <button class="btn sm" disabled={!davet.trim()}>Bağlan</button>
 </form>
 

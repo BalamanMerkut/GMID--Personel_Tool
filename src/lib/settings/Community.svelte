@@ -11,7 +11,7 @@
   import Raporlar from "../components/social/Raporlar.svelte";
   import Avatar from "../components/social/Avatar.svelte";
   import { nav } from "../player.svelte";
-  import { cikis, digerlerindenCik, esitleSimdi, girisYap, oyunHaberiDegistir, paylasimDegistir, profilGoster, sosyal, gecici, sunucuDegistir, VARSAYILAN_SUNUCU } from "../social.svelte";
+  import { cikis, digerlerindenCik, esitleSimdi, girisYap, oyunHaberiDegistir, paylasimDegistir, profilGoster, sosyal, gecici, kalici, sunucuDegistir, VARSAYILAN_SUNUCU } from "../social.svelte";
   import { profilAyar, profilAyarAc, profildenGetir } from "../profilAyar.svelte";
   import { ago } from "../time";
   import { notify } from "../toast.svelte";
@@ -116,7 +116,7 @@
 
 <section class="panel">
   <h3 class="h2"><Icon name="link" />Davetle bağlan</h3>
-  <p class="sub small">Arkadaşının bilgisayarındaki GMID sunucusuna bağlan: Discord'daki <b>Malikâneye bağlan</b> kartında <b>Bağlan</b>'a bas, GMID Tool kendiliğinden açılır.<Bilgi>Açılmazsa gelen bağlantıyı buraya yapıştır.</Bilgi></p>
+  <p class="sub small">GMID sunucusuna bağlan: Discord'daki <b>Malikâneye bağlan</b> kartında <b>Bağlan</b>'a bas, GMID Tool kendiliğinden açılır.<Bilgi>Açılmazsa gelen bağlantıyı buraya yapıştır.</Bilgi></p>
   <DavetKutusu />
   {#if gecici(sosyal.sunucu)}
     <p class="sub small uyari">{sosyal.ulasilamiyor ? "Arkadaşının sunucusuna ulaşılamıyor: kapalı olabilir ya da adresi değişti. Discord'daki karttan yeniden Bağlan'a bas." : `Arkadaşının sunucusundasın: ${sosyal.sunucu.replace("https://", "")}`}</p>
@@ -163,7 +163,7 @@
       <input class="adres" bind:value={adres} placeholder={VARSAYILAN_SUNUCU} spellcheck="false" />
       <button class="btn sm" onclick={adresKaydet}>Kaydet</button>
     </div>
-    {#if sosyal.sunucu !== VARSAYILAN_SUNUCU}<p class="sub small uyari">Şu an deneme sunucusuna bağlısın: {sosyal.sunucu}</p>{/if}
+    {#if sosyal.sunucu !== VARSAYILAN_SUNUCU && !kalici(sosyal.sunucu)}<p class="sub small uyari">Şu an deneme sunucusuna bağlısın: {sosyal.sunucu}</p>{/if}
 </section>
 </Gelismis>
 

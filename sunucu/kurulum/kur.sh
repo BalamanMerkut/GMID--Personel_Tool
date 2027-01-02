@@ -11,19 +11,35 @@
 #   curl -fsSL https://raw.githubusercontent.com/BalamanMerkut/GMID--Personel_Tool/HEAD/sunucu/kurulum/kur.sh | sudo bash -s -- --kontrol gmid.ornek.com
 # Kurulum:
 #   curl -fsSL https://raw.githubusercontent.com/BalamanMerkut/GMID--Personel_Tool/HEAD/sunucu/kurulum/kur.sh | sudo bash -s -- gmid.ornek.com
+# Alan adı verilmezse sunucunun IP adresinden ücretsiz, değişmeyen bir ad kullanılır (1-2-3-4.sslip.io; olmazsa
+# nip.io). İkisi de https alamazsa Cloudflare'in geçici adresine düşülür.
+# Windows'taki sunucuyu taşıma: `tasi.ps1` bu betiği iki kez çağırır; ikincisinde `--veri paket.tar`.
 # Yeniden çalıştırmak güvenlidir (güncelleme gibi davranır).
 set -euo pipefail
 
-KONTROL=0
-if [ "${1:-}" = "--kontrol" ]; then KONTROL=1; shift; fi
-ALAN="${1:-}"
+KONTROL=0; VERI=""
+while :; do
+  case "${1:-}" in
+    --kontrol) KONTROL=1; shift ;;
+    --veri) VERI="${2:-}"; shift 2 ;;
+    *) break ;;
+  esac
+done
+ALAN="${1:-}"; YEDEK_ALAN=""
 PORT=8780
 DEPO="BalamanMerkut/GMID--Personel_Tool"
 PROGRAM_URL="https://github.com/${DEPO}/releases/latest/download/gmid-sunucu-linux-x64"
 HAM="https://raw.githubusercontent.com/${DEPO}/${GMID_DAL:-HEAD}/sunucu/kurulum"
 
 [ "$(id -u)" -eq 0 ] || { echo "root olarak çalıştır (sudo)."; exit 1; }
-[ -n "$ALAN" ] || { echo "Alan adı ver: ... | sudo bash -s -- gmid.ornek.com"; exit 1; }
+[ "$(uname -m)" = x86_64 ] || { echo "Bu sunucu türü desteklenmiyor: $(uname -m) (x86_64 gerekli)"; exit 1; }
+[ -z "$VERI" ] || [ -f "$VERI" ] || { echo "Taşınacak dosya yok: $VERI"; exit 1; }
+SUNUCU_IP="${GMID_IP:-$(curl -fsS4 --max-time 5 https://api.ipify.org 2>/dev/null || ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' || true)}"
+if [ -z "$ALAN" ]; then
+  [[ "$SUNUCU_IP" =~ ^[0-9]+(\.[0-9]+){3}$ ]] || { echo "Sunucunun IP adresi bulunamadı; alan adı ver."; exit 1; }
+  ALAN="${SUNUCU_IP//./-}.sslip.io"; YEDEK_ALAN="${SUNUCU_IP//./-}.nip.io"
+  GMID_DNS_ATLA=1
+fi
 [[ "$ALAN" =~ ^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] || { echo "Geçersiz alan adı: $ALAN"; exit 1; }
 
 etkin() { systemctl is-active --quiet "$1" 2>/dev/null; }
@@ -36,7 +52,6 @@ elif etkin caddy; then WEB=caddy
 elif etkin apache2; then WEB=apache
 fi
 P80="$(port_sahibi 80)"; P443="$(port_sahibi 443)"; PG="$(port_sahibi $PORT)"
-SUNUCU_IP="$(curl -fsS4 --max-time 5 https://api.ipify.org 2>/dev/null || true)"
 ALAN_IP="$(getent ahostsv4 "$ALAN" 2>/dev/null | awk 'NR==1{print $1}' || true)"
 
 echo "== GMID kurulum kontrolü =="
@@ -73,6 +88,13 @@ fi
 echo "==> GMID programı"
 export DEBIAN_FRONTEND=noninteractive
 command -v sqlite3 >/dev/null || { apt-get update -q; apt-get install -y -q sqlite3; }
+# `.env` satırı yaz: varsa değiştir, yoksa ekle.
+ayar_yaz() {
+  local g; g=$(mktemp)
+  grep -v "^$1=" /etc/gmid/sunucu.env > "$g" || true
+  printf '%s=%s\n' "$1" "$2" >> "$g"
+  cat "$g" > /etc/gmid/sunucu.env; rm -f "$g"
+}
 id gmid >/dev/null 2>&1 || useradd --system --home /var/lib/gmid --shell /usr/sbin/nologin gmid
 install -d -o gmid -g gmid -m 750 /var/lib/gmid /var/lib/gmid/yedek
 install -d -m 755 /opt/gmid
@@ -92,6 +114,46 @@ GMID_YONETICILER=
 ENV
 fi
 chmod 600 /etc/gmid/sunucu.env
+
+# ---------- Windows'tan gelen veriler ----------
+if [ -n "$VERI" ]; then
+  echo "==> Veriler yerine konuyor"
+  T=$(mktemp -d /var/lib/gmid/tasi.XXXXXX)
+  tar -xf "$VERI" -C "$T" --no-same-owner
+  [ -f "$T/gmid.db" ] || { rm -rf "$T"; echo "Pakette gmid.db yok; hiçbir şey değiştirilmedi."; exit 1; }
+  # Yarım kalmış kayıtlar (-wal) burada asıl dosyaya işlenir; bozuksa durulur.
+  SAGLAM="$(sqlite3 "$T/gmid.db" 'PRAGMA wal_checkpoint(TRUNCATE); PRAGMA quick_check;' 2>&1 | tail -1)"
+  [ "$SAGLAM" = ok ] || { rm -rf "$T"; echo "Veritabanı sağlam değil ($SAGLAM); hiçbir şey değiştirilmedi."; exit 1; }
+  systemctl stop gmid-sunucu 2>/dev/null || true
+  if [ -f /var/lib/gmid/gmid.db ]; then
+    sqlite3 /var/lib/gmid/gmid.db 'PRAGMA wal_checkpoint(TRUNCATE);' >/dev/null 2>&1 || true
+    mv -f /var/lib/gmid/gmid.db "/var/lib/gmid/yedek/tasimadan-once-$(date +%s).db"
+  fi
+  rm -f /var/lib/gmid/gmid.db-wal /var/lib/gmid/gmid.db-shm
+  # Taşımadan önceki boş sunucunun yedekleri gerçek yedek sanılmasın (bugünkü yedek yeniden alınır).
+  for y in /var/lib/gmid/yedek/gmid-*.db; do
+    if [ -f "$y" ]; then mv -f "$y" "/var/lib/gmid/yedek/tasimadan-once-$(basename "$y")"; fi
+  done
+  mv -f "$T/gmid.db" /var/lib/gmid/gmid.db
+  for k in resim klip; do
+    [ -d "$T/$k" ] || continue
+    install -d /var/lib/gmid/$k
+    cp -r "$T/$k/." /var/lib/gmid/$k/
+  done
+  # Bot şifreleri ve diğer ayarlar: Windows satır sonları temizlenir, Windows'a özel yollar alınmaz.
+  if [ -f "$T/gmid-sunucu.env" ]; then
+    sed -e '1s/^\xef\xbb\xbf//' -e 's/\r$//' "$T/gmid-sunucu.env" | while IFS= read -r satir || [ -n "$satir" ]; do
+      [[ "$satir" =~ ^[[:space:]]*([A-Z][A-Z0-9_]*)[[:space:]]*=[[:space:]]*(.*)$ ]] || continue
+      ad="${BASH_REMATCH[1]}"; deger="${BASH_REMATCH[2]}"
+      deger="${deger%"${deger##*[![:space:]]}"}"; deger="${deger#\"}"; deger="${deger%\"}"
+      case "$ad" in GMID_ADRES|GMID_VERITABANI|GMID_DIS_ADRES|GMID_YTDLP|GMID_CLOUDFLARED|GMID_OTO_GUNCELLE) continue ;; esac
+      if [ -n "$deger" ]; then ayar_yaz "$ad" "$deger"; fi
+    done
+  fi
+  rm -rf "$T" "$VERI"
+  chown -R gmid:gmid /var/lib/gmid
+  echo "Taşınan kişi: $(sqlite3 /var/lib/gmid/gmid.db 'SELECT count(*) FROM kullanicilar')"
+fi
 curl -fsSL "$PROGRAM_URL" -o /opt/gmid/gmid-sunucu.yeni
 chmod 755 /opt/gmid/gmid-sunucu.yeni
 mv -f /opt/gmid/gmid-sunucu.yeni /opt/gmid/gmid-sunucu
@@ -100,20 +162,13 @@ curl -fsSL "$HAM/guncelle.sh" -o /usr/local/bin/gmid-guncelle
 chmod 755 /usr/local/bin/gmid-guncelle
 # Her gece yeni sürüm varsa kendiliğinden güncellesin.
 /usr/local/bin/gmid-guncelle --kur || true
-cat > /etc/cron.daily/gmid-yedek <<'CRON'
-#!/bin/sh
-# GMID veritabanının gecelik yedeği (son 14 gün)
-D=/var/lib/gmid/yedek
-[ -f /var/lib/gmid/gmid.db ] || exit 0
-sqlite3 /var/lib/gmid/gmid.db ".backup '$D/gmid-$(date +%F).db'" && chown gmid:gmid "$D"/*.db
-find "$D" -name 'gmid-*.db' -mtime +14 -delete
-CRON
-chmod 755 /etc/cron.daily/gmid-yedek
+# Günlük yedeği sunucu kendisi alır (/var/lib/gmid/yedek, son 7 gün); eski kurulumların ikinci yedeği kalkar.
+rm -f /etc/cron.daily/gmid-yedek
 systemctl daemon-reload
 systemctl enable --now gmid-sunucu >/dev/null 2>&1
 systemctl restart gmid-sunucu
-sleep 2
-curl -fsS "http://127.0.0.1:$PORT/saglik" >/dev/null || { echo "GMID açılmadı: journalctl -u gmid-sunucu -n 50"; exit 1; }
+for _ in $(seq 1 20); do curl -fsS "http://127.0.0.1:$PORT/saglik" >/dev/null 2>&1 && break; sleep 1; done
+curl -fsS "http://127.0.0.1:$PORT/saglik" >/dev/null 2>&1 || { echo "GMID açılmadı: journalctl -u gmid-sunucu -n 50"; exit 1; }
 
 # ---------- https ----------
 echo "==> https ($ALAN, web sunucusu: ${WEB:-yok → Caddy kurulacak})"
@@ -158,9 +213,13 @@ NGINX
     ;;
   caddy)
     F=/etc/caddy/Caddyfile
-    if ! grep -q "^$ALAN " "$F" 2>/dev/null; then
+    EK=""
+    for a in $ALAN $YEDEK_ALAN; do grep -q "^$a " "$F" 2>/dev/null || EK="$EK $a"; done
+    if [ -n "$EK" ]; then
       cp "$F" "$F.gmid-yedek-$(date +%s)"
-      printf '\n# GMID sunucusu (kur.sh ekledi)\n%s {\n\tencode gzip\n\treverse_proxy 127.0.0.1:%s\n}\n' "$ALAN" "$PORT" >> "$F"
+      for a in $EK; do
+        printf '\n# GMID sunucusu (kur.sh ekledi)\n%s {\n\tencode gzip\n\treverse_proxy 127.0.0.1:%s\n}\n' "$a" "$PORT" >> "$F"
+      done
       if ! caddy validate --config "$F" --adapter caddyfile >/dev/null 2>&1; then
         cp "$(ls -t "$F".gmid-yedek-* | head -1)" "$F"
         echo "Caddy ayarı denetimden geçmedi; eski haline döndürüldü."; exit 1
@@ -169,11 +228,20 @@ NGINX
     systemctl reload caddy
     ;;
   "")
-    apt-get install -y -q debian-keyring debian-archive-keyring apt-transport-https gnupg curl
-    curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-    curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
-    apt-get update -q; apt-get install -y -q caddy
-    printf '%s {\n\tencode gzip\n\treverse_proxy 127.0.0.1:%s\n}\n' "$ALAN" "$PORT" > /etc/caddy/Caddyfile
+    apt-get update -q; apt-get install -y -q gnupg curl ca-certificates
+    # Caddy'nin kendi deposu; ulaşılamazsa Ubuntu'nun paketi.
+    if curl -1sLf --max-time 30 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' -o /tmp/caddy.key \
+      && curl -1sLf --max-time 30 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' -o /tmp/caddy.list; then
+      gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg < /tmp/caddy.key
+      install -m 644 /tmp/caddy.list /etc/apt/sources.list.d/caddy-stable.list
+      apt-get update -q
+    fi
+    rm -f /tmp/caddy.key /tmp/caddy.list
+    apt-get install -y -q caddy
+    : > /etc/caddy/Caddyfile
+    for a in $ALAN $YEDEK_ALAN; do
+      printf '%s {\n\tencode gzip\n\treverse_proxy 127.0.0.1:%s\n}\n\n' "$a" "$PORT" >> /etc/caddy/Caddyfile
+    done
     systemctl enable caddy >/dev/null 2>&1; systemctl restart caddy
     ;;
 esac
@@ -182,11 +250,36 @@ if ufw status 2>/dev/null | grep -q "Status: active"; then
   ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null
 fi
 
-sleep 3
-if curl -fsS "https://$ALAN/saglik" >/dev/null 2>&1; then
-  echo; echo "Tamam. GMID sunucusu çalışıyor: https://$ALAN/saglik"
-else
-  echo; echo "GMID çalışıyor; https birkaç dakika içinde hazır olur: https://$ALAN/saglik"
+# ---------- kalıcı adres ----------
+# Sertifika ilk seferde bir iki dakika sürebilir; çalışan ilk ad kullanılır.
+ADRES=""
+# Veriler taşınırken bot kapalı bekler: adres ilk kurulumda denendi, burada uzun beklenmez.
+[ -z "$VERI" ] || GMID_ADRES_DENEME="${GMID_ADRES_DENEME:-3}"
+echo "Güvenli adres hazırlanıyor (en çok birkaç dakika)…"
+for _ in $(seq 1 "${GMID_ADRES_DENEME:-36}"); do
+  for a in $ALAN $YEDEK_ALAN; do
+    if curl -fsS --max-time 8 "https://$a/saglik" >/dev/null 2>&1; then ADRES="https://$a"; break 2; fi
+  done
+  sleep 5
+done
+if [ -n "$ADRES" ]; then
+  ayar_yaz GMID_DIS_ADRES "$ADRES"
+elif [ -n "$YEDEK_ALAN" ]; then
+  # Ücretsiz ad sertifika alamadı: Cloudflare'in geçici adresi (bilgisayardaki gibi; sunucu açılınca değişir).
+  sed -i '/^GMID_DIS_ADRES=/d' /etc/gmid/sunucu.env
+  systemctl stop gmid-sunucu
+  sqlite3 /var/lib/gmid/gmid.db "INSERT OR REPLACE INTO sunucu_ayar (ad, deger) VALUES ('tunel', '1');"
 fi
-echo "Discord girişi için: sudo nano /etc/gmid/sunucu.env  sonra  sudo systemctl restart gmid-sunucu"
-echo "Her gece ~04:30'da yeni sürüm varsa kendiliğinden güncellenir. Hemen güncellemek için: sudo gmid-guncelle"
+systemctl restart gmid-sunucu
+for _ in $(seq 1 20); do curl -fsS "http://127.0.0.1:$PORT/saglik" >/dev/null 2>&1 && break; sleep 1; done
+curl -fsS "http://127.0.0.1:$PORT/saglik" >/dev/null || { echo "GMID açılmadı: journalctl -u gmid-sunucu -n 50"; exit 1; }
+
+echo
+if [ -n "$ADRES" ]; then
+  echo "TAMAM $ADRES"
+elif [ -n "$YEDEK_ALAN" ]; then
+  echo "GECICI Kalıcı adres alınamadı; Cloudflare'in geçici adresi kullanılıyor (Discord'daki karttan Bağlan)."
+else
+  echo "GMID çalışıyor; https birkaç dakika içinde hazır olur: https://$ALAN/saglik"
+fi
+echo "Günde dört kez kendiliğinden güncellenir. Hemen güncellemek için: sudo gmid-guncelle"

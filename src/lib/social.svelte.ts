@@ -182,10 +182,13 @@ export function adresUygun(a: string): boolean {
   return (
     a === VARSAYILAN_SUNUCU ||
     /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(a) ||
+    kalici(a) ||
     /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(a)
   );
 }
 export const gecici = (a: string) => a.endsWith(".trycloudflare.com");
+/** Kiralık sunucunun değişmeyen adresi: IP'sinden ücretsiz ad (`1-2-3-4.sslip.io`; sunucu/kurulum/kur.sh verir). */
+export const kalici = (a: string) => /^https:\/\/\d{1,3}(-\d{1,3}){3}\.(sslip|nip)\.io$/.test(a);
 
 /** `gmid://baglan?u=…&k=…`, `https://….trycloudflare.com/baglan#k=…` ya da yalnız adres. */
 export function davetCoz(metin: string): Davet | null {
@@ -937,7 +940,7 @@ function baslat() {
  * http://127.0.0.1:8780). Boş bırakılırsa varsayılan sunucuya döner. Oturum kapanır. */
 export function sunucuDegistir(adres: string): string | null {
   const a = adres.trim().replace(/\/+$/, "") || VARSAYILAN_SUNUCU;
-  if (!adresUygun(a)) return "Bu adrese bağlanılamaz. Arkadaşının adresi https://….trycloudflare.com, kendi bilgisayarın http://127.0.0.1:8780 olmalı";
+  if (!adresUygun(a)) return "Bu adrese bağlanılamaz. Discord'daki karttan Bağlan'a basman yeterli; adresi elle yazman gerekmez";
   if (a === sosyal.sunucu) return null;
   cikis(true);
   sosyal.sunucu = a;

@@ -115,24 +115,36 @@ struct Ic {
 pub struct Tunel {
     ic: Mutex<Ic>,
     uyan: Condvar,
+    /// Kiralık sunucudaki kalıcı adres; varsa `cloudflared` hiç çalışmaz, sunucu hep dışarı açıktır.
+    sabit: Option<String>,
     /// Tek kullanımlık davet kodları: kod → (kişi, son geçerlilik).
     davetler: Mutex<HashMap<String, (Kullanici, i64)>>,
 }
 
 impl Tunel {
+    pub fn sabit(adres: Option<String>) -> Tunel {
+        Tunel {
+            sabit: adres,
+            ..Tunel::default()
+        }
+    }
+
     fn ic(&self) -> MutexGuard<'_, Ic> {
         self.ic.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// Dışarıdan ulaşılan adres (yalnız gerçekten açıkken).
     pub fn adres(&self) -> Option<String> {
+        if self.sabit.is_some() {
+            return self.sabit.clone();
+        }
         let i = self.ic();
         (i.asama == Asama::Acik).then(|| i.adres.clone()).flatten()
     }
 
     /// Yönetici dışarı açmayı seçti mi (adres henüz hazır olmasa da).
     pub fn istenen(&self) -> bool {
-        self.ic().istenen
+        self.sabit.is_some() || self.ic().istenen
     }
 
     fn iste(&self, acik: bool) {
@@ -161,6 +173,14 @@ impl Tunel {
     }
 
     fn gorunum(&self) -> Value {
+        if let Some(a) = &self.sabit {
+            return json!({
+                "acik": true, "asama": "acik", "adres": a, "hata": null, "sabit": true,
+                "bot": !bot::sunuculari().is_empty(),
+                "surum": env!("CARGO_PKG_VERSION"),
+                "guncelleme": crate::guncelle::son_sonuc(),
+            });
+        }
         let i = self.ic();
         json!({
             "acik": i.istenen,
@@ -405,6 +425,10 @@ fn misafir_var(s: &Sunucu) -> bool {
 }
 
 pub fn calis(s: Arc<Sunucu>) {
+    if let Some(a) = s.tunel.adres() {
+        eprintln!("[dışarı aç] Kalıcı adres: {a}");
+        return;
+    }
     if s.db().tunel_istenen() {
         s.tunel.iste(true);
     }
@@ -525,6 +549,9 @@ pub struct AcIstek {
 /// POST /api/tunel {acik} (yönetici)
 pub async fn ayarla(State(s): State<Arc<Sunucu>>, h: HeaderMap, Json(i): Json<AcIstek>) -> Sonuc {
     yonetici(&s, &h)?;
+    if s.tunel.sabit.is_some() {
+        return Ok(Json(s.tunel.gorunum()));
+    }
     s.db()
         .tunel_yaz(i.acik)
         .map_err(|e| hata(StatusCode::INTERNAL_SERVER_ERROR, e))?;
@@ -603,6 +630,15 @@ mod tests {
         let c = t.davet_yaz(k("1"), 0).unwrap();
         assert_eq!(t.davet_al(&b, 1), None);
         assert_eq!(t.davet_al(&c, DAVET_OMRU_MS + 1), None);
+    }
+
+    #[test]
+    fn sabit_adres_hep_acik() {
+        let t = Tunel::sabit(Some("https://1-2-3-4.sslip.io".into()));
+        assert!(t.istenen());
+        assert_eq!(t.adres().as_deref(), Some("https://1-2-3-4.sslip.io"));
+        assert_eq!(t.gorunum()["sabit"], true);
+        assert!(Tunel::sabit(None).adres().is_none());
     }
 
     #[test]

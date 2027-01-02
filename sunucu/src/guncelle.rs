@@ -138,6 +138,40 @@ fn yeniden_baslat() -> ! {
     }
 }
 
+/// Kiralık sunucuda program kendi dosyasını değiştiremez (yazma izni yok): istek dosyası bırakılır, systemd bunu
+/// görünce `gmid-guncelle`yi yönetici olarak çalıştırır ve sonucu `SONUC`a yazar.
+const ISTEK: &str = "guncelle-iste";
+const SONUC: &str = "/run/gmid-guncelle.sonuc";
+
+/// Son güncelleme denetiminin tek satırlık sonucu (yalnız kiralık sunucuda).
+pub fn son_sonuc() -> Option<String> {
+    let m = std::fs::read_to_string(SONUC).ok()?;
+    let m: String = m.trim().chars().take(200).collect();
+    (!m.is_empty()).then_some(m)
+}
+
+/// POST /api/guncelle (yönetici): kiralık sunucuyu beklemeden güncelle.
+pub async fn iste(
+    axum::extract::State(s): axum::extract::State<std::sync::Arc<crate::Sunucu>>,
+    h: axum::http::HeaderMap,
+) -> crate::api::Sonuc {
+    crate::tunel::yonetici(&s, &h)?;
+    if s.ayar.dis_adres.is_none() {
+        return Err(crate::api::hata(
+            axum::http::StatusCode::BAD_REQUEST,
+            "Bu sunucu kendini zaten günceller",
+        ));
+    }
+    let k = s.ayar.veritabani.parent().unwrap_or(Path::new("."));
+    std::fs::write(k.join(ISTEK), "").map_err(|e| {
+        crate::api::hata(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            format!("İstek bırakılamadı: {e}"),
+        )
+    })?;
+    Ok(axum::Json(serde_json::json!({ "istendi": true })))
+}
+
 /// Arka plan döngüsü. `mesgul`: şu an güncellenmemeli mi (ör. müzik çalıyor).
 pub async fn dongu(mesgul: impl Fn() -> bool) {
     if kapali() {
