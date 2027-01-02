@@ -29,17 +29,22 @@
       lastSeen = Date.now();
     };
     void call<View>("dictation_view_state").then(set);
-    const watchdog = setInterval(() => {
-      if (view.state !== "hidden" && Date.now() - lastSeen > STALE[view.state]) view = { state: "hidden", secs: 0 };
-    }, 500);
     const stops = [
       on<View>("dikte", set),
       on<number>("dikte-level", (l) => (level = l)),
     ];
+    return () => stops.forEach((s) => void s.then((f) => f()));
+  });
+
+  // Gizliyken sayaç hiç kurulmaz: oyunun yanında saniyede 18 kez boşuna uyanıyordu.
+  const gorunur = $derived(view.state !== "hidden");
+  $effect(() => {
+    if (!gorunur) return;
+    const watchdog = setInterval(() => {
+      if (Date.now() - lastSeen > STALE[view.state]) view = { state: "hidden", secs: 0 };
+    }, 500);
     // Dalga: yeni seviye ortadan girer, kenarlara doğru söner.
     const timer = setInterval(() => {
-      // Gizliyken hiç iş yapma (oyunun yanında arka planda saniyede 16 kez uyanıyordu).
-      if (view.state === "hidden") return;
       const target = view.state === "listening" ? Math.min(1, Math.pow(level, 0.6) * 1.4) : 0.08;
       const next = [...bars];
       for (let i = 0; i < BARS; i++) {
@@ -53,7 +58,6 @@
     return () => {
       clearInterval(timer);
       clearInterval(watchdog);
-      stops.forEach((s) => void s.then((f) => f()));
     };
   });
 

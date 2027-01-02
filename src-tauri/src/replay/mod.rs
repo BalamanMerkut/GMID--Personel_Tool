@@ -231,7 +231,8 @@ fn candidates() -> Vec<Enc> {
 
 /// Çalışan ilk sıkıştırıcı ve Windows yakalaması takıldığı için mi eski yakalamaya düşüldüğü. Yakalama hiç kare
 /// vermiyorsa sorun sıkıştırıcıda değildir: kalan yakalama denemeleri (her biri `DENEME_SURE` bekletirdi) en sona
-/// kalır, hemen ddagrab denenir.
+/// kalır, hemen ddagrab denenir. Ekran hiç açılamıyorsa (kilitli ekran) aynı yakalamayla başka sıkıştırıcı denenmez:
+/// gece boyunca iki dakikada bir 14 ffmpeg açılıyordu.
 fn kodlayici_sec(mut dene: impl FnMut(&Enc) -> Result<(), String>) -> Result<(Enc, bool), String> {
     let mut sira = std::collections::VecDeque::from(candidates());
     let mut takildi = false;
@@ -243,6 +244,10 @@ fn kodlayici_sec(mut dene: impl FnMut(&Enc) -> Result<(), String>) -> Result<(En
                 if e.wgc && !takildi && err == YANIT_YOK {
                     takildi = true;
                     sira.make_contiguous().sort_by_key(|e| e.wgc);
+                }
+                // Süzgeçsiz denemenin girdisi yalnız yakalamadır.
+                if e.filter.is_empty() && err.starts_with("Error opening input") {
+                    sira.retain(|d| d.wgc != e.wgc);
                 }
                 last = err;
             }
@@ -1716,6 +1721,14 @@ mod tests {
         assert!(matches!(r, Ok((e, false)) if e.wgc && e.codec == "libx264"));
         assert_eq!(n, ENCODERS.len() * 2);
         assert_eq!(kodlayici_sec(|_| Err("son".into())), Err("son".into()));
+        // Ekran açılamıyorsa her yakalama bir kez denenir.
+        let mut n = 0;
+        let r = kodlayici_sec(|_| {
+            n += 1;
+            Err("Error opening input files: Generic error".into())
+        });
+        assert!(r.is_err());
+        assert_eq!(n, 2);
     }
 
     #[test]

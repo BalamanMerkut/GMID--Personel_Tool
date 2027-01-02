@@ -47,7 +47,8 @@
 <section class="panel oyunda">
   <h3 class="h2">
     <Icon name="library" />Oyun açıkken GMID<Bilgi>En hafifte oyun boyunca klip alınmaz, "kaset" gibi sesli komutlar dinlenmez, indirmeler bekler.
-      Sesle yazma, oyun içi panel, müzik, arkadaşlar ve oyun süresi çalışmaya devam eder.</Bilgi>
+      Sesle yazma, oyun içi panel, müzik, arkadaşlar ve oyun süresi çalışmaya devam eder. Yüzdelere ekran kartının ayrı video yongası katılmaz: klip kaydı orada sıkıştırılır,
+      oyunun payından almaz.</Bilgi>
   </h3>
   <div class="kipler" role="radiogroup" aria-label="Oyun açıkken GMID">
     {#each KIPLER as k (k.ad)}

@@ -135,9 +135,6 @@
     src = toWork(b);
     name = n;
   }
-  export async function openBlob(f: Blob) {
-    await openBitmap(await blobToBitmap(f), "yapistirilan");
-  }
   async function pickPhoto() {
     const [p] = await pickImages(false);
     if (p) await openPath(p);

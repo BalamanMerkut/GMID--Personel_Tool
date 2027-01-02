@@ -17,6 +17,14 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 392, tarih: "2027-01-02", baslik: "Boşuna çalışan işler kapandı", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Ekran kilitliyken klip kaydı iki dakikada bir 14 kez başlamayı deniyordu; artık yalnız 2 kısa deneme yapıyor, ekran açılınca kayıt kendiliğinden başlıyor" },
+      { yazi: "Sesle yazma göstergesi gizliyken saniyede 18 kez boşuna uyanıyordu, artık uyanmıyor" },
+      { yazi: "Oyun raporu klip kaydını olduğundan ağır gösteriyordu: ekran kartının ayrı video yongası artık oyunun payından sayılmıyor", git: "gamemode" },
+    ],
+  },
+  {
     v: 391, tarih: "2027-01-02", baslik: "Daha küçük kurulum", nerede: "uygulama",
     maddeler: [
       { yazi: "Kurulum ve güncellemeler küçüldü. Sticker'da arka plan silme, ilk kullanımda bir kez 29 MB'lık parçasını indirir; sonrası internetsiz çalışır", git: "photo" },

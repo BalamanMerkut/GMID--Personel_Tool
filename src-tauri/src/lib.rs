@@ -94,12 +94,22 @@ pub struct Launch {
     pub pending_route: Mutex<Option<String>>,
 }
 
+static ACILIS: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+/// Açılışın ne kadar sürdüğü günlükte dursun: "yavaş açılıyor" denince tahmin edilmez.
+fn acilis_suresi(ne: &str) {
+    if let Some(t) = ACILIS.get() {
+        log!("Açılış: {ne} {} ms'de hazır", t.elapsed().as_millis());
+    }
+}
+
 /// Telif bildirimi; derlenen .exe'nin içine de gömülür.
 #[used]
 static TELIF: &str = "GMID Tool - Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. \
 Kopyalanamaz, değiştirilemez, dağıtılamaz, yapay zekâ eğitiminde kullanılamaz. Ayrıntı: LICENSE.";
 
 pub fn run() {
+    ACILIS.get_or_init(std::time::Instant::now);
     net::yerel_adresler_dogrudan();
     let minimized = std::env::args().any(|a| a == MINIMIZED_ARG);
 
@@ -302,6 +312,7 @@ pub fn run() {
             }
             // Oyun İçi Panel'i şimdiden gizli hazırla (oyunda ilk açılışta odak kapmasın).
             panel::prepare(handle);
+            acilis_suresi("program");
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -334,9 +345,7 @@ pub fn run() {
             commands::social_login,
             commands::social_music_send,
             commands::social_image,
-            commands::social_stream,
             commands::social_resolve,
-            commands::social_stream_audio,
             commands::social_stream_file,
             commands::social_toast,
             commands::report_create,

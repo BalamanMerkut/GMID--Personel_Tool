@@ -2,7 +2,7 @@
 // Fotoğrafın üstündeki katmanlar (yazı, emoji, şekil, fırça, bulanık/mozaik fırçası) ve son resmin çizimi.
 // Katman koordinatları "çerçeve" pikselindedir (döndürülmüş resmin tam çözünürlüğü); kırpma değişse de
 // katmanlar resimdeki yerinde kalır.
-import { canvas, type Rect } from "./pipeline";
+import { canvas } from "./pipeline";
 
 export interface TextLayer {
   id: string;
@@ -301,8 +301,4 @@ export function move(l: Layer, dx: number, dy: number) {
     l.y1 += dy;
     l.y2 += dy;
   }
-}
-
-export function cropPx(c: Rect, W: number, H: number) {
-  return { x: c.x * W, y: c.y * H, w: c.w * W, h: c.h * H };
 }

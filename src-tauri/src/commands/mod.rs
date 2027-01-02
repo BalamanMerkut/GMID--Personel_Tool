@@ -74,7 +74,12 @@ pub fn boyut_uygula(app: AppHandle) {
 /// Açılış animasyonu sadece uygulama kapalıyken açıldığında, bir kez oynar.
 #[tauri::command]
 pub fn take_splash(launch: State<'_, Launch>) -> bool {
-    launch.splash.swap(false, Ordering::SeqCst)
+    let ilk = launch.splash.swap(false, Ordering::SeqCst);
+    // Tepside başladıysa pencere saatler sonra açılabilir: o süre açılış değildir.
+    if ilk {
+        crate::acilis_suresi("arayüz");
+    }
+    ilk
 }
 
 #[tauri::command]
@@ -476,43 +481,7 @@ pub async fn social_music_send(
     .map_err(|e| e.to_string())?
 }
 
-/// Birlikte dinleme: kaynak sayfanın (YouTube vb.) doğrudan ses adresi (yt-dlp ile; birkaç saat geçerli).
-/// Dinleyen kendi bilgisayarında bu adresten çalar; dosya paylaşılmaz.
-#[tauri::command]
-pub async fn social_stream(app: AppHandle, url: String) -> CmdResult<String> {
-    if !(url.starts_with("https://") || url.starts_with("http://")) {
-        return Err("Geçersiz bağlantı".into());
-    }
-    let root = tauri::Manager::state::<DataDir>(&app).root().to_path_buf();
-    tauri::async_runtime::spawn_blocking(move || {
-        let mut cmd = crate::downloader::tools::ytdlp(&root);
-        cmd.args([
-            "--no-playlist",
-            "--no-warnings",
-            "-f",
-            "bestaudio[ext=m4a]/bestaudio/best",
-            "-g",
-            "--",
-            &url,
-        ]);
-        let out = cmd
-            .output()
-            .map_err(|_| "yt-dlp bulunamadı; İndirici'den araçları kur".to_string())?;
-        let text = String::from_utf8_lossy(&out.stdout);
-        text.lines()
-            .map(str::trim)
-            .find(|l| l.starts_with("http"))
-            .map(String::from)
-            .ok_or_else(|| {
-                crate::downloader::ytdlp::friendly_error(&String::from_utf8_lossy(&out.stderr))
-            })
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-/// Birlikte dinleme geçici klasörü.
-/// Geçici klasörde en çok bu kadar video/şarkı kalır (üçüncüsü açılınca en eskisi silinir).
+/// Birlikte dinleme: geçici klasörde en çok bu kadar video/şarkı kalır (üçüncüsü açılınca en eskisi silinir).
 const SAKLA: usize = 2;
 /// Bundan eski olanlar her durumda silinir.
 const OMUR: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
@@ -556,22 +525,6 @@ pub fn onbellek_topla(dir: &std::path::Path, simdiki: &str) {
     }
 }
 
-/// Birlikte dinleme: şarkının sesi (baytlar). YouTube'un doğrudan ses adresini uygulama içinde çalmak bazı
-/// bilgisayarlarda "kaynak desteklenmiyor" hatası veriyordu; ses yt-dlp ile geçici klasöre alınır (birkaç saniye,
-/// en çok 80 MB) ve oradan çalınır. Son 2 şarkı/video saklanır (aynı şarkıya yeniden katılmak anında olur), üçüncüsü
-/// açılınca en eskisi, 1 günden eskiler her durumda silinir. Kullanıcının kütüphanesine bir şey eklenmez.
-#[tauri::command]
-pub async fn social_stream_audio(
-    app: AppHandle,
-    url: String,
-    video: Option<bool>,
-    sayfa: Option<String>,
-) -> CmdResult<tauri::ipc::Response> {
-    let yol = birlikte_indir(app, url, video.unwrap_or(false), sayfa).await?;
-    let bayt = std::fs::read(&yol).map_err(|e| e.to_string())?;
-    Ok(tauri::ipc::Response::new(bayt))
-}
-
 /// Birlikte dinleme/izleme: hazırlanan dosyanın yolu (oynatıcı doğrudan dosyadan açar; büyük videolar belleğe
 /// okunmaz). İndirme sürerken `oda-hazirlik` olayıyla yüzde gönderilir.
 #[tauri::command]
@@ -600,6 +553,9 @@ fn ilerleme_yuzdesi(satir: &str) -> Option<f64> {
         .filter(|y| y.is_finite())
 }
 
+/// YouTube'un doğrudan ses adresini uygulama içinde çalmak bazı bilgisayarlarda "kaynak desteklenmiyor" hatası
+/// veriyordu; yt-dlp ile geçici klasöre alınır ve oradan çalınır. Son 2 şarkı/video saklanır, 1 günden eskiler silinir.
+/// Kullanıcının kütüphanesine bir şey eklenmez.
 async fn birlikte_indir(
     app: AppHandle,
     url: String,

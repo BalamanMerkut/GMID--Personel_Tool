@@ -1040,3 +1040,8 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 ## v0.391 · Daha küçük kurulum
 
 - [ ] Fotoğraf → Sticker'da bir fotoğrafın arka planını sil: bir kez "indiriliyor" deyip sonra siliyor mu?
+
+## v0.392 · Boşuna çalışan işler
+
+- [ ] Klip kaydı açıkken Win+L ile kilitle, birkaç dakika sonra aç: en geç 2 dakikada kayıt yeniden başlıyor mu?
+- [ ] Sesle yaz: gösterge (dalga, süre) eskisi gibi görünüp kapanıyor mu?

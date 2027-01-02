@@ -80,8 +80,12 @@ pub fn parse_nvidia_smi(out: &str) -> Option<Nvidia> {
     ))
 }
 
-/// "pid_1234_luid_0x0_0xD1_phys_0_eng_0_engtype_3D" → 1234.
+/// "pid_1234_luid_0x0_0xD1_phys_0_eng_0_engtype_3D" → 1234. Video yongası (`engtype_VideoEncode`) sayılmaz: oyunun
+/// kullandığı bölümden ayrıdır, klip kaydını olduğundan ağır gösteriyordu (%16'nın %2,5'i oyunla paylaşılıyor).
 fn sayac_sureci(ad: &str) -> Option<u32> {
+    if ad.contains("engtype_Video") {
+        return None;
+    }
     ad.strip_prefix("pid_")?.split('_').next()?.parse().ok()
 }
 
@@ -591,6 +595,7 @@ mod tests {
     fn ekran_karti_sayacinin_sureci() {
         let ad = "pid_1234_luid_0x00000000_0x0000D1A3_phys_0_eng_0_engtype_3D";
         assert_eq!(sayac_sureci(ad), Some(1234));
+        assert_eq!(sayac_sureci(&ad.replace("3D", "VideoEncode")), None);
         assert_eq!(sayac_sureci("_Total"), None);
     }
 
