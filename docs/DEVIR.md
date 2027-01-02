@@ -13,18 +13,17 @@ da başka özel bilgi yazılmaz.
 
 ## 2. Şu anki durum
 
-- v0.387 sunucuyu evdeki bilgisayardan kiralık sunucuya (Ubuntu 24.04) taşıyan betiği getirdi: `sunucu/kurulum/tasi.ps1`.
-  Bu not yazılırken taşıma sürüyordu. **İlk iş: taşımanın bittiğini doğrula** (bölüm 5).
-- Burada denenemeyen, ilk kez gerçek taşımada görülecek yerler: gerçek https sertifikası, gerçek systemd, günlük yedek görevi.
+- v0.387: sunucu evdeki bilgisayardan kiralık sunucuya (Ubuntu 24.04) taşındı (2027-01-02, `sunucu/kurulum/tasi.ps1`).
+  Betik `BİTTİ` dedi: 5 kişi taşındı, kalıcı `sslip.io` adresi ve sertifikası alındı, ilk yedek bilgisayara indi.
+- Kullanıcının uygulamadan henüz doğrulamadıkları açık işlerde.
 
 ### Açık işler
 
 | İş | Durum |
 |----|-------|
-| Taşıma sonrası denetim | Altınlar, profil, bot, yedek klasörü, `/p` |
+| Taşıma sonrası denetim | Betik başarılı; kullanıcı Bağlan'a basınca altınlar, profil ve bot yerinde mi, ertesi gün yedek indi mi, bakılacak |
 | `/p` ile YouTube müziği | YouTube kiralık sunucu adreslerini engelleyebilir; denenmedi |
 | Klipte ve Discord yayınında sesin iki kere gitmesi (VB-CABLE, v0.383) | Ses kaymasının düzeldiği doğrulandı; çift ses için açık onay gelmedi |
-| `tasi.ps1` ekranında `System.Management.Automation.RemoteException` satırları | Zararsız: PowerShell 5.1 boş hata satırını böyle yazar. `Uzakta` içinde `ErrorRecord` için `$_.Exception.Message` yazdırılacak; taşıma bitince, derlemeli gönderimle |
 | Canlı ses dönüştürme | Kullanıcının NVIDIA ekran kartlı bilgisayarında deneme bekliyor |
 | Edgar'ın yeni ses dosyaları | Gelirse `src-tauri/src/replay/usak_ses.rs` içindeki `sesler!` listesine ve `KENDI` havuzuna eklenir |
 | `DENENECEKLER.md` | Kullanıcının kendi bilgisayarında deneyeceği maddeler |

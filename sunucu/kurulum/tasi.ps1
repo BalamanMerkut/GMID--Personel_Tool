@@ -61,7 +61,7 @@ function Tasi {
   # Yazıları ekrana geçirir, son satırları da döndürür.
   function Uzakta([string]$komut, [string]$olmazsa) {
     $eski = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    $c = @(& $Ssh @sshArg $komut 2>&1 | ForEach-Object { $s = "$_"; Write-Host "  $s"; $s })
+    $c = @(& $Ssh @sshArg $komut 2>&1 | ForEach-Object { $s = if ($_ -is [Management.Automation.ErrorRecord]) { $_.Exception.Message } else { "$_" }; Write-Host "  $s"; $s })
     $ErrorActionPreference = $eski
     if ($LASTEXITCODE -ne 0) { throw $olmazsa }
     return $c
