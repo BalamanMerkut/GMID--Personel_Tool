@@ -76,8 +76,18 @@ function Tasi {
     Write-Host 'Sunucunun şifresi sorulacak: yapıştırıp Enter''a bas (yazarken görünmez). "yes/no" sorarsa yes yaz.'
     $acikAnahtar = (Get-Content "$anahtar.pub" -Raw).Trim()
     & $Ssh @sshArg "umask 077; mkdir -p ~/.ssh; echo '$acikAnahtar' >> ~/.ssh/authorized_keys"
-    if ($LASTEXITCODE -ne 0) { throw 'Sunucuya girilemedi: IP adresini ve şifreyi kontrol edip yeniden dene' }
+    if ($LASTEXITCODE -ne 0) {
+      # Ubuntu, dışarıdan root girişinde doğru şifreyi bile varsayılan olarak kabul etmez.
+      Write-Host ''
+      Write-Host 'Şifre doğruysa sunucu dışarıdan şifreyle girişe kapalıdır. Firmanın panelindeki siyah ekrana (konsol) şunu yaz:' -ForegroundColor Yellow
+      Write-Host "  printf 'PermitRootLogin yes\nPasswordAuthentication yes\n' > /etc/ssh/sshd_config.d/00-gmid.conf; systemctl restart ssh"
+      Write-Host 'Sonra bu betiği yeniden çalıştır. Taşıma bitince bu izin kendiliğinden kapanır.'
+      throw 'Sunucuya girilemedi'
+    }
   }
+  # Anahtar çalışıyor: şifreyle giriş için geçici açılan izin kapanır (şifre deneyen robotlara karşı).
+  $null = Sessiz 'if [ -f /etc/ssh/sshd_config.d/00-gmid.conf ]; then rm -f /etc/ssh/sshd_config.d/00-gmid.conf; systemctl reload ssh || systemctl restart ssh; fi'
+  if ((Sessiz 'true') -ne 0) { throw 'Giriş anahtarı kabul edilmedi' }
   Iyi 'Bağlandı.'
 
   Adim '2/4 GMID kiralık sunucuya kuruluyor (birkaç dakika; buradaki sunucun hâlâ açık)'

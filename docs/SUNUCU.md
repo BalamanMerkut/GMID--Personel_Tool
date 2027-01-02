@@ -21,7 +21,14 @@ Sunucunun şu an çalıştığı bilgisayarda PowerShell aç, tek satır yapış
 irm https://raw.githubusercontent.com/BalamanMerkut/GMID--Personel_Tool/HEAD/sunucu/kurulum/tasi.ps1 | iex
 ```
 
-IP adresini, sonra bir kez root şifresini sorar (şifre yalnız `ssh`e yazılır). Sırası:
+IP adresini, sonra bir kez root şifresini sorar (şifre yalnız `ssh`e yazılır). Doğru şifreye "Permission denied" derse
+sunucu dışarıdan şifreyle girişe kapalıdır; firmanın panelindeki konsola yazılır (anahtar kurulunca betik geri kapatır):
+
+```
+printf 'PermitRootLogin yes\nPasswordAuthentication yes\n' > /etc/ssh/sshd_config.d/00-gmid.conf; systemctl restart ssh
+```
+
+Sırası:
 
 1. Kiralık sunucuya GMID'i kurar ve dışarıdan adresini dener. Bu sırada bilgisayardaki sunucu çalışmaya devam eder.
 2. Bilgisayardaki sunucuyu durdurur; veritabanı, resimler, klipler ve `gmid-sunucu.env` ayarları gönderilir.
