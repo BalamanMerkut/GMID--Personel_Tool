@@ -24,6 +24,7 @@ da başka özel bilgi yazılmaz.
 | Taşıma sonrası denetim | Altınlar, profil, bot, yedek klasörü, `/p` |
 | `/p` ile YouTube müziği | YouTube kiralık sunucu adreslerini engelleyebilir; denenmedi |
 | Klipte ve Discord yayınında sesin iki kere gitmesi (VB-CABLE, v0.383) | Ses kaymasının düzeldiği doğrulandı; çift ses için açık onay gelmedi |
+| `tasi.ps1` ekranında `System.Management.Automation.RemoteException` satırları | Zararsız: PowerShell 5.1 boş hata satırını böyle yazar. `Uzakta` içinde `ErrorRecord` için `$_.Exception.Message` yazdırılacak; taşıma bitince, derlemeli gönderimle |
 | Canlı ses dönüştürme | Kullanıcının NVIDIA ekran kartlı bilgisayarında deneme bekliyor |
 | Edgar'ın yeni ses dosyaları | Gelirse `src-tauri/src/replay/usak_ses.rs` içindeki `sesler!` listesine ve `KENDI` havuzuna eklenir |
 | `DENENECEKLER.md` | Kullanıcının kendi bilgisayarında deneyeceği maddeler |

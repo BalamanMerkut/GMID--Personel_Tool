@@ -86,8 +86,24 @@ fi
 
 # ---------- GMID programı ----------
 echo "==> GMID programı"
-export DEBIAN_FRONTEND=noninteractive
-command -v sqlite3 >/dev/null || { apt-get update -q; apt-get install -y -q sqlite3; }
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1
+# Yeni açılan Ubuntu kendi güncellemesini yapar ve paket kilidini tutar: bitene kadar beklenir (en çok 15 dakika).
+paket() {
+  local kayit sonuc basla=$SECONDS soylendi=""
+  kayit="$(mktemp)"
+  while :; do
+    sonuc=0
+    LC_ALL=C apt-get -q -o DPkg::Lock::Timeout=60 "$@" >"$kayit" 2>&1 </dev/null || sonuc=$?
+    if [ "$sonuc" = 0 ]; then rm -f "$kayit"; return 0; fi
+    if ! grep -qE 'Could not get lock|Unable to (lock|acquire)' "$kayit" || [ $((SECONDS - basla)) -gt 900 ]; then
+      tail -n 15 "$kayit"; rm -f "$kayit"; return "$sonuc"
+    fi
+    [ -n "$soylendi" ] || echo "Ubuntu kendi güncellemesini yapıyor; bitmesi bekleniyor (15 dakikayı bulabilir, pencereyi kapatma)…"
+    soylendi=1
+    sleep 5
+  done
+}
+command -v sqlite3 >/dev/null || { echo "Paketler kuruluyor (birkaç dakika yeni yazı gelmeyebilir)…"; paket update; paket install -y sqlite3; }
 # `.env` satırı yaz: varsa değiştir, yoksa ekle.
 ayar_yaz() {
   local g; g=$(mktemp)
@@ -154,7 +170,8 @@ if [ -n "$VERI" ]; then
   chown -R gmid:gmid /var/lib/gmid
   echo "Taşınan kişi: $(sqlite3 /var/lib/gmid/gmid.db 'SELECT count(*) FROM kullanicilar')"
 fi
-curl -fsSL "$PROGRAM_URL" -o /opt/gmid/gmid-sunucu.yeni
+# Yeni sürüm tam yayınlanırken dosya birkaç dakika eksik olabilir: yeniden denenir.
+curl -fsSL --retry 12 --retry-delay 20 --retry-all-errors "$PROGRAM_URL" -o /opt/gmid/gmid-sunucu.yeni
 chmod 755 /opt/gmid/gmid-sunucu.yeni
 mv -f /opt/gmid/gmid-sunucu.yeni /opt/gmid/gmid-sunucu
 curl -fsSL "$HAM/gmid-sunucu.service" -o /etc/systemd/system/gmid-sunucu.service
@@ -213,7 +230,7 @@ NGINX
       echo "nginx ayarı denetimden geçmedi; GMID bölümü geri alındı, sitene dokunulmadı."; nginx -t || true; exit 1
     fi
     systemctl reload nginx
-    command -v certbot >/dev/null || apt-get install -y -q certbot python3-certbot-nginx
+    command -v certbot >/dev/null || paket install -y certbot python3-certbot-nginx
     # Yalnız bu alan adının sertifikası; certbot yalnız GMID bölümüne https ekler.
     certbot --nginx -d "$ALAN" --non-interactive --agree-tos --register-unsafely-without-email --redirect
     ;;
@@ -234,16 +251,17 @@ NGINX
     systemctl reload caddy
     ;;
   "")
-    apt-get update -q; apt-get install -y -q gnupg curl ca-certificates
+    echo "Web sunucusu (Caddy) kuruluyor (birkaç dakika yeni yazı gelmeyebilir)…"
+    paket update; paket install -y gnupg curl ca-certificates
     # Caddy'nin kendi deposu; ulaşılamazsa Ubuntu'nun paketi.
     if curl -1sLf --max-time 30 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' -o /tmp/caddy.key \
       && curl -1sLf --max-time 30 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' -o /tmp/caddy.list; then
       gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg < /tmp/caddy.key
       install -m 644 /tmp/caddy.list /etc/apt/sources.list.d/caddy-stable.list
-      apt-get update -q
+      paket update
     fi
     rm -f /tmp/caddy.key /tmp/caddy.list
-    apt-get install -y -q caddy
+    paket install -y caddy
     : > /etc/caddy/Caddyfile
     for a in $ALAN $YEDEK_ALAN; do
       printf '%s {\n\tencode gzip\n\treverse_proxy 127.0.0.1:%s\n}\n\n' "$a" "$PORT" >> /etc/caddy/Caddyfile
