@@ -42,8 +42,6 @@
   import Community from "./lib/screens/Community.svelte";
   import Feed from "./lib/screens/Feed.svelte";
   import Profile from "./lib/screens/Profile.svelte";
-  import DavetOnay from "./lib/components/social/DavetOnay.svelte";
-  import { davetAc, sosyal } from "./lib/social.svelte";
   import { notify } from "./lib/toast.svelte";
   import FriendsDock from "./lib/components/social/FriendsDock.svelte";
   import BirlikteCubuk from "./lib/components/social/BirlikteCubuk.svelte";
@@ -124,11 +122,6 @@
   nav.go = (r) => navigate(r);
 
   function navigate(target: string) {
-    // Davet bağlantısı (gmid://…): ekran değişmez, onay penceresi açılır.
-    if (target.startsWith("gmid://")) {
-      if (!davetAc(target)) notify("Bu davet bağlantısı geçersiz", "info");
-      return;
-    }
     // Ses & Mikrofon Ayarlar'a taşındı; eski bağlantılar oraya gider.
     if (target === "audio") target = "settings/ses";
     if (target === "ara") {
@@ -345,7 +338,6 @@
 
   <!-- Steam'deki gibi: arkadaş listesi ve sohbet her ekranda sağ altta. -->
   <FriendsDock />
-  {#if sosyal.davet && revealed}<DavetOnay davet={sosyal.davet} />{/if}
   <!-- Birlikte dinleme: kiminle dinlediğin / yayındaysan kaç kişinin dinlediği. -->
   <BirlikteCubuk />
   <OdaPanel />
@@ -367,7 +359,7 @@
   <SagMenu />
 
   {#if revealed && kurtarma}<KurtarmaKarti yedek={kurtarma.yedek} onkapat={() => (kurtarma = null)} />
-  {:else if revealed && route === "home" && !sosyal.davet}<YenilikKarti onnavigate={navigate} />{/if}
+  {:else if revealed && route === "home"}<YenilikKarti onnavigate={navigate} />{/if}
 
   {#if showSplash}
     <Splash onleave={() => (revealed = true)} ondone={() => (showSplash = false)} />

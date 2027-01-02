@@ -302,7 +302,7 @@ echo
 if [ -n "$ADRES" ]; then
   echo "TAMAM $ADRES"
 elif [ -n "$YEDEK_ALAN" ]; then
-  echo "GECICI Kalıcı adres alınamadı; Cloudflare'in geçici adresi kullanılıyor (Discord'daki karttan Bağlan)."
+  echo "GECICI Kalıcı adres alınamadı; Cloudflare'in geçici adresi kullanılıyor (GMID Tool bu adrese bağlanmaz)."
 else
   echo "GMID çalışıyor; https birkaç dakika içinde hazır olur: https://$ALAN/saglik"
 fi

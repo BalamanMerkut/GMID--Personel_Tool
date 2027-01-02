@@ -6,12 +6,11 @@
   import logo from "../../assets/gmid-logo.webp";
   import Neler, { type Nel } from "../components/Neler.svelte";
   import Icon from "../Icon.svelte";
-  import DavetKutusu from "../components/social/DavetKutusu.svelte";
   import Avatar from "../components/social/Avatar.svelte";
   import SunucuYok from "../components/social/SunucuYok.svelte";
   import { once } from "../components/social/metin";
-  import { community, joinDiscord } from "../community.svelte";
-  import { arkadasEkle, arkadasSil, girisYap, istek, profilGoster, sohbetAc, sosyal, type Kisi } from "../social.svelte";
+  import { community, discordlaGir, joinDiscord } from "../community.svelte";
+  import { arkadasEkle, arkadasSil, istek, profilGoster, sohbetAc, sosyal, type Kisi } from "../social.svelte";
   import { notify } from "../toast.svelte";
 
   let kisiler = $state<Kisi[]>([]);
@@ -29,12 +28,7 @@
   }
 
   async function giris() {
-    try {
-      await girisYap();
-      await yukle();
-    } catch (e) {
-      hata(e);
-    }
+    if (await discordlaGir()) await yukle();
   }
 
   /** Arkadaşlık durumu arkadaş listesinden (anlık güncel). */
@@ -105,11 +99,6 @@
   </section>
 
   {#if !sosyal.anahtar}
-    <section class="panel davet">
-      <h3 class="h2"><Icon name="link" />Arkadaşın mı çağırdı?</h3>
-      <p class="sub">Discord'daki <b>Malikâneye bağlan</b> kartında <b>Bağlan</b>'a bas: tarayıcıda açılan sayfa GMID Tool'u kendisi açar, ayrıca giriş yapman gerekmez.<Bilgi>Açılmazsa sana gelen bağlantıyı buraya yapıştır.</Bilgi></p>
-      <DavetKutusu />
-    </section>
     <section class="panel bilgi">
       <h3 class="h2"><Icon name="sparkle" />Giriş yapınca neler var?</h3>
       <div class="neler-yer"><Neler liste={NELER} /></div>
@@ -165,8 +154,6 @@
   .ust-baslik { font-size: 12px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); }
   h2 { margin: 0; font-family: var(--f-display); font-size: 28px; }
   p { margin: 0; color: var(--muted); line-height: 1.55; max-width: 560px; }
-  .davet { display: flex; flex-direction: column; gap: 12px; }
-  .davet h3, .davet p { margin: 0; }
   .hero-dugmeler { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
   .btn.discord { background: #5865f2; border-color: #5865f2; color: #fff; }
   .btn.discord:hover { background: #4752c4; }

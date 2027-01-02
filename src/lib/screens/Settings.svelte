@@ -64,7 +64,7 @@
       { id: "bildirimler", label: "Bildirimler", keys: "bildirim ses uyarı hatırlatıcı windows sayaç indirme bitti kart gösterge osd" },
     ] },
     { label: "Hesap ve paylaşım", alt: "Discord girişi, neyi kim görür", icon: "users", bolum: [
-      { id: "topluluk", label: "Hesap", keys: "topluluk discord giriş hesap paylaşım profil arkadaş sosyal akış gizlilik çıkış davet sunucu" },
+      { id: "topluluk", label: "Hesap", keys: "topluluk discord giriş hesap paylaşım profil arkadaş sosyal akış gizlilik çıkış sunucu" },
     ] },
     { label: "Ses ve mikrofon", alt: "Cihazlar, sesle yazma, uşak", icon: "mic", bolum: [
       { id: "ses", label: "Cihazlar", keys: "mikrofon kilit seviye kulaklık hoparlör cihaz varsayılan uygulama ses düzeyi karıştırıcı" },

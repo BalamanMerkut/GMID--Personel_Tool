@@ -69,7 +69,7 @@ pub struct Sunucu {
     pub dinleme: dinle::Odalar,
     /// Dinleme odaları 2.0 (bellekte).
     pub odalar: oda::Odalar,
-    /// Dışarı açma (Cloudflare tüneli) ve davet kodları.
+    /// Dışarıdan ulaşılan adres (kalıcı ya da Cloudflare tüneli).
     pub tunel: tunel::Tunel,
     /// "Bu akşam ne oynasak / ne izlesek" oylamaları (bellekte).
     pub secimler: sec::Secimler,
@@ -113,10 +113,7 @@ pub fn uygulama(s: Arc<Sunucu>) -> Router {
     Router::new()
         .route("/", get(sayfa::ana))
         .route("/indir", get(sayfa::indir))
-        .route("/baglan", get(sayfa::baglan))
         .route("/saglik", get(api::saglik))
-        .route("/api/davet", post(tunel::davet))
-        .route("/api/davet/kim", post(tunel::davet_kimin))
         .route("/api/tunel", get(tunel::durum).post(tunel::ayarla))
         .route("/api/guncelle", post(guncelle::iste))
         .route("/api/acilis", get(acilis::durum).post(acilis::ayarla))
@@ -761,32 +758,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn davet_kimin_oldugunu_soyler_ve_diger_oturumlar_kapanir() {
+    async fn diger_oturumlar_kapanir() {
         let s = sunucu();
         let ali = db::Kullanici {
             id: "1".into(),
             ad: "Ali".into(),
             avatar: None,
         };
-        let yolla = |yol: &str, kod: &str| {
-            Request::post(yol)
-                .header("content-type", "application/json")
-                .body(Body::from(serde_json::json!({ "kod": kod }).to_string()))
-                .unwrap()
-        };
-        let kod = s.tunel.davet_yaz(ali.clone(), db::simdi()).unwrap();
-        // Bakmak kodu harcamaz.
-        for _ in 0..2 {
-            let (d, v) = iste(&s, yolla("/api/davet/kim", &kod)).await;
-            assert_eq!(
-                (d, &v["kullanici"]["ad"]),
-                (StatusCode::OK, &serde_json::json!("Ali"))
-            );
-        }
-        let (d, _) = iste(&s, yolla("/api/davet/kim", "yok")).await;
-        assert_eq!(d, StatusCode::FORBIDDEN);
-        let (_, v) = iste(&s, yolla("/api/davet", &kod)).await;
-        let benim = v["anahtar"].as_str().unwrap().to_string();
+        let benim = s.db().giris(&ali).unwrap();
         // Aynı hesapla başka yerde açılmış iki oturum daha ve başka bir kişi.
         let baska = s.db().giris(&ali).unwrap();
         s.db().giris(&ali).unwrap();
@@ -800,7 +779,6 @@ mod tests {
             .unwrap();
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         s.durum.kaydol("1", tx);
-        let acikta = s.tunel.davet_yaz(ali.clone(), db::simdi()).unwrap();
         let yetkili = |r: axum::http::request::Builder| {
             r.header("authorization", format!("Bearer {benim}"))
                 .body(Body::empty())
@@ -811,9 +789,6 @@ mod tests {
         let (_, v) = iste(&s, yetkili(Request::post("/api/cikis/diger"))).await;
         assert_eq!(v["kapanan"], 2);
         assert_eq!(rx.try_recv().unwrap(), durum::KES);
-        // Ortada kalan davet de artık geçmez.
-        let (d, _) = iste(&s, yolla("/api/davet", &acikta)).await;
-        assert_eq!(d, StatusCode::FORBIDDEN);
         let (d, v) = iste(&s, yetkili(Request::get("/api/ben"))).await;
         assert_eq!((d, &v["acik"]), (StatusCode::OK, &serde_json::json!(1)));
         assert!(s.oturum(&baska).is_none() && s.oturum(&veli).is_some());

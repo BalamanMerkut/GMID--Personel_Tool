@@ -94,15 +94,13 @@ pub async fn ben(State(s): State<Arc<Sunucu>>, h: HeaderMap) -> Sonuc {
     ))
 }
 
-/// POST /api/cikis/diger: hesabın bu bilgisayar dışındaki oturumları kapanır (davet bağlantısı başkasının eline
-/// geçtiyse onun hesabıyla giren de çıkar). Canlı bağlantılar da hemen kesilir.
+/// POST /api/cikis/diger: hesabın bu bilgisayar dışındaki oturumları kapanır. Canlı bağlantılar da hemen kesilir.
 pub async fn digerlerinden_cikis(State(s): State<Arc<Sunucu>>, h: HeaderMap) -> Sonuc {
     let k = kim(&s, &h)?;
     let n = s
         .db()
         .digerlerini_kapat(&k.id, anahtar(&h).unwrap_or_default())
         .map_err(|e| hata(StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    s.tunel.davetleri_sil(&k.id);
     s.durum.baglantilari_kes(&k.id);
     eprintln!("Diğer oturumlar kapatıldı: {} ({n})", k.ad);
     Ok(Json(json!({ "kapanan": n })))

@@ -5,18 +5,10 @@
   import Icon from "../Icon.svelte";
   import type { IconName } from "../icons";
   import { nav } from "../player.svelte";
-  import { girisYap, sosyal } from "../social.svelte";
-  import { notify } from "../toast.svelte";
+  import { discordlaGir } from "../community.svelte";
+  import { sosyal } from "../social.svelte";
 
   let { simge, baslik, aciklama, ozellikler = [] }: { simge: IconName; baslik: string; aciklama: string; ozellikler?: string[] } = $props();
-
-  async function gir() {
-    try {
-      await girisYap();
-    } catch (e) {
-      notify(String((e as Error).message ?? e), "users");
-    }
-  }
 </script>
 
 <section class="kapi-giris">
@@ -47,7 +39,7 @@
     </ul>
   {/if}
   <div class="dugmeler">
-    <button class="btn" disabled={sosyal.giriliyor} onclick={gir}><Icon name="discord" size={16} />{sosyal.giriliyor ? "Kapı açılıyor…" : "Discord ile giriş yap"}</button>
+    <button class="btn" disabled={sosyal.giriliyor} onclick={() => void discordlaGir()}><Icon name="discord" size={16} />{sosyal.giriliyor ? "Kapı açılıyor…" : "Discord ile giriş yap"}</button>
     <button class="btn ghost" onclick={() => nav.go("social")}><Icon name="users" size={16} />Üyeler</button>
   </div>
   <small class="sub">Yalnız Discord adın ve profil resmin kullanılır; şifren GMID'e gelmez.</small>

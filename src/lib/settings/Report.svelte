@@ -5,7 +5,7 @@
   import { api } from "../api";
   import { community, joinDiscord } from "../community.svelte";
   import Icon from "../Icon.svelte";
-  import { gecici, istek, sosyal } from "../social.svelte";
+  import { istek, sosyal } from "../social.svelte";
   import { notify } from "../toast.svelte";
 
   let text = $state("");
@@ -72,7 +72,7 @@
     <p class="sub small">
       Bir şey bozulduysa ne olduğunu ve o sırada ne yaptığını kısaca yaz.
       {sosyal.anahtar
-        ? `Yazdığın, sürüm, Windows bilgisi ve seçersen günlüğün son satırları ${gecici(sosyal.sunucu) ? "bağlı olduğun arkadaşının" : "bağlı olduğun"} GMID sunucusunun yöneticisine gider.`
+        ? `Yazdığın, sürüm, Windows bilgisi ve seçersen günlüğün son satırları GMID sunucusunun yöneticisine gider.`
         : "Sürüm, Windows bilgisi ve günlük dosyası tek bir zip'e konur."} Windows kullanıcı klasörünün yolu gizlenir.
     </p>
     <textarea bind:value={text} rows="3" placeholder="Ör. Oyun paneli açılınca oyun küçülüyor (VALORANT, kenarlıksız)…"></textarea>

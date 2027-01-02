@@ -108,6 +108,14 @@ jobs:
             src-tauri
             sunucu
 
+      # Uygulama açılınca bu adrese bağlanır. Depo herkese açık olduğu için adres burada değil, GitHub sırrında durur.
+      - name: Sunucu adresi tanımlı mı
+        if: github.event_name == 'push'
+        shell: pwsh
+        env:
+          VITE_GMID_SUNUCU: ${{ secrets.GMID_SUNUCU }}
+        run: if ($env:VITE_GMID_SUNUCU -notmatch '^https://[a-z0-9.-]+$') { throw 'GMID_SUNUCU sırrı eksik ya da https adresi değil' }
+
       - run: npm ci
       - name: Clippy (Windows'a özel kod)
         working-directory: src-tauri
@@ -117,6 +125,7 @@ jobs:
         env:
           # Uygulama kendi derleme numarasını bilir; daha yenisi yayınlanınca güncellemeyi önerir.
           GMID_BUILD: ${{ github.run_number }}
+          VITE_GMID_SUNUCU: ${{ secrets.GMID_SUNUCU }}
 
       - name: GMID sunucusu (Windows; botu kendi bilgisayarında denemek için)
         working-directory: sunucu

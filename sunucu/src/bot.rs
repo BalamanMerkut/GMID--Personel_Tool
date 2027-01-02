@@ -228,8 +228,8 @@ enum Is {
     Duello(Value),
     /// `/slot` ya da kartındaki "Yine çevir" (etkileşimin tamamı).
     Slot(Value),
-    /// `/davet` ya da kartındaki "Bağlan" (etkileşimin tamamı).
-    Davet(Value),
+    /// Kaldırılan "Malikâneye bağlan" kartındaki "Bağlan" (etkileşimin tamamı).
+    EskiDavet(Value),
     /// Masa kartındaki "Masaya otur".
     MasaDugmesi(Value),
     /// `/blackjack` ya da kartındaki düğmeler (etkileşimin tamamı).
@@ -557,11 +557,8 @@ impl Durum {
             {
                 isler.push(Is::Slot(d.clone()));
             }
-            "INTERACTION_CREATE"
-                if (d["type"] == 2 && d["data"]["name"] == "davet")
-                    || (d["type"] == 3 && davet::dugme_mi(d)) =>
-            {
-                isler.push(Is::Davet(d.clone()));
+            "INTERACTION_CREATE" if d["type"] == 3 && davet::dugme_mi(d) => {
+                isler.push(Is::EskiDavet(d.clone()));
             }
             "INTERACTION_CREATE" if d["type"] == 3 && masa_karti::dugme_mi(d) => {
                 isler.push(Is::MasaDugmesi(d.clone()));
@@ -1237,7 +1234,6 @@ fn tum_komutlar() -> Vec<Value> {
         bakiye::komut(),
         malikane::komut(),
         slot::komut(),
-        davet::komut(),
         blackjack::komut(),
         profil::komut(),
         istatistik::komut(),
@@ -1446,7 +1442,7 @@ impl Bot {
             } => self.karsilama(&kanal, &uye, &ad, resim, sira),
             Is::Malikane(d) => self.malikane(&d),
             Is::Slot(d) => self.slot(&d),
-            Is::Davet(d) => self.davet(&d),
+            Is::EskiDavet(d) => self.eski_davet_karti(&d),
             Is::MasaDugmesi(d) => self.masa_dugmesi(&d),
             Is::Blackjack(d) => self.blackjack(&d),
             Is::Profil(d) => self.profil(&d),

@@ -32,7 +32,7 @@ export const SCREENS: Screen[] = [
   e("videos", "İndirici", "download", "Bağlantıyı yapıştır, kaliteyi seç, indir.", "video indirici indir youtube tiktok instagram twitter mp3 indir şarkı indir müzik indir link bağlantı download tarayıcı eklentisi eklenti chrome opera uzantı"),
   e("football", "Futbol", "trophy", "Canlı skor, goller, puan durumu.", "futbol kulübü maç süper lig şampiyonlar ligi skor gol puan durumu fenerbahçe galatasaray beşiktaş trabzonspor fikstür milli takım türkiye euro uluslar ligi"),
   e("feed", "Akış", "flame", "Arkadaşların ne oynuyor, ne izliyor; dinleme odaları ve turnuvalar.", "sosyal şömine başı paylaş gönderi beğeni yorum anket birlikte izle birlikte dinle dinleme odası turnuva oyun gecesi oyuncu ara lfg takım arkadaşı"),
-  e("social", "Üyeler", "users", "Malikânedeki herkes; arkadaş ekle, Discord'a katıl.", "topluluk arkadaş arkadaş ekle arkadaşlar mesaj sohbet discord katıl giriş yap davet"),
+  e("social", "Üyeler", "users", "Malikânedeki herkes; arkadaş ekle, Discord'a katıl.", "topluluk arkadaş arkadaş ekle arkadaşlar mesaj sohbet discord katıl giriş yap"),
   e("profile", "Profilim", "user", "Senin sayfan: vitrinler, rozetler, son etkinlik.", "profil hesabım seviye rozet vitrin ortak oyunlar"),
   e("salon", "Altın Salonu", "coin", "Altın topla, oyna: slot, blackjack, rulet, okey, 101, tavla, poker, emlak.", "oyun masası oyun masaları casino kumar altın masa oyunu şans oyunları oyna"),
   e("fun", "Çark ve Kura", "wheel", "Çark çevir, kura çek, takım böl, zar at.", "çark ve çekiliş çark çevir kura çek çekiliş takım kur takımlara böl zar at yazı tura rastgele seç eleme kupa"),

@@ -9,7 +9,8 @@
   import { nav } from "../../player.svelte";
   import { kalanOy, OY_HAKKI, sec, SEC_AD, secAc, secBaslat, secBitir, secCik, secKapat, secKatil, secOy, katildimMi, acanAdi, type Aday } from "../../sec.svelte";
   import { effectiveQuality, settings } from "../../settings.svelte";
-  import { girisYap, sosyal, type Kisi } from "../../social.svelte";
+  import { discordlaGir } from "../../community.svelte";
+  import { sosyal, type Kisi } from "../../social.svelte";
   import { notify } from "../../toast.svelte";
   import Avatar from "./Avatar.svelte";
   import Cover from "./Cover.svelte";
@@ -105,7 +106,7 @@
       <div class="govde">
         {#if !sosyal.ben}
           <div class="bos"><Icon name="users" size={34} /><b>Önce giriş yap</b><span>Arkadaşlarını görebilmek için Discord hesabın gerekiyor.</span>
-            <button class="btn" disabled={sosyal.giriliyor} onclick={() => void girisYap().catch((e) => notify(e instanceof Error ? e.message : String(e), "info"))}><Icon name="discord" size={16} />Discord ile giriş yap</button></div>
+            <button class="btn" disabled={sosyal.giriliyor} onclick={() => void discordlaGir()}><Icon name="discord" size={16} />Discord ile giriş yap</button></div>
         {:else if !arkadaslar.length}
           <div class="bos"><Icon name="users" size={34} /><b>Henüz arkadaşın yok</b><span>Üyeler'den birini ekle, sonra birlikte seçin.</span>
             <button class="btn" onclick={() => (secKapat(), nav.go("social"))}><Icon name="plus" size={16} />Arkadaş ekle</button></div>

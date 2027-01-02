@@ -11,7 +11,8 @@ import { notify } from "./toast.svelte";
 import { nav } from "./player.svelte";
 import type { Game, Review, Title } from "./types";
 
-export const VARSAYILAN_SUNUCU = "https://gmid.molayazilim.com.tr";
+/** GMID sunucusu. Adres depoda yazmaz: derlemede `VITE_GMID_SUNUCU` ile gelir, yoksa bu bilgisayardaki sunucu denenir. */
+const SUNUCU_ADRESI = (import.meta.env.VITE_GMID_SUNUCU as string | undefined)?.trim().replace(/\/+$/, "") || "http://127.0.0.1:8780";
 
 export interface Kisi {
   id: string;
@@ -165,56 +166,10 @@ export interface Konusma {
 
 const ANAHTAR = "social.token";
 const BEN = "social.me";
-const SUNUCU = "social.server";
+/** v0.388 öncesi davetle bağlanılan adres; artık kullanılmaz, açılışta silinir. */
+const ESKI_ADRES = "social.server";
 const PAYLAS = "social.share";
 const OYUN_HABERI = "social.notifyGames";
-
-/** Arkadaşının sunucusuna davet: adres ve (varsa) tek kullanımlık giriş kodu. */
-export interface Davet {
-  adres: string;
-  kod: string | null;
-  /** Bağlanınca gidilecek masa: "tavla-5" (Discord'daki masa kartından gelindi). */
-  masa: string | null;
-}
-
-/** Uygulamanın konuşmasına izin verilen adresler (tauri.conf.json'daki güvenlik kuralıyla aynı). */
-export function adresUygun(a: string): boolean {
-  return (
-    a === VARSAYILAN_SUNUCU ||
-    /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(a) ||
-    kalici(a) ||
-    /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(a)
-  );
-}
-export const gecici = (a: string) => a.endsWith(".trycloudflare.com");
-/** Kiralık sunucunun değişmeyen adresi: IP'sinden ücretsiz ad (`1-2-3-4.sslip.io`; sunucu/kurulum/kur.sh verir). */
-export const kalici = (a: string) => /^https:\/\/\d{1,3}(-\d{1,3}){3}\.(sslip|nip)\.io$/.test(a);
-
-/** `gmid://baglan?u=…&k=…`, `https://….trycloudflare.com/baglan#k=…` ya da yalnız adres. */
-export function davetCoz(metin: string): Davet | null {
-  try {
-    const u = new URL(metin.trim());
-    const p = new URLSearchParams(u.protocol === "gmid:" ? u.search : u.hash.slice(1));
-    const adres = u.protocol === "gmid:" ? (p.get("u") ?? "") : u.origin;
-    const kod = p.get("k");
-    if (!adresUygun(adres) || (kod !== null && !/^[0-9a-f]{64}$/.test(kod))) return null;
-    const m = p.get("m") ?? "";
-    return { adres, kod, masa: /^(okey(?:101)?|tavla|rulet|emlak|bjmasa|kazik|satranc|dama|poker)-\d{1,9}$/.test(m) ? m : null };
-  } catch {
-    return null;
-  }
-}
-
-/** Zaten bu sunucuya bağlıyız: masaya sormadan gidilir (sunucunun kendi bilgisayarı ona yerel adresle bağlanır). */
-const zatenBagli = (d: Davet) => !!sosyal.anahtar && sosyal.bagli && (sosyal.sunucu === d.adres || /^http:\/\/(127\.|localhost)/.test(sosyal.sunucu));
-
-/** Davet bağlantısını açar: zaten bağlıysa masaya gider, değilse onay penceresi çıkar. Geçersizse `false`. */
-export function davetAc(metin: string): boolean {
-  const d = davetCoz(metin);
-  if (d?.masa && zatenBagli(d)) nav.go(`salon:${d.masa}`);
-  else if (d) sosyal.davet = d;
-  return !!d;
-}
 
 export async function oyunHaberiDegistir(v: boolean) {
   sosyal.oyunHaberi = v;
@@ -222,7 +177,7 @@ export async function oyunHaberiDegistir(v: boolean) {
 }
 
 export const sosyal = $state({
-  sunucu: VARSAYILAN_SUNUCU,
+  sunucu: SUNUCU_ADRESI,
   anahtar: null as string | null,
   ben: null as Kisi | null,
   bagli: false,
@@ -232,8 +187,6 @@ export const sosyal = $state({
   donus: 0,
   /** Yeni sorun raporu geldikçe artar (yönetici). */
   raporSurum: 0,
-  /** Onay bekleyen davet (arkadaşının sunucusu). */
-  davet: null as Davet | null,
   giriliyor: false,
   /** Çevrim içi olanlar (kimlik → kişi). */
   cevrimici: {} as Record<string, Kisi>,
@@ -403,6 +356,15 @@ export async function istek<T>(yontem: string, yol: string, govde?: unknown): Pr
   return v as T;
 }
 
+/** GMID penceresini öne getirir (Discord'dan gelindi). */
+async function oneGetir() {
+  if (!inTauri) return;
+  const { getCurrentWindow } = await import("@tauri-apps/api/window");
+  const w = getCurrentWindow();
+  await w.unminimize().catch(() => {});
+  await w.setFocus().catch(() => {});
+}
+
 /** Oyunu bu masayla açar (Altın Salonu ekranında değilsen oraya geçer). */
 export const masayaGit = (oyun: string, id: number) => nav.go(`salon:${oyun}-${id}`);
 
@@ -472,8 +434,6 @@ let yeniden: ReturnType<typeof setTimeout> | undefined;
 let bekleme = 2000;
 /** Son bağlanıştan beri kopma oldu mu (geri gelince ekranlar yenilensin). */
 let koptuMu = false;
-/** "Arkadaşının sunucusuna ulaşılamıyor" bu kopuşta söylendi mi. */
-let kopukSoylendi = false;
 let calisiyor = false;
 let sonOyun: string | null | undefined;
 
@@ -506,7 +466,6 @@ function baglan() {
   }, 10_000);
   w.onopen = () => {
     sosyal.ulasilamiyor = false;
-    kopukSoylendi = false;
     w.send(JSON.stringify({ tip: "merhaba", anahtar: sosyal.anahtar }));
     sosyal.bagli = true;
     bekleme = 2000;
@@ -610,6 +569,12 @@ function baglan() {
         disaridaysaGoster(ikon, "GMID", yazi);
         break;
       }
+      // Discord'daki masa kartında "Masaya otur"a basıldı.
+      case "masaya":
+        if (!/^(okey(?:101)?|tavla|rulet|emlak|bjmasa|kazik|satranc|dama|poker)$/.test(String(v.oyun)) || !Number.isInteger(v.masa)) break;
+        void oneGetir();
+        masayaGit(String(v.oyun), Number(v.masa));
+        break;
       case "sira": {
         const h = siraHaberi(v);
         if (!h) break;
@@ -646,11 +611,8 @@ function baglan() {
       clearTimeout(yeniden);
       yeniden = setTimeout(baglan, bekleme);
       bekleme = Math.min(bekleme * 2, 60_000);
-      // Üçüncü denemeden sonra bir kez söylenir (kısa kopmalarda değil).
-      if (bekleme >= 16_000 && !kopukSoylendi) {
-        sosyal.ulasilamiyor = kopukSoylendi = true;
-        if (gecici(sosyal.sunucu)) notify("Arkadaşının sunucusuna ulaşılamıyor. Kapalı olabilir ya da adresi değişti: Discord'daki karttan yeniden Bağlan'a bas", "info");
-      }
+      // Üçüncü denemeden sonra (kısa kopmalarda değil).
+      if (bekleme >= 16_000) sosyal.ulasilamiyor = true;
     }
   };
   w.onclose = koptu;
@@ -801,7 +763,7 @@ export async function girisYap(): Promise<void> {
       throw new Error(
         sosyal.sunucu.startsWith("http://")
           ? "Bu bilgisayardaki GMID sunucusuna ulaşılamadı: sunucu penceresi açık mı?"
-          : "GMID sunucusuna ulaşılamadı. Arkadaşının sunucusuna bağlanacaksan Discord'daki davet kartından Bağlan'a bas",
+          : "GMID sunucusuna ulaşılamadı. İnternetini denetle, birazdan yeniden dene",
       );
     });
     await oturumAc(v);
@@ -819,19 +781,6 @@ async function oturumAc(v: { anahtar: string; kullanici: Kisi }) {
   baslat();
 }
 
-/** Kodlu davet kimin hesabını açar (kod harcanmaz). Öğrenilemezse (eski sunucu, bağlantı yok) `null`. */
-export async function davetKimin(d: Davet): Promise<Kisi | null> {
-  if (!d.kod) return null;
-  const r = await fetch(`${d.adres}/api/davet/kim`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ kod: d.kod }),
-    signal: AbortSignal.timeout(10_000),
-  }).catch(() => null);
-  const v = r?.ok ? await r.json().catch(() => null) : null;
-  return (v?.kullanici as Kisi | undefined) ?? null;
-}
-
 /** Hesabı bu bilgisayar dışında her yerde kapatır; kaç yerde kapandığını döner. */
 export async function digerlerindenCik(): Promise<number> {
   const { kapanan } = await istek<{ kapanan: number }>("POST", "/api/cikis/diger");
@@ -839,30 +788,6 @@ export async function digerlerindenCik(): Promise<number> {
   // Başkası bu hesaba kendi oyunlarını yazmış olabilir: profil bu bilgisayardakiyle yenilenir.
   esitle(1500);
   return kapanan;
-}
-
-/** Davetle bağlan: kod varsa onunla, yoksa Discord'la girilir. Eski sunucudaki oturum ancak yenisi açılınca kapanır. */
-export async function davetleBaglan(d: Davet): Promise<void> {
-  if (!d.kod) {
-    const h = sunucuDegistir(d.adres);
-    if (h) throw new Error(h);
-    if (!sosyal.anahtar) await girisYap();
-    return;
-  }
-  const r = await fetch(`${d.adres}/api/davet`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ kod: d.kod }),
-  }).catch(() => {
-    throw new Error("Sunucuya ulaşılamadı. Kapalı olabilir; Discord'daki karttan yeniden Bağlan'a bas");
-  });
-  const v = await r.json().catch(() => ({}));
-  if (!r.ok || !v.anahtar) throw new Error(v.hata ?? "Sunucuya ulaşılamadı; Discord'daki karttan yeniden Bağlan'a bas");
-  const h = sunucuDegistir(d.adres);
-  if (h) throw new Error(h);
-  // Aynı adrese yeniden bağlanılıyorsa adres değişmez, eski oturum burada kapanır.
-  if (sosyal.anahtar) cikis(true);
-  await oturumAc(v);
 }
 
 export function cikis(sunucuya = true) {
@@ -936,21 +861,10 @@ function baslat() {
   }
 }
 
-/** Gelişmiş: başka bir GMID sunucusuna bağlan (ör. botu kendi bilgisayarında denerken
- * http://127.0.0.1:8780). Boş bırakılırsa varsayılan sunucuya döner. Oturum kapanır. */
-export function sunucuDegistir(adres: string): string | null {
-  const a = adres.trim().replace(/\/+$/, "") || VARSAYILAN_SUNUCU;
-  if (!adresUygun(a)) return "Bu adrese bağlanılamaz. Discord'daki karttan Bağlan'a basman yeterli; adresi elle yazman gerekmez";
-  if (a === sosyal.sunucu) return null;
-  cikis(true);
-  sosyal.sunucu = a;
-  void setJson(SUNUCU, a === VARSAYILAN_SUNUCU ? null : a);
-  return null;
-}
-
 /** Uygulama açılışında bir kez: kayıtlı oturum varsa bağlanır. */
 export function sosyalBaslat() {
-  sosyal.sunucu = getJson<string>(SUNUCU, VARSAYILAN_SUNUCU) || VARSAYILAN_SUNUCU;
+  // Eski adresteki oturum yeni sunucuda da geçerli (veritabanı birlikte taşındı): yeniden giriş gerekmez.
+  if (getJson<string | null>(ESKI_ADRES, null)) void setJson(ESKI_ADRES, null);
   sosyal.anahtar = getJson<string | null>(ANAHTAR, null);
   sosyal.ben = getJson<Kisi | null>(BEN, null);
   sosyal.paylas = { ...sosyal.paylas, ...getJson<Partial<Paylasim>>(PAYLAS, {}) };

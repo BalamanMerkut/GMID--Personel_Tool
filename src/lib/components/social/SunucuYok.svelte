@@ -3,17 +3,14 @@
   // GMID sunucusuna ulaşılamayınca topluluk ekranlarında: ışıkları sönük malikâne, sebebi ve "Yeniden dene".
   // Ulaşılıyorsa hiçbir şey çizmez. `buyuk`: ekranda gösterilecek başka bir şey yokken ortada durur.
   import Icon from "../../Icon.svelte";
-  import { community, joinDiscord } from "../../community.svelte";
-  import { gecici, sosyal, yenidenBaglan } from "../../social.svelte";
+  import { sosyal, yenidenBaglan } from "../../social.svelte";
 
   let { buyuk = false }: { buyuk?: boolean } = $props();
   const yerel = $derived(/^http:\/\/(127\.0\.0\.1|localhost)/.test(sosyal.sunucu));
   const yazi = $derived(
     yerel
       ? "Bu bilgisayardaki GMID sunucusu kapalı görünüyor. Açınca burası kendiliğinden gelir."
-      : gecici(sosyal.sunucu)
-        ? "Arkadaşının bilgisayarı kapalı olabilir. Açıldığı hâlde gelmezse Discord'daki karttan yeniden Bağlan'a bas."
-        : "GMID sunucusuna ulaşılamıyor. Geri gelince burası kendiliğinden yenilenir.",
+      : "GMID sunucusuna ulaşılamıyor. Geri gelince burası kendiliğinden yenilenir.",
   );
   let deniyor = $state(false);
   function dene() {
@@ -38,7 +35,6 @@
     <div class="yazi"><b>Malikânenin ışıkları sönük</b><span class="sub">{yazi}</span></div>
     <div class="dugmeler">
       <button class="btn ghost sm" disabled={deniyor} onclick={dene}><Icon name="refresh" size={15} />{deniyor ? "Deneniyor…" : "Yeniden dene"}</button>
-      {#if gecici(sosyal.sunucu) && community.discord}<button class="btn ghost sm" onclick={joinDiscord}><Icon name="discord" size={15} />Discord'u aç</button>{/if}
     </div>
   </section>
 {/if}

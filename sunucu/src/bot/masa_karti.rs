@@ -1,17 +1,20 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 //! Altın Salonu masasını Discord'da duyurma. Masada oturan "Discord'da duyur"a basınca `#oyuncu-ara` kanalına
-//! koltukları gösteren bir kart düşer (masa başına tek kart, kendiliğinden atılmaz). "Masaya otur"a basana, daveti
-//! de içeren kişiye özel bağlantı verilir: GMID Tool açılır, gerekiyorsa bağlanır ve masaya gider.
+//! koltukları gösteren bir kart düşer (masa başına tek kart, kendiliğinden atılmaz). "Masaya otur"a basanın açık
+//! GMID Tool'u doğruca masaya gider (bağlantı ve adres gösterilmez); kapalıysa açılıp bağlanınca gider.
 //! Biri oturunca ya da kalkınca kart güncellenir; masa dolunca soluklaşır ve 10 dakika sonra, masa kapanınca hemen silinir.
 
 use super::{lfg, lobi, Bot, BOT};
 use crate::db::{simdi, Db};
 use serde_json::{json, Value};
-use std::sync::{Arc, Mutex};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 const ARALIK: Duration = Duration::from_secs(10);
 const DOLU_MS: i64 = 10 * 60_000;
+/// GMID Tool'u kapalıyken basan kişi bu süre içinde açarsa masaya gider.
+const BEKLE_MS: i64 = 10 * 60_000;
 const DUGME: &str = "masa:git:";
 const RESIM: &str = "masa.png";
 
@@ -329,7 +332,7 @@ impl Bot {
         }
     }
 
-    /// "Masaya otur": yalnız basanın gördüğü bağlantı.
+    /// "Masaya otur": basanın GMID Tool'u masaya gider, yanıtı yalnız o görür.
     pub(super) fn masa_dugmesi(&self, d: &Value) {
         let (Some(id), Some(token), Some((oyun, no))) =
             (d["id"].as_str(), d["token"].as_str(), dugme(d))
@@ -340,24 +343,51 @@ impl Bot {
         let govde = match m {
             None => lfg::gizli("Bu masa kapandı, efendim."),
             Some(m) if !acik_mi(&m) => lfg::gizli("Masa az önce doldu, efendim."),
-            Some(_) => match self.davet_adresi(&d["member"]["user"]) {
-                Err(e) => e,
-                Ok(url) => baglanti_karti(&format!("{url}&m={oyun}-{no}")),
+            Some(_) => match d["member"]["user"]["id"].as_str() {
+                Some(kisi) => lfg::gizli(self.masaya_gotur(kisi, oyun, no)),
+                None => return,
             },
         };
         let yol = format!("/interactions/{id}/{token}/callback");
         if let Err(e) = self.rest.iste("POST", &yol, Some(&govde)) {
-            eprintln!("[bot] Masa bağlantısı gönderilemedi: {e}");
+            eprintln!("[bot] Masa yanıtı gönderilemedi: {e}");
         }
+    }
+
+    fn masaya_gotur(&self, kisi: &str, oyun: &str, no: i64) -> &'static str {
+        if self.s.durum.kisi(kisi).is_some() {
+            self.s.durum.kisiye(kisi, &masaya(oyun, no));
+            return "Masanız GMID Tool'da açıldı, efendim.";
+        }
+        beklet(kisi, oyun, no, simdi());
+        "GMID Tool'u açın, efendim; Discord ile girince doğruca masaya gidersiniz."
     }
 }
 
-fn baglanti_karti(url: &str) -> Value {
-    let mut v = lfg::gizli("Koltuğunuz hazır, efendim. Açılan sayfada **GMID Tool'u aç** deyin; doğruca masaya gidersiniz.\n-# Bağlantı yalnız sizin için, 15 dakika geçerli; başkasına vermeyin.");
-    v["data"]["components"] = json!([{ "type": 1, "components": [
-        { "type": 2, "style": 5, "label": "Masaya git", "url": url },
-    ] }]);
-    v
+/// Uygulamaya giden "bu masaya git" iletisi.
+fn masaya(oyun: &str, no: i64) -> Value {
+    json!({ "tip": "masaya", "oyun": oyun, "masa": no })
+}
+
+/// Kişi → (gidilecek masanın iletisi, düğmeye bastığı an).
+type Bekleyenler = Mutex<HashMap<String, (Value, i64)>>;
+
+fn bekleyenler() -> &'static Bekleyenler {
+    static B: OnceLock<Bekleyenler> = OnceLock::new();
+    B.get_or_init(Default::default)
+}
+
+fn beklet(kisi: &str, oyun: &str, no: i64, t: i64) {
+    let mut b = bekleyenler().lock().unwrap_or_else(|e| e.into_inner());
+    b.retain(|_, (_, z)| t - *z < BEKLE_MS);
+    b.insert(kisi.to_string(), (masaya(oyun, no), t));
+}
+
+/// Az önce Discord'da "Masaya otur"a basan kişi bağlandı: gideceği masa (bir kez verilir).
+pub fn bekleyen(kisi: &str, t: i64) -> Option<Value> {
+    let mut b = bekleyenler().lock().unwrap_or_else(|e| e.into_inner());
+    let (v, z) = b.remove(kisi)?;
+    (t - z < BEKLE_MS).then_some(v)
 }
 
 fn masa_bul(db: &Db, oyun: &str, id: i64) -> Option<Value> {
@@ -411,6 +441,15 @@ mod testler {
             .contains("Mer\\*kut"));
         let dolu = kart(&masa("tavla", true, json!([{ "ad": "A" }, { "ad": "B" }])));
         assert_eq!(dolu["components"], json!([]));
+    }
+
+    #[test]
+    fn bekleyen_masa_bir_kez_verilir() {
+        beklet("masa-bekler", "tavla", 5, 0);
+        assert_eq!(bekleyen("masa-bekler", 1), Some(masaya("tavla", 5)));
+        assert_eq!(bekleyen("masa-bekler", 2), None);
+        beklet("masa-bekler", "okey", 7, 0);
+        assert_eq!(bekleyen("masa-bekler", BEKLE_MS), None);
     }
 
     #[test]

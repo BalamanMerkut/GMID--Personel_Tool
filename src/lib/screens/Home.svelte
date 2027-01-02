@@ -8,7 +8,7 @@
   import KaleSahnesi from "../components/giris/KaleSahnesi.svelte";
   import OyunSonu from "../components/giris/OyunSonu.svelte";
   import Avatar from "../components/social/Avatar.svelte";
-  import { community, joinDiscord } from "../community.svelte";
+  import { community, discordlaGir, joinDiscord } from "../community.svelte";
   import { downloads, isActive } from "../downloads.svelte";
   import { MASA_ADI, masaAcik, masadaMi, masalar, masalariYukle } from "../masalar.svelte";
   import { requestFocus } from "../focus.svelte";
@@ -231,7 +231,7 @@
       {/each}
       {#if icerde.length > 5}<p class="sub small">ve {icerde.length - 5} arkadaşın daha</p>{/if}
       {#if !sosyal.anahtar}
-        <div class="bos"><p>Arkadaşların ne oynuyor, kim çevrim içi: Discord ile girince burada görünür.</p><button class="btn ghost sm" onclick={() => onnavigate("social")}><Icon name="discord" size={15} />Giriş yap</button></div>
+        <div class="bos"><p>Arkadaşların ne oynuyor, kim çevrim içi: Discord ile girince burada görünür.</p><button class="btn ghost sm" disabled={sosyal.giriliyor} onclick={() => void discordlaGir()}><Icon name="discord" size={15} />{sosyal.giriliyor ? "Tarayıcıda onayla…" : "Giriş yap"}</button></div>
       {:else if !icerde.length && sosyal.ulasilamiyor}
         <div class="bos"><p>GMID sunucusuna ulaşılamıyor; geri gelince arkadaşların burada görünür.</p><button class="btn ghost sm" onclick={yenidenBaglan}><Icon name="refresh" size={15} />Yeniden dene</button></div>
       {:else if !icerde.length}

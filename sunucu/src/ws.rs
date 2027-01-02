@@ -4,7 +4,7 @@
 //!
 //! İstemci → sunucu: `{"tip":"merhaba","anahtar":"…"}`, `{"tip":"durum","oyun":"CS2"|null}`
 //! Sunucu → istemci: `liste`, `geldi`, `gitti`, `durum`, `akis` (akış değişti), `mesaj` (özel mesaj),
-//! `bildirim` (olayıma beğeni/yorum), `hata`
+//! `bildirim` (olayıma beğeni/yorum), `masaya` (Discord'da "Masaya otur"a bastı), `hata`
 
 use crate::durum::oyun_adi;
 use crate::Sunucu;
@@ -59,6 +59,9 @@ async fn oturum(mut sock: WebSocket, s: Arc<Sunucu>) {
     nabiz.tick().await;
     let mut son_ses = std::time::Instant::now();
     let nabiz_mesaji = json!({ "tip": "nabiz" }).to_string();
+    if let Some(v) = crate::bot::masa_karti::bekleyen(&kisi.id, crate::db::simdi()) {
+        s.durum.kisiye(&kisi.id, &v);
+    }
     // İlk nabız hemen: uygulama bu sunucunun nabız yolladığını baştan bilsin.
     if gonder(&mut sock, s.durum.liste_mesaji()).await
         && gonder(&mut sock, nabiz_mesaji.clone()).await

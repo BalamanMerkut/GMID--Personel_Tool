@@ -188,7 +188,7 @@ if ($d -match '/(gmid-\d{4}-\d\d-\d\d\.db)$') {
   Write-Host ''
   Iyi 'BİTTİ. Bilgisayarını kapatsan da bot ve oyun masaları çalışır.'
   if ($adres) { Write-Host "Yeni adres: $adres" }
-  Write-Host 'Son adım: Discord''daki "Malikâneye bağlan" kartında Bağlan''a bas (arkadaşların da bir kez basacak).'
+  Write-Host 'Son adım: adres değiştiyse GitHub''daki GMID_SUNUCU sırrına yeni adresi yaz ve yeniden derle.'
 }
 
 try { Tasi } catch { Write-Host ''; Write-Host "OLMADI: $($_.Exception.Message)" -ForegroundColor Red }

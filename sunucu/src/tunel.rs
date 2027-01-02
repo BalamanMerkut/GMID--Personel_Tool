@@ -4,11 +4,11 @@
 //! verir (hesap gerekmez). Yalnız yönetici GMID Tool'dan açınca çalışır; seçim hatırlanır.
 //!
 //! Adres, bilgisayar ya da `cloudflared` yeniden başlayınca değişir. Sunucu kendini güncellerken `cloudflared`
-//! açık bırakılır ve yeni sürüm onu devralır: adres korunur. Arkadaşlar adresi elle yazmaz; Discord'daki davet
-//! kartı (`bot/davet.rs`) her basışta o anki adresi ve kişiye özel tek kullanımlık kodu verir.
+//! açık bırakılır ve yeni sürüm onu devralır: adres korunur. Kiralık sunucuda (`GMID_DIS_ADRES`) hiç çalışmaz;
+//! GMID Tool oradaki kalıcı adrese kendiliğinden bağlanır.
 
 use crate::api::{hata, kim, Sonuc};
-use crate::db::{simdi, Db, Kullanici};
+use crate::db::Db;
 use crate::{bot, Sunucu};
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
@@ -16,7 +16,6 @@ use axum::Json;
 use rusqlite::{Connection, OptionalExtension};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -34,8 +33,6 @@ const OLCUM: u16 = 8783;
 const TAZE: Duration = Duration::from_secs(30 * 24 * 3600);
 /// Bağlantı bu kadar kopuk kalırsa program yeniden başlatılır.
 const KOPUK_SINIRI: Duration = Duration::from_secs(180);
-/// Davet kodunun ömrü.
-const DAVET_OMRU_MS: i64 = 15 * 60 * 1000;
 
 pub fn kur(c: &Connection) -> rusqlite::Result<()> {
     c.execute_batch(
@@ -117,8 +114,6 @@ pub struct Tunel {
     uyan: Condvar,
     /// Kiralık sunucudaki kalıcı adres; varsa `cloudflared` hiç çalışmaz, sunucu hep dışarı açıktır.
     sabit: Option<String>,
-    /// Tek kullanımlık davet kodları: kod → (kişi, son geçerlilik).
-    davetler: Mutex<HashMap<String, (Kullanici, i64)>>,
 }
 
 impl Tunel {
@@ -173,10 +168,9 @@ impl Tunel {
     }
 
     fn gorunum(&self) -> Value {
-        if let Some(a) = &self.sabit {
+        if self.sabit.is_some() {
             return json!({
-                "acik": true, "asama": "acik", "adres": a, "hata": null, "sabit": true,
-                "bot": !bot::sunuculari().is_empty(),
+                "acik": true, "asama": "acik", "hata": null, "sabit": true,
                 "surum": env!("CARGO_PKG_VERSION"),
                 "guncelleme": crate::guncelle::son_sonuc(),
             });
@@ -195,38 +189,6 @@ impl Tunel {
             "hata": i.hata,
             "bot": !bot::sunuculari().is_empty(),
         })
-    }
-
-    /// Discord'da düğmeye basan kişi için tek kullanımlık kod.
-    pub fn davet_yaz(&self, k: Kullanici, t: i64) -> Result<String, String> {
-        let kod = crate::db::yeni_anahtar()?;
-        let mut d = self.davetler.lock().unwrap_or_else(|e| e.into_inner());
-        // Kişinin eski kodu ve süresi geçenler düşer.
-        d.retain(|_, (kisi, son)| *son > t && kisi.id != k.id);
-        d.insert(kod.clone(), (k, t + DAVET_OMRU_MS));
-        Ok(kod)
-    }
-
-    /// Kişinin henüz kullanılmamış davetleri geçersiz olur.
-    pub fn davetleri_sil(&self, kisi: &str) {
-        self.davetler
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .retain(|_, (k, _)| k.id != kisi);
-    }
-
-    /// Kod kimin adına (kod harcanmaz).
-    fn davet_bak(&self, kod: &str, t: i64) -> Option<Kullanici> {
-        let d = self.davetler.lock().unwrap_or_else(|e| e.into_inner());
-        d.get(kod)
-            .filter(|(_, son)| *son > t)
-            .map(|(k, _)| k.clone())
-    }
-
-    fn davet_al(&self, kod: &str, t: i64) -> Option<Kullanici> {
-        let mut d = self.davetler.lock().unwrap_or_else(|e| e.into_inner());
-        let (k, son) = d.remove(kod)?;
-        (son > t).then_some(k)
     }
 }
 
@@ -470,7 +432,6 @@ pub fn calis(s: Arc<Sunucu>) {
                 saglam = Instant::now();
                 if soylenen.as_ref() != Some(a) {
                     eprintln!("[dışarı aç] Arkadaşların bağlanabilir: {a}");
-                    eprintln!("[dışarı aç] Discord'da /davet yazıp kartı paylaş; adresi elle vermen gerekmez.");
                     soylenen = Some(a.clone());
                 }
                 s.tunel.yaz(Asama::Acik, Some(a.clone()), None);
@@ -561,42 +522,6 @@ pub async fn ayarla(State(s): State<Arc<Sunucu>>, h: HeaderMap, Json(i): Json<Ac
     Ok(Json(s.tunel.gorunum()))
 }
 
-#[derive(Deserialize)]
-pub struct DavetIstek {
-    kod: String,
-}
-
-fn gecersiz_davet() -> (StatusCode, Json<Value>) {
-    hata(
-        StatusCode::FORBIDDEN,
-        "Bu davetin süresi geçmiş ya da kullanılmış; Discord'daki karttan yeniden Bağlan'a bas",
-    )
-}
-
-/// POST /api/davet/kim {kod}: bağlanmadan önce "Ege olarak gireceksin" yazılsın; başkasının bağlantısını açan
-/// onun hesabına girdiğini görsün.
-pub async fn davet_kimin(State(s): State<Arc<Sunucu>>, Json(i): Json<DavetIstek>) -> Sonuc {
-    let k = s
-        .tunel
-        .davet_bak(i.kod.trim(), simdi())
-        .ok_or_else(gecersiz_davet)?;
-    Ok(Json(json!({ "kullanici": k })))
-}
-
-/// POST /api/davet {kod}: Discord'dan alınan tek kullanımlık kodla giriş.
-pub async fn davet(State(s): State<Arc<Sunucu>>, Json(i): Json<DavetIstek>) -> Sonuc {
-    let k = s
-        .tunel
-        .davet_al(i.kod.trim(), simdi())
-        .ok_or_else(gecersiz_davet)?;
-    let a = s
-        .db()
-        .giris(&k)
-        .map_err(|e| hata(StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    eprintln!("Davetle giriş: {} ({})", k.ad, k.id);
-    Ok(Json(json!({ "anahtar": a, "kullanici": k })))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -611,25 +536,6 @@ mod tests {
         assert_eq!(a(".trycloudflare.com"), None);
         assert_eq!(a("kotu.site/x.trycloudflare.com"), None);
         assert_eq!(adres_oku("404 page not found"), None);
-    }
-
-    #[test]
-    fn davet_bir_kez_gecer() {
-        let t = Tunel::default();
-        let k = |id: &str| Kullanici {
-            id: id.into(),
-            ad: "Ali".into(),
-            avatar: None,
-        };
-        let a = t.davet_yaz(k("1"), 0).unwrap();
-        assert_eq!(t.davet_al("yanlis", 1), None);
-        assert_eq!(t.davet_al(&a, 1), Some(k("1")));
-        assert_eq!(t.davet_al(&a, 1), None);
-        // Yeni kod eskisini düşürür; süresi geçen kullanılamaz.
-        let b = t.davet_yaz(k("1"), 0).unwrap();
-        let c = t.davet_yaz(k("1"), 0).unwrap();
-        assert_eq!(t.davet_al(&b, 1), None);
-        assert_eq!(t.davet_al(&c, DAVET_OMRU_MS + 1), None);
     }
 
     #[test]

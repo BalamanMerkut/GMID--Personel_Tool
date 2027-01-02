@@ -235,7 +235,7 @@ fn kart(oyunlar: &[(Oyun, Option<Hal>)], gmid: (bool, usize), simdi_sn: i64) -> 
     alanlar.push(json!({
         "name": "🏰 GMID Tool",
         "value": if gmid.0 {
-            format!("Dışarıya açık · **{}** kişi çevrim içi\nBağlanmak için `/davet` kartındaki **Bağlan**", gmid.1)
+            format!("Açık · **{}** kişi çevrim içi\nGMID Tool'u açınca kendiliğinden bağlanır", gmid.1)
         } else {
             format!("Şu an yalnız ev içinde · **{}** kişi çevrim içi", gmid.1)
         },

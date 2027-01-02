@@ -36,11 +36,11 @@ Sırası:
 4. Bilgisayardaki klasöre `TASINDI.txt` bırakılır (oradaki program bunu görünce açılmaz; dosyalar silinmez), Windows'la
    açılma kaydı kalkar, her gün 13:20'de en yeni yedek `Belgeler\GMID Sunucu Yedek`e iner (son 14).
 
-Sonra herkes bir kez Discord'daki **Malikâneye bağlan** kartından **Bağlan**'a basar; adres bir daha değişmez.
+Sonra yeni adres GitHub sırrı `GMID_SUNUCU`ya yazılıp yeniden derlenir; GMID Tool açılınca kendiliğinden bağlanır.
 
 **Adres:** IP'den ücretsiz ad kullanılır (`1-2-3-4.sslip.io`; sertifika alamazsa `1-2-3-4.nip.io`; o da olmazsa
-Cloudflare'in geçici adresi). GMID Tool yalnız bu biçimleri kabul eder (`social.svelte.ts` `adresUygun`, `tauri.conf.json`
-CSP). Kendi alan adın varsa: `kur.sh alan.adi` ve iki dosyaya o ad eklenir.
+Cloudflare'in geçici adresi; GMID Tool buna bağlanamaz). Kendi alan adın varsa: `kur.sh alan.adi`, `GMID_SUNUCU` sırrı ve
+`tauri.conf.json` CSP'sine o ad eklenir.
 
 Betiği gerçek Windows PowerShell 5.1'de sahte `ssh` ile `tasi-deneme.ps1` dener (her derlemede).
 

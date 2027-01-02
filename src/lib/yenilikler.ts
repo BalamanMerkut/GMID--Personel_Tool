@@ -17,6 +17,15 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 388, tarih: "2027-01-02", baslik: "Açar açmaz bağlı", nerede: "uygulama",
+    maddeler: [
+      { yazi: "GMID Tool açılınca sunucuya kendiliğinden bağlanıyor. İlk sefer sol alttan Discord ile giriş yapman yeterli, hesabın o anda açılıyor" },
+      { yazi: "Davet kartı, davet bağlantısı ve sunucu adresi kalktı: kimse adres görmüyor, yazmıyor" },
+      { yazi: "Discord'da Masaya otur'a basınca açık GMID Tool'un doğruca masaya gidiyor; kapalıysa açınca gidiyor", git: "salon" },
+      { yazi: "Altın Salonu yeni sezona başladı: herkesin kasasında 1.000 altın var, malikâneler ilk hâlinde. Başarımlar, rozetler ve istatistikler duruyor", git: "salon" },
+    ],
+  },
+  {
     v: 387, tarih: "2027-01-02", baslik: "Sunucuyu internete taşıma", nerede: "uygulama",
     maddeler: [
       { yazi: "Sunucu kiralık bir sunucuya tek satırla taşınabiliyor: altınlar, masalar, puanlar ve bot ayarları birlikte gidiyor" },

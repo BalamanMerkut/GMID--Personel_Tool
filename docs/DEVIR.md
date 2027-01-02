@@ -1,6 +1,6 @@
 # Devir notu: yeni sohbet buradan başlar
 
-Son güncelleme: 2027-01-02, v0.387 (derleme 431). Bu depo herkese açıktır: buraya şifre, anahtar, IP adresi, kişi adı ya
+Son güncelleme: 2027-01-02, v0.388. Bu depo herkese açıktır: buraya şifre, anahtar, IP adresi, kişi adı ya
 da başka özel bilgi yazılmaz.
 
 ## 1. Proje ne?
@@ -15,13 +15,19 @@ da başka özel bilgi yazılmaz.
 
 - v0.387: sunucu evdeki bilgisayardan kiralık sunucuya (Ubuntu 24.04) taşındı (2027-01-02, `sunucu/kurulum/tasi.ps1`).
   Betik `BİTTİ` dedi: 5 kişi taşındı, kalıcı `sslip.io` adresi ve sertifikası alındı, ilk yedek bilgisayara indi.
+- Taşıma denetlendi: program, bot, sertifika, günlük ve ilk yedek sağlam; kullanıcı altın ve profilini yerinde gördü.
+  Sunucuya SSH ile yalnız anahtarla girilir (şifre kapalı; `/etc/ssh/sshd_config.d/00-gmid-anahtar.conf`).
+- v0.388: uygulama açılınca sunucuya kendiliğinden bağlanır, hesap Discord ile açılır, davet tamamen kalktı. Sunucu adresi
+  depoda yazmaz; GitHub sırrı `GMID_SUNUCU`dan derlemeye girer (sunucu değişirse o sır güncellenip yeniden derlenir).
+- Altınlar ve malikâneler 2027-01-02'de sıfırlandı; öncesi `altin-sifirlamadan-once-2027-01-02.db` (sunucu ve bilgisayardaki
+  yedek klasörleri).
 - Kullanıcının uygulamadan henüz doğrulamadıkları açık işlerde.
 
 ### Açık işler
 
 | İş | Durum |
 |----|-------|
-| Taşıma sonrası denetim | Betik başarılı; kullanıcı Bağlan'a basınca altınlar, profil ve bot yerinde mi, ertesi gün yedek indi mi, bakılacak |
+| Günlük yedeğin bilgisayara inmesi | Görev kurulu; ilk kez 2027-01-03 13:20'de çalışacak, indi mi bakılacak |
 | `/p` ile YouTube müziği | YouTube kiralık sunucu adreslerini engelleyebilir; denenmedi |
 | Klipte ve Discord yayınında sesin iki kere gitmesi (VB-CABLE, v0.383) | Ses kaymasının düzeldiği doğrulandı; çift ses için açık onay gelmedi |
 | Canlı ses dönüştürme | Kullanıcının NVIDIA ekran kartlı bilgisayarında deneme bekliyor |
@@ -74,10 +80,10 @@ Varsayılan ve tek dal: `claude/pensive-ptolemy-h3upjc`. Başka dala gönderilme
    - `src-tauri/` ve `sunucu/`: `cargo fmt`, `cargo clippy --all-targets -- -D warnings`, `cargo test`. `src-tauri` en düşük
      Rust 1.80'i hedefler (`is_none_or`, `repeat_n` kullanılmaz). Bilgisayarda Rust yoksa derlemedeki denetimler yeter.
    - Yeni Tauri olayı `src/lib/bus.ts` içindeki `AppEvent`'e de eklenir.
-   - Adres biçimi değişirse `src/lib/social.svelte.ts` (`adresUygun`) ve `tauri.conf.json` CSP birlikte değişir.
+   - Sunucu adresinin biçimi değişirse GitHub sırrı `GMID_SUNUCU` ve `tauri.conf.json` CSP birlikte değişir.
 2. **Belgele:** her sürümde `src/lib/yenilikler.ts` en üstüne kayıt, `docs/TASARIM.md` sürüm tablosuna satır,
-   `docs/DENENECEKLER.md` sonuna maddeler. Son sürüm 387, sıradaki **388**. Sunucu değiştiyse `sunucu/Cargo.toml` sürümü artar
-   (şu an 0.88.0).
+   `docs/DENENECEKLER.md` sonuna maddeler. Son sürüm 388, sıradaki **389**. Sunucu değiştiyse `sunucu/Cargo.toml` sürümü artar
+   (şu an 0.89.0).
 3. **Gönder:** başlık `v0.N: kısa Türkçe başlık`. Her gönderim yaklaşık 15 dakikalık derleme başlatır, `build-N` sürümü
    yayınlar; uygulama ve sunucu kendilerini bundan günceller. Yalnız belge değiştiyse mesaja `[skip ci]` eklenir.
 4. **Bekle:** derleme yeşilse ve sürüm yayınlandıysa kullanıcıya haber ver. Derleme sürerken `.github/` değiştirilmez.
@@ -112,4 +118,4 @@ ssh -i $HOME\.ssh\gmid_sunucu root@<IP>
 2. `/saglik` `"surum":"0.88.0"` ya da daha yenisini göstermeli.
 3. `GMID_DIS_ADRES` `https://…sslip.io` ya da `…nip.io` olmalı. Satır yoksa sertifika alınamamış, Cloudflare'in geçici adresi
    kullanılıyordur: 80 ve 443 portlarına ve Caddy günlüğüne bakılır.
-4. Discord'daki "Malikâneye bağlan" kartından Bağlan'a basılınca altınlar ve profil yerinde olmalı.
+4. GMID Tool açılınca kendiliğinden bağlanmalı; altınlar ve profil yerinde olmalı.

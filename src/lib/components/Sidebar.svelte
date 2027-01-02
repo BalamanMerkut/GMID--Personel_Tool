@@ -14,7 +14,7 @@
   import { getJson } from "../settings.svelte";
   import { on } from "../bus";
   import type { UpdateStatus } from "../types";
-  import { community, joinDiscord, startCommunity } from "../community.svelte";
+  import { community, discordlaGir, joinDiscord, startCommunity } from "../community.svelte";
   import { startDealsBadge } from "../dealsBadge.svelte";
   import { profilGoster, sosyal, sosyalBaslat } from "../social.svelte";
   import Avatar from "./social/Avatar.svelte";
@@ -256,9 +256,9 @@
         <span class="ben-ok"><Icon name="next" size={14} /></span>
       </button>
     {:else}
-      <button class="ben davet" title="Topluluğa katıl" onclick={() => onnavigate("social")}>
-        <span class="ben-ikon"><Icon name="user" size={18} /></span>
-        <span class="ben-yazi"><b>Topluluğa katıl</b><span>Discord ile giriş yap</span></span>
+      <button class="ben davet" title="Discord ile giriş yap" disabled={sosyal.giriliyor} onclick={() => void discordlaGir()}>
+        <span class="ben-ikon"><Icon name="discord" size={18} /></span>
+        <span class="ben-yazi"><b>Discord ile giriş yap</b><span>{sosyal.giriliyor ? "Tarayıcıda onayla…" : "Hesabın kendiliğinden açılır"}</span></span>
         <span class="ben-ok"><Icon name="next" size={14} /></span>
       </button>
     {/if}

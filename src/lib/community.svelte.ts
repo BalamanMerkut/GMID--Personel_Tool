@@ -3,6 +3,8 @@
 // Hakkında aynı değeri gösterir.
 import { api } from "./api";
 import { on } from "./bus";
+import { girisYap } from "./social.svelte";
+import { notify } from "./toast.svelte";
 
 export const community = $state<{ discord: string | null }>({ discord: null });
 
@@ -17,4 +19,17 @@ export function startCommunity(): void {
 
 export function joinDiscord(): void {
   if (community.discord) void api.openUrl(community.discord);
+}
+
+/** Discord ile giriş (hesabı yoksa açılır). Olmazsa nedeni söylenir; üye değilse yanında "Discord'a katıl" çıkar. */
+export async function discordlaGir(): Promise<boolean> {
+  try {
+    await girisYap();
+    return true;
+  } catch (e) {
+    const neden = String(e instanceof Error ? e.message : e);
+    const uyeDegil = neden.includes("sunucusunun üyeleri") && !!community.discord;
+    notify(neden, "info", uyeDegil ? { ad: "Discord'a katıl", yap: joinDiscord } : null);
+    return false;
+  }
 }
