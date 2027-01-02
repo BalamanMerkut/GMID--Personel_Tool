@@ -171,7 +171,11 @@ fn depodan(
     let mut eski = None;
     if let Some((yas, metin)) = dosya.and_then(oku) {
         // Boş sonuç ("[]": söz bulunamadı) en geç ertesi gün yeniden sorulur.
-        let taze = if metin.len() <= 2 { taze.min(GUN) } else { taze };
+        let taze = if metin.len() <= 2 {
+            taze.min(GUN)
+        } else {
+            taze
+        };
         if yas < taze {
             return Ok(metin);
         }
