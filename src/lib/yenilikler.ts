@@ -17,6 +17,15 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 390, tarih: "2027-01-02", baslik: "Oyunda daha hafif", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Mikrofon artık sen tuşa basmadıkça dinlenmiyor: klip cümlesi açık kaldığı için oyunda her konuşma yazıya dökülüp işlemciyi yoruyordu. Edgar Ctrl + Alt ile eskisi gibi çalışır", git: "settings/usak" },
+      { yazi: "Oyun Modu'nu açınca ses modelleri bellekten çıkar, ekran kartının belleği oyuna kalır; kapatınca geri gelir", git: "gamemode" },
+      { yazi: "Oyun Modu'nda yeni bölüm: hangi ses modeli kullanılıyor, hangisi boşuna yer tutuyor; istemediğini oradan silersin", git: "gamemode" },
+      { yazi: "Oyuna girince, Oyun Modu kapalıysa, panelden nasıl açacağını söyleyen kısa bir bildirim çıkar; istemezsen Oyun Modu ekranından kapat", git: "gamemode" },
+    ],
+  },
+  {
     v: 389, tarih: "2027-01-02", baslik: "Bilgiler sunucudan", nerede: "uygulama",
     maddeler: [
       { yazi: "Futbol, fırsatlar, oyun haberleri, film, dizi ve oyun bilgileri ile şarkı sözleri artık GMID sunucusundan geliyor: birinin açtığı, herkese hazır. Aradığın ad sunucuya gider, kimin aradığı kaydedilmez" },

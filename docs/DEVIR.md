@@ -1,6 +1,6 @@
 # Devir notu: yeni sohbet buradan başlar
 
-Son güncelleme: 2027-01-02, v0.389. Bu depo herkese açıktır: buraya şifre, anahtar, IP adresi, kişi adı ya
+Son güncelleme: 2027-01-02, v0.390. Bu depo herkese açıktır: buraya şifre, anahtar, IP adresi, kişi adı ya
 da başka özel bilgi yazılmaz.
 
 ## 1. Proje ne?
@@ -23,6 +23,8 @@ da başka özel bilgi yazılmaz.
   yedek klasörleri).
 - Sunucudan GitHub'ın bazı adreslerine (raw.githubusercontent.com) ulaşılamıyor; `guncelle.sh` artık 8 sn'de
   vazgeçip yeniden dener.
+- v0.390: mikrofon tuşa basılmadıkça dinlenmez (klip cümlesi yalnız öğretildiyse); ses modelleri yalnız Oyun Modu açılınca
+  bellekten çıkar, oyun açılınca değil (kullanıcı istedi); Oyun Modu'nda model listesi ve oyuna girince bildirim.
 - v0.389 (sunucu 0.90.0): futbol, fırsatlar, oyun haberleri, film/dizi/oyun bilgisi, şarkı sözleri ve topluluk oyun sunucularının
   hali sunucudan gelir (`sunucu/src/veri.rs`, `oyun_sunucu.rs`; uygulamada `src-tauri/src/ortak.rs`). Yeni bir kaynak eklenirse
   `veri.rs` `KAYNAKLAR` listesine de yazılır. Discord futbol kanalı yalnız Süper Lig (kullanıcı istedi).
@@ -88,7 +90,7 @@ Varsayılan ve tek dal: `claude/pensive-ptolemy-h3upjc`. Başka dala gönderilme
    - Yeni Tauri olayı `src/lib/bus.ts` içindeki `AppEvent`'e de eklenir.
    - Sunucu adresinin biçimi değişirse GitHub sırrı `GMID_SUNUCU` ve `tauri.conf.json` CSP birlikte değişir.
 2. **Belgele:** her sürümde `src/lib/yenilikler.ts` en üstüne kayıt, `docs/TASARIM.md` sürüm tablosuna satır,
-   `docs/DENENECEKLER.md` sonuna maddeler. Son sürüm 389, sıradaki **390**. Sunucu değiştiyse `sunucu/Cargo.toml` sürümü artar
+   `docs/DENENECEKLER.md` sonuna maddeler. Son sürüm 390, sıradaki **391**. Sunucu değiştiyse `sunucu/Cargo.toml` sürümü artar
    (şu an 0.90.0).
 3. **Gönder:** başlık `v0.N: kısa Türkçe başlık`. Her gönderim yaklaşık 15 dakikalık derleme başlatır, `build-N` sürümü
    yayınlar; uygulama ve sunucu kendilerini bundan günceller. Yalnız belge değiştiyse mesaja `[skip ci]` eklenir.

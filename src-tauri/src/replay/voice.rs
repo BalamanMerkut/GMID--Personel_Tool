@@ -898,8 +898,15 @@ fn wanted(app: &AppHandle) -> Mode {
     if crate::uyku::durgun() {
         return Mode::default();
     }
-    let clip = settings(app).voice && app.state::<Replay>().lock().child.is_some();
     let db = app.state::<crate::db::Db>();
+    // Klip cümlesi de yalnız öğretildiyse dinlenir: öğretilmeden her konuşma Whisper'dan geçiyordu (oyunda ölçüldü:
+    // işlemcinin %12'si).
+    let klip_izi = if settings(app).voice {
+        ogretilen(&db, "klip")
+    } else {
+        None
+    };
+    let clip = klip_izi.is_some() && app.state::<Replay>().lock().child.is_some();
     // "Oyunda en hafif": yalnız kullanıcının oyunda bilerek başlattığı özür dinlemesi sürer.
     let hafif = crate::oyunda::etkin();
     let on = |k: &str| !hafif && db.setting_json::<bool>(k).unwrap_or(false);
@@ -919,7 +926,7 @@ fn wanted(app: &AppHandle) -> Mode {
         },
         usak: ad_izi.is_some().then(|| usak::ad(&db)),
         ad_izi,
-        klip_izi: clip.then(|| ogretilen(&db, "klip")).flatten(),
+        klip_izi: klip_izi.filter(|_| clip),
     }
 }
 
@@ -1296,6 +1303,17 @@ fn eski_dinleyiciyi_sil(kok: &Path) {
             "silindi"
         }
     );
+}
+
+/// Edgar yalnız sesle yazma tuşuyla çağrılır; eski sürümlerden açık kalan tuşsuz dinleme bir kez kapatılır.
+/// İsteyen Ayarlar → Uşak ve komutlar'dan yeniden açar.
+pub fn tussuz_kapat(db: &crate::db::Db) {
+    const YAPILDI: &str = "dictation.tussuzKapandi";
+    if db.setting_json::<bool>(YAPILDI).unwrap_or(false) {
+        return;
+    }
+    let _ = db.set_setting("dictation.voiceUsak", "false");
+    let _ = db.set_setting(YAPILDI, "true");
 }
 
 /// Arka planda: açık bir sesli komut varken mikrofonu dinler.

@@ -407,6 +407,21 @@ pub fn fps_etki_iptal(app: AppHandle) {
     app.state::<crate::etki::Etki>().iptal();
 }
 
+/// "Ses modelleri": kurulu olanlar, kullanılan ve bellekte duran.
+#[tauri::command]
+pub async fn modeller_liste(app: AppHandle) -> CmdResult<Vec<crate::modeller::Satir>> {
+    tauri::async_runtime::spawn_blocking(move || crate::modeller::liste(&app))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn model_sil(app: AppHandle, id: String) -> CmdResult<Vec<crate::modeller::Satir>> {
+    tauri::async_runtime::spawn_blocking(move || crate::modeller::sil(&app, &id))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// "Oyun açıkken GMID": seçili kip ve son oyunda GMID'in yükü.
 #[tauri::command]
 pub fn oyunda_durum(app: AppHandle) -> crate::oyunda::Durum {

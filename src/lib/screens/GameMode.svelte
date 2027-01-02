@@ -8,6 +8,7 @@
   import FpsEtki from "../components/FpsEtki.svelte";
   import Hekim from "../components/Hekim.svelte";
   import Oyunda from "../components/Oyunda.svelte";
+  import SesModelleri from "../components/SesModelleri.svelte";
   import Switch from "../components/Switch.svelte";
   import Icon from "../Icon.svelte";
   import { getJson, setJson } from "../settings.svelte";
@@ -15,9 +16,9 @@
   import { notify } from "../toast.svelte";
   import type { Device, FpsStatus, Game, GameModeNamed, GameModeProfile, GameModeStatus, OyundaDurum, RunningApp } from "../types";
 
-  const DEFAULT: GameModeProfile = { auto: false, power: true, output: null, micLock: true, quiet: true, stopBackground: true, closeApps: [] };
+  const DEFAULT: GameModeProfile = { auto: false, power: true, output: null, micLock: true, quiet: true, stopBackground: true, modeller: true, closeApps: [] };
 
-  let status: GameModeStatus = $state({ active: false, reason: null, since: null, quiet: true, stopBackground: true });
+  let status: GameModeStatus = $state({ active: false, reason: null, since: null, quiet: true, stopBackground: true, modeller: true });
   let profile: GameModeProfile = $state({ ...DEFAULT, ...getJson<Partial<GameModeProfile>>("gamemode.profile", {}) });
   /** Oyuna özel profiller (ör. "Valorant": Steam kapanmasın). */
   let named: GameModeNamed[] = $state(getJson<GameModeNamed[]>("gamemode.profiles", []).map((n) => ({ ...n, profile: { ...DEFAULT, ...n.profile } })));
@@ -67,6 +68,7 @@
   let fpsBusy = $state(false);
   let oyunda = $state<OyundaDurum | null>(null);
   let borderless = $state<string[]>([]);
+  let hatirlat = $state(getJson("gamemode.hatirlat", true));
   /** Panel açılınca: auto (oyuna göre) | interactive (fare hemen panelde) | glance (fare oyunda kalır). */
   let panelMode = $state(getJson<string>("panel.mode", "auto") === "interactive" ? "interactive" : "auto");
   /** Fare oyundayken panele geçiren tuş. */
@@ -170,7 +172,7 @@
           {reasonText}{status.profile ? ` · ${status.profile} profili` : ""}{status.since ? ` · ${ago(status.since, now)}` : ""}. Kapatınca güç planı, ses çıkışı ve mikrofon kilidi
           eski haline döner.
         {:else}
-          Tek tıkla oyuna hazırlan: güç planı yüksek performansa geçer, kulaklığa geçilir, mikrofon kilitlenir, bildirimler susar.
+          Tek tıkla oyuna hazırlan: güç planı yüksek performansa geçer, kulaklığa geçilir, mikrofon kilitlenir, ses modelleri bellekten çıkar.
           Kısayol: <b>Ctrl+Alt+O</b>.
         {/if}
       </p>
@@ -198,6 +200,8 @@
       </button>
     </div>
   </section>
+
+  <SesModelleri mod={status} />
 
   <Oyunda bind:d={oyunda} />
 
@@ -268,6 +272,10 @@
       <div><b>Hareketli arka planı durdur</b><span class="sub small">GMID'in video/GIF arka planı ekran kartını yormasın.</span></div>
       <Switch label="Arka plan" checked={cur.stopBackground} onchange={(v) => ((cur.stopBackground = v), save())} />
     </div>
+    <div class="line">
+      <div><b>Ses modellerini bellekten çıkar</b><span class="sub small">Ekran kartının belleği oyuna kalır; oyunda ilk sesle yazma birkaç saniye bekletir.</span></div>
+      <Switch label="Ses modelleri" checked={cur.modeller} onchange={(v) => ((cur.modeller = v), save())} />
+    </div>
     <div class="line col">
       <div><b>Kapatılacak uygulamalar</b><span class="sub small">Oyun Modu açılınca kapanır (kaydetmen gereken bir şey varsa sorarlar). Kapatınca yeniden açılmaz.</span></div>
       <div class="chips">
@@ -295,6 +303,10 @@
       uygulama sesleri, mikrofon, Oyun Modu, sayaç, oyuna not ve son klibin elinin altında. Oyuna hiçbir şey eklenmez
       (anti-cheat güvenli). Panelin oyunun üstünde görünmesi için oyun <b>kenarlıksız</b> ya da <b>pencereli</b>
       olmalı: “Tam ekran (özel)” modunda Windows hiçbir pencereyi oyunun üstünde göstermez ve oyun odak gidince küçülür.</Bilgi></p>
+    <div class="line">
+      <div><b>Oyuna girince hatırlat</b><span class="sub small">Oyun Modu kapalıysa sağ altta kısa bir bildirim, panelden nasıl açacağını söyler.</span></div>
+      <Switch label="Oyuna girince hatırlat" checked={hatirlat} onchange={(v) => void setJson("gamemode.hatirlat", (hatirlat = v))} />
+    </div>
     <div class="line">
       <div>
         <b>Panel açılınca fare</b>

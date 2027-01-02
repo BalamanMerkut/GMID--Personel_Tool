@@ -34,6 +34,7 @@ mod lecture;
 mod livecc;
 mod log;
 mod mediactl;
+mod modeller;
 mod net;
 mod nettest;
 mod notes;
@@ -191,6 +192,7 @@ pub fn run() {
             downloader::recover(&db);
             let oturum = db.setting(ortak::AYAR).ok().flatten();
             ortak::anahtar_yaz(oturum.as_deref());
+            replay::voice::tussuz_kapat(&db);
             app.manage(db);
             app.manage(dir);
             app.manage(overlay::Overlay::default());
@@ -536,6 +538,8 @@ pub fn run() {
             commands::games::games_suggestion_answer,
             commands::games::gamemode_status,
             commands::games::gamemode_set,
+            commands::games::modeller_liste,
+            commands::games::model_sil,
             commands::games::panel_hide,
             commands::games::panel_focus,
             commands::games::panel_interact,

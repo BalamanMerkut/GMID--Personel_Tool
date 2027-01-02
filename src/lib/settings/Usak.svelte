@@ -11,11 +11,12 @@
   import Ogret from "./Ogret.svelte";
   import SesliKomutlar from "./SesliKomutlar.svelte";
   import { api } from "../api";
+  import { nav } from "../player.svelte";
   import { getJson, setJson } from "../settings.svelte";
   import { notify } from "../toast.svelte";
 
   const HAZIR_AD = "Edgar";
-  /** Sesle yazma tuşuyla "Edgar, …" (hazır açık) ve tuşsuz, sürekli dinleme. */
+  /** Sesle yazma tuşuyla "Edgar, …" (hazır açık) ve tuşsuz, sürekli dinleme (hazır kapalı). */
   let tus = $state(getJson("dictation.usakTus", true));
   let acik = $state(getJson("dictation.voiceUsak", false));
   let sesli = $state(getJson("dictation.usakSes", true));
@@ -98,7 +99,7 @@
         <b><Icon name="keyboard" size={15} />Sesle yazma tuşuyla</b>
         <span class="sub small">
           {#if tus && yazma === false}
-            Sesle yazma kapalı: <a href="#settings/dikte">aç</a>, sonra {ad}'a tuşla seslen.
+            Sesle yazma kapalı: <button class="bag" onclick={() => nav.go("settings/dikte")}>aç</button>, sonra {ad}'a tuşla seslen.
           {:else}
             <b>Ctrl + Alt</b> basılı tut, <b>“{ad}, çizim tahtası”</b> de, bırak.<Bilgi>En kesin yol: gürültüde de çalışır. Söz {ad} ile başlıyorsa yazı yazılmaz, iş
             yapılır. Bilmediği bir şeyse her zamanki gibi yazılır. Tuşa basmadıkça hiçbir şey dinlenmez, bilgisayar yorulmaz.</Bilgi>
@@ -111,7 +112,7 @@
       <div>
         <b><Icon name="mic" size={15} />Tuşsuz</b>
         <span class="sub small">
-          {adBiliyor ? `Yalnız “${ad}” duyunca uyanır.` : `Önce ${ad}'a adını öğret: dört kez söylemen yeter.`}<Bilgi>Adını söyleyişin
+          {adBiliyor ? (acik ? `Mikrofonu sürekli dinler, “${ad}” duyunca uyanır.` : "Kapalı: tuşa basmadıkça hiçbir şey dinlenmez.") : `Önce ${ad}'a adını öğret: dört kez söylemen yeter.`}<Bilgi>Adını söyleyişin
           bu bilgisayarda saklanır, ses kaydedilmez. {ad} yalnız o adı bekler; duyunca Whisper sözünü yazıya döker. Öteki
           konuşmaların yazıya dökülmez, bilgisayar yorulmaz. Adını sözün başında söyle: “{ad}, sesi kıs”. Gürültülü odada adını
           kaçırabilir; o zaman tuşu kullan. Whisper kurulu değilse bir kez iner (190 MB).</Bilgi>
@@ -138,8 +139,8 @@
       <div>
         <b><Icon name="clip" size={15} />Klip cümlesi</b>
         <span class="sub small">
-          “Bana haset getir, sana kaset getirdim”{klipBiliyor ? ": öğrendi." : ": öğretirsen bilgisayarı yormaz."}<Bilgi>Öğretmezsen de çalışır,
-          ama kayıt sürerken uzunluğu tutan her konuşma yazıya dökülür. Cümleyi Klipler'in ayarlarından kapatabilirsin.</Bilgi>
+          “Bana haset getir, sana kaset getirdim”{klipBiliyor ? ": öğrendi." : ": öğretirsen tuşsuz da klip alır."}<Bilgi>Öğretmezsen dinlenmez;
+          tuşla “{ad}, klip al” her zaman çalışır. Cümleyi Klipler'in ayarlarından kapatabilirsin.</Bilgi>
         </span>
       </div>
       <button class="btn ghost sm" disabled={ogret !== ""} onclick={() => (ogret = "klip")}>{klipBiliyor ? "Yeniden öğret" : "Öğret"}</button>
@@ -169,7 +170,7 @@
   .line b { display: inline-flex; align-items: center; gap: 6px; }
   .yollar { display: flex; flex-direction: column; }
   .yollar .line + .line { border-top: 1px solid var(--line); }
-  .yollar a { color: var(--gold); }
+  .bag { padding: 0; border: 0; background: none; color: var(--gold); font: inherit; text-decoration: underline; cursor: pointer; }
   .sub b { display: inline; color: var(--text); }
   .usak { display: flex; flex-direction: column; gap: 16px; background: radial-gradient(420px 200px at 60px 40px, rgba(227, 194, 112, 0.13), transparent 70%), var(--card, transparent); }
   .ust { display: flex; align-items: center; gap: 18px; }

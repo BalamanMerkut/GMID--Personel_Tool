@@ -17,6 +17,7 @@ use crate::db::Db;
 use crate::overlay::show_osd;
 use crate::util::{hide_console, now_ms};
 use serde::{Deserialize, Serialize};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -76,6 +77,8 @@ pub struct Profile {
     pub mic_lock: bool,
     pub quiet: bool,
     pub stop_background: bool,
+    /// Ses modelleri bellekten çıksın; kapatınca geri yüklenir.
+    pub modeller: bool,
     /// Kapatılacak programlar (exe adları).
     pub close_apps: Vec<String>,
 }
@@ -89,11 +92,13 @@ impl Default for Profile {
             mic_lock: true,
             quiet: true,
             stop_background: true,
+            modeller: true,
             close_apps: Vec::new(),
         }
     }
 }
 
+const HATIRLAT_KEY: &str = "gamemode.hatirlat";
 /// Süren Oyun Modu'nun geri alınacakları (`Saved`): bilgisayar oyun sırasında kapanırsa ya da GMID çökerse
 /// açılışta buradan geri alınır.
 const GERI_KEY: &str = "gamemode.geri";
@@ -121,6 +126,7 @@ pub struct Status {
     pub since: Option<i64>,
     pub quiet: bool,
     pub stop_background: bool,
+    pub modeller: bool,
     /// Kullanılan profilin adı (`None`: Genel).
     pub profile: Option<String>,
 }
@@ -327,6 +333,7 @@ impl GameMode {
             since: Some(now_ms()),
             quiet: p.quiet,
             stop_background: p.stop_background,
+            modeller: p.modeller,
             profile: name.clone(),
         };
         *self.state.lock().unwrap_or_else(|e| e.into_inner()) = Some((saved, status.clone()));
@@ -336,6 +343,10 @@ impl GameMode {
         };
         show_osd(app, "bolt", text);
         let _ = app.emit("gamemode", &status);
+        if p.modeller {
+            let app = app.clone();
+            std::thread::spawn(move || crate::dictation::modelleri_birak(&app, 10));
+        }
         status
     }
 
@@ -377,7 +388,47 @@ impl GameMode {
         } else if running.is_empty() && s.active && s.reason.as_deref() == Some("auto") {
             self.disable(app);
         }
+        static SOYLENDI: AtomicBool = AtomicBool::new(false);
+        if running.is_empty() {
+            SOYLENDI.store(false, Ordering::SeqCst);
+        } else if !SOYLENDI.swap(true, Ordering::SeqCst) {
+            hatirlat(app);
+        }
     }
+}
+
+/// Oyun Modu açık ve ses modelleri bellekte durmasın isteniyor.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn modeller_kapali(app: &AppHandle) -> bool {
+    let s = app.state::<GameMode>().status();
+    s.active && s.modeller
+}
+
+/// Oyuna girince, Oyun Modu kapalıysa, nasıl açılacağı bir kez söylenir (`gamemode.hatirlat`, hazır açık).
+fn hatirlat(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        // Oyunun penceresi açılsın, bildirim altında kalmasın.
+        std::thread::sleep(std::time::Duration::from_secs(8));
+        let acik = app.state::<GameMode>().status().active;
+        let istenir = app
+            .state::<Db>()
+            .setting_json::<bool>(HATIRLAT_KEY)
+            .unwrap_or(true);
+        if acik || !istenir || running_games(&app).is_empty() {
+            return;
+        }
+        let tus = crate::hotkeys::list(&app)
+            .into_iter()
+            .find(|h| h.id == "panel.toggle" && h.error.is_none())
+            .map(|h| h.accel)
+            .filter(|a| !a.is_empty());
+        let yazi = match tus {
+            Some(t) => format!("{t} ile paneli açıp Oyun Modu'nu başlatabilirsin"),
+            None => "GMID'den Oyun Modu'nu başlatabilirsin".to_string(),
+        };
+        crate::overlay::show_toast(&app, "bolt", "Oyun Modu kapalı", yazi);
+    });
 }
 
 #[cfg(test)]

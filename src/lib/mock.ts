@@ -281,7 +281,13 @@ const suggestions = [
 ];
 
 // ---- Oyun Modu ----
-let gameMode = { active: false, reason: null as "manual" | "auto" | null, since: null as number | null, quiet: true, stopBackground: true };
+let gameMode = { active: false, reason: null as "manual" | "auto" | null, since: null as number | null, quiet: true, stopBackground: true, modeller: true };
+let sesModelleri = [
+  { id: "large", ad: "En doğru", kullanim: "secili", boyutMb: 1081, bellekte: true, silinebilir: false },
+  { id: "small", ad: "Hızlı", kullanim: "yedek", boyutMb: 190, bellekte: false, silinebilir: false },
+  { id: "large-full", ad: "En doğru (tam boy)", kullanim: "bos", boyutMb: 3095, bellekte: false, silinebilir: true },
+  { id: "toparla", ad: "Yazıyı toparlama", kullanim: "bos", boyutMb: 3773, bellekte: false, silinebilir: true },
+];
 
 // ---- Klipler ----
 const clipList: Clip[] = (
@@ -1411,8 +1417,14 @@ export async function handle(cmd: string, a: Record<string, unknown>): Promise<u
       return gameMode;
     case "gamemode_set":
       gameMode = a.on ? { ...gameMode, active: true, reason: "manual", since: now() } : { ...gameMode, active: false, reason: null, since: null };
+      sesModelleri = sesModelleri.map((m) => ({ ...m, bellekte: !gameMode.active && m.kullanim === "secili" }));
       emit("gamemode", gameMode);
       return gameMode;
+    case "modeller_liste":
+      return structuredClone(sesModelleri);
+    case "model_sil":
+      sesModelleri = sesModelleri.filter((m) => m.id !== a.id);
+      return structuredClone(sesModelleri);
     case "audio_apps":
       return mixApps;
     case "audio_set_app_volume": {

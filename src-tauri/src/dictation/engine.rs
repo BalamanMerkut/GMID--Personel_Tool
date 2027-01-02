@@ -127,7 +127,7 @@ pub struct Hal {
     pub yukleniyor: bool,
     /// Kişi o an oyunun içinde: yükleme oyunu bir an takıltır, tuşa basılmadıkça beklenir.
     pub oyunun_icinde: bool,
-    /// Oyun açık ve "En hafif" seçili.
+    /// Oyun açık ve "En hafif" seçili ya da Oyun Modu modelleri kapattı.
     pub en_hafif: bool,
     /// Son başarısız denemeden beri geçen süre.
     pub son_deneme: Option<Duration>,
@@ -1073,6 +1073,18 @@ impl Ic {
             let s = g.as_mut()?;
             s.alive().then(|| s.bilgi.clone())
         })
+    }
+
+    /// Şu an bellekte duran modellerin adları (toparlayıcınınki boş). Yüklenen beklenmez.
+    pub fn bellekte(&self) -> Vec<String> {
+        [&self.kart, &self.islemci, &self.komut, &self.llama]
+            .iter()
+            .filter_map(|m| {
+                let mut g = kisa_kilit(m)?;
+                let s = g.as_mut()?;
+                s.alive().then(|| s.bilgi.model.clone())
+            })
+            .collect()
     }
 
     pub fn son_yazan(&self) -> Option<SonYazan> {

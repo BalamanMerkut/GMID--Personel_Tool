@@ -1028,3 +1028,11 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 - [ ] Film ve Dizi'ye yeni bir film ekle: bilgiler ve afiş geliyor mu?
 - [ ] Bir şarkının sözleri çıkıyor mu?
 - [ ] Discord futbol kanalına yalnız Süper Lig maçları düşüyor mu?
+
+## v0.390 · Oyunda daha hafif
+
+- [ ] Bir oyuna gir: 8-10 saniye sonra sağ altta "Oyun Modu kapalı" bildirimi çıkıyor mu?
+- [ ] Ctrl+Shift+G ile panelden Oyun Modu'nu aç: Oyun Modu ekranında "hepsi bellekten çıktı" yazıyor mu?
+- [ ] Oyun Modu açıkken sesle yaz: birkaç saniye bekleyip yazıyor mu?
+- [ ] Oyun Modu'nu kapat: model kısa süre sonra yeniden "Bellekte" oluyor mu?
+- [ ] Ctrl+Alt basılıyken "Edgar, klip al" de: klip alınıyor mu?

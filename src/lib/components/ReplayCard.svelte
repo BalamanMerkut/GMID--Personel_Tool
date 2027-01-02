@@ -8,6 +8,7 @@
   import Icon from "../Icon.svelte";
   import { nav } from "../player.svelte";
   import Switch from "./Switch.svelte";
+  import { getJson } from "../settings.svelte";
   import { notify } from "../toast.svelte";
   import type { ReplaySettings, ReplayStatus } from "../types";
 
@@ -40,6 +41,10 @@
   ];
   /** Oyunda kayıt kapanınca "Sadece oyunda" anlamsız kalır (hiç kaydetmezdi); tersi de öyle. */
   const oyundaSec = (v: ReplaySettings["game"]) => set({ game: v, ...(v === "off" ? { auto: false } : {}) });
+
+  /** Klip cümlesi bu bilgisayarda öğretildiyse dinlenir (Ayarlar → Uşak ve komutlar). */
+  const cumle = !!getJson("dictation.iz.klip", null);
+  const ad = getJson<string>("dictation.usakAd", "") || "Edgar";
 
   let { compact = false, onshortcuts }: { compact?: boolean; onshortcuts?: () => void } = $props();
 
@@ -144,7 +149,7 @@
             <span class="pill" class:live={st.running}><span class="dot" class:rec={st.running}></span>{durum}</span>
           </div>
           <span class="sub small">
-            Son {uzunluk} arka planda hep hazır. <kbd>{key}</kbd> ya da <b>“Bana haset getir, sana kaset getirdim”</b> deyince klip olur.
+            Son {uzunluk} arka planda hep hazır. <kbd>{key}</kbd> ya da {#if cumle}<b>“Bana haset getir, sana kaset getirdim”</b>{:else}<b>“{ad}, klip al”</b>{/if} deyince klip olur.
           </span>
         </div>
         <div class="hact">
@@ -268,11 +273,11 @@
         <div class="ol">
           <b>Sesli komut: “Bana haset getir, sana kaset getirdim”</b>
           <span class="sub small">
-            {#if st.settings.voice && st.voice}{st.voice}{:else if st.settings.voice && st.running}Sesli komut başlatılıyor…{:else if st.settings.voice}Kayıt şu an kapalı; sesli komut kayıt açıkken dinler.{:else}Kayıt açıkken bu cümleyi söyleyince klip kaydedilir. Whisper bilgisayarında
+            {#if !cumle}Tuşsuz çalışması için önce cümleyi öğret. Öğretmeden de <b>Ctrl + Alt</b> basılıyken “{ad}, klip al” diyebilirsin.{:else if st.settings.voice && st.voice}{st.voice}{:else if st.settings.voice && st.running}Sesli komut başlatılıyor…{:else if st.settings.voice}Kayıt şu an kapalı; sesli komut kayıt açıkken dinler.{:else}Kayıt açıkken bu cümleyi söyleyince klip kaydedilir. Whisper bilgisayarında
               dinler, ses dışarı gitmez.{/if}
           </span>
         </div>
-        <Switch label="Sesli komut" checked={st.settings.voice} disabled={busy} onchange={(v) => set({ voice: v })} />
+        {#if !cumle}<button class="btn ghost" onclick={() => nav.go("settings/usak")}>Öğret</button>{:else}<Switch label="Sesli komut" checked={st.settings.voice} disabled={busy} onchange={(v) => set({ voice: v })} />{/if}
       </div>
     </section>
 

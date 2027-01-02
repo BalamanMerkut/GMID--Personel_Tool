@@ -42,7 +42,7 @@ import type {
   ConvItem, ConvJob, ConvProbe,
   Karakter,
   KaraokeHit, KaraokeMix, KaraokeRecording, KaraokeStatus,
-  Alerts, AppVolume, AudioState, BackupManifest, DealsSnapshot, FpsStatus, FpsEtki, FpsTest, HekimRapor, OyundaDurum, ServerWatch, PerfSample, SearchHit, Wrapped, FitOptions, FitPlan, FitResult, FitChoice, UpdateStatus, InstallHit, InstallItem, InstallRun, KitRequest, KitResult, BridgeStatus, DictationStatus, DictRule, PowerPlan, Specs, NetReport, DriverStatus, NowPlaying, Clip, ClipRoot, ReplaySettings, ReplayStatus, FoundGame, GameModeStatus, GameSuggestion, Title, TitleHit, Game, PlaySession, RunningApp, Review, ReviewInput, StoreHit, Download, Langs, Segment, Sidecar, Dub, UserPlaylist, GameInfo, Live, Parsed, ToolsState, Transcript, WhisperStatus, HotkeyStatus, JoinResult, MicStatus, Note, NoteInput, NoteSummary, OsdMessage,
+  Alerts, AppVolume, AudioState, BackupManifest, DealsSnapshot, FpsStatus, FpsEtki, FpsTest, HekimRapor, OyundaDurum, ServerWatch, PerfSample, SearchHit, Wrapped, FitOptions, FitPlan, FitResult, FitChoice, UpdateStatus, InstallHit, InstallItem, InstallRun, KitRequest, KitResult, BridgeStatus, DictationStatus, DictRule, PowerPlan, Specs, NetReport, DriverStatus, NowPlaying, Clip, ClipRoot, ReplaySettings, ReplayStatus, FoundGame, GameModeStatus, SesModeli, GameSuggestion, Title, TitleHit, Game, PlaySession, RunningApp, Review, ReviewInput, StoreHit, Download, Langs, Segment, Sidecar, Dub, UserPlaylist, GameInfo, Live, Parsed, ToolsState, Transcript, WhisperStatus, HotkeyStatus, JoinResult, MicStatus, Note, NoteInput, NoteSummary, OsdMessage,
   Reminder, ReminderInput, Server, ServerInput, ServerStatus, SyncResult, TimersSnapshot, DnsBench, DnsStatus, SoundpadConfig, SoundpadStatus, VoiceConfig, Followed, LectureStatus, DocItem, DocJob, DocProbe, DocStatus
 } from "./types";
 
@@ -527,6 +527,9 @@ export const api = {
     /** Açar/kapatır; kapatınca değiştirilenler geri alınır. */
     /** `profile`: elle seçilen profil ("default" = Genel; yok = açık oyuna göre). */
     set: (on: boolean, profile?: string) => call<GameModeStatus>("gamemode_set", { on, profile: profile ?? null }),
+    /** Kurulu ses modelleri; silme yalnız kullanıcı isteyince. */
+    modeller: () => call<SesModeli[]>("modeller_liste"),
+    modelSil: (id: string) => call<SesModeli[]>("model_sil", { id }),
   },
 
   panel: {

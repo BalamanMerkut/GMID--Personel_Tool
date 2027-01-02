@@ -61,7 +61,7 @@
       pinging = false;
     }
   }
-  let gm: GameModeStatus = $state({ active: false, reason: null, since: null, quiet: true, stopBackground: true });
+  let gm: GameModeStatus = $state({ active: false, reason: null, since: null, quiet: true, stopBackground: true, modeller: true });
   let countdowns: Countdown[] = $state([]);
   let reminders: Reminder[] = $state([]);
   let clip = $state<Clip | null>(null);
@@ -728,7 +728,7 @@
       <section data-kart="mod" style:order={yer("mod")} class:tutulan={tutulan === "mod"} class:yok={!goster("mod")} class="card" class:lit={gm.active}>
         {@render ayar("mod")}
         <h3><Icon name="bolt" size={17} />Oyun Modu</h3>
-        <p class="sub small">{gm.active ? "Açık: yüksek performans, sessiz, kilitli mikrofon." : "Kapalı. Açınca oyuna göre ayarlanır, kapatınca geri alınır."}</p>
+        <p class="sub small">{gm.active ? "Açık: yüksek performans, sessiz, ses modelleri kapalı." : "Kapalı. Açınca oyuna göre ayarlanır, kapatınca geri alınır."}</p>
         <button class="tog big" class:on={gm.active} onclick={async () => (gm = await api.gamemode.set(!gm.active).catch(() => gm))}>
           <Icon name="bolt" size={16} />{gm.active ? "Kapat" : "Aç"}
         </button>

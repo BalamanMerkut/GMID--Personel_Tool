@@ -560,8 +560,22 @@ fn hal(app: &AppHandle, oyunda: bool, son: Option<std::time::Instant>) -> engine
         yukleniyor: d.engine.kart_hazirlaniyor(),
         // Kütüphanede görünüp arkada duran oyun saymaz: yalnız önde tam ekranken beklenir.
         oyunun_icinde: oyunda && crate::panel::foreground_fullscreen(),
-        en_hafif: crate::oyunda::etkin(),
+        en_hafif: crate::oyunda::etkin() || crate::gamemode::modeller_kapali(app),
         son_deneme: son.map(|t| t.elapsed()),
+    }
+}
+
+/// Oyun Modu: modeller bellekten çıkar. `bos`: son kullanımın üstünden en az bu kadar saniye geçmiş olmalı. Yazı ya
+/// da altyazı sürerken dokunulmaz. Tuşa basılınca yeniden yüklenir.
+pub fn modelleri_birak(app: &AppHandle, bos: u64) {
+    let d = app.state::<Dictation>();
+    let yeni = d.engine.bosta().is_some_and(|t| t.as_secs() < bos);
+    if yeni || d.mesgul() || d.is_busy() || crate::livecc::etkin() {
+        return;
+    }
+    if !d.engine.bellekte().is_empty() {
+        crate::log!("Oyun Modu: ses modelleri bellekten çıkarıldı");
+        d.engine.at("Oyun Modu açıktı");
     }
 }
 
@@ -592,6 +606,10 @@ fn bakim(app: &AppHandle) {
             && !d.engine.bosta().is_some_and(|t| t.as_secs() < 60)
         {
             d.engine.at("oyun bitti, asıl model geri geliyordu");
+        }
+        // Oyun Modu'nda tuşa basılınca yüklenen model işi bitince yine çıkar.
+        if crate::gamemode::modeller_kapali(app) {
+            modelleri_birak(app, 60);
         }
         if h.hazir {
             denendi = None;

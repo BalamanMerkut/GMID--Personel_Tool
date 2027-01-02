@@ -662,6 +662,8 @@ export interface GameModeProfile {
   micLock: boolean;
   quiet: boolean;
   stopBackground: boolean;
+  /** Ses modelleri bellekten çıksın. */
+  modeller: boolean;
   closeApps: string[];
 }
 
@@ -671,8 +673,19 @@ export interface GameModeStatus {
   since: number | null;
   quiet: boolean;
   stopBackground: boolean;
+  modeller: boolean;
   /** Kullanılan profilin adı (null: Genel). */
   profile?: string | null;
+}
+/** Oyun Modu → "Ses modelleri": kurulu bir model. */
+export interface SesModeli {
+  id: string;
+  ad: string;
+  /** Seçili olan, o sığmayınca çalışan yedek ya da hiç kullanılmayan. */
+  kullanim: "secili" | "yedek" | "bos";
+  boyutMb: number;
+  bellekte: boolean;
+  silinebilir: boolean;
 }
 /** Oyuna özel Oyun Modu profili. */
 export interface GameModeNamed { id: string; name: string; games: string[]; profile: GameModeProfile }
