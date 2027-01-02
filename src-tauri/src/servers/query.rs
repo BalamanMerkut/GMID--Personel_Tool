@@ -389,7 +389,8 @@ const RAKNET_MAGIC: [u8; 16] = [
 fn minecraft_bedrock(addr: SocketAddr) -> Res<Info> {
     let s = udp(addr)?;
     let mut req = vec![0x01];
-    req.extend_from_slice(&(crate::util::now_ms()).to_be_bytes());
+    let an = std::time::UNIX_EPOCH.elapsed().unwrap_or_default();
+    req.extend_from_slice(&(an.as_millis() as i64).to_be_bytes());
     req.extend_from_slice(&RAKNET_MAGIC);
     req.extend_from_slice(&0x474d_4944_u64.to_be_bytes()); // "GMID"
     let t = Instant::now();
