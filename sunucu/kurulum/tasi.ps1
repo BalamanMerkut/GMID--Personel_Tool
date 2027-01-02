@@ -21,6 +21,9 @@ function Tasi {
   function Adim($m) { Write-Host ''; Write-Host "== $m" -ForegroundColor Yellow }
   function Iyi($m) { Write-Host $m -ForegroundColor Green }
 
+  # Dış programlar bununla çalışır: PowerShell 5, 'Stop' kipinde onların hata yazısını görünce betiği yarıda kesebilir.
+  function Yerel([scriptblock]$is) { $ErrorActionPreference = 'Continue'; & $is }
+
   foreach ($p in $Ssh, $Scp, 'tar') {
     if (-not (Get-Command $p -ErrorAction SilentlyContinue)) { throw "'$p' bulunamadı. Windows 10/11'de Ayarlar > Sistem > İsteğe bağlı özellikler > OpenSSH İstemcisi'ni ekle." }
   }
@@ -49,7 +52,7 @@ function Tasi {
   if (-not (Test-Path $anahtar)) {
     # Boş parola: PowerShell 5 boş argümanı düşürdüğü için tırnaklar ayrıca verilir.
     $bos = if ($PSVersionTable.PSVersion.Major -ge 7) { '' } else { '""' }
-    & ssh-keygen -q -t ed25519 -N $bos -C gmid -f $anahtar
+    Yerel { & ssh-keygen -q -t ed25519 -N $bos -C gmid -f $anahtar }
     if ($LASTEXITCODE -ne 0) { throw 'Giriş anahtarı oluşturulamadı' }
   }
   $ortak = @('-o', 'StrictHostKeyChecking=accept-new', '-o', 'ConnectTimeout=15', '-o', 'ServerAliveInterval=15', '-i', $anahtar)
@@ -75,7 +78,7 @@ function Tasi {
   if ((Sessiz 'true') -ne 0) {
     Write-Host 'Sunucunun şifresi sorulacak: yapıştırıp Enter''a bas (yazarken görünmez). "yes/no" sorarsa yes yaz.'
     $acikAnahtar = (Get-Content "$anahtar.pub" -Raw).Trim()
-    & $Ssh @sshArg "umask 077; mkdir -p ~/.ssh; echo '$acikAnahtar' >> ~/.ssh/authorized_keys"
+    Yerel { & $Ssh @sshArg "umask 077; mkdir -p ~/.ssh; echo '$acikAnahtar' >> ~/.ssh/authorized_keys" }
     if ($LASTEXITCODE -ne 0) {
       # Ubuntu, dışarıdan root girişinde doğru şifreyi bile varsayılan olarak kabul etmez.
       Write-Host ''
@@ -119,10 +122,10 @@ function Tasi {
     $tarArg = @('-cf', $paket, '-C', $calisma) + $liste
     $alt = @('resim', 'klip' | Where-Object { Test-Path (Join-Path $Klasor $_) })
     if ($alt.Count) { $tarArg += @('-C', $Klasor) + $alt }
-    & tar @tarArg
+    Yerel { & tar @tarArg }
     if ($LASTEXITCODE -ne 0) { throw 'Veriler paketlenemedi' }
     Write-Host ("Gönderiliyor: {0:N1} MB" -f ((Get-Item $paket).Length / 1MB))
-    & $Scp @ortak -P "$Kapi" $paket "${hedef}:/root/gmid-tasi.tar"
+    Yerel { & $Scp @ortak -P "$Kapi" $paket "${hedef}:/root/gmid-tasi.tar" }
     if ($LASTEXITCODE -ne 0) { throw 'Veriler gönderilemedi' }
     $c = Uzakta "export GMID_IP=$Ip; bash /root/gmid-kur.sh --veri /root/gmid-tasi.tar" 'Veriler yeni sunucuda açılamadı'
     $son = @($c -match '^(TAMAM|GECICI) ')
@@ -171,7 +174,7 @@ if ($d -match '/(gmid-\d{4}-\d\d-\d\d\.db)$') {
     # PowerShell 5 Türkçe harfleri yalnız BOM'lu dosyada doğru okur.
     [IO.File]::WriteAllText($betik, $govde, (New-Object Text.UTF8Encoding $true))
     # Ayrı süreçte: Windows, dosyadan betik çalıştırmaya varsayılan olarak izin vermez.
-    & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File $betik
+    Yerel { & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File $betik }
     if (-not (Get-ChildItem $yedek -Filter 'gmid-*.db')) { throw 'ilk yedek inmedi' }
     if (Get-Command Register-ScheduledTask -ErrorAction SilentlyContinue) {
       $is = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$betik`""

@@ -92,6 +92,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Kullanıcının bilgisayarındaki PowerShell 5.1 ile aynı (pwsh değil).
+      - name: Sunucuyu taşıma betiğini dene
+        shell: powershell
+        run: ./sunucu/kurulum/tasi-deneme.ps1
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -116,11 +121,6 @@ jobs:
       - name: GMID sunucusu (Windows; botu kendi bilgisayarında denemek için)
         working-directory: sunucu
         run: cargo build --release --locked
-
-      # Kullanıcının bilgisayarındaki PowerShell 5.1 ile aynı (pwsh değil).
-      - name: Sunucuyu taşıma betiğini dene
-        shell: powershell
-        run: ./sunucu/kurulum/tasi-deneme.ps1
 
       - name: Sürüm dosyalarını hazırla
         shell: pwsh

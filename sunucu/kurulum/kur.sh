@@ -169,6 +169,12 @@ systemctl enable --now gmid-sunucu >/dev/null 2>&1
 systemctl restart gmid-sunucu
 for _ in $(seq 1 20); do curl -fsS "http://127.0.0.1:$PORT/saglik" >/dev/null 2>&1 && break; sleep 1; done
 curl -fsS "http://127.0.0.1:$PORT/saglik" >/dev/null 2>&1 || { echo "GMID açılmadı: journalctl -u gmid-sunucu -n 50"; exit 1; }
+# Kalıcı adresi 0.88'den eski sürüm bilmez; yeni derleme yayınlanmadan taşınmasın.
+SURUM="$(curl -fsS "http://127.0.0.1:$PORT/saglik" | sed -n 's/.*"surum":"0\.\([0-9]*\)\..*/\1/p')"
+if [ -n "$SURUM" ] && [ "$SURUM" -lt 88 ]; then
+  echo "GMID'in yeni sürümü henüz yayınlanmadı (inen: 0.$SURUM). Yarım saat sonra yeniden dene."
+  exit 1
+fi
 
 # ---------- https ----------
 echo "==> https ($ALAN, web sunucusu: ${WEB:-yok → Caddy kurulacak})"
