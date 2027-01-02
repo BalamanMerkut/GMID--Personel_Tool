@@ -258,7 +258,7 @@
     {:else}
       <button class="ben davet" title="Discord ile giriş yap" disabled={sosyal.giriliyor} onclick={() => void discordlaGir()}>
         <span class="ben-ikon"><Icon name="discord" size={18} /></span>
-        <span class="ben-yazi"><b>Discord ile giriş yap</b><span>{sosyal.giriliyor ? "Tarayıcıda onayla…" : "Hesabın kendiliğinden açılır"}</span></span>
+        <span class="ben-yazi"><b>Giriş yap</b><span>{sosyal.giriliyor ? "Tarayıcıda onayla…" : "Discord hesabınla"}</span></span>
         <span class="ben-ok"><Icon name="next" size={14} /></span>
       </button>
     {/if}

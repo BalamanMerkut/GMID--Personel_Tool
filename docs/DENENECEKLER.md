@@ -1018,6 +1018,6 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 ## v0.388 · Kendiliğinden bağlanma
 
 - [ ] GMID Tool'u güncelle ve aç: bir şeye basmadan sol altta adın ve "Çevrim içi" yazıyor mu?
-- [ ] Hiç girmemiş bir arkadaşın kursun: sol alttaki Discord ile giriş yap yetiyor mu?
+- [ ] Hiç girmemiş bir arkadaşın kursun: sol alttaki Giriş yap yetiyor mu?
 - [ ] Discord'da /davet artık yok mu; eski karttaki Bağlan'a basınca kart siliniyor mu?
 - [ ] Bir masayı Discord'da duyur, arkadaşın Masaya otur'a bassın: GMID Tool'u masaya gidiyor mu?
