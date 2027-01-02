@@ -1036,3 +1036,7 @@ Senin henüz denemediğin ya da sonucunu yazmadığın özellikler. Denedikçe y
 - [ ] Oyun Modu açıkken sesle yaz: birkaç saniye bekleyip yazıyor mu?
 - [ ] Oyun Modu'nu kapat: model kısa süre sonra yeniden "Bellekte" oluyor mu?
 - [ ] Ctrl+Alt basılıyken "Edgar, klip al" de: klip alınıyor mu?
+
+## v0.391 · Daha küçük kurulum
+
+- [ ] Fotoğraf → Sticker'da bir fotoğrafın arka planını sil: bir kez "indiriliyor" deyip sonra siliyor mu?

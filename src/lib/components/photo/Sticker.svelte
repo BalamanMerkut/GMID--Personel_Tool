@@ -10,7 +10,7 @@
   import Icon from "../../Icon.svelte";
   import { notify } from "../../toast.svelte";
   import { canvas, type Rect } from "../../photo/pipeline";
-  import { assetsReady, download, gpuReady, maskFrom, MODELS, segment, type ModelId, type Raw } from "../../photo/segment";
+  import { assetsReady, download, gpuReady, maskFrom, MODELS, MOTOR, segment, type ModelId, type Raw } from "../../photo/segment";
   import { blobToBitmap, copyImage, encode, loadImage, pickImages, saveAs, sizeText, stem, toBlob, type Format } from "../../photo/io";
 
   interface Preset { id: string; label: string; size: number; still: Format; anim: "gif" | "webp" | "webm"; maxKb: number; animKb: number; note: string }
@@ -221,14 +221,16 @@
   });
 
   // ——— Arka plan silme ———
+  /** Bu model için daha kaç MB inecek (0: hazır). */
+  const inecek = (id: string) => (ready[id] ? 0 : MODELS[id as ModelId].mb) + (ready[MOTOR.id] ? 0 : MOTOR.mb);
   async function ensureModel(): Promise<boolean> {
     await refreshReady();
-    if (ready[model]) return true;
+    if (!inecek(model)) return true;
     try {
       dl = { id: model, done: 0, total: MODELS[model].mb * 1e6 };
       await download([model]);
       await refreshReady();
-      return !!ready[model];
+      return !inecek(model);
     } catch (e) {
       notify(`İndirilemedi: ${e}`, "info");
       return false;
@@ -654,7 +656,7 @@
         {#if running || dl}
           <div class="busy">
             {#if dl}
-              <b>{MODELS[dl.id as ModelId]?.label ?? ""} model indiriliyor (bir kez)</b>
+              <b>{dl.id === MOTOR.id ? "Arka plan silme" : `${MODELS[dl.id as ModelId]?.label ?? ""} model`} indiriliyor (bir kez)</b>
               <span class="bar"><i style:width="{Math.round((dl.done / Math.max(1, dl.total)) * 100)}%"></i></span>
               <span>{sizeText(dl.done)} / {sizeText(dl.total)}</span>
             {:else}
@@ -709,7 +711,7 @@
           {#each Object.entries(MODELS) as [id, m] (id)}
             <button class:on={model === id} onclick={() => (model = id as ModelId)}>
               <b>{m.label}</b><small>{m.hint}</small>
-              <small class="dl">{ready[id] ? "hazır" : `ilk kullanımda ${m.mb} MB indirilir`}</small>
+              <small class="dl">{inecek(id) ? `ilk kullanımda ${inecek(id)} MB indirilir` : "hazır"}</small>
             </button>
           {/each}
         </div>

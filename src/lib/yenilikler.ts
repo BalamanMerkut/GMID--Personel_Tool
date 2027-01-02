@@ -17,6 +17,12 @@ export interface Surum {
 
 export const YENILIKLER: Surum[] = [
   {
+    v: 391, tarih: "2027-01-02", baslik: "Daha küçük kurulum", nerede: "uygulama",
+    maddeler: [
+      { yazi: "Kurulum ve güncellemeler küçüldü. Sticker'da arka plan silme, ilk kullanımda bir kez 29 MB'lık parçasını indirir; sonrası internetsiz çalışır", git: "photo" },
+    ],
+  },
+  {
     v: 390, tarih: "2027-01-02", baslik: "Oyunda daha hafif", nerede: "uygulama",
     maddeler: [
       { yazi: "Mikrofon artık sen tuşa basmadıkça dinlenmiyor: klip cümlesi açık kaldığı için oyunda her konuşma yazıya dökülüp işlemciyi yoruyordu. Edgar Ctrl + Alt ile eskisi gibi çalışır", git: "settings/usak" },

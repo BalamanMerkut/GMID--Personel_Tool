@@ -17,9 +17,19 @@ pub struct Asset {
     pub size: u64,
 }
 
-/// Modeller rembg sürümlerinden (onu çalıştıran onnxruntime-web uygulamayla gelir): silueta (U²-Net tabanlı, Apache-2.0),
-/// IS-Net genel (Apache-2.0).
+/// Modeller rembg sürümlerinden: silueta (U²-Net tabanlı, Apache-2.0), IS-Net genel (Apache-2.0). `motor` onları
+/// çalıştıran onnxruntime-web'in (MIT) WebAssembly dosyası; `package.json`daki sürümle aynı olmalı, `vite.config.ts` denetler.
 pub const ASSETS: &[Asset] = &[
+    Asset {
+        id: "motor",
+        file: "ort-1.31.1.wasm",
+        urls: &[
+            "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.asyncify.wasm",
+            "https://unpkg.com/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.asyncify.wasm",
+        ],
+        sha256: "ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec",
+        size: 28_747_738,
+    },
     Asset {
         id: "fast",
         file: "silueta.onnx",
@@ -83,10 +93,11 @@ pub fn download(app: &AppHandle, root: &Path, ids: &[String]) -> Result<(), Stri
         let mut last_err = String::new();
         let mut ok = false;
         for url in a.urls {
-            let r = crate::downloader::tools::download(url, &part, |done, total| {
+            let r = crate::downloader::tools::download(url, &part, |done, _| {
+                // Boyut sunucudan değil buradan: sıkıştırılmış gönderimde sunucunun söylediği daha küçük.
                 let _ = app.emit(
                     "sticker-download",
-                    serde_json::json!({ "id": a.id, "done": done, "total": if total > 0 { total } else { a.size } }),
+                    serde_json::json!({ "id": a.id, "done": done, "total": a.size }),
                 );
             });
             match r.and_then(|_| sha_file(&part)) {

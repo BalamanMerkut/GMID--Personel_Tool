@@ -1,7 +1,6 @@
 // Telif (c) 2025-2026 Merkut Studios. Tüm hakları saklıdır. Kopyalanamaz, değiştirilemez, dağıtılamaz; ayrıntı: LICENSE.
 // Arka plan silme: ONNX modeli (silueta ya da IS-Net) onnxruntime-web ile çalışır; ekran kartı (WebGPU)
-// varsa onu, yoksa işlemciyi kullanır. Çalışma dosyası (WebAssembly) uygulamayla gelir; model ilk kullanımda bir
-// kez indirilir.
+// varsa onu, yoksa işlemciyi kullanır. Motor (WebAssembly) ve model ilk kullanımda bir kez indirilir.
 import type { InferenceSession } from "onnxruntime-web";
 import { inTauri } from "../api";
 import { canvas, type Rect } from "./pipeline";
@@ -11,7 +10,9 @@ export const MODELS: Record<ModelId, { label: string; size: number; mean: number
   fast: { label: "Hızlı", size: 320, mean: [0.485, 0.456, 0.406], std: [0.229, 0.224, 0.225], mb: 44, hint: "Videolar ve çoğu fotoğraf için" },
   quality: { label: "Kaliteli", size: 1024, mean: [0.5, 0.5, 0.5], std: [1, 1, 1], mb: 178, hint: "Saç ve kürk gibi ince kenarlar" },
 };
-const FILES: Record<string, string> = { fast: "silueta.onnx", quality: "isnet-general-use.onnx" };
+/** Modelleri çalıştıran motor: kurulumda yok, ilk kullanımda modelle birlikte iner. */
+export const MOTOR = { id: "motor", mb: 29 };
+const FILES: Record<string, string> = { motor: "motor.wasm", fast: "silueta.onnx", quality: "isnet-general-use.onnx" };
 
 async function bytes(id: string): Promise<ArrayBuffer> {
   if (!inTauri) {
@@ -32,6 +33,7 @@ function ort() {
     const o = await import("onnxruntime-web/webgpu");
     o.env.wasm.numThreads = 1;
     o.env.logLevel = "error";
+    o.env.wasm.wasmBinary = await bytes(MOTOR.id);
     return o;
   })().catch((e) => {
     ortP = null;
@@ -150,7 +152,7 @@ export function maskFrom(raw: Raw, W: number, H: number, edge: number): HTMLCanv
 }
 
 export async function assetsReady(): Promise<Record<string, boolean>> {
-  if (!inTauri) return { fast: true, quality: true };
+  if (!inTauri) return { motor: true, fast: true, quality: true };
   const { invoke } = await import("@tauri-apps/api/core");
   const l = await invoke<{ id: string; ready: boolean }[]>("sticker_status");
   return Object.fromEntries(l.map((x) => [x.id, x.ready]));
@@ -159,5 +161,5 @@ export async function assetsReady(): Promise<Record<string, boolean>> {
 export async function download(ids: string[]) {
   if (!inTauri) return;
   const { invoke } = await import("@tauri-apps/api/core");
-  await invoke("sticker_download", { ids });
+  await invoke("sticker_download", { ids: [MOTOR.id, ...ids] });
 }
