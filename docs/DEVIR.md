@@ -1,6 +1,6 @@
 # Devir notu: yeni sohbet buradan başlar
 
-Son güncelleme: 2027-01-02, v0.388. Bu depo herkese açıktır: buraya şifre, anahtar, IP adresi, kişi adı ya
+Son güncelleme: 2027-01-02, v0.388 (derleme 435). Bu depo herkese açıktır: buraya şifre, anahtar, IP adresi, kişi adı ya
 da başka özel bilgi yazılmaz.
 
 ## 1. Proje ne?
@@ -21,6 +21,9 @@ da başka özel bilgi yazılmaz.
   depoda yazmaz; GitHub sırrı `GMID_SUNUCU`dan derlemeye girer (sunucu değişirse o sır güncellenip yeniden derlenir).
 - Altınlar ve malikâneler 2027-01-02'de sıfırlandı; öncesi `altin-sifirlamadan-once-2027-01-02.db` (sunucu ve bilgisayardaki
   yedek klasörleri).
+- Sunucu 0.89.0'da. Sunucudan GitHub'ın bazı adreslerine (raw.githubusercontent.com) ulaşılamıyor; `guncelle.sh` artık 8 sn'de
+  vazgeçip yeniden dener.
+- Kullanıcı hafif araçların sunucuda çalışmasını istiyor; liste sohbette verildi, hangilerinin yapılacağını kullanıcı seçecek.
 - Kullanıcının uygulamadan henüz doğrulamadıkları açık işlerde.
 
 ### Açık işler

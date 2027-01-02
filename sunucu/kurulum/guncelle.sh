@@ -21,10 +21,12 @@ trap 'rm -rf "$gecici"' EXIT
 yaz() { [ "$KIP" = "--otomatik" ] || echo "$@"; }
 # Son denetimin tek satırı: GMID Tool'da yöneticiye görünür.
 sonuc() { echo "$*"; printf '%s · %s\n' "$(TZ=Europe/Istanbul date '+%d.%m %H:%M:%S')" "$*" > /run/gmid-guncelle.sonuc; }
+# GitHub'ın bazı adreslerine ulaşılamayabiliyor: uzun beklemeden yeniden denenir (öbür adres bulunur).
+indir() { curl -fsSL --connect-timeout 8 --retry 3 --retry-connrefused --speed-limit 1000 --speed-time 30 "$@"; }
 rm -f /var/lib/gmid/guncelle-iste
 
 # ---------- kendini ve zamanlayıcıyı tazele ----------
-if [ -z "${GMID_YENI:-}" ] && curl -fsSL "$HAM/guncelle.sh" -o "$gecici/guncelle.sh" && bash -n "$gecici/guncelle.sh"; then
+if [ -z "${GMID_YENI:-}" ] && indir "$HAM/guncelle.sh" -o "$gecici/guncelle.sh" && bash -n "$gecici/guncelle.sh"; then
   install -m 755 "$gecici/guncelle.sh" /usr/local/bin/gmid-guncelle.yeni
   # Yeni dosya (yeni inode): şu an çalışan bu betik bozulmaz.
   mv -f /usr/local/bin/gmid-guncelle.yeni /usr/local/bin/gmid-guncelle
@@ -37,7 +39,7 @@ fi
 # Şarkı indirme aracı YouTube için Deno ister (yt-dlp'yi sunucu kendisi indirir).
 if [ ! -x /opt/gmid/araclar/deno ] && [ -d /opt/gmid ]; then
   install -d -m 755 /opt/gmid/araclar
-  if curl -fsSL https://github.com/denoland/deno/releases/latest/download/deno-x86_64-unknown-linux-gnu.zip -o "$gecici/deno.zip" \
+  if indir https://github.com/denoland/deno/releases/latest/download/deno-x86_64-unknown-linux-gnu.zip -o "$gecici/deno.zip" \
     && python3 -m zipfile -e "$gecici/deno.zip" "$gecici/deno"; then
     install -m 755 "$gecici/deno/deno" /opt/gmid/araclar/deno
   else
@@ -114,7 +116,7 @@ done
 [ "$KIP" = "--kur" ] && exit 0
 
 # ---------- yeni sürüm var mı? ----------
-curl -fsSL "$URL.sha256" -o "$gecici/ozet" || { sonuc "GitHub'a ulaşılamadı"; exit 1; }
+indir "$URL.sha256" -o "$gecici/ozet" || { sonuc "GitHub'a ulaşılamadı"; exit 1; }
 yeni=$(cut -d' ' -f1 "$gecici/ozet")
 eski=$(sha256sum "$PROGRAM" 2>/dev/null | cut -d' ' -f1 || true)
 if [ -n "$yeni" ] && [ "$yeni" = "$eski" ]; then
@@ -129,14 +131,14 @@ if [ "$KIP" = "--otomatik" ]; then
   done
 fi
 
-curl -fsSL "$URL" -o "$gecici/gmid-sunucu"
+indir "$URL" -o "$gecici/gmid-sunucu"
 gercek=$(sha256sum "$gecici/gmid-sunucu" | cut -d' ' -f1)
 [ "$gercek" = "$yeni" ] || { sonuc "İndirilen program bozuk; güncellenmedi"; exit 1; }
 install -m 755 "$gecici/gmid-sunucu" "$PROGRAM.yeni"
 cp -f "$PROGRAM" "$PROGRAM.onceki" 2>/dev/null || true
 mv -f "$PROGRAM.yeni" "$PROGRAM"
 # Hizmet dosyası da değişmiş olabilir.
-if curl -fsSL "$HAM/gmid-sunucu.service" -o "$gecici/gmid-sunucu.service"; then
+if indir "$HAM/gmid-sunucu.service" -o "$gecici/gmid-sunucu.service"; then
   install -m 644 "$gecici/gmid-sunucu.service" /etc/systemd/system/gmid-sunucu.service
   systemctl daemon-reload
 fi
